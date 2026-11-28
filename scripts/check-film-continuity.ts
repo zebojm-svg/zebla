@@ -24,6 +24,7 @@ import {
   regiebuchVorgabenDe,
   sanitizeContinuity,
   sanitizeRegiebuchEdit,
+  placeLookDeDialogConflicts,
 } from '../shared/film-continuity.ts'
 import {
   regieAttachmentLegendEn,
@@ -169,6 +170,15 @@ if (!vorgaben.includes('Amir: Mann mit Headset') || !vorgaben.includes('Gilt: Am
   fail('Vorgaben aus dem Regiebuch gehen an die Regie')
 }
 if (sanitizeRegiebuchEdit({ people: [{ name: '' }] })?.people.length !== 0) fail('leere Namen fallen weg')
+if (
+  !placeLookDeDialogConflicts(
+    'Amir tritt auf den roten Teppich ein.',
+    'Wohnzimmer mit rotem Teppich.',
+    'Wohnzimmer mit grünem Teppich.',
+  ).length
+) {
+  fail('Dialog-Abgleich: roter vs grüner Teppich')
+}
 const contSrc = readFileSync('lib/film-continuity.ts', 'utf8')
 if (!contSrc.includes('person-front-check') || !contSrc.includes('judgePortraitPlate')) {
   fail('Stammbild wird mit Regiebuch verglichen, bei Abweichung neu gezeichnet')
@@ -209,6 +219,15 @@ if (!konfigUi.includes('Letztes Bild vom Maler') || !konfigUi.includes('Weiter m
 }
 if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('ensureRoomPlatePaintEn')) {
   fail('Raumbild-Prompt: Augenhöhe, kein Puppenhaus')
+}
+if (!readFileSync('shared/film-continuity.ts', 'utf8').includes('placeLookDeDialogConflicts')) {
+  fail('Konfig: Dialog-Abgleich für lookDe')
+}
+if (!konfigLib.includes('konfigApplyLookDe') || !readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-regiebuch-lookde')) {
+  fail('Konfig: Regiebuch lookDe übernehmen')
+}
+if (!konfigUi.includes('Ins Regiebuch übernehmen')) {
+  fail('Konfig-UI: Ins Regiebuch übernehmen')
 }
 if (!boardUi.includes('Alle Details aufklappen') || !boardUi.includes('estimatePrintPagesDe')) {
   fail('Bilder-Seite: Seitenschätzung und alle Details aufklappen')
@@ -429,8 +448,8 @@ if (placesTooAlike([
 ]).length) {
   fail('verschiedene Zimmer gelten nicht als gleich')
 }
-if (!contSrc.includes('LEERE Raum') || !contSrc.includes('genau EIN Ort') || !contSrc.includes('placesTooAlike')) {
-  fail('die Regie beschreibt leere Räume, einen Ort pro Raum, und fragt nach, wenn zwei Orte gleich sind')
+if (!contSrc.includes('feste Einrichtung') || !contSrc.includes('genau EIN Ort') || !contSrc.includes('placesTooAlike')) {
+  fail('die Regie beschreibt möblierte Räume ohne Leute, einen Ort pro Raum, und fragt nach, wenn zwei Orte gleich sind')
 }
 if (!contSrc.includes('Maler einen Raum in den anderen kopiert')) fail('die Regie weiss, dass Vorlagen falsch sein können')
 if (!judgeFn.includes('placeForName')) fail('das Urteil zählt «Lenas Zimmer Karte» als Lenas Zimmer')

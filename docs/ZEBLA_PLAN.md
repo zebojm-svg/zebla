@@ -89,7 +89,7 @@ Warum das Bisherige die Wiedererkennung verliert:
 Reihenfolge:
 
 1. Katalog: Figur, Raum, Geräusch anlegen oder wählen. **Gebaut.**
-2. Regie liest die ganze Geschichte und schreibt den Zusammenhang. **Gebaut:** Lage, Gesichter, Orte, und welcher Blick zu welchem früheren Bild gehört. Vor den Szenenbildern: Stammbild, Seitenansicht (einmal geprüft), **Raumbild je Ort** (leer, Einrichtung fest; Regie prüft; im Regiebuch sichtbar mit «Raumbild zeichnen/ändern»). Fehlt ein Raumbild: Warnung, «Raumbilder zuerst zeichnen» oder bewusst ohne. Ein Wort in einer Zeile ändert die Lage nicht.
+2. Regie liest die ganze Geschichte und schreibt den Zusammenhang. **Gebaut:** Lage, Gesichter, Orte, und welcher Blick zu welchem früheren Bild gehört. Vor den Szenenbildern: Stammbild, Seitenansicht (einmal geprüft), **Raumbild je Ort** (möbliert wie Regiebuch, ohne Leute, Augenhöhe; Regie prüft; im Regiebuch sichtbar mit «Raumbild zeichnen/ändern»). Fehlt ein Raumbild: Warnung, «Raumbilder zuerst zeichnen» oder bewusst ohne. Ein Wort in einer Zeile ändert die Lage nicht.
 3. Jedes Bild der Geschichte neu, mit diesen Referenzen. Noch nicht.
 4. «Raum wie dieser, andere Möbel» im Katalog. **Gebaut.** In der Geschichte noch nicht von allein.
 
@@ -100,7 +100,7 @@ Dialog bleibt. Die frühere Seite **Bilder** (URL noch `…/board`) heisst in de
 **Reihenfolge pro Geschichte:**
 
 1. **Figuren planen** — wer ist wer, Aussehen, Kleidung, Stammbilder.
-2. **Räume planen** — je Ort leerer Raum, Wände, Möbel (Raumbilder).
+2. **Räume planen** — je Ort Raumbild: Wände und Möbel wie im Regiebuch (möbliert, ohne Leute).
 3. **Szenenbilder** — erst wenn 1 und 2 für die Geschichte sitzen (oder bewusst übersprungen).
 
 **Jeder Schritt gleich aufgebaut:**
@@ -133,7 +133,7 @@ Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Sz
 
 **Bild übernehmen (28. Nov):** Passt ein Bild schon — kein zweites Mal «Senden». Vorschau mit Knopf: Figuren/Räume **«Bild als Referenz übernehmen»** (Katalog + Referenz für spätere Bilder). Szenenbilder **«Bild übernehmen»**; optional Vorlage freigeben. Kein Maler-Lauf.
 
-**Regie sieht Malerbild (28. Nov, abends):** Nach Senden liegt `lastResultUrl` auf der Session. Beim nächsten Chat bekommt die Regie dieses Bild (Bild 1) plus Regiebuch und den bisherigen Chat — beschreibt, was sie sieht (z. B. grüne Tapete statt gelbe Wände im Buch), passt `paintEn` an (Raum: Augenhöhe innen, **kein** Puppenhaus/Isometric). UI: «Letztes Bild vom Maler» und «Weiter mit diesem Bild besprechen». Bestätigt Jean-Marie den Ort, kann `lookDe` im Regiebuch mitgeschrieben werden.
+**Regie sieht Malerbild (28. Nov, abends):** Nach Senden liegt `lastResultUrl` auf der Session. Beim nächsten Chat bekommt die Regie dieses Bild (Bild 1) plus Regiebuch und den bisherigen Chat — beschreibt, was sie sieht (z. B. grüne Tapete statt gelbe Wände im Buch), passt `paintEn` an (Raum: möbliert, Augenhöhe innen, **kein** Puppenhaus/Isometric). UI: «Letztes Bild vom Maler» und «Weiter mit diesem Bild besprechen». Passt Jean-Marie die Ort-Beschreibung: Vorschlag `lookDePending`, Knopf **«Ins Regiebuch übernehmen»** (wie «Regiebuch speichern»); wenn der Dialog widerspricht (z. B. «roter Teppich» in einer Zeile), Warnung und «Trotzdem».
 
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 

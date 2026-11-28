@@ -14,8 +14,14 @@ import {
   konfigKeyPlace,
   normalizeKonfigState,
 } from '../shared/film-konfig.js'
-import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace } from '../shared/film-continuity.js'
-import { tidyContinuity } from '../shared/film-continuity.js'
+import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace, RegiebuchEdit } from '../shared/film-continuity.js'
+import {
+  placeLookDeDialogConflicts,
+  regiebuchFromContinuity,
+  tidyContinuity,
+} from '../shared/film-continuity.js'
+import { regiebuchFilm } from './film-storyboard.js'
+import { storyTextForContinuity } from './film-continuity.js'
 import type { FilmRegiePlan } from '../shared/film-regie-plan.js'
 import { uploadDialogImage } from './image-storage.js'
 import { judgePortraitPlate, paintRoomPlate } from './film-continuity.js'
@@ -43,11 +49,12 @@ Aktualisiere paintEn (englischer Auftrag an den Maler: Ganzkörper von vorne, ne
 attachmentsSummaryDe: ein deutscher Satz für Jean-Marie, was jedes Bild mitmacht.
 Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
 
-const CHAT_ROOM = `Du bist die Regie. Jean-Marie plant einen leeren Raum (Raumbild), bevor der Maler läuft.
+const CHAT_ROOM = `Du bist die Regie. Jean-Marie plant das Raumbild: der Raum MIT Möbeln und Farben wie im Regiebuch, aber ohne Personen, bevor der Maler läuft.
 Sprich Deutsch, einfach. Frage nach, wenn Möbel oder Wände unklar sind.
 Wenn «Bild 1» das letzte Ergebnis vom Maler ist: beschreibe in replyDe zuerst nüchtern, was du siehst (Wandfarbe, Tapete, Möbel, Fenster, Perspektive). Vergleiche mit dem Regiebuch — wenn das Buch z.B. gelbe Wände sagt, das Bild aber grüne Tapete zeigt, sprich das an und frage, was gelten soll.
-paintEn: vollständiger englischer Auftrag — leerer Raum, keine Personen; Wände, Fenster, Möbel, Farben konkret; Kamera auf Augenhöhe einer stehenden Person INNEN im Raum, Weitwinkel; KEIN Isometric, KEIN Puppenhaus, KEIN Cutaway von oben.
-lookDeSync: nur ausfüllen, wenn Jean-Marie das Bild bestätigt oder klar sagt, wie Wände und Einrichtung fürs Regiebuch heissen sollen — deutscher Text wie im Regiebuch, sonst leer weglassen.
+Widerspricht eine Farbe oder ein Möbelstück etwas, das im Dialog vorkommt (z.B. «roter Teppich» in einer Zeile), warne in replyDe und frage, ob das Regiebuch oder der Dialog gelten soll — noch nichts überschreiben.
+paintEn: vollständiger englischer Auftrag — möblierter Raum wie beschrieben, NO people; Wände, Fenster, Möbel, Farben konkret; Kamera auf Augenhöhe einer stehenden Person INNEN im Raum, Weitwinkel; KEIN Isometric, KEIN Puppenhaus, KEIN Cutaway von oben.
+lookDeSync: nur ausfüllen, wenn Jean-Marie das Bild bestätigt oder klar sagt, wie Wände und Einrichtung fürs Regiebuch heissen sollen — deutscher Text wie im Regiebuch (mit Möbeln), sonst leer weglassen. Speichern macht Jean-Marie mit «Ins Regiebuch übernehmen», nicht automatisch.
 attachmentsSummaryDe wie bei Figuren.
 Nur JSON: { "replyDe": "", "paintEn": "", "lookDeSync": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
 
@@ -254,6 +261,18 @@ export async function konfigChat(
   ]
   let nextPaintEn = typeof value.paintEn === 'string' ? value.paintEn.trim() : base.paintEn
   if (kind === 'place') nextPaintEn = ensureRoomPlatePaintEn(nextPaintEn)
+  const lookDeSync = typeof value.lookDeSync === 'string' ? value.lookDeSync.trim() : ''
+  let lookDeConflictDe: string | undefined
+  if (kind === 'place' && lookDeSync && continuity) {
+    const place = continuity.places.find(
+      (p) => p.name.trim().toLowerCase() === target.trim().toLowerCase(),
+    )
+    const dialogText = storyTextForContinuity(dialog, board)
+    const conflicts = place
+      ? placeLookDeDialogConflicts(dialogText, place.lookDe ?? '', lookDeSync)
+      : []
+    lookDeConflictDe = conflicts.length ? conflicts.join(' ') : undefined
+  }
   const bundle: KonfigPromptBundle = {
     ...base,
     key,
@@ -267,22 +286,38 @@ export async function konfigChat(
       typeof value.attachmentsSummaryDe === 'string'
         ? value.attachmentsSummaryDe.trim()
         : base.attachmentsSummaryDe,
+    ...(kind === 'place' && lookDeSync
+      ? { lookDePending: lookDeSync, lookDeConflictDe }
+      : kind === 'place'
+        ? { lookDePending: base.lookDePending, lookDeConflictDe: base.lookDeConflictDe }
+        : {}),
     updatedAt: new Date().toISOString(),
   }
   board = boardWithBundle(board, bundle)
-  const lookDeSync = typeof value.lookDeSync === 'string' ? value.lookDeSync.trim() : ''
-  if (kind === 'place' && lookDeSync && continuity?.places) {
-    const placeName = target
-    const places = continuity.places.map((p) =>
-      p.name.trim().toLowerCase() === placeName.trim().toLowerCase() ? { ...p, lookDe: lookDeSync } : p,
-    )
-    board = { ...board, continuity: { ...continuity, places } }
-  }
   const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
   if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
     throw new Error('Konfig konnte nicht gespeichert werden.')
   }
-  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard), bundle }
+  let outDialog = updated
+  let outBoard = normalizeFilmStoryboard(updated.filmStoryboard)
+  let outBundle = bundle
+  if (
+    kind === 'place' &&
+    lookDeSync &&
+    /\bso\s+ins\s+regiebuch\b/i.test(msg)
+  ) {
+    const applied = await konfigApplyLookDe(dialogId, userId, key, {
+      force: /\btrotzdem\b/i.test(msg),
+      profile,
+    })
+    outDialog = applied.dialog
+    outBoard = applied.board
+    outBundle = outBoard.konfig?.bundles[key] ?? outBundle
+    if (applied.conflicts?.length && !/\btrotzdem\b/i.test(msg)) {
+      outBundle = { ...outBundle, lookDeConflictDe: applied.conflicts.join(' ') }
+    }
+  }
+  return { dialog: outDialog, board: outBoard, bundle: outBundle }
 }
 
 export async function konfigUploadAttach(
@@ -646,4 +681,74 @@ export async function konfigAdopt(
     throw new Error('Übernehmen konnte nicht gespeichert werden.')
   }
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard), noteDe }
+}
+
+/** Vorschlag lookDe aus Konfig ins Regiebuch — gleicher Weg wie «Regiebuch speichern», mit Dialog-Abgleich. */
+export async function konfigApplyLookDe(
+  dialogId: string,
+  userId: string,
+  bundleKey: string,
+  opts: { force?: boolean; profile?: UserProfile | null },
+): Promise<{
+  dialog: Dialog
+  board: FilmStoryboard
+  noteDe: string
+  conflicts?: string[]
+}> {
+  const dialog = await getDialog(dialogId, userId, opts.profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const bundle = board.konfig?.bundles[bundleKey]
+  if (!bundle?.lookDePending?.trim()) {
+    throw new Error('Es liegt kein Regiebuch-Vorschlag vor. Zuerst mit der Regie besprechen.')
+  }
+  if (bundle.kind !== 'place') throw new Error('Nur für Räume.')
+  const continuity = board.continuity ? tidyContinuity(board.continuity) : undefined
+  if (!continuity) throw new Error('Zuerst Regiebuch: Die Regie muss die Geschichte lesen.')
+  const place = continuity.places.find(
+    (p) => p.name.trim().toLowerCase() === bundle.target.trim().toLowerCase(),
+  )
+  if (!place) throw new Error('Ort nicht im Regiebuch.')
+  const nextLookDe = bundle.lookDePending.trim()
+  const dialogText = storyTextForContinuity(dialog, board)
+  const conflicts = placeLookDeDialogConflicts(dialogText, place.lookDe ?? '', nextLookDe)
+  if (conflicts.length && !opts.force) {
+    return {
+      dialog,
+      board,
+      noteDe: 'Im Dialog steht noch etwas anderes. Bitte bestätigen oder den Dialog anpassen.',
+      conflicts,
+    }
+  }
+  const base = regiebuchFromContinuity(continuity)
+  const edit: RegiebuchEdit = {
+    ...base,
+    places: base.places.map((p) =>
+      p.name.trim().toLowerCase() === place.name.trim().toLowerCase() ? { ...p, lookDe: nextLookDe } : p,
+    ),
+  }
+  const saved = await regiebuchFilm(dialogId, userId, { edit }, opts.profile)
+  if (saved.errorDe) throw new Error(saved.errorDe)
+  let nextBoard = normalizeFilmStoryboard(saved.board)
+  const cleared: KonfigPromptBundle = {
+    ...bundle,
+    lookDePending: undefined,
+    lookDeConflictDe: undefined,
+    updatedAt: new Date().toISOString(),
+  }
+  nextBoard = boardWithBundle(nextBoard, cleared)
+  const updated = await updateDialog(dialogId, userId, { filmStoryboard: nextBoard }, opts.profile)
+  if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Regiebuch konnte nicht gespeichert werden.')
+  }
+  const conflictNote =
+    conflicts.length && opts.force
+      ? ` Trotz Dialog-Hinweis überschrieben: ${conflicts.join(' ')}`
+      : ''
+  return {
+    dialog: updated,
+    board: normalizeFilmStoryboard(updated.filmStoryboard),
+    noteDe: `Regiebuch: «${place.name}» angepasst.${conflictNote}`,
+    conflicts: conflicts.length ? conflicts : undefined,
+  }
 }

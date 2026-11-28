@@ -56,7 +56,8 @@ export function FilmKonfigWorkbench({
   const [chatDraft, setChatDraft] = useState('')
   const [paintDraft, setPaintDraft] = useState('')
   const [attachments, setAttachments] = useState<KonfigAttachment[]>([])
-  const [busy, setBusy] = useState<'chat' | 'paint' | 'save' | 'adopt' | ''>('')
+  const [busy, setBusy] = useState<'chat' | 'paint' | 'save' | 'adopt' | 'regiebuch' | ''>('')
+  const [regiebuchConflict, setRegiebuchConflict] = useState<string[]>([])
   const [adoptRefApproved, setAdoptRefApproved] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -161,6 +162,30 @@ export function FilmKonfigWorkbench({
       setStatus('Prompt gespeichert.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const applyLookDe = async (force = false) => {
+    if (!targetKey) return
+    setBusy('regiebuch')
+    setError('')
+    setRegiebuchConflict([])
+    setStatus('Regiebuch wird angepasst …')
+    try {
+      const result = await api.ai.filmKonfigRegiebuchLookDe(dialogId, targetKey, force)
+      if (!force && result.conflicts?.length) {
+        setRegiebuchConflict(result.conflicts)
+        setStatus(result.noteDe)
+        return
+      }
+      onApplied(result.dialog, result.board)
+      setRegiebuchConflict([])
+      setStatus(result.noteDe)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Regiebuch konnte nicht gespeichert werden.')
+      setStatus('')
     } finally {
       setBusy('')
     }
@@ -459,6 +484,39 @@ export function FilmKonfigWorkbench({
                 placeholder="z.B. Lena trägt ein rotes Kleid und eine Brille …"
               />
             </label>
+            {mode === 'rooms' && bundle?.lookDePending ? (
+              <div className="film-konfig-regiebuch-pending">
+                <p className="muted">
+                  <strong>Vorschlag fürs Regiebuch:</strong> {bundle.lookDePending}
+                </p>
+                {bundle.lookDeConflictDe ? (
+                  <p className="alert alert-warn" role="alert">
+                    {bundle.lookDeConflictDe}
+                  </p>
+                ) : null}
+                {regiebuchConflict.length ? (
+                  <p className="alert alert-warn" role="alert">
+                    {regiebuchConflict.join(' ')}{' '}
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={locked}
+                      onClick={() => void applyLookDe(true)}
+                    >
+                      Trotzdem ins Regiebuch
+                    </button>
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={locked}
+                  onClick={() => void applyLookDe(false)}
+                >
+                  {busy === 'regiebuch' ? '…' : 'Ins Regiebuch übernehmen'}
+                </button>
+              </div>
+            ) : null}
             <div className="film-konfig-chat-actions">
               {bundle?.lastResultUrl?.startsWith('http') ? (
                 <button

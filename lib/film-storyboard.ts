@@ -1173,7 +1173,7 @@ async function askRegieForPlan(
   for (const place of continuity.places) {
     offer(
       roomPlateUrl(continuity, library, picks, place.name) || placePlate(library, place.name)?.imageUrl,
-      `Raumbild «${place.name}», leer, ohne Leute: die feste Einrichtung. Geht immer mit, wenn das Bild an diesem Ort spielt.`,
+      `Raumbild «${place.name}», möbliert, ohne Leute: die feste Einrichtung. Geht immer mit, wenn das Bild an diesem Ort spielt.`,
     )
   }
   const hint = edit?.hintDe?.trim()

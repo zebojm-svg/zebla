@@ -493,6 +493,112 @@ function remapShots(shots: FilmShotLink[], placeNames: string[]): FilmShotLink[]
   }))
 }
 
+const LOOKDE_THINGS =
+  'teppich|teppiche|tapete|tapeten|wand|wände|waende|boden|decke|sofa|couch|vorhang|vorhänge|vorhaenge|regal|tisch|bett|schrank'
+
+const LOOKDE_COLOR_GROUPS: Array<{ key: string; forms: string[] }> = [
+  { key: 'rot', forms: ['rot', 'rote', 'roter', 'rotes', 'roten', 'roter'] },
+  { key: 'grün', forms: ['grün', 'gruene', 'grüne', 'grüner', 'grünes', 'grünen', 'gruener', 'gruenes', 'gruenen'] },
+  { key: 'gelb', forms: ['gelb', 'gelbe', 'gelber', 'gelbes', 'gelben'] },
+  { key: 'blau', forms: ['blau', 'blaue', 'blauer', 'blaues', 'blauen'] },
+  { key: 'schwarz', forms: ['schwarz', 'schwarze', 'schwarzer', 'schwarzes', 'schwarzen'] },
+  { key: 'weiss', forms: ['weiss', 'weiß', 'weisse', 'weiße', 'weisser', 'weißer', 'weisses', 'weißes', 'weissen', 'weißen'] },
+  { key: 'beige', forms: ['beige', 'beigen'] },
+  { key: 'braun', forms: ['braun', 'braune', 'brauner', 'braunes', 'braunen'] },
+  { key: 'grau', forms: ['grau', 'graue', 'grauer', 'graues', 'grauen'] },
+  { key: 'orange', forms: ['orange', 'orangen'] },
+  { key: 'rosa', forms: ['rosa', 'rosanen'] },
+  { key: 'lila', forms: ['lila', 'lilanen', 'violett', 'violette'] },
+]
+
+function normalizeLookDeScan(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+}
+
+function colorKeyForWord(word: string): string | undefined {
+  const w = normalizeLookDeScan(word)
+  for (const group of LOOKDE_COLOR_GROUPS) {
+    if (group.forms.some((f) => normalizeLookDeScan(f) === w || w.startsWith(normalizeLookDeScan(f)))) {
+      return group.key
+    }
+  }
+  return undefined
+}
+
+/** Farbe + Ding aus lookDe (z. B. «grüner Teppich»). */
+function colorThingHits(text: string): Array<{ thing: string; colorKey: string; phrase: string }> {
+  const norm = normalizeLookDeScan(text)
+  const out: Array<{ thing: string; colorKey: string; phrase: string }> = []
+  const thingRe = new RegExp(`\\b(${LOOKDE_THINGS})\\b`, 'gi')
+  let match: RegExpExecArray | null
+  while ((match = thingRe.exec(text))) {
+    const thing = match[1]!.toLowerCase()
+    const start = Math.max(0, match.index - 48)
+    const window = norm.slice(start, match.index + thing.length + 8)
+    const colorMatch = window.match(
+      /\b(rot\w*|gruen\w*|grün\w*|gelb\w*|blau\w*|schwarz\w*|weiss\w*|weiß\w*|beige\w*|braun\w*|grau\w*|orange\w*|rosa\w*|lila\w*|violett\w*)\b/i,
+    )
+    if (!colorMatch) continue
+    const colorKey = colorKeyForWord(colorMatch[1]!)
+    if (!colorKey) continue
+    out.push({ thing, colorKey, phrase: text.slice(start, match.index + thing.length).trim() })
+  }
+  return out
+}
+
+function dialogMentionsColorThing(dialogText: string, thing: string, colorKey: string): boolean {
+  const norm = normalizeLookDeScan(dialogText)
+  const thingNorm = normalizeLookDeScan(thing)
+  const group = LOOKDE_COLOR_GROUPS.find((g) => g.key === colorKey)
+  if (!group) return false
+  const colorPat = group.forms.map((f) => normalizeLookDeScan(f).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+  const re = new RegExp(`(?:${colorPat})\\w*[^.\\n]{0,24}\\b${thingNorm}\\b|\\b${thingNorm}\\b[^.\\n]{0,24}(?:${colorPat})\\w*`, 'i')
+  return re.test(norm)
+}
+
+/**
+ * Einfacher Abgleich: steht im Dialog noch die alte Farbe für Teppich, Tapete, Wand, …?
+ * Gibt kurze deutsche Warnsätze zurück.
+ */
+export function placeLookDeDialogConflicts(
+  dialogText: string,
+  oldLookDe: string,
+  newLookDe: string,
+): string[] {
+  const oldHits = colorThingHits(oldLookDe)
+  const newHits = colorThingHits(newLookDe)
+  const conflicts: string[] = []
+  for (const old of oldHits) {
+    const neu = newHits.find((n) => n.thing === old.thing)
+    if (!neu || neu.colorKey === old.colorKey) continue
+    if (dialogMentionsColorThing(dialogText, old.thing, old.colorKey)) {
+      conflicts.push(
+        `Im Dialog steht noch etwas mit «${old.colorKey === 'grün' ? 'grün' : old.colorKey}» und «${old.thing}» — du willst im Regiebuch «${neu.colorKey}».`,
+      )
+    }
+  }
+  const extra = /\broter teppich\b|\broten teppich\b|\bgrüner teppich\b|\bgruener teppich\b/gi
+  for (const m of dialogText.match(extra) ?? []) {
+    const low = m.toLowerCase()
+    if (/rot/.test(low) && /grün|gruen/i.test(newLookDe) && !/grün|gruen/i.test(oldLookDe)) {
+      if (!conflicts.some((c) => c.includes('Teppich'))) {
+        conflicts.push(`Im Dialog steht «${m.trim()}» — im Regiebuch soll es anders sein.`)
+      }
+    }
+    if (/grün|gruen/.test(low) && /rot/i.test(newLookDe) && !/rot/i.test(oldLookDe)) {
+      if (!conflicts.some((c) => c.includes('Teppich'))) {
+        conflicts.push(`Im Dialog steht «${m.trim()}» — im Regiebuch soll es anders sein.`)
+      }
+    }
+  }
+  return [...new Set(conflicts)].slice(0, 4)
+}
+
 /**
  * Ein Raum = ein Ort, Orte ohne Leute. Läuft auch über gespeicherte Regiebücher, ohne neu zu lesen.
  * Hat Jean-Marie das Regiebuch geändert, bleiben seine Texte; nur doppelte Orte fallen zusammen.

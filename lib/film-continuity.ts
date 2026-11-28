@@ -75,7 +75,7 @@ Keine bekannte Figur aus einem Buch oder Film.
 lookDe ist derselbe Inhalt auf Deutsch, in einfachen Sätzen. Jean-Marie liest ihn im Regiebuch.
 ORTE — konkret und unverwechselbar. lookEn und lookDe nennen bestimmte Möbel, Farben (Wände, Boden, Möbel) und Licht.
 Beschreibe jeden Ort so, dass man ihn aus jeder Richtung zeichnen kann: Wand für Wand, was an welcher Wand ist (Fenster, Tür, Regal, Bild, Möbel).
-Ein Ort ist der LEERE Raum: keine Namen von Personen, keine Leute, nicht wer wo sitzt, steht oder hinschaut. Das entscheidet später der Plan für jedes einzelne Bild.
+Ein Ort ist der Raum mit fester Einrichtung in lookDe und lookEn (Möbel, Farben, Wände — konkret wie ein möblierter Raum): keine Namen von Personen, keine Leute, nicht wer wo sitzt, steht oder hinschaut. Das entscheidet später der Plan für jedes einzelne Bild.
 Ein Raum ist genau EIN Ort. Ein Gegenstand, ein Detail oder eine andere Blickrichtung im selben Raum (eine Karte an der Wand, das Fenster, der Schreibtisch) ist kein eigener Ort; es steht in der Beschreibung dieses Raums. Die Ortsangaben bei den Bildern («Bild … | …») sind nur Hinweise vom Storyboard: gehören zwei Angaben zum selben Raum, ist es ein Ort mit einem Namen. Ein Bildschirm, auf dem man eine andere Person oder eine Seite sieht, darf ein eigener Ort sein.
 Ist eine Person an einem anderen Ort als die andere, bekommt jeder Ort einen eigenen Eintrag mit eigenem Namen.
 Zwei verschiedene Orte dürfen nie dieselbe Beschreibung haben, ausser die Geschichte sagt, dass es derselbe Raum ist. Gib jedem Ort eine andere Wandfarbe, einen anderen Boden, das Fenster an einer anderen Wand, die Möbel auf der anderen Seite und eigene, auffällige Dinge, so dass man auf einem Bild sofort erkennt, welcher Ort es ist. «Hell und freundlich» allein beschreibt keinen Ort.
@@ -908,11 +908,11 @@ export async function runNextReferenceJob(opts: {
         at: new Date().toISOString(),
       }),
     },
-    didDe: `Raumbild «${job.name}» gezeichnet (leer, feste Einrichtung).`,
+    didDe: `Raumbild «${job.name}» gezeichnet (möbliert, feste Einrichtung, ohne Leute).`,
   }
 }
 
-/** Zeichnet das leere Raumbild eines Ortes und legt es in die Bibliothek. Mit Hinweis: das alte Bild ändern. */
+/** Zeichnet das Raumbild eines Ortes (möbliert, ohne Leute) und legt es in die Bibliothek. Mit Hinweis: das alte Bild ändern. */
 export async function paintRoomPlate(opts: {
   userId: string
   name: string
@@ -975,17 +975,17 @@ export async function judgePortraitPlate(opts: {
   }
 }
 
-const ROOM_PLATE_JUDGE = `Du bist die Regie einer Bildergeschichte. Bild 1 ist das Raumbild eines Ortes: leer, die feste Einrichtung für alle späteren Bilder an diesem Ort.
+const ROOM_PLATE_JUDGE = `Du bist die Regie einer Bildergeschichte. Bild 1 ist das Raumbild eines Ortes: möbliert wie beschrieben, die feste Einrichtung für alle späteren Bilder an diesem Ort.
 Zuerst beschreibst du nüchtern, was zu sehen ist: Wände, Fenster, Türen, jedes Möbelstück mit Anzahl und Platz im Bild (links, rechts, hinten, Mitte).
 Dann prüfst du gegen die Beschreibung des Ortes:
-- empty: keine Person, kein Gesicht, keine Silhouette, kein Körperteil.
+- empty: keine Person, kein Gesicht, keine Silhouette, kein Körperteil (Möbel sind erwünscht).
 - furniture: jedes Möbelstück aus der Beschreibung ist da, in der beschriebenen Anzahl; kein zusätzliches grosses Möbelstück, das nicht beschrieben ist.
 - layout: Möbel, Fenster und Türen stehen an der Wand oder Seite, die die Beschreibung nennt; man sieht den Raum weit genug, um die Einrichtung zu erkennen.
 Kleine Dinge (Deko, Pflanzen, Licht) sind frei.
 Nur JSON: { "seenDe": "", "empty": true, "furniture": true, "layout": true, "ok": true, "noteDe": "", "fixEn": "" }
 ok ist nur true, wenn empty, furniture und layout true sind. noteDe: ein kurzer deutscher Satz für Jean-Marie, ohne Fachwörter, was falsch ist (leer, wenn alles passt). fixEn: was beim Neuzeichnen anders sein muss, englisch, konkret.`
 
-/** Die Regie schaut das Raumbild einmal an: leer und Einrichtung wie beschrieben. null = konnte nicht anschauen. */
+/** Die Regie schaut das Raumbild einmal an: ohne Leute, Einrichtung wie beschrieben. null = konnte nicht anschauen. */
 export async function judgeRoomPlate(opts: {
   url: string
   name: string

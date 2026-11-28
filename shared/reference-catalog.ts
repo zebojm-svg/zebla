@@ -24,7 +24,7 @@ export function roomLikePrompt(opts: {
     opts.stylePrompt,
     opts.hasReference
       ? 'The attached photo is the ROOM REFERENCE. Draw this SAME room again so a viewer recognizes it: same windows, walls, floor, doors and fixed appliances. A new camera angle is allowed. Do not invent a different home.'
-      : 'Draw one clear empty room. This picture is the reference for every later picture of this place.',
+      : 'Draw one clear furnished room matching the description (no people). This picture is the reference for every later picture of this place.',
     `Room name: ${opts.name}.`,
     `What belongs in this room: ${opts.description.trim()}`,
     'Wide view from one corner at adult eye level INSIDE the room (as if standing there), so the whole furniture plan is readable: which pieces, how many, against which wall. NOT isometric, NOT dollhouse diorama, NOT cutaway box, NOT bird\'s-eye. Each piece of furniture named above appears exactly as often as described, at the wall or side described, standing straight against it unless described otherwise. Add no other large furniture.',

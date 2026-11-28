@@ -131,7 +131,14 @@ import { currentStillsStatus } from '../lib/story-stills-gen.js'
 import { STILL_POSES, isStillPoseId } from '../shared/story-stills.js'
 import { sanitizeRegiebuchEdit } from '../shared/film-continuity.js'
 import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, regenerateFilmScenes, commentFilmPanel, cueFilmPanel, noteFilmScene, insertFilmPanel, insertFilmScene, removeFilmScene, removeFilmPanel, saveFilmPack, writeFilmSceneDialog, sketchFilmPanel, stillFilmPanel, prepareFilmReferences, redrawRoomPlate, redrawSpeakerPortrait, regiebuchFilm, judgeFilmPanel, planFilmPanel, planFilmPanelStillEdit, saveFilmPlan, saveFilmPanelLayout, rematchFilmLibrary, reviewFilmScene, approveFilmSceneRefs } from '../lib/film-storyboard.js'
-import { konfigAdopt, konfigChat, konfigPaint, konfigSaveBundle, konfigUploadAttach } from '../lib/film-konfig.js'
+import {
+  konfigAdopt,
+  konfigApplyLookDe,
+  konfigChat,
+  konfigPaint,
+  konfigSaveBundle,
+  konfigUploadAttach,
+} from '../lib/film-konfig.js'
 import { getOrCreateSceneBed, readSceneBed } from '../lib/scene-bed.js'
 import { sceneBedExists } from '../lib/audio-storage.js'
 import { generateFilmFromPrompt, regieModelHealth } from '../lib/ai.js'
@@ -2278,6 +2285,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const result = await konfigAdopt(dialogId.trim(), user.uid, bundleKey.trim(), {
         refApproved: refApproved === true,
+        profile,
+      })
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-regiebuch-lookde' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, bundleKey, force } = req.body as {
+        dialogId?: string
+        bundleKey?: string
+        force?: boolean
+      }
+      if (!dialogId?.trim() || !bundleKey?.trim()) {
+        res.status(400).json({ error: 'dialogId oder bundleKey fehlt.' })
+        return
+      }
+      const result = await konfigApplyLookDe(dialogId.trim(), user.uid, bundleKey.trim(), {
+        force: force === true,
         profile,
       })
       res.json(result)

@@ -769,6 +769,20 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, bundleKey, refApproved }),
       }),
+    filmKonfigRegiebuchLookDe: (dialogId: string, bundleKey: string, force?: boolean) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        noteDe: string
+        conflicts?: string[]
+      }>(
+        '/film-konfig-regiebuch-lookde',
+        {
+          method: 'POST',
+          body: JSON.stringify({ dialogId, bundleKey, force }),
+        },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmStill: (
       dialogId: string,
       panelId: string,

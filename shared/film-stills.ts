@@ -745,7 +745,7 @@ export function stillReferencePack(
         return `${i + 1}. GROUNDBILD / CURRENT still to correct — apply the director fix. Keep these EXACT people unless the fix says otherwise.`
       }
       if (editing) {
-        return `${i + 1}. PLACE / GROUNDBILD of the empty ${placeLabelEn(place)} — furniture of this room. Who appears follows the director hint.`
+        return `${i + 1}. PLACE / GROUNDBILD of the furnished ${placeLabelEn(place)} — furniture of this room. Who appears follows the director hint.`
       }
       return insert
         ? `${i + 1}. PREVIOUS still of the SAME ${placeLabelEn(place)} — same named objects, same furniture${place === 'kitchen' ? ', same stove type (gas stays gas, induction stays induction)' : ''}. New action only. NOT a different room.`
@@ -753,8 +753,8 @@ export function stillReferencePack(
     }
     if (it.role === 'place') {
       return editing
-        ? `${i + 1}. PLACE photo: ${placeLabelEn(place)} empty room (furniture). Who appears follows the director hint, not an attached scene still.`
-        : `${i + 1}. PLACE photo: ${placeLabelEn(place)} empty room. Kitchen photos only for kitchen, living-room photos only for living room.`
+        ? `${i + 1}. PLACE photo: ${placeLabelEn(place)} furnished room (no people). Who appears follows the director hint, not an attached scene still.`
+        : `${i + 1}. PLACE photo: ${placeLabelEn(place)} furnished room, no people. Kitchen photos only for kitchen, living-room photos only for living room.`
     }
     if (it.role === 'identity') {
       return `${i + 1}. PERSON / IDENTITY plate of ${it.name} — this exact face and clothes, same sex.`
