@@ -93,9 +93,47 @@ Reihenfolge:
 3. Jedes Bild der Geschichte neu, mit diesen Referenzen. Noch nicht.
 4. «Raum wie dieser, andere Möbel» im Katalog. **Gebaut.** In der Geschichte noch nicht von allein.
 
-## Regie als eigener Agent (28. Nov 2026, so steht es)
+## Konfig / Regieseite (28. Nov 2026, Jean-Marie: **Ja, Plan**)
 
-Zebla gibt das Ziel, die Regie entscheidet den nächsten Schritt. Heute bestimmt noch Zebla die Reihenfolge — das wird umgebaut.
+Dialog bleibt. Die frühere Seite **Bilder** (URL noch `…/board`) heisst in der Navigation **Konfig** — die **Regieseite**: weniger Knöpfe, mehr Gespräch mit der Regie, bevor der Maler läuft.
+
+**Reihenfolge pro Geschichte:**
+
+1. **Figuren planen** — wer ist wer, Aussehen, Kleidung, Stammbilder.
+2. **Räume planen** — je Ort leerer Raum, Wände, Möbel (Raumbilder).
+3. **Szenenbilder** — erst wenn 1 und 2 für die Geschichte sitzen (oder bewusst übersprungen).
+
+**Jeder Schritt gleich aufgebaut:**
+
+- **Chat mit der Regie** (Gemini Pro): Jean-Marie erklärt in normalem Deutsch; die Regie fragt nach, wenn etwas offen ist.
+- Daneben live **«Prompt an den Maler»**: die Regie füllt und erklärt ihn; Jean-Marie kann mitreden und den Text anpassen.
+- **Anhänge:** aus dem Katalog wählen, Fotos einfügen; die Regie schlägt vor («Bild 1 Frisur», «Bild 2 Kleidung», …).
+- **Senden** — erst dann läuft der Maler. Die Regie malt **nie** ohne ausdrückliches Ja.
+
+**Szenenbilder:** pro Bild derselbe Dialog; nach dem Malen Rückmeldung und Änderungswunsch im Chat — wieder **kein** Auto-Senden. **Zurückspringen:** von einem Szenenbild wieder in die Figuren- oder Raum-Diskussion.
+
+**Aufräumen:** die heutige Board-Seite (Regiebuch oben, viele Szenen-Knöpfe, «Szene erzeugen»-Lauf) wird schrittweise durch diese Konfig-Ansicht ersetzt — altes Verhalten bleibt, bis die Etappen unten fertig sind.
+
+### Invarianten (bleiben)
+
+- Design nur über vorhandene CSS-Variablen in `src/index.css` (`--accent`, `--radius`, …).
+- **Kein** stiller Massenlauf (z. B. 20 Bilder ohne Pause) — Malen nur nach **Senden** oder bewusstem Knopf; langfristig Auto-Batch nur hinter «Bibliothek fest» oder abschaffen.
+
+### Etappen
+
+| # | Was | Status |
+|---|-----|--------|
+| 1 | Stadtplan (diese Sektion) + Nav-Label **Konfig** statt Bilder | **jetzt** |
+| 2 | Konfig: **Figuren** — Chat + «Prompt an den Maler»-Panel, Senden → Maler | offen |
+| 3 | Konfig: **Räume** — gleiches Muster | offen |
+| 4 | Konfig: **Szenenbild** je Zeile — Plan/Senden, Feedback nach Malen, Sprung zurück zu Figur/Raum | offen |
+| 5 | Altes «Szene erzeugen» / Batch deprecaten oder nur mit «Bibliothek fest» | offen |
+
+Bis Etappe 4 gilt weiter der **bestehende** Ablauf auf Konfig (Regiebuch, «Bilder planen», «Diese Szene erzeugen»). Nächster sichtbarer Schritt nach Etappe 1: **Figuren-Chat** auf Konfig (Etappe 2).
+
+## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
+
+Zebla gibt das Ziel, die Regie entscheidet den nächsten Schritt. Heute bestimmt noch Zebla die Reihenfolge auf dem Board — Konfig (oben) ersetzt das schrittweise.
 
 - **Regie** = der Agent, verantwortlich für den ganzen Film. **Bild-KI** malt nur, ohne Gedächtnis. **Zebla** = Fenster, speichert, zeigt Fortschritt, setzt Grenzen (Kosten, Versuche, Zeit). Keine Regeln über Orte, Tiere, Videochat im Programm.
 - **Regiebuch** = Gedächtnis der Regie für diese Geschichte: Personen (Aussehen, Kleidung, was sie tragen), Orte (ein oder zwei Räume, wer wo), je Bild «muss zeigen / darf nicht / schliesst an Bild n an». **Jean-Marie sieht es und kann darin korrigieren.**

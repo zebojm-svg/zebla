@@ -15,7 +15,7 @@ const ICONS: Record<StoryPictogramName, { label: string; path: string }> = {
     path: 'M5 6h14M5 12h10M5 18h12',
   },
   pictures: {
-    label: 'Bilder',
+    label: 'Konfig',
     path: 'M4 7h10v10H4zM10 10h10v10H10z',
   },
   play: {
