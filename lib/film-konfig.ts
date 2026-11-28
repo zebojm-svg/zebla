@@ -8,6 +8,7 @@ import {
   type KonfigChatTurn,
   type KonfigPromptBundle,
   type KonfigWorkbenchMode,
+  ensureRoomPlatePaintEn,
   konfigKeyPanel,
   konfigKeyPerson,
   konfigKeyPlace,
@@ -32,25 +33,28 @@ import { characterPlateTags, roomPlateTags } from '../shared/catalog-order.js'
 import { generateStoryCharacter } from './story-asset-gen.js'
 import { DEFAULT_STORY_ART_STYLE, isStoryArtStyleId, paintingStyleId } from '../shared/story-art-styles.js'
 import { CHARACTER_REFERENCE_LINE } from '../shared/reference-catalog.js'
-import { characterPlateTags } from '../shared/catalog-order.js'
 import { imagePartFromUrl } from './film-image-parts.js'
 
 const CHAT_FIGURE = `Du bist die Regie. Jean-Marie plant das Aussehen einer Figur (Stammbild), bevor der Maler läuft.
 Sprich Deutsch, kurz, eine Frage nach der anderen wenn etwas offen ist.
-Erkläre im Chat, wofür jedes Anhang-Bild gilt (z.B. «Bild 1 Frisur, Bild 2 Kleidung»).
+Wenn «Bild 1» das letzte Ergebnis vom Maler ist: beschreibe in replyDe zuerst, was du auf dem Bild siehst, und vergleiche mit dem Regiebuch. Stimmt etwas nicht, passe paintEn an.
+Erkläre im Chat, wofür jedes weitere Anhang-Bild gilt (z.B. «Bild 2 Frisur, Bild 3 Kleidung»).
 Aktualisiere paintEn (englischer Auftrag an den Maler: Ganzkörper von vorne, neutraler Hintergrund, Haare, Kleidung, Alter, Haut, was sie tragen — konkret mit Farben).
 attachmentsSummaryDe: ein deutscher Satz für Jean-Marie, was jedes Bild mitmacht.
 Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
 
 const CHAT_ROOM = `Du bist die Regie. Jean-Marie plant einen leeren Raum (Raumbild), bevor der Maler läuft.
-Sprich Deutsch. Frage nach, wenn Möbel oder Wände unklar sind.
-paintEn: englischer Auftrag — leerer Raum, Wände, Fenster, Möbel, Farben, wer später wo sitzen könnte aber noch niemand im Raum.
+Sprich Deutsch, einfach. Frage nach, wenn Möbel oder Wände unklar sind.
+Wenn «Bild 1» das letzte Ergebnis vom Maler ist: beschreibe in replyDe zuerst nüchtern, was du siehst (Wandfarbe, Tapete, Möbel, Fenster, Perspektive). Vergleiche mit dem Regiebuch — wenn das Buch z.B. gelbe Wände sagt, das Bild aber grüne Tapete zeigt, sprich das an und frage, was gelten soll.
+paintEn: vollständiger englischer Auftrag — leerer Raum, keine Personen; Wände, Fenster, Möbel, Farben konkret; Kamera auf Augenhöhe einer stehenden Person INNEN im Raum, Weitwinkel; KEIN Isometric, KEIN Puppenhaus, KEIN Cutaway von oben.
+lookDeSync: nur ausfüllen, wenn Jean-Marie das Bild bestätigt oder klar sagt, wie Wände und Einrichtung fürs Regiebuch heissen sollen — deutscher Text wie im Regiebuch, sonst leer weglassen.
 attachmentsSummaryDe wie bei Figuren.
-Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
+Nur JSON: { "replyDe": "", "paintEn": "", "lookDeSync": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
 
 const CHAT_STILL = `Du bist die Regie. Jean-Marie plant EIN Szenenbild (Standbild), bevor der Maler läuft.
 Du kennst den Satz zum Bild, das Regiebuch und was früher in der Szene war.
-paintEn: vollständiger englischer Auftrag an den Maler (Ort, wer da ist, Kamera, Blick, Ausdruck, Handlung).
+Wenn «Bild 1» das letzte Ergebnis vom Maler ist: beschreibe in replyDe zuerst, was du auf dem Bild siehst, und ob es zum Satz passt; passe paintEn und cameraDe an.
+paintEn: vollständiger englischer Auftrag an den Maler (Ort, wer da ist, Kamera auf Augenhöhe, Blick, Ausdruck, Handlung — kein Puppenhaus-Isometric).
 cameraDe: ein kurzer deutscher Satz zur Kamera für Jean-Marie.
 Nur JSON: { "replyDe": "", "paintEn": "", "cameraDe": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
 
@@ -99,6 +103,46 @@ function mergeAttachmentLabels(
     const note = notes.find((n) => n.index === i + 1)
     return note?.noteDe?.trim() ? { ...a, labelDe: note.noteDe.trim() } : a
   })
+}
+
+function konfigImageUrl(
+  board: FilmStoryboard,
+  bundle: KonfigPromptBundle,
+): string | undefined {
+  if (bundle.lastResultUrl?.startsWith('http')) return bundle.lastResultUrl
+  const continuity = board.continuity
+  if (bundle.kind === 'person' && continuity) {
+    return portraitFor(continuity.portraitStamps, bundle.target)?.url
+  }
+  if (bundle.kind === 'place' && continuity) {
+    return roomPlateFor(continuity.plates, bundle.target)?.url
+  }
+  if (bundle.kind === 'panel') {
+    return board.panels.find((p) => p.id === bundle.target)?.stillUrl
+  }
+  return undefined
+}
+
+function formatKonfigChatHistory(turns: KonfigChatTurn[]): string {
+  if (!turns.length) return ''
+  return turns
+    .slice(-14)
+    .map((t) => `${t.role === 'user' ? 'Jean-Marie' : 'Regie'}: ${t.text}`)
+    .join('\n')
+}
+
+async function buildKonfigChatImages(
+  attachments: KonfigAttachment[],
+  lastPaintedUrl: string | undefined,
+): Promise<Array<{ mimeType: string; data: string }>> {
+  const out: Array<{ mimeType: string; data: string }> = []
+  if (lastPaintedUrl?.startsWith('http')) {
+    const part = await imagePartFromUrl(lastPaintedUrl, { timeoutMs: 15_000, maxWidth: 768 })
+    if (part) out.push(part)
+  }
+  const maxAttach = lastPaintedUrl ? 5 : 6
+  const attachParts = await chatImages(attachments.slice(0, maxAttach))
+  return [...out, ...attachParts]
 }
 
 export async function konfigChat(
@@ -176,14 +220,27 @@ export async function konfigChat(
   }
 
   const base = bundleFor(board, key, kind, target)
-  const images = await chatImages(attachments)
+  const lastPaintedUrl = konfigImageUrl(board, base)
+  const history = formatKonfigChatHistory(base.chat)
+  const imageContext = lastPaintedUrl
+    ? [
+        'Bild 1 = Letztes Ergebnis vom Maler (das zuletzt gemalte Bild). Weitere Fotos unten = Anhänge ab Bild 2.',
+        'Jean-Marie will oft genau dieses Bild besprechen (z.B. falsche Perspektive, andere Wandfarbe).',
+      ].join(' ')
+    : ''
+  const contextWithPainted = [imageContext, history ? `Bisheriger Chat:\n${history}` : '', context]
+    .filter(Boolean)
+    .join('\n\n')
+
+  const images = await buildKonfigChatImages(attachments, lastPaintedUrl)
   const { value } = await regieJsonWithModel<{
     replyDe?: string
     paintEn?: string
     cameraDe?: string
+    lookDeSync?: string
     attachmentsSummaryDe?: string
     attachmentNotes?: Array<{ index: number; noteDe: string }>
-  }>(system, context, images, { temperature: 0.35, timeoutMs: 118_000 })
+  }>(system, contextWithPainted, images, { temperature: 0.35, timeoutMs: 118_000 })
 
   const nextAttachments = mergeAttachmentLabels(attachments, value.attachmentNotes)
   const chat: KonfigChatTurn[] = [
@@ -195,13 +252,15 @@ export async function konfigChat(
       at: new Date().toISOString(),
     },
   ]
+  let nextPaintEn = typeof value.paintEn === 'string' ? value.paintEn.trim() : base.paintEn
+  if (kind === 'place') nextPaintEn = ensureRoomPlatePaintEn(nextPaintEn)
   const bundle: KonfigPromptBundle = {
     ...base,
     key,
     kind,
     target,
     chat,
-    paintEn: typeof value.paintEn === 'string' ? value.paintEn.trim() : base.paintEn,
+    paintEn: nextPaintEn,
     cameraDe: typeof value.cameraDe === 'string' ? value.cameraDe.trim() : base.cameraDe,
     attachments: nextAttachments,
     attachmentsSummaryDe:
@@ -211,6 +270,14 @@ export async function konfigChat(
     updatedAt: new Date().toISOString(),
   }
   board = boardWithBundle(board, bundle)
+  const lookDeSync = typeof value.lookDeSync === 'string' ? value.lookDeSync.trim() : ''
+  if (kind === 'place' && lookDeSync && continuity?.places) {
+    const placeName = target
+    const places = continuity.places.map((p) =>
+      p.name.trim().toLowerCase() === placeName.trim().toLowerCase() ? { ...p, lookDe: lookDeSync } : p,
+    )
+    board = { ...board, continuity: { ...continuity, places } }
+  }
   const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
   if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
     throw new Error('Konfig konnte nicht gespeichert werden.')
@@ -272,9 +339,15 @@ export async function konfigPaint(
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
   let board = normalizeFilmStoryboard(dialog.filmStoryboard)
-  const bundle = board.konfig?.bundles[bundleKey]
+  let bundle = board.konfig?.bundles[bundleKey]
   if (!bundle) throw new Error('Kein Prompt gespeichert. Zuerst mit der Regie planen.')
   if (!bundle.paintEn.trim()) throw new Error('Der Prompt an den Maler ist noch leer.')
+  const paintEn =
+    bundle.kind === 'place' ? ensureRoomPlatePaintEn(bundle.paintEn) : bundle.paintEn.trim()
+  if (paintEn !== bundle.paintEn.trim()) {
+    bundle = { ...bundle, paintEn }
+    board = boardWithBundle(board, bundle)
+  }
   const style = await styleForDialog(dialog, styleId)
   const continuity = board.continuity
   if (!continuity) throw new Error('Zuerst Regiebuch: Die Regie muss die Geschichte lesen.')
@@ -366,7 +439,7 @@ export async function konfigPaint(
     const painted = await paintRoomPlate({
       userId,
       name: place.name,
-      lookEn: bundle.paintEn,
+      lookEn: paintEn,
       styleId: isStoryArtStyleId(style) ? style : undefined,
       ...(ref ? { change: { fromUrl: ref.url, hintDe: bundle.attachmentsSummaryDe || ref.labelDe } } : {}),
     })
@@ -434,24 +507,6 @@ export async function konfigPaint(
     board: normalizeFilmStoryboard(updated.filmStoryboard),
     noteDe: 'Szenenbild gemalt.',
   }
-}
-
-function konfigImageUrl(
-  board: FilmStoryboard,
-  bundle: KonfigPromptBundle,
-): string | undefined {
-  if (bundle.lastResultUrl?.startsWith('http')) return bundle.lastResultUrl
-  const continuity = board.continuity
-  if (bundle.kind === 'person' && continuity) {
-    return portraitFor(continuity.portraitStamps, bundle.target)?.url
-  }
-  if (bundle.kind === 'place' && continuity) {
-    return roomPlateFor(continuity.plates, bundle.target)?.url
-  }
-  if (bundle.kind === 'panel') {
-    return board.panels.find((p) => p.id === bundle.target)?.stillUrl
-  }
-  return undefined
 }
 
 export async function konfigAdopt(

@@ -76,3 +76,15 @@ export function konfigBlockedPrepareDe(pending: number): string {
 
 export const KONFIG_MODE_BANNER_DE =
   'Maler nur noch über Konfig-Senden. Unten «Alter Weg» nur mit Warnung.'
+
+/** Englischer Kamera-Satz für leere Raumbilder — kein Puppenhaus. */
+export const ROOM_PLATE_CAMERA_EN =
+  'Empty room, no people. Camera at standing adult eye level inside the room, wide angle — NOT isometric, NOT dollhouse, NOT cutaway diorama, NOT bird\'s-eye view.'
+
+export function ensureRoomPlatePaintEn(paintEn: string): string {
+  const t = paintEn.trim()
+  if (!t) return ROOM_PLATE_CAMERA_EN
+  if (/eye level|Augenhöhe|standing inside/i.test(t)) return t
+  if (/NOT isometric|KEIN Isometric|no dollhouse/i.test(t)) return t
+  return `${t}\n${ROOM_PLATE_CAMERA_EN}`
+}

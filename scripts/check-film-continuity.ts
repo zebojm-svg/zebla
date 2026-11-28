@@ -200,6 +200,16 @@ if (!konfigUi.includes('Bild als Referenz übernehmen') || !konfigUi.includes('B
 if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-adopt')) {
   fail('API Konfig-Bild übernehmen')
 }
+const konfigLib = readFileSync('lib/film-konfig.ts', 'utf8')
+if (!konfigLib.includes('buildKonfigChatImages') || !konfigLib.includes('Letztes Ergebnis vom Maler')) {
+  fail('Konfig-Chat: Regie sieht das letzte Malerbild')
+}
+if (!konfigUi.includes('Letztes Bild vom Maler') || !konfigUi.includes('Weiter mit diesem Bild besprechen')) {
+  fail('Konfig-UI: letztes Malerbild im Chat besprechen')
+}
+if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('ensureRoomPlatePaintEn')) {
+  fail('Raumbild-Prompt: Augenhöhe, kein Puppenhaus')
+}
 if (!boardUi.includes('Alle Details aufklappen') || !boardUi.includes('estimatePrintPagesDe')) {
   fail('Bilder-Seite: Seitenschätzung und alle Details aufklappen')
 }

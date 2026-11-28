@@ -3705,6 +3705,15 @@ html[dir='rtl'] .slideshow-topbar {
 }
 
 .film-konfig-prompt-actions,
+.film-konfig-painter-ctx {
+  margin: 0.35rem 0 0.5rem;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.92rem;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, white);
+  border-radius: var(--radius-sm, 10px);
+}
+
 .film-konfig-chat-actions {
   display: flex;
   flex-wrap: wrap;

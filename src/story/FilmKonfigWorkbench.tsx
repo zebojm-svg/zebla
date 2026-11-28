@@ -7,6 +7,7 @@ import {
   konfigKeyPanel,
   konfigKeyPerson,
   konfigKeyPlace,
+  ensureRoomPlatePaintEn,
   type KonfigAttachment,
   type KonfigPromptBundle,
   type KonfigWorkbenchMode,
@@ -260,6 +261,16 @@ export function FilmKonfigWorkbench({
       : mode === 'rooms' && selectedPlace
         ? roomPlateFor(continuity?.plates, selectedPlace)?.url
         : panel?.stillUrl)
+  const malerContextLabel =
+    bundle?.lastResultUrl?.startsWith('http')
+      ? 'Letztes Bild vom Maler — die Regie sieht es beim nächsten Chat.'
+      : ''
+  const discussPaintStarter =
+    mode === 'rooms'
+      ? 'Schau dir das letzte Raumbild an: stimmen Wände, Möbel und Perspektive? Das Puppenhaus von oben war falsch — ich will Augenhöhe im Raum.'
+      : mode === 'figures'
+        ? 'Schau dir das letzte Stammbild an: stimmt Gesicht, Haare und Kleidung?'
+        : 'Schau dir das letzte Szenenbild an: passt es zum Satz und zur Kamera?'
   const adoptLabel =
     mode === 'stills' ? 'Bild übernehmen' : 'Bild als Referenz übernehmen'
   const adoptHint = bundle?.approvedAt
@@ -415,6 +426,11 @@ export function FilmKonfigWorkbench({
         <div className="film-konfig-work">
           <div className="film-konfig-chat-col">
             <h2 className="film-konfig-col-title">Chat mit der Regie</h2>
+            {malerContextLabel ? (
+              <p className="film-konfig-painter-ctx" role="status">
+                {malerContextLabel}
+              </p>
+            ) : null}
             <div className="film-konfig-thread" aria-live="polite">
               {(bundle?.chat ?? []).length === 0 ? (
                 <p className="muted">Schreib, wie die Figur, der Raum oder das Bild aussehen soll.</p>
@@ -444,6 +460,16 @@ export function FilmKonfigWorkbench({
               />
             </label>
             <div className="film-konfig-chat-actions">
+              {bundle?.lastResultUrl?.startsWith('http') ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={locked}
+                  onClick={() => setChatDraft(discussPaintStarter)}
+                >
+                  Weiter mit diesem Bild besprechen
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -601,7 +627,8 @@ function defaultPaintEn(
     return c?.people.find((p) => p.name === person)?.lookEn ?? ''
   }
   if (mode === 'rooms' && place) {
-    return c?.places.find((p) => p.name === place)?.lookEn ?? ''
+    const look = c?.places.find((p) => p.name === place)?.lookEn ?? ''
+    return look ? ensureRoomPlatePaintEn(look) : ''
   }
   if (mode === 'stills' && panelId) {
     const panel = board.panels.find((p) => p.id === panelId)

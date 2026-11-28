@@ -133,6 +133,8 @@ Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Sz
 
 **Bild übernehmen (28. Nov):** Passt ein Bild schon — kein zweites Mal «Senden». Vorschau mit Knopf: Figuren/Räume **«Bild als Referenz übernehmen»** (Katalog + Referenz für spätere Bilder). Szenenbilder **«Bild übernehmen»**; optional Vorlage freigeben. Kein Maler-Lauf.
 
+**Regie sieht Malerbild (28. Nov, abends):** Nach Senden liegt `lastResultUrl` auf der Session. Beim nächsten Chat bekommt die Regie dieses Bild (Bild 1) plus Regiebuch und den bisherigen Chat — beschreibt, was sie sieht (z. B. grüne Tapete statt gelbe Wände im Buch), passt `paintEn` an (Raum: Augenhöhe innen, **kein** Puppenhaus/Isometric). UI: «Letztes Bild vom Maler» und «Weiter mit diesem Bild besprechen». Bestätigt Jean-Marie den Ort, kann `lookDe` im Regiebuch mitgeschrieben werden.
+
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 
 Zebla gibt das Ziel, die Regie entscheidet den nächsten Schritt. Heute bestimmt noch Zebla die Reihenfolge auf dem Board — Konfig (oben) ersetzt das schrittweise.
