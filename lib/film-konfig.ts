@@ -1,0 +1,436 @@
+import { regieJsonWithModel } from './ai.js'
+import { getDialog, updateDialog } from './firestore.js'
+import { planFilmPanel, stillFilmPanel } from './film-storyboard.js'
+import { normalizeFilmStoryboard, isFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
+import type { Dialog, UserProfile } from '../shared/types.js'
+import {
+  type KonfigAttachment,
+  type KonfigChatTurn,
+  type KonfigPromptBundle,
+  type KonfigWorkbenchMode,
+  konfigKeyPanel,
+  konfigKeyPerson,
+  konfigKeyPlace,
+  normalizeKonfigState,
+} from '../shared/film-konfig.js'
+import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace } from '../shared/film-continuity.js'
+import { tidyContinuity } from '../shared/film-continuity.js'
+import type { FilmRegiePlan } from '../shared/film-regie-plan.js'
+import { uploadDialogImage } from './image-storage.js'
+import {
+  judgePortraitPlate,
+  paintRoomPlate,
+  portraitFor,
+  portraitLookKey,
+  type FilmPortraitStamp,
+} from './film-continuity.js'
+import { withPortraitStamp } from '../shared/film-portrait-plate.js'
+import { roomPlateFor, withRoomPlate, type FilmRoomPlate } from '../shared/film-room-plate.js'
+import { listStoryAssets, saveStoryAsset } from './story-library.js'
+import { libraryForCompose } from '../shared/film-library-harvest.js'
+import { generateStoryCharacter } from './story-asset-gen.js'
+import { DEFAULT_STORY_ART_STYLE, isStoryArtStyleId, paintingStyleId } from '../shared/story-art-styles.js'
+import { CHARACTER_REFERENCE_LINE } from '../shared/reference-catalog.js'
+import { characterPlateTags } from '../shared/catalog-order.js'
+import { imagePartFromUrl } from './film-image-parts.js'
+
+const CHAT_FIGURE = `Du bist die Regie. Jean-Marie plant das Aussehen einer Figur (Stammbild), bevor der Maler läuft.
+Sprich Deutsch, kurz, eine Frage nach der anderen wenn etwas offen ist.
+Erkläre im Chat, wofür jedes Anhang-Bild gilt (z.B. «Bild 1 Frisur, Bild 2 Kleidung»).
+Aktualisiere paintEn (englischer Auftrag an den Maler: Ganzkörper von vorne, neutraler Hintergrund, Haare, Kleidung, Alter, Haut, was sie tragen — konkret mit Farben).
+attachmentsSummaryDe: ein deutscher Satz für Jean-Marie, was jedes Bild mitmacht.
+Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
+
+const CHAT_ROOM = `Du bist die Regie. Jean-Marie plant einen leeren Raum (Raumbild), bevor der Maler läuft.
+Sprich Deutsch. Frage nach, wenn Möbel oder Wände unklar sind.
+paintEn: englischer Auftrag — leerer Raum, Wände, Fenster, Möbel, Farben, wer später wo sitzen könnte aber noch niemand im Raum.
+attachmentsSummaryDe wie bei Figuren.
+Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
+
+const CHAT_STILL = `Du bist die Regie. Jean-Marie plant EIN Szenenbild (Standbild), bevor der Maler läuft.
+Du kennst den Satz zum Bild, das Regiebuch und was früher in der Szene war.
+paintEn: vollständiger englischer Auftrag an den Maler (Ort, wer da ist, Kamera, Blick, Ausdruck, Handlung).
+cameraDe: ein kurzer deutscher Satz zur Kamera für Jean-Marie.
+Nur JSON: { "replyDe": "", "paintEn": "", "cameraDe": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
+
+function boardWithBundle(board: FilmStoryboard, bundle: KonfigPromptBundle): FilmStoryboard {
+  const konfig = normalizeKonfigState(board.konfig)
+  return {
+    ...board,
+    konfig: { ...konfig, bundles: { ...konfig.bundles, [bundle.key]: bundle } },
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+function bundleFor(
+  board: FilmStoryboard,
+  key: string,
+  kind: KonfigPromptBundle['kind'],
+  target: string,
+): KonfigPromptBundle {
+  const existing = board.konfig?.bundles[key]
+  if (existing) return existing
+  return {
+    key,
+    kind,
+    target,
+    chat: [],
+    paintEn: '',
+    attachments: [],
+    attachmentsSummaryDe: '',
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+async function chatImages(attachments: KonfigAttachment[]) {
+  const parts = await Promise.all(
+    attachments.slice(0, 6).map((a) => imagePartFromUrl(a.url, { timeoutMs: 12_000, maxWidth: 512 })),
+  )
+  return parts.filter(Boolean) as Array<{ mimeType: string; data: string }>
+}
+
+function mergeAttachmentLabels(
+  attachments: KonfigAttachment[],
+  notes: Array<{ index: number; noteDe: string }> | undefined,
+): KonfigAttachment[] {
+  if (!notes?.length) return attachments
+  return attachments.map((a, i) => {
+    const note = notes.find((n) => n.index === i + 1)
+    return note?.noteDe?.trim() ? { ...a, labelDe: note.noteDe.trim() } : a
+  })
+}
+
+export async function konfigChat(
+  dialogId: string,
+  userId: string,
+  mode: KonfigWorkbenchMode,
+  target: string,
+  userMessage: string,
+  attachments: KonfigAttachment[],
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; bundle: KonfigPromptBundle }> {
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  let board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const continuity = board.continuity ? tidyContinuity(board.continuity) : undefined
+  const msg = userMessage.trim()
+  if (!msg) throw new Error('Bitte kurz schreiben, was sich ändern soll.')
+
+  let key: string
+  let kind: KonfigPromptBundle['kind']
+  let system: string
+  let context: string
+
+  if (mode === 'figures') {
+    const person = continuity?.people.find((p) => p.name.trim().toLowerCase() === target.trim().toLowerCase())
+    if (!person) throw new Error(`«${target}» steht nicht im Regiebuch.`)
+    key = konfigKeyPerson(person.name)
+    kind = 'person'
+    system = CHAT_FIGURE
+    context = [
+      `Person: ${person.name}`,
+      `Regiebuch (Englisch): ${person.lookEn}`,
+      person.lookDe ? `Regiebuch (Deutsch): ${person.lookDe}` : '',
+      continuity?.situationDe ? `Lage: ${continuity.situationDe}` : '',
+      `Anhänge (nummeriert): ${attachments.map((a, i) => `Bild ${i + 1}: ${a.labelDe || a.url}`).join('; ') || 'keine'}`,
+      `Bisheriger Maler-Prompt: ${bundleFor(board, key, kind, person.name).paintEn || person.lookEn}`,
+      `Jean-Marie schreibt: ${msg}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  } else if (mode === 'rooms') {
+    const place = continuity?.places.find((p) => p.name.trim().toLowerCase() === target.trim().toLowerCase())
+    if (!place) throw new Error(`Ort «${target}» steht nicht im Regiebuch.`)
+    key = konfigKeyPlace(place.name)
+    kind = 'place'
+    system = CHAT_ROOM
+    context = [
+      `Ort: ${place.name}`,
+      `Regiebuch (Englisch): ${place.lookEn}`,
+      place.lookDe ? `Regiebuch (Deutsch): ${place.lookDe}` : '',
+      `Anhänge: ${attachments.map((a, i) => `Bild ${i + 1}: ${a.labelDe}`).join('; ') || 'keine'}`,
+      `Bisheriger Maler-Prompt: ${bundleFor(board, key, kind, place.name).paintEn || place.lookEn}`,
+      `Jean-Marie: ${msg}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  } else {
+    const panel = board.panels.find((p) => p.id === target)
+    if (!panel) throw new Error('Bild nicht gefunden.')
+    key = konfigKeyPanel(panel.id)
+    kind = 'panel'
+    system = CHAT_STILL
+    const scene = board.scenes.find((s) => s.id === panel.sceneId)
+    context = [
+      continuity ? `Regiebuch:\n${continuity.situationDe}\n${continuity.people.map((p) => `${p.name}: ${p.lookDe ?? p.lookEn}`).join('\n')}` : '',
+      `Szene: ${scene?.title ?? panel.sceneId}`,
+      `Satz zum Bild: ${panel.caption}`,
+      panel.directorNote ? `Regie-Notiz: ${panel.directorNote}` : '',
+      `Anhänge: ${attachments.map((a, i) => `Bild ${i + 1}: ${a.labelDe}`).join('; ') || 'keine'}`,
+      `Bisheriger Maler-Prompt: ${bundleFor(board, key, kind, panel.id).paintEn}`,
+      `Jean-Marie: ${msg}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+  }
+
+  const base = bundleFor(board, key, kind, target)
+  const images = await chatImages(attachments)
+  const { value } = await regieJsonWithModel<{
+    replyDe?: string
+    paintEn?: string
+    cameraDe?: string
+    attachmentsSummaryDe?: string
+    attachmentNotes?: Array<{ index: number; noteDe: string }>
+  }>(system, context, images, { temperature: 0.35, timeoutMs: 118_000 })
+
+  const nextAttachments = mergeAttachmentLabels(attachments, value.attachmentNotes)
+  const chat: KonfigChatTurn[] = [
+    ...base.chat,
+    { role: 'user', text: msg, at: new Date().toISOString() },
+    {
+      role: 'regie',
+      text: typeof value.replyDe === 'string' ? value.replyDe.trim() : '…',
+      at: new Date().toISOString(),
+    },
+  ]
+  const bundle: KonfigPromptBundle = {
+    ...base,
+    key,
+    kind,
+    target,
+    chat,
+    paintEn: typeof value.paintEn === 'string' ? value.paintEn.trim() : base.paintEn,
+    cameraDe: typeof value.cameraDe === 'string' ? value.cameraDe.trim() : base.cameraDe,
+    attachments: nextAttachments,
+    attachmentsSummaryDe:
+      typeof value.attachmentsSummaryDe === 'string'
+        ? value.attachmentsSummaryDe.trim()
+        : base.attachmentsSummaryDe,
+    updatedAt: new Date().toISOString(),
+  }
+  board = boardWithBundle(board, bundle)
+  const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
+  if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Konfig konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard), bundle }
+}
+
+export async function konfigUploadAttach(
+  dialogId: string,
+  userId: string,
+  dataUrl: string,
+  labelDe: string,
+  profile?: UserProfile | null,
+): Promise<{ url: string; attachment: KonfigAttachment }> {
+  await getDialog(dialogId, userId, profile)
+  const url = await uploadDialogImage(dataUrl, dialogId, `konfig-${Date.now().toString(36)}`)
+  const attachment: KonfigAttachment = {
+    id: `paste-${Date.now().toString(36)}`,
+    labelDe: labelDe.trim() || 'Eingefügtes Foto',
+    url,
+    source: 'paste',
+  }
+  return { url, attachment }
+}
+
+export async function konfigSaveBundle(
+  dialogId: string,
+  userId: string,
+  bundle: KonfigPromptBundle,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const board = boardWithBundle(normalizeFilmStoryboard(dialog.filmStoryboard), {
+    ...bundle,
+    updatedAt: new Date().toISOString(),
+  })
+  const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
+  if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Speichern fehlgeschlagen.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
+async function styleForDialog(dialog: Dialog, styleId?: string) {
+  const fromBody = styleId && isStoryArtStyleId(styleId) ? styleId : undefined
+  const fromDialog =
+    dialog.paintStyleId && isStoryArtStyleId(dialog.paintStyleId) ? dialog.paintStyleId : undefined
+  return paintingStyleId(fromBody || fromDialog || DEFAULT_STORY_ART_STYLE)
+}
+
+export async function konfigPaint(
+  dialogId: string,
+  userId: string,
+  bundleKey: string,
+  styleId: string | undefined,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; noteDe: string }> {
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  let board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const bundle = board.konfig?.bundles[bundleKey]
+  if (!bundle) throw new Error('Kein Prompt gespeichert. Zuerst mit der Regie planen.')
+  if (!bundle.paintEn.trim()) throw new Error('Der Prompt an den Maler ist noch leer.')
+  const style = await styleForDialog(dialog, styleId)
+  const continuity = board.continuity
+  if (!continuity) throw new Error('Zuerst Regiebuch: Die Regie muss die Geschichte lesen.')
+
+  const approved: KonfigPromptBundle = {
+    ...bundle,
+    approvedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }
+  board = boardWithBundle(board, approved)
+
+  if (bundle.kind === 'person') {
+    const person = continuity.people.find(
+      (p) => p.name.trim().toLowerCase() === bundle.target.trim().toLowerCase(),
+    )
+    if (!person) throw new Error('Person nicht im Regiebuch.')
+    const refUrl = bundle.attachments[0]?.url
+    const description = `${bundle.paintEn}\n${CHARACTER_REFERENCE_LINE}`
+    const drawn = await generateStoryCharacter(
+      description,
+      person.name,
+      isStoryArtStyleId(style) ? style : undefined,
+      'standing',
+      'front',
+      'relaxed',
+      refUrl,
+      undefined,
+      'standing-front',
+      false,
+      false,
+    )
+    const saved = await saveStoryAsset(userId, {
+      type: 'character',
+      name: person.name,
+      description: bundle.paintEn,
+      imageUrl: drawn.imageUrl,
+      tags: characterPlateTags(isStoryArtStyleId(style) ? style : undefined, bundle.paintEn),
+      styleId: isStoryArtStyleId(style) ? style : undefined,
+      prompt: drawn.prompt,
+      legPoseId: 'standing',
+      headAngleId: 'front',
+      armPoseId: 'relaxed',
+    })
+    const checked = await judgePortraitPlate({
+      url: saved.imageUrl as string,
+      name: person.name,
+      lookEn: person.lookEn,
+    })
+    const old = portraitFor(continuity.portraitStamps, person.name)
+    const stamp: FilmPortraitStamp = {
+      name: person.name,
+      lookKey: portraitLookKey(person.lookEn),
+      url: saved.imageUrl as string,
+      assetId: saved.id,
+      tries: (old?.tries ?? 0) + 1,
+      byUser: true,
+      hintDe: bundle.attachmentsSummaryDe || undefined,
+      at: new Date().toISOString(),
+      ...(checked
+        ? { checked: true, ok: checked.ok, noteDe: checked.noteDe, fixEn: checked.fixEn, model: checked.model }
+        : { checked: true, ok: true, noteDe: 'Neu über Konfig gemalt.' }),
+    }
+    board = {
+      ...board,
+      continuity: {
+        ...continuity,
+        portraitStamps: withPortraitStamp(continuity.portraitStamps, stamp),
+      },
+    }
+    approved.lastResultUrl = saved.imageUrl
+    board = boardWithBundle(board, approved)
+    const updated = await updateDialog(dialogId, userId, { filmStoryboard: normalizeFilmStoryboard(board) }, profile)
+    if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+      throw new Error('Stammbild konnte nicht gespeichert werden.')
+    }
+    return {
+      dialog: updated,
+      board: normalizeFilmStoryboard(updated.filmStoryboard),
+      noteDe: `Stammbild von ${person.name} gemalt. ${checked?.noteDe ?? ''}`.trim(),
+    }
+  }
+
+  if (bundle.kind === 'place') {
+    const place = continuity.places.find(
+      (p) => p.name.trim().toLowerCase() === bundle.target.trim().toLowerCase(),
+    )
+    if (!place) throw new Error('Ort nicht im Regiebuch.')
+    const ref = bundle.attachments[0]
+    const painted = await paintRoomPlate({
+      userId,
+      name: place.name,
+      lookEn: bundle.paintEn,
+      styleId: isStoryArtStyleId(style) ? style : undefined,
+      ...(ref ? { change: { fromUrl: ref.url, hintDe: bundle.attachmentsSummaryDe || ref.labelDe } } : {}),
+    })
+    const old = roomPlateFor(continuity.plates, place.name)
+    const plate: FilmRoomPlate = {
+      place: place.name,
+      url: painted.asset.imageUrl as string,
+      assetId: painted.asset.id,
+      tries: (old?.tries ?? 0) + 1,
+      at: new Date().toISOString(),
+    }
+    board = {
+      ...board,
+      continuity: { ...continuity, plates: withRoomPlate(continuity.plates, plate) },
+    }
+    approved.lastResultUrl = painted.asset.imageUrl
+    board = boardWithBundle(board, approved)
+    const updated = await updateDialog(dialogId, userId, { filmStoryboard: normalizeFilmStoryboard(board) }, profile)
+    if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+      throw new Error('Raumbild konnte nicht gespeichert werden.')
+    }
+    return {
+      dialog: updated,
+      board: normalizeFilmStoryboard(updated.filmStoryboard),
+      noteDe: `Raumbild «${place.name}» gemalt.`,
+    }
+  }
+
+  const panelId = bundle.target
+  const planned = await planFilmPanel(dialogId, userId, panelId, profile)
+  let nextBoard = normalizeFilmStoryboard(planned.board)
+  const panel = nextBoard.panels.find((p) => p.id === panelId)
+  if (!panel) throw new Error('Bild nicht gefunden.')
+  const customPlan: FilmRegiePlan = {
+    ...(panel.regiePlan ?? {
+      place: panel.settingHint || '',
+      bodies: panel.placements.map((p) => p.name),
+      screens: [],
+      refs: [],
+    }),
+    paintEn: bundle.paintEn,
+    cameraDe: bundle.cameraDe || panel.regiePlan?.cameraDe || 'Wie im Prompt.',
+    cameraEn: bundle.paintEn,
+    model: 'konfig',
+    modelNoteDe: 'Geplant über Konfig-Senden.',
+  }
+  if (customPlan) {
+    nextBoard = {
+      ...nextBoard,
+      panels: nextBoard.panels.map((p) => (p.id === panelId ? { ...p, regiePlan: customPlan, regiePlanError: undefined } : p)),
+    }
+    await updateDialog(dialogId, userId, { filmStoryboard: nextBoard }, profile)
+  }
+  const painted = await stillFilmPanel(dialogId, userId, panelId, style, profile, bundle.attachmentsSummaryDe || undefined)
+  nextBoard = normalizeFilmStoryboard(painted.board)
+  const paintedPanel = nextBoard.panels.find((p) => p.id === panelId)
+  approved.lastResultUrl = paintedPanel?.stillUrl
+  board = boardWithBundle(nextBoard, approved)
+  const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
+  if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Szenenbild konnte nicht gespeichert werden.')
+  }
+  return {
+    dialog: updated,
+    board: normalizeFilmStoryboard(updated.filmStoryboard),
+    noteDe: 'Szenenbild gemalt.',
+  }
+}

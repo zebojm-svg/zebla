@@ -18,7 +18,8 @@ import {
 } from './FilmSceneGenerate'
 import { stillPackNumber } from '../../shared/film-still-pack'
 import { FilmCastVoices } from './FilmCastVoices'
-import { FilmRegiebuch } from './FilmRegiebuch'
+import { FilmKonfigWorkbench } from './FilmKonfigWorkbench'
+import { filmKonfigModeActive, KONFIG_MODE_BANNER_DE } from '../../shared/film-konfig'
 import { FilmScenePreviewPlayer } from './FilmScenePreview'
 import { FilmStillPicture } from './FilmStillArrange'
 import { useSceneStills } from './generateSceneStills'
@@ -435,7 +436,7 @@ export function FilmStoryboardPage() {
       ) : null}
       <div className="page-header">
         <div>
-          <h1>Bilder</h1>
+          <h1>Konfig</h1>
         </div>
         <div className="header-actions">
           {board ? (
@@ -505,13 +506,24 @@ export function FilmStoryboardPage() {
             </p>
           ) : null}
 
-          <FilmRegiebuch
+          {filmKonfigModeActive(board) ? (
+            <p className="alert alert-warn film-konfig-banner">{KONFIG_MODE_BANNER_DE}</p>
+          ) : null}
+
+          <FilmKonfigWorkbench
             dialogId={dialog.id}
             board={board}
             styleId={activeStyle}
             disabled={locked}
             onApplied={apply}
           />
+
+          <details className="film-konfig-legacy">
+            <summary>Alter Weg — Szenen und Bilder auf einmal</summary>
+            <p className="alert alert-warn">
+              Hier kann die Regie noch still Stammbilder zeichnen oder ganze Szenen laufen. Lieber oben
+              planen und Senden drücken.
+            </p>
 
           <FilmCastVoices
             dialog={dialog}
@@ -591,6 +603,7 @@ export function FilmStoryboardPage() {
                     scene={scene}
                     panels={panels}
                     board={board}
+                    konfigMode={filmKonfigModeActive(board)}
                     styleId={activeStyle}
                     onStyleChange={(next) => setStyles((prev) => ({ ...prev, [scene.id]: next }))}
                     busy={stills.busySceneId === scene.id}
@@ -743,6 +756,7 @@ export function FilmStoryboardPage() {
               </section>
             )
           })}
+          </details>
         </>
       ) : (
         <div className="empty-state">

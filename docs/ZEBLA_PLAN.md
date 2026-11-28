@@ -123,13 +123,13 @@ Dialog bleibt. Die frühere Seite **Bilder** (URL noch `…/board`) heisst in de
 
 | # | Was | Status |
 |---|-----|--------|
-| 1 | Stadtplan (diese Sektion) + Nav-Label **Konfig** statt Bilder | **jetzt** |
-| 2 | Konfig: **Figuren** — Chat + «Prompt an den Maler»-Panel, Senden → Maler | offen |
-| 3 | Konfig: **Räume** — gleiches Muster | offen |
-| 4 | Konfig: **Szenenbild** je Zeile — Plan/Senden, Feedback nach Malen, Sprung zurück zu Figur/Raum | offen |
-| 5 | Altes «Szene erzeugen» / Batch deprecaten oder nur mit «Bibliothek fest» | offen |
+| 1 | Stadtplan (diese Sektion) + Nav-Label **Konfig** statt Bilder | **live** |
+| 2 | Konfig: **Figuren** — Chat + «Prompt an den Maler»-Panel, Senden → Maler | **MVP live** |
+| 3 | Konfig: **Räume** — gleiches Muster | **MVP live** |
+| 4 | Konfig: **Szenenbild** je Zeile — Plan/Senden, Feedback nach Malen, Sprung zurück zu Figur/Raum | **MVP live** |
+| 5 | Altes «Szene erzeugen» / Batch deprecaten oder nur mit «Bibliothek fest» | **teilweise:** Banner, Vorbereitung blockiert, «Alter Weg» zugeklappt — Szene weiter erzeugen noch möglich |
 
-Bis Etappe 4 gilt weiter der **bestehende** Ablauf auf Konfig (Regiebuch, «Bilder planen», «Diese Szene erzeugen»). Nächster sichtbarer Schritt nach Etappe 1: **Figuren-Chat** auf Konfig (Etappe 2).
+Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Szenenbilder**. Chat + Prompt + Senden. `konfigMode` (Standard an) stoppt stillen Stammbild-Lauf vor Szenen. Regiebuch bleibt im Konfig-Block.
 
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 

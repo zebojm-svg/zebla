@@ -118,6 +118,7 @@ type Props = {
   stopping?: boolean
   stoppedNote?: string
   onApproveSceneRefs?: () => void
+  konfigMode?: boolean
 }
 
 export function FilmSceneGenerateBar({
@@ -145,6 +146,7 @@ export function FilmSceneGenerateBar({
   stopping,
   stoppedNote,
   onApproveSceneRefs,
+  konfigMode,
 }: Props) {
   const stats = sceneStillProgress(panels, styleId)
   const hint = stillLibraryHintDe(panels)
@@ -173,13 +175,22 @@ export function FilmSceneGenerateBar({
         ? 'Szene weiter erzeugen'
         : 'Diese Szene erzeugen'
 
+  const batchBlocked = konfigMode === true
+
   return (
     <div className="film-scene-generate">
+      {batchBlocked ? (
+        <p className="alert alert-warn film-scene-konfig-gate">
+          Szenenbilder malt du oben unter Konfig → Szenenbilder mit Senden. Hier nur «Szene weiter
+          erzeugen», wenn du bewusst den alten Weg nimmst.
+        </p>
+      ) : null}
       <button
         type="button"
         className="btn btn-story-studio film-scene-make"
-        disabled={busy || extraDisabled || stats.total === 0}
+        disabled={busy || extraDisabled || stats.total === 0 || (batchBlocked && !allDone && stats.done === 0)}
         onClick={() => {
+          if (batchBlocked && !allDone && stats.done === 0) return
           if (missingPlates.length && !allDone) {
             if (
               !window.confirm(
@@ -196,7 +207,7 @@ export function FilmSceneGenerateBar({
       >
         {label}
       </button>
-      {!busy && missingPlates.length && !allDone && onPreparePlates ? (
+      {!busy && missingPlates.length && !allDone && onPreparePlates && !batchBlocked ? (
         <button type="button" className="btn btn-secondary" disabled={extraDisabled} onClick={onPreparePlates}>
           Raumbilder zuerst zeichnen
         </button>
@@ -204,6 +215,45 @@ export function FilmSceneGenerateBar({
       {!busy && stats.done > 0 ? (
         <div className="film-scene-action-row">
           {!allDone ? (
+            <details className="film-scene-force-regen">
+              <summary>Ganze Szene neu erzeugen</summary>
+              <p className="alert alert-warn">
+                Ersetzt alle Bilder der Szene ohne deinen Konfig-Prompt. Nur wenn du den alten Weg
+                bewusst willst.
+              </p>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={extraDisabled}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Wirklich die ganze Szene neu erzeugen? Oben unter Konfig ist der normale Weg.',
+                    )
+                  ) {
+                    onGenerate(true)
+                  }
+                }}
+              >
+                Ganze Szene neu erzeugen
+              </button>
+            </details>
+          ) : batchBlocked ? (
+            <details className="film-scene-force-regen">
+              <summary>Ganze Szene neu erzeugen</summary>
+              <p className="alert alert-warn">Alter Weg — lieber Konfig-Senden oben.</p>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={extraDisabled}
+                onClick={() => {
+                  if (window.confirm('Ganze Szene neu erzeugen (alter Weg)?')) onGenerate(true)
+                }}
+              >
+                Trotzdem neu erzeugen
+              </button>
+            </details>
+          ) : (
             <button
               type="button"
               className="btn btn-secondary"
@@ -212,7 +262,7 @@ export function FilmSceneGenerateBar({
             >
               Ganze Szene neu erzeugen
             </button>
-          ) : null}
+          )}
           {onReview ? (
             <button
               type="button"

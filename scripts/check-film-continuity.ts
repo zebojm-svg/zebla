@@ -185,6 +185,15 @@ if (!printUi.includes('Ausführlich drucken') || !printUi.includes('compact')) {
   fail('Druckansicht: kompakt mit optional ausführlich')
 }
 const boardUi = readFileSync('src/story/FilmStoryboardPage.tsx', 'utf8')
+if (!boardUi.includes('FilmKonfigWorkbench')) fail('Konfig-Seite eingebunden')
+const konfigUi = readFileSync('src/story/FilmKonfigWorkbench.tsx', 'utf8')
+if (!konfigUi.includes('Figuren planen')) fail('Konfig: Figuren planen')
+if (!readFileSync('lib/film-storyboard.ts', 'utf8').includes('filmKonfigModeActive')) {
+  fail('Konfig-Modus stoppt stillen Stammbild-Lauf')
+}
+if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-chat')) {
+  fail('API Konfig-Chat')
+}
 if (!boardUi.includes('Alle Details aufklappen') || !boardUi.includes('estimatePrintPagesDe')) {
   fail('Bilder-Seite: Seitenschätzung und alle Details aufklappen')
 }

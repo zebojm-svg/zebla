@@ -717,6 +717,49 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, person, note, styleId }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmKonfigChat: (
+      dialogId: string,
+      mode: 'figures' | 'rooms' | 'stills',
+      target: string,
+      message: string,
+      attachments: import('../../shared/film-konfig').KonfigAttachment[],
+    ) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        bundle: import('../../shared/film-konfig').KonfigPromptBundle
+      }>(
+        '/film-konfig-chat',
+        {
+          method: 'POST',
+          body: JSON.stringify({ dialogId, mode, target, message, attachments }),
+        },
+        FILM_STEP_CLIENT_TIMEOUT_MS,
+      ),
+    filmKonfigPaint: (dialogId: string, bundleKey: string, styleId?: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        noteDe: string
+      }>(
+        '/film-konfig-paint',
+        { method: 'POST', body: JSON.stringify({ dialogId, bundleKey, styleId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmKonfigBundle: (dialogId: string, bundle: import('../../shared/film-konfig').KonfigPromptBundle) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-konfig-bundle', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, bundle }),
+      }),
+    filmKonfigAttach: (dialogId: string, dataUrl: string, labelDe?: string) =>
+      request<{ url: string; attachment: import('../../shared/film-konfig').KonfigAttachment }>(
+        '/film-konfig-attach',
+        { method: 'POST', body: JSON.stringify({ dialogId, dataUrl, labelDe }) },
+        DEFAULT_API_TIMEOUT_MS,
+      ),
     filmStill: (
       dialogId: string,
       panelId: string,

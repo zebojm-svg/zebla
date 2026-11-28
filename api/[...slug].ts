@@ -131,6 +131,7 @@ import { currentStillsStatus } from '../lib/story-stills-gen.js'
 import { STILL_POSES, isStillPoseId } from '../shared/story-stills.js'
 import { sanitizeRegiebuchEdit } from '../shared/film-continuity.js'
 import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, regenerateFilmScenes, commentFilmPanel, cueFilmPanel, noteFilmScene, insertFilmPanel, insertFilmScene, removeFilmScene, removeFilmPanel, saveFilmPack, writeFilmSceneDialog, sketchFilmPanel, stillFilmPanel, prepareFilmReferences, redrawRoomPlate, redrawSpeakerPortrait, regiebuchFilm, judgeFilmPanel, planFilmPanel, planFilmPanelStillEdit, saveFilmPlan, saveFilmPanelLayout, rematchFilmLibrary, reviewFilmScene, approveFilmSceneRefs } from '../lib/film-storyboard.js'
+import { konfigChat, konfigPaint, konfigSaveBundle, konfigUploadAttach } from '../lib/film-konfig.js'
 import { getOrCreateSceneBed, readSceneBed } from '../lib/scene-bed.js'
 import { sceneBedExists } from '../lib/audio-storage.js'
 import { generateFilmFromPrompt, regieModelHealth } from '../lib/ai.js'
@@ -2184,6 +2185,81 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         styleId: styleId?.trim(),
         profile,
       })
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-chat' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, mode, target, message, attachments } = req.body as {
+        dialogId?: string
+        mode?: 'figures' | 'rooms' | 'stills'
+        target?: string
+        message?: string
+        attachments?: import('../shared/film-konfig.js').KonfigAttachment[]
+      }
+      if (!dialogId?.trim() || !mode || !target?.trim() || !message?.trim()) {
+        res.status(400).json({ error: 'dialogId, Modus, Ziel oder Nachricht fehlt.' })
+        return
+      }
+      const result = await konfigChat(
+        dialogId.trim(),
+        user.uid,
+        mode,
+        target.trim(),
+        message.trim(),
+        Array.isArray(attachments) ? attachments : [],
+        profile,
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-paint' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, bundleKey, styleId } = req.body as {
+        dialogId?: string
+        bundleKey?: string
+        styleId?: string
+      }
+      if (!dialogId?.trim() || !bundleKey?.trim()) {
+        res.status(400).json({ error: 'dialogId oder bundleKey fehlt.' })
+        return
+      }
+      const result = await konfigPaint(dialogId.trim(), user.uid, bundleKey.trim(), styleId?.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-bundle' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, bundle } = req.body as {
+        dialogId?: string
+        bundle?: import('../shared/film-konfig.js').KonfigPromptBundle
+      }
+      if (!dialogId?.trim() || !bundle?.key) {
+        res.status(400).json({ error: 'dialogId oder Bundle fehlt.' })
+        return
+      }
+      const result = await konfigSaveBundle(dialogId.trim(), user.uid, bundle, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-attach' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, dataUrl, labelDe } = req.body as { dialogId?: string; dataUrl?: string; labelDe?: string }
+      if (!dialogId?.trim() || !dataUrl?.trim()) {
+        res.status(400).json({ error: 'dialogId oder Bild fehlt.' })
+        return
+      }
+      const result = await konfigUploadAttach(dialogId.trim(), user.uid, dataUrl.trim(), labelDe ?? '', profile)
       res.json(result)
       return
     }

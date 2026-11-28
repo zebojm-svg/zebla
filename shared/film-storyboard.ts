@@ -5,6 +5,7 @@
  */
 
 import { tidyContinuity, type FilmContinuity } from './film-continuity.js'
+import { normalizeKonfigState, type FilmKonfigState } from './film-konfig.js'
 import type { FilmRegiePlan, RegieAttempt } from './film-regie-plan.js'
 import type { StoredRegieCheck } from './film-regie-judge.js'
 import { characterBaseName } from './character-parts.js'
@@ -143,6 +144,8 @@ export interface FilmStoryboard {
   summaryDe?: string
   /** Einmal gelesen, gilt für jedes Bild, bis sich der Dialog ändert. */
   continuity?: FilmContinuity
+  /** Konfig: Chat, Prompt an den Maler, Senden. */
+  konfig?: FilmKonfigState
 }
 
 export interface FilmPlan {
@@ -1039,6 +1042,7 @@ export function normalizeFilmStoryboard(board: FilmStoryboard): FilmStoryboard {
     scenes: board.scenes?.length ? board.scenes : scenesFromPanels(panels),
     panels,
     ...(board.continuity ? { continuity: tidyContinuity(board.continuity) } : {}),
+    konfig: normalizeKonfigState(board.konfig),
   }
 }
 

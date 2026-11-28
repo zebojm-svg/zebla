@@ -36,7 +36,10 @@ const IMAGE_GEN_PATHS = new Set([
   '/story-generate-environment',
   '/film-storyboard-sketch',
   '/film-storyboard-still',
+  '/film-konfig-paint',
 ])
+
+const KONFIG_CHAT_PATHS = new Set(['/film-konfig-chat'])
 
 export function apiPathOnly(path: string): string {
   const q = path.indexOf('?')
@@ -69,7 +72,16 @@ export function isFilmStepPath(path: string): boolean {
   return FILM_STEP_PATHS.has(apiPathOnly(path))
 }
 
+export function isKonfigChatPath(path: string): boolean {
+  return KONFIG_CHAT_PATHS.has(apiPathOnly(path))
+}
+
 export function clientTimeoutMessage(path: string, reason: 'abort' | 'server'): string {
+  if (isKonfigChatPath(path)) {
+    return reason === 'server'
+      ? 'Die Regie hat auf dem Server zu lange gebraucht. Kurz warten und noch einmal schreiben.'
+      : 'Die Regie braucht bis zu zwei Minuten. Noch einmal versuchen.'
+  }
   if (isFilmStepPath(path)) {
     return reason === 'server'
       ? 'Der Schritt hat auf dem Server zu lange gedauert (mehr als zwei Minuten). Bitte «Anhalten» oder Seite neu laden — fertige Bilder bleiben. Noch einmal «Szene weiter erzeugen».'

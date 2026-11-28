@@ -4,6 +4,7 @@ import { listStoryAssets, saveStoryAsset } from './story-library.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { isNarratorName, isStageSpeaker, type Dialog, type DialogLine, type FilmInventory } from '../shared/types.js'
 import { deriveFilmInventory } from '../shared/film-inventory.js'
+import { filmKonfigModeActive, konfigBlockedPrepareDe } from '../shared/film-konfig.js'
 import {
   alignCueImageWithStillFix,
   alignDialogLineCueAfterStill,
@@ -1690,6 +1691,18 @@ export async function prepareFilmReferences(
   const isPlateJob = (job: { kind: string } | undefined) => job?.kind === 'place' || job?.kind === 'place-check'
   const open = (c: FilmContinuity, l: typeof library) =>
     jobsForLibrary(c, l, picks).filter((job) => !(opts?.skipPlates && isPlateJob(job)))
+  const pendingAll = open(continuity, library).length
+  if (filmKonfigModeActive(board) && pendingAll > 0) {
+    const blocked = konfigBlockedPrepareDe(pendingAll)
+    return {
+      dialog,
+      board,
+      pending: pendingAll,
+      didDe: blocked,
+      done: false,
+      portraitErrorDe: blocked,
+    }
+  }
   const next = open(continuity, library)[0]
   let step: { library: typeof library; continuity: FilmContinuity; didDe: string }
   try {
