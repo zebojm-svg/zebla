@@ -265,6 +265,35 @@ async function chatJsonRaw<T>(
   }
 }
 
+/** Wie chatJsonRaw, aber ohne JSON-Parse — für Teil-Reparatur (Konfig-Chat). */
+async function regieContentRaw(
+  system: string,
+  user: string,
+  images: Array<{ mimeType: string; data: string }> = [],
+  opts?: ChatJsonOpts,
+): Promise<string> {
+  await assertAiAllowed()
+  const modelId = opts?.model?.trim() || TEXT_MODEL
+  const model = getTextModel(opts?.temperature ?? 0.7, modelId)
+  const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [
+    { text: `${system}\n\n---\n\n${user}` },
+  ]
+  for (const img of images) {
+    parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } })
+  }
+  const result = await withTimeout(
+    model.generateContent({
+      contents: [{ role: 'user', parts }],
+    }),
+    opts?.timeoutMs ?? TEXT_GEN_TIMEOUT_MS,
+    opts?.timeoutMessage ?? 'Die KI hat zu lange gebraucht. Bitte noch einmal versuchen.',
+  )
+  recordGeminiUsage(images.length ? 'text-with-images' : 'text', modelId, result.response.usageMetadata)
+  const content = result.response.text()
+  if (!content) throw new Error('Keine Antwort von der KI erhalten.')
+  return content
+}
+
 const REGIE_PRO_DEFAULT = 'gemini-2.5-pro'
 const REGIE_MODEL_FROM_ENV = process.env.GEMINI_REGIE_MODEL?.trim() || ''
 
@@ -329,6 +358,59 @@ export async function regieJsonWithModel<T>(
           timeoutMs: Math.max(20_000, left()),
         })
         return { value, model: TEXT_MODEL, noteDe }
+      }
+      if (problem !== 'busy') throw new Error(geminiErrorMessage(err, REGIE_MODEL), { cause: err })
+      const wait = Math.max(
+        REGIE_RETRY_WAITS_MS[tries - 1] ?? Number.POSITIVE_INFINITY,
+        googleRetryDelayMs(raw) ?? 0,
+      )
+      if (!Number.isFinite(wait) || left() - wait < REGIE_RETRY_MIN_LEFT_MS) {
+        throw new Error(regieBusyDe(REGIE_MODEL, tries, lastStatus), { cause: err })
+      }
+      await sleepMs(wait)
+    }
+  }
+}
+
+/**
+ * Wie regieJsonWithModel, liefert Rohtext statt JSON — selbe Pro/Flash-Logik.
+ * Konfig-Chat nutzt das, wenn JSON zweimal scheitert.
+ */
+export async function regieContentWithModel(
+  system: string,
+  user: string,
+  images: Array<{ mimeType: string; data: string }> = [],
+  opts?: Omit<ChatJsonOpts, 'model'>,
+): Promise<{ text: string; model: string; noteDe?: string }> {
+  const budget = opts?.timeoutMs ?? TEXT_GEN_TIMEOUT_MS
+  const started = Date.now()
+  const left = () => budget - (Date.now() - started)
+  const configNote = regieConfigNoteDe()
+  let tries = 0
+  let lastStatus: number | undefined
+  for (;;) {
+    tries += 1
+    try {
+      const text = await regieContentRaw(system, user, images, {
+        ...opts,
+        model: REGIE_MODEL,
+        timeoutMs: Math.max(10_000, left()),
+      })
+      return configNote ? { text, model: REGIE_MODEL, noteDe: configNote } : { text, model: REGIE_MODEL }
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err ?? '')
+      const problem = regieModelProblem(raw)
+      lastStatus = googleErrorStatus(raw)
+      console.warn(`[regie-content] ${REGIE_MODEL} Versuch ${tries}: ${problem} ${raw.slice(0, 300)}`)
+      if (problem === 'missing' || problem === 'no-quota') {
+        if (REGIE_MODEL === TEXT_MODEL) throw new Error(geminiErrorMessage(err, REGIE_MODEL), { cause: err })
+        const noteDe = regieFallbackDe(problem, REGIE_MODEL, TEXT_MODEL, lastStatus)
+        const text = await regieContentRaw(system, user, images, {
+          ...opts,
+          model: TEXT_MODEL,
+          timeoutMs: Math.max(20_000, left()),
+        })
+        return { text, model: TEXT_MODEL, noteDe }
       }
       if (problem !== 'busy') throw new Error(geminiErrorMessage(err, REGIE_MODEL), { cause: err })
       const wait = Math.max(

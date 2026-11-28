@@ -81,6 +81,9 @@ export function konfigBlockedPrepareDe(pending: number): string {
 export const KONFIG_MODE_BANNER_DE =
   'Maler nur noch über Konfig-Senden. Unten «Alter Weg» nur mit Warnung.'
 
+export const KONFIG_CHAT_RETRY_DE =
+  'Die Regie-Antwort war unleserlich. Dein Prompt bleibt — bitte «Nochmal senden».'
+
 /** Englischer Kamera-Satz für Raumbilder: möbliert wie Regiebuch, keine Leute, kein Puppenhaus. */
 export const ROOM_PLATE_CAMERA_EN =
   'Furnished room matching the description below, NO people, NO faces. Camera at standing adult eye level inside the room, wide angle — NOT isometric, NOT dollhouse, NOT cutaway diorama, NOT bird\'s-eye view.'

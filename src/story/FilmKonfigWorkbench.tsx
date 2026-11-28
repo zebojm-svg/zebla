@@ -8,6 +8,7 @@ import {
   konfigKeyPerson,
   konfigKeyPlace,
   ensureRoomPlatePaintEn,
+  KONFIG_CHAT_RETRY_DE,
   type KonfigAttachment,
   type KonfigPromptBundle,
   type KonfigWorkbenchMode,
@@ -61,6 +62,8 @@ export function FilmKonfigWorkbench({
   const [adoptRefApproved, setAdoptRefApproved] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
+  const [chatWarn, setChatWarn] = useState('')
+  const [chatRetryMsg, setChatRetryMsg] = useState('')
   const [catalogAssets, setCatalogAssets] = useState<
     import('../../shared/story-types').StoryLibraryAsset[]
   >([])
@@ -122,14 +125,15 @@ export function FilmKonfigWorkbench({
 
   const locked = disabled || busy !== ''
 
-  const sendChat = async () => {
-    const msg = chatDraft.trim()
+  const sendChat = async (overrideMsg?: string) => {
+    const msg = (overrideMsg ?? chatDraft).trim()
     if (!msg) return
     const target =
       mode === 'figures' ? selectedPerson : mode === 'rooms' ? selectedPlace : selectedPanelId
     if (!target) return
     setBusy('chat')
     setError('')
+    setChatWarn('')
     setStatus('Die Regie antwortet …')
     try {
       const result = await api.ai.filmKonfigChat(dialogId, mode, target, msg, attachments)
@@ -137,10 +141,47 @@ export function FilmKonfigWorkbench({
       setChatDraft('')
       setPaintDraft(result.bundle.paintEn)
       setAttachments(result.bundle.attachments)
-      setStatus('Die Regie hat den Prompt aktualisiert.')
+      if (result.chatNeedsRetry) {
+        setChatRetryMsg(msg)
+        setChatWarn(result.chatWarnDe ?? KONFIG_CHAT_RETRY_DE)
+        setStatus('Der Chat steht — bitte noch einmal senden.')
+      } else {
+        setChatRetryMsg('')
+        setStatus('Die Regie hat den Prompt aktualisiert.')
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chat fehlgeschlagen.')
-      setStatus('')
+      const text = err instanceof Error ? err.message : 'Chat fehlgeschlagen.'
+      if (/JSON der KI war ungültig/i.test(text)) {
+        setChatRetryMsg(msg)
+        setChatWarn(KONFIG_CHAT_RETRY_DE)
+        setError('')
+        setStatus('')
+      } else {
+        setError(text)
+        setStatus('')
+      }
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const clearMalerFromChat = async () => {
+    if (!targetKey || !bundle?.lastResultUrl) return
+    setBusy('save')
+    setError('')
+    try {
+      const next: KonfigPromptBundle = {
+        ...bundle,
+        lastResultUrl: undefined,
+        updatedAt: new Date().toISOString(),
+      }
+      const result = await api.ai.filmKonfigBundle(dialogId, next)
+      onApplied(result.dialog, result.board)
+      setChatWarn('')
+      setChatRetryMsg('')
+      setStatus('Das Malerbild wird beim nächsten Chat nicht mehr mitgeschickt.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Konnte nicht speichern.')
     } finally {
       setBusy('')
     }
@@ -452,8 +493,31 @@ export function FilmKonfigWorkbench({
           <div className="film-konfig-chat-col">
             <h2 className="film-konfig-col-title">Chat mit der Regie</h2>
             {malerContextLabel ? (
-              <p className="film-konfig-painter-ctx" role="status">
-                {malerContextLabel}
+              <div className="film-konfig-painter-ctx" role="status">
+                <p>{malerContextLabel}</p>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={locked}
+                  onClick={() => void clearMalerFromChat()}
+                >
+                  Malerbild aus dem Chat nehmen
+                </button>
+              </div>
+            ) : null}
+            {chatWarn ? (
+              <p className="alert alert-warn" role="alert">
+                {chatWarn}{' '}
+                {chatRetryMsg ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={locked}
+                    onClick={() => void sendChat(chatRetryMsg)}
+                  >
+                    {busy === 'chat' ? '…' : 'Nochmal senden'}
+                  </button>
+                ) : null}
               </p>
             ) : null}
             <div className="film-konfig-thread" aria-live="polite">

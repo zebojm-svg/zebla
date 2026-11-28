@@ -214,6 +214,12 @@ const konfigLib = readFileSync('lib/film-konfig.ts', 'utf8')
 if (!konfigLib.includes('buildKonfigChatImages') || !konfigLib.includes('Letztes Ergebnis vom Maler')) {
   fail('Konfig-Chat: Regie sieht das letzte Malerbild')
 }
+if (!konfigLib.includes('konfigRegieChatJson') || !konfigLib.includes('regieContentWithModel')) {
+  fail('Konfig-Chat: resilientes Regie-JSON')
+}
+if (!konfigUi.includes('Nochmal senden') || !konfigUi.includes('Malerbild aus dem Chat nehmen')) {
+  fail('Konfig-UI: Nochmal senden und Malerbild abhängen')
+}
 if (!konfigUi.includes('Letztes Bild vom Maler') || !konfigUi.includes('Weiter mit diesem Bild besprechen')) {
   fail('Konfig-UI: letztes Malerbild im Chat besprechen')
 }

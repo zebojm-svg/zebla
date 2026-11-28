@@ -728,6 +728,8 @@ export const api = {
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
         bundle: import('../../shared/film-konfig').KonfigPromptBundle
+        chatWarnDe?: string
+        chatNeedsRetry?: boolean
       }>(
         '/film-konfig-chat',
         {

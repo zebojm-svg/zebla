@@ -1,4 +1,5 @@
-import { regieJsonWithModel } from './ai.js'
+import { regieContentWithModel, regieJsonWithModel } from './ai.js'
+import { extractJsonObject } from '../shared/film-still-pack.js'
 import { getDialog, updateDialog } from './firestore.js'
 import { planFilmPanel, stillFilmPanel } from './film-storyboard.js'
 import { normalizeFilmStoryboard, isFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
@@ -9,6 +10,7 @@ import {
   type KonfigPromptBundle,
   type KonfigWorkbenchMode,
   ensureRoomPlatePaintEn,
+  KONFIG_CHAT_RETRY_DE,
   konfigKeyPanel,
   konfigKeyPerson,
   konfigKeyPlace,
@@ -64,6 +66,134 @@ Wenn «Bild 1» das letzte Ergebnis vom Maler ist: beschreibe in replyDe zuerst,
 paintEn: vollständiger englischer Auftrag an den Maler (Ort, wer da ist, Kamera auf Augenhöhe, Blick, Ausdruck, Handlung — kein Puppenhaus-Isometric).
 cameraDe: ein kurzer deutscher Satz zur Kamera für Jean-Marie.
 Nur JSON: { "replyDe": "", "paintEn": "", "cameraDe": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
+
+const KONFIG_REGIE_JSON_STRICT = `Gib NUR ein JSON-Objekt zurück — kein Markdown, kein Text davor oder danach. Alle Felder mit doppelten Anführungszeichen.`
+
+const KONFIG_JSON_INVALID_LOG = 'JSON der KI war ungültig.'
+
+type KonfigRegieJson = {
+  replyDe?: string
+  paintEn?: string
+  cameraDe?: string
+  lookDeSync?: string
+  attachmentsSummaryDe?: string
+  attachmentNotes?: Array<{ index: number; noteDe: string }>
+}
+
+function konfigInvalidJsonError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '')
+  return new RegExp(KONFIG_JSON_INVALID_LOG.replace('.', '\\.'), 'i').test(msg)
+}
+
+function salvageKonfigRegie(
+  obj: Record<string, unknown> | null,
+  base: KonfigPromptBundle,
+  hadMalerImage: boolean,
+): { value: KonfigRegieJson; fromModel: boolean } {
+  const replyFromModel = typeof obj?.replyDe === 'string' ? obj.replyDe.trim() : ''
+  if (replyFromModel) {
+    return {
+      fromModel: true,
+      value: {
+        replyDe: replyFromModel,
+        paintEn: typeof obj?.paintEn === 'string' ? obj.paintEn.trim() : base.paintEn,
+        cameraDe: typeof obj?.cameraDe === 'string' ? obj.cameraDe.trim() : base.cameraDe,
+        lookDeSync: typeof obj?.lookDeSync === 'string' ? obj.lookDeSync.trim() : undefined,
+        attachmentsSummaryDe:
+          typeof obj?.attachmentsSummaryDe === 'string' ? obj.attachmentsSummaryDe.trim() : base.attachmentsSummaryDe,
+        attachmentNotes: Array.isArray(obj?.attachmentNotes)
+          ? (obj.attachmentNotes as KonfigRegieJson['attachmentNotes'])
+          : undefined,
+      },
+    }
+  }
+  const paintEn = typeof obj?.paintEn === 'string' && obj.paintEn.trim() ? obj.paintEn.trim() : base.paintEn
+  return {
+    fromModel: false,
+    value: {
+      replyDe: hadMalerImage
+        ? 'Ich sehe dein letztes Malerbild (Bild 1), konnte die Antwort aber nicht lesen. Bitte dieselbe Nachricht mit «Nochmal senden» — der Prompt steht noch.'
+        : 'Die Antwort war unleserlich. Bitte «Nochmal senden».',
+      paintEn,
+      cameraDe: typeof obj?.cameraDe === 'string' ? obj.cameraDe.trim() : base.cameraDe,
+      lookDeSync: typeof obj?.lookDeSync === 'string' ? obj.lookDeSync.trim() : undefined,
+      attachmentsSummaryDe: base.attachmentsSummaryDe,
+    },
+  }
+}
+
+async function konfigRegieChatJson(
+  system: string,
+  user: string,
+  images: Array<{ mimeType: string; data: string }>,
+  base: KonfigPromptBundle,
+  hadMalerImage: boolean,
+): Promise<{ value: KonfigRegieJson; model: string; noteDe?: string; needsRetry: boolean; parseError?: string }> {
+  const opts = { temperature: 0.35, timeoutMs: 118_000 }
+  try {
+    const { value, model, noteDe } = await regieJsonWithModel<KonfigRegieJson>(system, user, images, opts)
+    return { value, model, noteDe, needsRetry: false }
+  } catch (err) {
+    if (!konfigInvalidJsonError(err)) throw err
+    const cause = err instanceof Error ? err.cause : undefined
+    const detail =
+      cause instanceof Error
+        ? cause.message
+        : err instanceof Error
+          ? err.message
+          : String(err)
+    console.error('[konfig-chat] JSON ungültig, Versuch 2', { detail: detail.slice(0, 500), hadMalerImage })
+    try {
+      const strictSystem = `${system}\n\n${KONFIG_REGIE_JSON_STRICT}`
+      const strictUser = `${user}\n\nAntwort: nur gültiges JSON.`
+      const { value, model, noteDe } = await regieJsonWithModel<KonfigRegieJson>(
+        strictSystem,
+        strictUser,
+        images,
+        { ...opts, temperature: 0.12 },
+      )
+      return { value, model, noteDe, needsRetry: false }
+    } catch (err2) {
+      if (!konfigInvalidJsonError(err2)) throw err2
+      console.error('[konfig-chat] JSON Versuch 2 fehlgeschlagen, Rohtext', {
+        detail: err2 instanceof Error ? err2.message.slice(0, 300) : err2,
+      })
+      let rawText = ''
+      try {
+        const { text, model, noteDe } = await regieContentWithModel(
+          `${system}\n\n${KONFIG_REGIE_JSON_STRICT}`,
+          user,
+          images,
+          { ...opts, temperature: 0.08 },
+        )
+        rawText = text
+        const obj = extractJsonObject(text)
+        const salvaged = salvageKonfigRegie(obj, base, hadMalerImage)
+        return {
+          value: salvaged.value,
+          model,
+          noteDe,
+          needsRetry: !salvaged.fromModel,
+          parseError: detail.slice(0, 400),
+        }
+      } catch (err3) {
+        console.error('[konfig-chat] Rohtext fehlgeschlagen', err3)
+      }
+      const salvaged = salvageKonfigRegie(extractJsonObject(rawText), base, hadMalerImage)
+      return {
+        value: salvaged.value,
+        model: 'konfig-fallback',
+        needsRetry: true,
+        parseError: detail.slice(0, 400),
+      }
+    }
+  }
+}
+
+function formatKonfigAttachmentsDe(attachments: KonfigAttachment[], imageOffset: number): string {
+  if (!attachments.length) return 'keine'
+  return attachments.map((a, i) => `Bild ${i + imageOffset}: ${a.labelDe || a.url}`).join('; ')
+}
 
 function boardWithBundle(board: FilmStoryboard, bundle: KonfigPromptBundle): FilmStoryboard {
   const konfig = normalizeKonfigState(board.konfig)
@@ -141,15 +271,20 @@ function formatKonfigChatHistory(turns: KonfigChatTurn[]): string {
 async function buildKonfigChatImages(
   attachments: KonfigAttachment[],
   lastPaintedUrl: string | undefined,
-): Promise<Array<{ mimeType: string; data: string }>> {
+): Promise<{ parts: Array<{ mimeType: string; data: string }>; malerPartMissing?: boolean }> {
   const out: Array<{ mimeType: string; data: string }> = []
+  let malerPartMissing = false
   if (lastPaintedUrl?.startsWith('http')) {
     const part = await imagePartFromUrl(lastPaintedUrl, { timeoutMs: 15_000, maxWidth: 768 })
     if (part) out.push(part)
+    else {
+      malerPartMissing = true
+      console.error('[konfig-chat] Malerbild nicht ladbar', { url: lastPaintedUrl.slice(0, 120) })
+    }
   }
   const maxAttach = lastPaintedUrl ? 5 : 6
   const attachParts = await chatImages(attachments.slice(0, maxAttach))
-  return [...out, ...attachParts]
+  return { parts: [...out, ...attachParts], ...(malerPartMissing ? { malerPartMissing: true } : {}) }
 }
 
 export async function konfigChat(
@@ -160,7 +295,13 @@ export async function konfigChat(
   userMessage: string,
   attachments: KonfigAttachment[],
   profile?: UserProfile | null,
-): Promise<{ dialog: Dialog; board: FilmStoryboard; bundle: KonfigPromptBundle }> {
+): Promise<{
+  dialog: Dialog
+  board: FilmStoryboard
+  bundle: KonfigPromptBundle
+  chatWarnDe?: string
+  chatNeedsRetry?: boolean
+}> {
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
   let board = normalizeFilmStoryboard(dialog.filmStoryboard)
@@ -184,7 +325,6 @@ export async function konfigChat(
       `Regiebuch (Englisch): ${person.lookEn}`,
       person.lookDe ? `Regiebuch (Deutsch): ${person.lookDe}` : '',
       continuity?.situationDe ? `Lage: ${continuity.situationDe}` : '',
-      `Anhänge (nummeriert): ${attachments.map((a, i) => `Bild ${i + 1}: ${a.labelDe || a.url}`).join('; ') || 'keine'}`,
       `Bisheriger Maler-Prompt: ${bundleFor(board, key, kind, person.name).paintEn || person.lookEn}`,
       `Jean-Marie schreibt: ${msg}`,
     ]
@@ -200,7 +340,6 @@ export async function konfigChat(
       `Ort: ${place.name}`,
       `Regiebuch (Englisch): ${place.lookEn}`,
       place.lookDe ? `Regiebuch (Deutsch): ${place.lookDe}` : '',
-      `Anhänge: ${attachments.map((a, i) => `Bild ${i + 1}: ${a.labelDe}`).join('; ') || 'keine'}`,
       `Bisheriger Maler-Prompt: ${bundleFor(board, key, kind, place.name).paintEn || place.lookEn}`,
       `Jean-Marie: ${msg}`,
     ]
@@ -218,7 +357,6 @@ export async function konfigChat(
       `Szene: ${scene?.title ?? panel.sceneId}`,
       `Satz zum Bild: ${panel.caption}`,
       panel.directorNote ? `Regie-Notiz: ${panel.directorNote}` : '',
-      `Anhänge: ${attachments.map((a, i) => `Bild ${i + 1}: ${a.labelDe}`).join('; ') || 'keine'}`,
       `Bisheriger Maler-Prompt: ${bundleFor(board, key, kind, panel.id).paintEn}`,
       `Jean-Marie: ${msg}`,
     ]
@@ -227,27 +365,36 @@ export async function konfigChat(
   }
 
   const base = bundleFor(board, key, kind, target)
-  const lastPaintedUrl = konfigImageUrl(board, base)
+  const lastPaintedUrl = base.lastResultUrl?.startsWith('http') ? base.lastResultUrl : undefined
+  const attachImageStart = lastPaintedUrl ? 2 : 1
+  const attachLine = `Anhänge: ${formatKonfigAttachmentsDe(attachments, attachImageStart)}`
+  context = [attachLine, context].join(kind === 'panel' ? '\n\n' : '\n')
   const history = formatKonfigChatHistory(base.chat)
   const imageContext = lastPaintedUrl
     ? [
         'Bild 1 = Letztes Ergebnis vom Maler (das zuletzt gemalte Bild). Weitere Fotos unten = Anhänge ab Bild 2.',
         'Jean-Marie will oft genau dieses Bild besprechen (z.B. falsche Perspektive, andere Wandfarbe).',
+        'Wenn Bild 1 da ist: in replyDe zuerst beschreiben, was du auf Bild 1 siehst, dann mit Regiebuch vergleichen.',
       ].join(' ')
     : ''
   const contextWithPainted = [imageContext, history ? `Bisheriger Chat:\n${history}` : '', context]
     .filter(Boolean)
     .join('\n\n')
 
-  const images = await buildKonfigChatImages(attachments, lastPaintedUrl)
-  const { value } = await regieJsonWithModel<{
-    replyDe?: string
-    paintEn?: string
-    cameraDe?: string
-    lookDeSync?: string
-    attachmentsSummaryDe?: string
-    attachmentNotes?: Array<{ index: number; noteDe: string }>
-  }>(system, contextWithPainted, images, { temperature: 0.35, timeoutMs: 118_000 })
+  const { parts: images, malerPartMissing } = await buildKonfigChatImages(attachments, lastPaintedUrl)
+  const contextForRegie = malerPartMissing
+    ? `${contextWithPainted}\n\nHinweis: Bild 1 (letztes Malerbild) konnte technisch nicht geladen werden — bitte trotzdem auf Jean-Maries Worte eingehen; sag kurz Bescheid.`
+    : contextWithPainted
+  const hadMalerImage = Boolean(lastPaintedUrl && !malerPartMissing && images.length > 0)
+  const { value, needsRetry, parseError } = await konfigRegieChatJson(
+    system,
+    contextForRegie,
+    images,
+    base,
+    hadMalerImage,
+  )
+  const chatWarnDe = needsRetry ? KONFIG_CHAT_RETRY_DE : undefined
+  if (parseError) console.error('[konfig-chat] endgültiger Parse-Fehler', { parseError })
 
   const nextAttachments = mergeAttachmentLabels(attachments, value.attachmentNotes)
   const chat: KonfigChatTurn[] = [
@@ -317,7 +464,7 @@ export async function konfigChat(
       outBundle = { ...outBundle, lookDeConflictDe: applied.conflicts.join(' ') }
     }
   }
-  return { dialog: outDialog, board: outBoard, bundle: outBundle }
+  return { dialog: outDialog, board: outBoard, bundle: outBundle, chatWarnDe, chatNeedsRetry: needsRetry || undefined }
 }
 
 export async function konfigUploadAttach(
