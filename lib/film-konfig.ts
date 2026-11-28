@@ -17,14 +17,13 @@ import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace } from '
 import { tidyContinuity } from '../shared/film-continuity.js'
 import type { FilmRegiePlan } from '../shared/film-regie-plan.js'
 import { uploadDialogImage } from './image-storage.js'
+import { judgePortraitPlate, paintRoomPlate } from './film-continuity.js'
 import {
-  judgePortraitPlate,
-  paintRoomPlate,
   portraitFor,
   portraitLookKey,
+  withPortraitStamp,
   type FilmPortraitStamp,
-} from './film-continuity.js'
-import { withPortraitStamp } from '../shared/film-portrait-plate.js'
+} from '../shared/film-portrait-plate.js'
 import { roomPlateFor, withRoomPlate, type FilmRoomPlate } from '../shared/film-room-plate.js'
 import { listStoryAssets, saveStoryAsset } from './story-library.js'
 import { libraryForCompose } from '../shared/film-library-harvest.js'
