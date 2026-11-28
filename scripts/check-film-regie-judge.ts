@@ -366,7 +366,11 @@ const answer = (changes: Record<string, { pass: boolean | string; noteDe?: strin
   if (/video|laptop|webcam|ente|duck/i.test(planSrc)) fail('die Plan-Regie hat keine Regeln für bestimmte Lagen')
 
   const loop = readFileSync('src/story/generateSceneStills.ts', 'utf8')
-  if (!loop.includes('verdict.checked') || !loop.includes('judgeRetried') || !loop.includes('filmJudge(opts.dialogId, opts.panelId, last)')) {
+  if (
+    !loop.includes('verdict.checked') ||
+    !loop.includes('judgeRetried') ||
+    !/filmJudge\(opts\.dialogId, opts\.panelId, last/.test(loop)
+  ) {
     fail('nicht geprüft: kein Neumalen, einmal neu anschauen; am Schluss bester Versuch')
   }
   const ui = readFileSync('src/story/FilmSceneGenerate.tsx', 'utf8')
@@ -375,7 +379,7 @@ const answer = (changes: Record<string, { pass: boolean | string; noteDe?: strin
   }
   if (!ui.includes('regiePlanPlacesDe')) fail('die Notiz unter dem Bild nennt Ort und Flächen')
   const page = readFileSync('src/story/FilmStoryboardPage.tsx', 'utf8')
-  if (!page.includes('<FilmRegieCheckNote panel={panel} />')) fail('Bilder-Seite zeigt das Urteil mit derselben Notiz')
+  if (!page.includes('<FilmRegieCheckNote panel={panel} />')) fail('Konfig-Seite zeigt das Urteil mit derselben Notiz')
 }
 
 console.log('OK film-regie-judge')

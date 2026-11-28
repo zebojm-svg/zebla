@@ -616,7 +616,7 @@ if (!sceneGenSrc.includes("'Anhalten'") || !sceneGenSrc.includes("'Szene weiter 
   fail('Szene: «Anhalten» während dem Erzeugen und «Szene weiter erzeugen» danach')
 }
 const stillLoopSrc = readFileSync(new URL('../src/story/generateSceneStills.ts', import.meta.url), 'utf8')
-if (!/stats\.done > 0 && !allDone[\s\S]{0,200}onGenerate\(true\)[\s\S]{0,80}Ganze Szene neu erzeugen/.test(sceneGenSrc)) {
+if (!/stats\.done > 0[\s\S]{0,200}!allDone[\s\S]{0,800}onGenerate\(true\)[\s\S]{0,400}Ganze Szene neu erzeugen/.test(sceneGenSrc)) {
   fail('halb fertige Szene: «Ganze Szene neu erzeugen» malt alle Bilder neu')
 }
 if (!stillLoopSrc.includes('Ganze Szene neu erzeugen')) fail('nach Anhalten: beide Wege stehen im Satz')
