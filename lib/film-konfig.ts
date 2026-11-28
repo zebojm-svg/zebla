@@ -26,7 +26,9 @@ import {
 } from '../shared/film-portrait-plate.js'
 import { roomPlateFor, withRoomPlate, type FilmRoomPlate } from '../shared/film-room-plate.js'
 import { listStoryAssets, saveStoryAsset } from './story-library.js'
-import { libraryForCompose } from '../shared/film-library-harvest.js'
+import { catalogCastWithAsset } from '../shared/catalog-cast.js'
+import { applyPanelRefApproval } from '../shared/film-ref-approval.js'
+import { characterPlateTags, roomPlateTags } from '../shared/catalog-order.js'
 import { generateStoryCharacter } from './story-asset-gen.js'
 import { DEFAULT_STORY_ART_STYLE, isStoryArtStyleId, paintingStyleId } from '../shared/story-art-styles.js'
 import { CHARACTER_REFERENCE_LINE } from '../shared/reference-catalog.js'
@@ -432,4 +434,161 @@ export async function konfigPaint(
     board: normalizeFilmStoryboard(updated.filmStoryboard),
     noteDe: 'Szenenbild gemalt.',
   }
+}
+
+function konfigImageUrl(
+  board: FilmStoryboard,
+  bundle: KonfigPromptBundle,
+): string | undefined {
+  if (bundle.lastResultUrl?.startsWith('http')) return bundle.lastResultUrl
+  const continuity = board.continuity
+  if (bundle.kind === 'person' && continuity) {
+    return portraitFor(continuity.portraitStamps, bundle.target)?.url
+  }
+  if (bundle.kind === 'place' && continuity) {
+    return roomPlateFor(continuity.plates, bundle.target)?.url
+  }
+  if (bundle.kind === 'panel') {
+    return board.panels.find((p) => p.id === bundle.target)?.stillUrl
+  }
+  return undefined
+}
+
+export async function konfigAdopt(
+  dialogId: string,
+  userId: string,
+  bundleKey: string,
+  opts: { refApproved?: boolean; profile?: UserProfile | null },
+): Promise<{ dialog: Dialog; board: FilmStoryboard; noteDe: string }> {
+  const dialog = await getDialog(dialogId, userId, opts.profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  let board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const bundle = board.konfig?.bundles[bundleKey]
+  if (!bundle) throw new Error('Zuerst mit der Regie planen oder ein Bild wählen.')
+  const imageUrl = konfigImageUrl(board, bundle)
+  if (!imageUrl?.startsWith('http')) {
+    throw new Error('Es ist noch kein Bild da. Erst malen oder ein vorhandenes Bild wählen.')
+  }
+
+  const style = await styleForDialog(dialog)
+  const library = await listStoryAssets(userId)
+  let catalogCast = dialog.catalogCast ?? undefined
+  let noteDe = 'Bild übernommen. Der Maler läuft nicht noch einmal.'
+
+  const approved: KonfigPromptBundle = {
+    ...bundle,
+    approvedAt: new Date().toISOString(),
+    lastResultUrl: imageUrl,
+    updatedAt: new Date().toISOString(),
+  }
+  board = boardWithBundle(board, approved)
+
+  if (bundle.kind === 'person') {
+    const continuity = board.continuity
+    if (!continuity) throw new Error('Zuerst Regiebuch.')
+    const person = continuity.people.find(
+      (p) => p.name.trim().toLowerCase() === bundle.target.trim().toLowerCase(),
+    )
+    if (!person) throw new Error('Person nicht im Regiebuch.')
+    const old = portraitFor(continuity.portraitStamps, person.name)
+    let assetId = old?.assetId
+    if (!assetId || old?.url !== imageUrl) {
+      const saved = await saveStoryAsset(userId, {
+        type: 'character',
+        name: person.name,
+        description: bundle.paintEn.trim() || person.lookEn,
+        imageUrl,
+        tags: characterPlateTags(isStoryArtStyleId(style) ? style : undefined, bundle.paintEn || person.lookEn),
+        styleId: isStoryArtStyleId(style) ? style : undefined,
+        prompt: bundle.paintEn.trim() || undefined,
+      })
+      assetId = saved.id
+    }
+    catalogCast = catalogCastWithAsset(catalogCast, library, 'personIds', assetId, person.name)
+    const stamp: FilmPortraitStamp = {
+      name: person.name,
+      lookKey: portraitLookKey(person.lookEn),
+      url: imageUrl,
+      assetId,
+      tries: old?.tries ?? 0,
+      byUser: true,
+      checked: true,
+      ok: true,
+      noteDe: 'Über Konfig als Referenz übernommen.',
+      at: new Date().toISOString(),
+    }
+    board = {
+      ...board,
+      continuity: {
+        ...continuity,
+        portraitStamps: withPortraitStamp(continuity.portraitStamps, stamp),
+      },
+    }
+    noteDe = `Referenz von ${person.name} im Katalog. Du musst nicht noch einmal zum Maler senden.`
+  } else if (bundle.kind === 'place') {
+    const continuity = board.continuity
+    if (!continuity) throw new Error('Zuerst Regiebuch.')
+    const place = continuity.places.find(
+      (p) => p.name.trim().toLowerCase() === bundle.target.trim().toLowerCase(),
+    )
+    if (!place) throw new Error('Ort nicht im Regiebuch.')
+    const old = roomPlateFor(continuity.plates, place.name)
+    let assetId = old?.assetId
+    if (!assetId || old?.url !== imageUrl) {
+      const saved = await saveStoryAsset(userId, {
+        type: 'environment',
+        name: place.name,
+        description: bundle.paintEn.trim() || place.lookEn,
+        imageUrl,
+        tags: roomPlateTags(isStoryArtStyleId(style) ? style : undefined, bundle.paintEn || place.lookEn),
+        styleId: isStoryArtStyleId(style) ? style : undefined,
+        prompt: bundle.paintEn.trim() || undefined,
+      })
+      assetId = saved.id
+    }
+    catalogCast = catalogCastWithAsset(catalogCast, library, 'placeIds', assetId, place.name)
+    const plate: FilmRoomPlate = {
+      place: place.name,
+      url: imageUrl,
+      assetId,
+      tries: old?.tries ?? 0,
+      byUser: true,
+      at: new Date().toISOString(),
+    }
+    board = {
+      ...board,
+      continuity: { ...continuity, plates: withRoomPlate(continuity.plates, plate) },
+    }
+    noteDe = `Raum «${place.name}» als Referenz im Katalog. Kein neues Malen nötig.`
+  } else {
+    const panelId = bundle.target
+    const panel = board.panels.find((p) => p.id === panelId)
+    if (!panel) throw new Error('Bild nicht gefunden.')
+    board = {
+      ...board,
+      panels: board.panels.map((p) =>
+        p.id === panelId
+          ? { ...p, stillUrl: p.stillUrl?.startsWith('http') ? p.stillUrl : imageUrl }
+          : p,
+      ),
+    }
+    if (opts.refApproved === true) {
+      board = applyPanelRefApproval(board, panelId, true)
+      noteDe = 'Szenenbild übernommen und als Vorlage freigegeben.'
+    }
+  }
+
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    {
+      filmStoryboard: normalizeFilmStoryboard(board),
+      ...(catalogCast ? { catalogCast } : {}),
+    },
+    opts.profile,
+  )
+  if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Übernehmen konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard), noteDe }
 }

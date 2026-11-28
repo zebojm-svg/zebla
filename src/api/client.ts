@@ -760,6 +760,15 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, dataUrl, labelDe }) },
         DEFAULT_API_TIMEOUT_MS,
       ),
+    filmKonfigAdopt: (dialogId: string, bundleKey: string, refApproved?: boolean) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        noteDe: string
+      }>('/film-konfig-adopt', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, bundleKey, refApproved }),
+      }),
     filmStill: (
       dialogId: string,
       panelId: string,

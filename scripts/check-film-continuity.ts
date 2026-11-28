@@ -194,6 +194,12 @@ if (!readFileSync('lib/film-storyboard.ts', 'utf8').includes('filmKonfigModeActi
 if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-chat')) {
   fail('API Konfig-Chat')
 }
+if (!konfigUi.includes('Bild als Referenz übernehmen') || !konfigUi.includes('Bild übernehmen')) {
+  fail('Konfig: Bild übernehmen ohne nochmal malen')
+}
+if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-adopt')) {
+  fail('API Konfig-Bild übernehmen')
+}
 if (!boardUi.includes('Alle Details aufklappen') || !boardUi.includes('estimatePrintPagesDe')) {
   fail('Bilder-Seite: Seitenschätzung und alle Details aufklappen')
 }

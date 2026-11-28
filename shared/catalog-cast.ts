@@ -19,6 +19,25 @@ function namesMatch(assetName: string, want: string): boolean {
   return false
 }
 
+/** Neues Katalogbild für diese Figur oder diesen Ort — alte Wahl mit gleichem Namen fällt weg. */
+export function catalogCastWithAsset(
+  cast: CatalogCast | null | undefined,
+  library: Array<{ id: string; name?: string }>,
+  slot: 'personIds' | 'placeIds',
+  assetId: string,
+  name: string,
+): CatalogCast {
+  const base = cast ?? emptyCatalogCast()
+  const key = slot
+  const filtered = base[key].filter((id) => {
+    const asset = library.find((item) => item.id === id)
+    if (!asset) return true
+    return !namesMatch(asset.name || '', name)
+  })
+  const ids = filtered.includes(assetId) ? filtered : [...filtered, assetId]
+  return { ...base, [key]: ids }
+}
+
 export function pickedCastUrl(
   library: Array<{ id: string; name?: string; imageUrl?: string; tags?: string[] }>,
   ids: string[] | undefined,

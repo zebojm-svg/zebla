@@ -14,6 +14,7 @@ import {
 import { portraitFor } from '../../shared/film-portrait-plate'
 import { roomPlateFor } from '../../shared/film-room-plate'
 import { stillPackNumber } from '../../shared/film-still-pack'
+import { REF_APPROVE_LABEL_DE } from '../../shared/film-ref-approval'
 import { FilmRegiebuch } from './FilmRegiebuch'
 import type { StoryArtStyleId } from '../../shared/story-art-styles'
 
@@ -54,7 +55,8 @@ export function FilmKonfigWorkbench({
   const [chatDraft, setChatDraft] = useState('')
   const [paintDraft, setPaintDraft] = useState('')
   const [attachments, setAttachments] = useState<KonfigAttachment[]>([])
-  const [busy, setBusy] = useState<'chat' | 'paint' | 'save' | ''>('')
+  const [busy, setBusy] = useState<'chat' | 'paint' | 'save' | 'adopt' | ''>('')
+  const [adoptRefApproved, setAdoptRefApproved] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [catalogAssets, setCatalogAssets] = useState<
@@ -163,6 +165,27 @@ export function FilmKonfigWorkbench({
     }
   }
 
+  const adoptImage = async () => {
+    if (!targetKey) return
+    setBusy('adopt')
+    setError('')
+    setStatus('Bild wird übernommen …')
+    try {
+      const result = await api.ai.filmKonfigAdopt(
+        dialogId,
+        targetKey,
+        mode === 'stills' ? adoptRefApproved : undefined,
+      )
+      onApplied(result.dialog, result.board)
+      setStatus(result.noteDe)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Übernehmen fehlgeschlagen.')
+      setStatus('')
+    } finally {
+      setBusy('')
+    }
+  }
+
   const sendPaint = async () => {
     if (!targetKey) return
     if (!paintDraft.trim()) {
@@ -237,6 +260,13 @@ export function FilmKonfigWorkbench({
       : mode === 'rooms' && selectedPlace
         ? roomPlateFor(continuity?.plates, selectedPlace)?.url
         : panel?.stillUrl)
+  const adoptLabel =
+    mode === 'stills' ? 'Bild übernehmen' : 'Bild als Referenz übernehmen'
+  const adoptHint = bundle?.approvedAt
+    ? 'Dieses Bild gilt schon als Referenz — du musst nicht noch einmal senden.'
+    : resultUrl
+      ? 'Passt dir dieses Bild? Dann übernehmen — der Maler läuft nicht noch einmal.'
+      : ''
 
   return (
     <section className="film-konfig" aria-label="Konfig Regieseite">
@@ -519,8 +549,32 @@ export function FilmKonfigWorkbench({
             </div>
             {resultUrl ? (
               <figure className="film-konfig-result">
-                <img src={resultUrl} alt="Ergebnis" />
-                <figcaption className="muted">Letztes Ergebnis nach Senden</figcaption>
+                <img src={resultUrl} alt="Vorschau des Bildes" />
+                <figcaption className="muted">
+                  {bundle?.approvedAt ? 'Übernommene Referenz' : 'Vorschau — bestehendes oder letztes gemaltes Bild'}
+                </figcaption>
+                {adoptHint ? <p className="muted film-konfig-adopt-hint">{adoptHint}</p> : null}
+                {mode === 'stills' ? (
+                  <label className="film-konfig-field film-konfig-adopt-opt">
+                    <input
+                      type="checkbox"
+                      checked={adoptRefApproved}
+                      disabled={locked}
+                      onChange={(e) => setAdoptRefApproved(e.target.checked)}
+                    />
+                    <span>{REF_APPROVE_LABEL_DE}</span>
+                  </label>
+                ) : null}
+                <div className="film-konfig-prompt-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={locked || Boolean(bundle?.approvedAt)}
+                    onClick={() => void adoptImage()}
+                  >
+                    {busy === 'adopt' ? '…' : adoptLabel}
+                  </button>
+                </div>
               </figure>
             ) : null}
           </div>

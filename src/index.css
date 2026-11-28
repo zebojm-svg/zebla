@@ -3758,6 +3758,18 @@ html[dir='rtl'] .slideshow-topbar {
   border: 1px solid var(--border);
 }
 
+.film-konfig-adopt-hint {
+  margin: 0.5rem 0 0;
+}
+
+.film-konfig-adopt-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+  font-size: 0.92rem;
+}
+
 .film-konfig-jump {
   display: flex;
   flex-direction: column;

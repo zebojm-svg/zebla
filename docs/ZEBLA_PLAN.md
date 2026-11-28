@@ -131,6 +131,8 @@ Dialog bleibt. Die frühere Seite **Bilder** (URL noch `…/board`) heisst in de
 
 Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Szenenbilder**. Chat + Prompt + Senden. `konfigMode` (Standard an) stoppt stillen Stammbild-Lauf vor Szenen. Regiebuch bleibt im Konfig-Block.
 
+**Bild übernehmen (28. Nov):** Passt ein Bild schon — kein zweites Mal «Senden». Vorschau mit Knopf: Figuren/Räume **«Bild als Referenz übernehmen»** (Katalog + Referenz für spätere Bilder). Szenenbilder **«Bild übernehmen»**; optional Vorlage freigeben. Kein Maler-Lauf.
+
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 
 Zebla gibt das Ziel, die Regie entscheidet den nächsten Schritt. Heute bestimmt noch Zebla die Reihenfolge auf dem Board — Konfig (oben) ersetzt das schrittweise.
