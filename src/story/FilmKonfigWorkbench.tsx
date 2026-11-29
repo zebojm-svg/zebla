@@ -12,6 +12,7 @@ import {
   konfigKeyPlace,
   ensureRoomPlatePaintEn,
   KONFIG_CHAT_RETRY_DE,
+  konfigPaintArchiveMerged,
   type KonfigAttachment,
   type KonfigPromptBundle,
   type KonfigSuggestedAttachment,
@@ -707,6 +708,12 @@ export function FilmKonfigWorkbench({
     if (!dialog) return []
     return sceneSpokenLines(scenePanels, dialog, sceneTitle)
   }, [dialog, scenePanels, sceneTitle])
+  const paintArchive = useMemo(() => {
+    if (mode === 'stills' && panel) {
+      return konfigPaintArchiveMerged(bundle?.paintArchive, panel.regieAttempts)
+    }
+    return konfigPaintArchiveMerged(bundle?.paintArchive, undefined)
+  }, [mode, panel, bundle?.paintArchive, panel?.regieAttempts])
   const resultUrl = useMemo(() => {
     if (mode === 'stills' && panel?.stillUrl?.startsWith('http')) {
       return panel.stillUrl
@@ -1523,12 +1530,12 @@ export function FilmKonfigWorkbench({
                 ) : null}
               </section>
             ) : null}
-            {bundle?.paintArchive?.length ? (
-              <details className="film-konfig-archive">
-                <summary>Zwischenergebnisse ({bundle.paintArchive.length})</summary>
+            {paintArchive.length ? (
+              <details className="film-konfig-archive" open>
+                <summary>Verlauf der Versuche ({paintArchive.length})</summary>
                 <ul className="film-konfig-archive-list">
-                  {[...bundle.paintArchive].reverse().map((entry, revIdx) => {
-                    const n = bundle.paintArchive!.length - revIdx
+                  {[...paintArchive].reverse().map((entry, revIdx) => {
+                    const n = paintArchive.length - revIdx
                     return (
                       <li key={`${entry.url}-${entry.at}`} className="film-konfig-archive-item">
                         <button

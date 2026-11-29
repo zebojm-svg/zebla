@@ -18,6 +18,7 @@ import {
   konfigKeyPanel,
   konfigKeyPerson,
   konfigKeyPlace,
+  konfigPaintArchiveMerged,
   normalizeKonfigState,
   normalizePaintArchive,
   normalizeSuggestedAttachments,
@@ -450,10 +451,11 @@ async function konfigReviewPaintedPanel(
     stillUrl: paintedUrl,
     regieCheck: { ...storedRegieCheck(verdict), stillUrl: paintedUrl },
   }
+  const mergedArchive = konfigPaintArchiveMerged(archive, panel.regieAttempts)
   return {
     bundle: {
       ...bundle,
-      paintArchive: archive,
+      paintArchive: mergedArchive,
       ...(review ? { regieReview: review } : {}),
       suggestedAttachments: review?.suggestedAttachments?.length
         ? review.suggestedAttachments
@@ -1301,6 +1303,9 @@ export async function konfigPaint(
       ? pushKonfigPaintArchive(approved, paintedUrl, { noteDe: 'Gerade gemalt' })
       : approved.paintArchive,
     updatedAt: new Date().toISOString(),
+  }
+  if (paintedPanel) {
+    approved.paintArchive = konfigPaintArchiveMerged(approved.paintArchive, paintedPanel.regieAttempts)
   }
   board = boardWithBundle(nextBoard, approved)
   await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
