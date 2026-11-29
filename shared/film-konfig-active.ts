@@ -5,7 +5,7 @@
 import { namesMatch, type CatalogCast } from './catalog-cast.js'
 import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace } from './film-continuity.js'
 import { placeLookDeDialogConflicts } from './film-continuity.js'
-import type { KonfigAttachment } from './film-konfig.js'
+import type { KonfigAttachment, KonfigSuggestedAttachment } from './film-konfig.js'
 import { portraitFor } from './film-portrait-plate.js'
 import { roomPlateFor } from './film-room-plate.js'
 import type { StoryLibraryAsset } from './story-types.js'
@@ -155,6 +155,54 @@ export function formatKonfigAttachSummaryDe(
     parts.push(`${konfigAttachRefCode(i)} (${konfigAttachUiLabel(a, i)}): ${a.labelDe}`)
   })
   return parts.join(' · ')
+}
+
+export function konfigSuggestionLabelDe(s: KonfigSuggestedAttachment): string {
+  if (s.labelDe?.trim()) return s.labelDe.trim()
+  if (s.slot === 'person' && s.slotName?.trim()) return `Anlage ${s.slotName.trim()}`
+  if (s.slot === 'place' && s.slotName?.trim()) return `Anlage Raum (${s.slotName.trim()})`
+  return 'Anlage'
+}
+
+export function resolveKonfigSuggestion(
+  s: KonfigSuggestedAttachment,
+  library: StoryLibraryAsset[],
+  active: FilmKonfigActiveRefs,
+  continuity?: FilmContinuity,
+): { asset: StoryLibraryAsset; labelDe: string; slot?: 'person' | 'place' | 'extra'; slotName?: string } | null {
+  let pickId = s.assetId?.trim()
+  let slot = s.slot
+  let slotName = s.slotName?.trim()
+  if (!pickId && slot === 'person' && slotName) {
+    pickId =
+      activeAssetIdForPerson(active, slotName) ||
+      portraitFor(continuity?.portraitStamps, slotName)?.assetId
+  }
+  if (!pickId && slot === 'place' && slotName) {
+    pickId =
+      activeAssetIdForPlace(active, slotName) || roomPlateFor(continuity?.plates, slotName)?.assetId
+  }
+  const asset = pickId ? libraryAssetById(library, pickId) : undefined
+  if (!asset?.imageUrl) return null
+  return {
+    asset,
+    labelDe: konfigSuggestionLabelDe(s),
+    ...(slot ? { slot } : {}),
+    ...(slotName ? { slotName } : {}),
+  }
+}
+
+export function mergeKonfigAttachments(
+  existing: KonfigAttachment[],
+  added: KonfigAttachment[],
+): KonfigAttachment[] {
+  const next = [...existing]
+  for (const a of added) {
+    if (next.some((x) => x.url === a.url || (a.assetId && x.assetId === a.assetId))) continue
+    if (next.length >= 6) break
+    next.push(a)
+  }
+  return next
 }
 
 export function formatKonfigAttachLineForRegie(

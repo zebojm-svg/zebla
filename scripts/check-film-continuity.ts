@@ -229,6 +229,18 @@ if (!konfigUi.includes('Letztes Bild vom Maler') || !konfigUi.includes('Weiter m
 if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('ensureRoomPlatePaintEn')) {
   fail('Raumbild-Prompt: Augenhöhe, kein Puppenhaus')
 }
+if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('normalizeSuggestedAttachments')) {
+  fail('Konfig: suggestedAttachments Schema')
+}
+if (!konfigUi.includes('Empfehlung übernehmen') || !konfigUi.includes('film-konfig-dialog')) {
+  fail('Konfig-UI: Dialog-Szene und Anhang-Empfehlung')
+}
+if (!konfigUi.includes('film-konfig-preview-thumb')) {
+  fail('Konfig-UI: grosses Vorschaubild + Lightbox')
+}
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('resolveKonfigSuggestion')) {
+  fail('Konfig: Empfehlung in Katalog-Anhang auflösen')
+}
 if (!readFileSync('shared/film-continuity.ts', 'utf8').includes('placeLookDeDialogConflicts')) {
   fail('Konfig: Dialog-Abgleich für lookDe')
 }

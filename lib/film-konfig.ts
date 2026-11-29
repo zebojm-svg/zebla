@@ -8,6 +8,7 @@ import {
   type KonfigAttachment,
   type KonfigChatTurn,
   type KonfigPromptBundle,
+  type KonfigSuggestedAttachment,
   type KonfigWorkbenchMode,
   ensureRoomPlatePaintEn,
   KONFIG_CHAT_RETRY_DE,
@@ -15,6 +16,7 @@ import {
   konfigKeyPerson,
   konfigKeyPlace,
   normalizeKonfigState,
+  normalizeSuggestedAttachments,
 } from '../shared/film-konfig.js'
 import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace, RegiebuchEdit } from '../shared/film-continuity.js'
 import {
@@ -73,7 +75,8 @@ Wenn «${KONFIG_MALER_IMAGE_DE}» das letzte Ergebnis vom Maler ist: beschreibe 
 Erkläre im Chat, wofür jedes Anhang-Foto gilt — nutze Ref-A, Ref-B, niemals «Bild 1» (das sind Szenenbildnummern auf dem Board).
 paintEn: englischer Auftrag — zuerst «match active catalog reference image», dann Details nur als Ergänzung (Ganzkörper von vorne, neutraler Hintergrund).
 attachmentsSummaryDe: ein deutscher Satz mit Ref-A/B, was jedes Foto mitmacht.
-Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
+suggestedAttachments: fehlende Stammbilder (slot person + slotName oder assetId), labelDe z. B. «Anlage Lena».
+Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }], "suggestedAttachments": [{ "slot": "person", "slotName": "", "labelDe": "" }] }`
 
 const CHAT_ROOM = `Du bist die Regie. Jean-Marie plant das Raumbild: der Raum MIT Möbeln, aber ohne Personen, bevor der Maler läuft.
 Sprich Deutsch, einfach. AKTIVE REFERENZ (Katalog-Raumbild) ist Hauptquelle — Regiebuch-Text nur Zusatz oder Kurzzeiger («Siehe Referenzbild»).
@@ -82,7 +85,8 @@ Nur wenn Jean-Marie ausdrücklich einen widersprüchlichen Farb-Satz im Dialog a
 paintEn: «match active catalog reference», möblierter Raum, NO people; Augenhöhe, Weitwinkel; KEIN Puppenhaus.
 lookDeSync: höchstens ein Kurzzeiger oder eine Zeile — kein langer Raumtext, wenn eine aktive Referenz da ist.
 attachmentsSummaryDe mit Ref-A/B, nicht «Bild n».
-Nur JSON: { "replyDe": "", "paintEn": "", "lookDeSync": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
+suggestedAttachments: fehlende Raum-Referenzen (assetId oder slot place + slotName).
+Nur JSON: { "replyDe": "", "paintEn": "", "lookDeSync": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }], "suggestedAttachments": [{ "slot": "place", "slotName": "", "labelDe": "" }] }`
 
 const CHAT_STILL = `Du bist die Regie. Jean-Marie plant EIN Szenenbild (Standbild), bevor der Maler läuft.
 Aktive Katalog-Referenzen (Stammbilder, Raumbilder) gelten für Aussehen und Einrichtung — wiederhole keinen langen lookDe-/Raumbeschreibungstext im paintEn.
@@ -91,7 +95,8 @@ Die aktiven Referenzen hängen beim Malen als Fotos (Ref-A/B oder Anlage-Labels)
 Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe, was du siehst und ob es zum Satz passt; passe paintEn und cameraDe an.
 Anhänge heissen Ref-A, Ref-B — nicht «Bild 1/2» (Szenenbilder sind nummeriert als Szenenbild n).
 cameraDe: kurzer deutscher Satz zur Kamera (für «Handlung für Maler» in der UI).
-Nur JSON: { "replyDe": "", "paintEn": "", "cameraDe": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
+suggestedAttachments: welche aktiven Katalog-Stammbilder/Raumbilder für diesen Shot fehlen noch (nicht schon in Anhängen) — assetId oder slot+slotName, labelDe «Anlage …».
+Nur JSON: { "replyDe": "", "paintEn": "", "cameraDe": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }], "suggestedAttachments": [{ "slot": "person", "slotName": "", "labelDe": "" }] }`
 
 const KONFIG_REGIE_JSON_STRICT = `Gib NUR ein JSON-Objekt zurück — kein Markdown, kein Text davor oder danach. Alle Felder mit doppelten Anführungszeichen.`
 
@@ -104,6 +109,7 @@ type KonfigRegieJson = {
   lookDeSync?: string
   attachmentsSummaryDe?: string
   attachmentNotes?: Array<{ index: number; noteDe: string }>
+  suggestedAttachments?: KonfigSuggestedAttachment[]
 }
 
 function konfigInvalidJsonError(err: unknown): boolean {
@@ -130,6 +136,7 @@ function salvageKonfigRegie(
         attachmentNotes: Array.isArray(obj?.attachmentNotes)
           ? (obj.attachmentNotes as KonfigRegieJson['attachmentNotes'])
           : undefined,
+        suggestedAttachments: normalizeSuggestedAttachments(obj?.suggestedAttachments),
       },
     }
   }
@@ -638,6 +645,7 @@ export async function konfigChat(
       : []
     lookDeConflictDe = conflicts.length ? conflicts.join(' ') : undefined
   }
+  const suggestedNext = normalizeSuggestedAttachments(value.suggestedAttachments)
   const bundle: KonfigPromptBundle = {
     ...base,
     key,
@@ -658,6 +666,8 @@ export async function konfigChat(
         : {}),
     updatedAt: new Date().toISOString(),
   }
+  if (suggestedNext.length > 0) bundle.suggestedAttachments = suggestedNext
+  else delete bundle.suggestedAttachments
   board = boardWithBundle(board, bundle)
   const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
   if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {

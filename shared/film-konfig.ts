@@ -21,6 +21,36 @@ export interface KonfigAttachment {
   slotName?: string
 }
 
+/** Empfehlung der Regie für Katalog-Anhänge — erst nach «Empfehlung übernehmen» in der Sendeliste. */
+export interface KonfigSuggestedAttachment {
+  assetId?: string
+  slot?: 'person' | 'place' | 'extra'
+  slotName?: string
+  labelDe?: string
+}
+
+export function normalizeSuggestedAttachments(raw: unknown): KonfigSuggestedAttachment[] {
+  if (!Array.isArray(raw)) return []
+  const out: KonfigSuggestedAttachment[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const o = item as Record<string, unknown>
+    const assetId = typeof o.assetId === 'string' ? o.assetId.trim() : undefined
+    const slot =
+      o.slot === 'person' || o.slot === 'place' || o.slot === 'extra' ? o.slot : undefined
+    const slotName = typeof o.slotName === 'string' ? o.slotName.trim() : undefined
+    const labelDe = typeof o.labelDe === 'string' ? o.labelDe.trim() : undefined
+    if (!assetId && !slotName && !labelDe) continue
+    out.push({
+      ...(assetId ? { assetId } : {}),
+      ...(slot ? { slot } : {}),
+      ...(slotName ? { slotName } : {}),
+      ...(labelDe ? { labelDe } : {}),
+    })
+  }
+  return out
+}
+
 export interface KonfigChatTurn {
   role: 'user' | 'regie'
   text: string
@@ -36,6 +66,7 @@ export interface KonfigPromptBundle {
   cameraDe?: string
   attachments: KonfigAttachment[]
   attachmentsSummaryDe: string
+  suggestedAttachments?: KonfigSuggestedAttachment[]
   approvedAt?: string
   lastResultUrl?: string
   /** Vorschlag der Regie für lookDe im Regiebuch — erst nach «Ins Regiebuch übernehmen». */

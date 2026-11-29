@@ -138,6 +138,8 @@ Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Sz
 
 **Aktive Referenzen (29. Nov):** Oben auf Konfig: pro Person und Ort **eine** Katalog-Wahl; **grössere Thumbnails**, Klick = Lightbox (modal, Design-Tokens). Drei Zonen klar: Reiter **planen** · **Aktive Referenzen** = nur diese Geschichte · Nav **Bibliothek: Bilder speichern & holen**. Chat und Maler nutzen das **Katalogbild zuerst**, Text im Regiebuch nur als Zusatz oder Kurzzeiger. Modus **«Drehbuch: nur Namen + Notizen»** (auto). **«Drehbuch an Referenzen anpassen»:** Vorschlag nur **Kurzzeiger** (hart, auch wenn die KI lange Sätze schreibt). Szenenbild: Regie baut Shot-Auftrag, hängt aktive Raum/Person-Refs per Name an; **Handlung für Maler** getrennt von Aussehen; lookDe nicht im paintEn. Kurzanleitung: `docs/KONFIG_AKTIVE_REFERENZEN.md`.
 
+**Konfig Szenenbilder (29. Nov):** Anhänge und Katalog-Vorschaubilder **grösser (~112 px)**, Klick = **Lightbox** wie bei Aktiven Referenzen; Vorschau des gemalten Bilds ebenfalls. Reiter **Szenenbilder:** Kasten **«Dialog — Szene»** mit allen Zeilen der Szene, aktuelle Zeile markiert (Deutsch). Nach Chat kann die Regie **`suggestedAttachments`** vorschlagen — Chips und **«Empfehlung übernehmen»** hängen Stammbild/Raumbild an die Sendeliste.
+
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 
 Zebla gibt das Ziel, die Regie entscheidet den nächsten Schritt. Heute bestimmt noch Zebla die Reihenfolge auf dem Board — Konfig (oben) ersetzt das schrittweise.
