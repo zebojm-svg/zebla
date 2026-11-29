@@ -1292,22 +1292,51 @@ export async function konfigPaint(
   )
   nextBoard = normalizeFilmStoryboard(painted.board)
   const paintedPanel = nextBoard.panels.find((p) => p.id === panelId)
-  approved.lastResultUrl = paintedPanel?.stillUrl
+  const paintedUrl = paintedPanel?.stillUrl
+  approved = {
+    ...approved,
+    approvedAt: undefined,
+    lastResultUrl: paintedUrl,
+    paintArchive: paintedUrl?.startsWith('http')
+      ? pushKonfigPaintArchive(approved, paintedUrl, { noteDe: 'Gerade gemalt' })
+      : approved.paintArchive,
+    updatedAt: new Date().toISOString(),
+  }
+  board = boardWithBundle(nextBoard, approved)
+  await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
   let noteDe = 'Szenenbild gemalt.'
-  if (paintedPanel?.stillUrl?.startsWith('http')) {
-    const reviewed = await konfigReviewPaintedPanel(
-      dialog,
-      nextBoard,
-      approved,
-      paintedPanel,
-      paintedPanel.stillUrl,
-      userId,
-    )
-    approved = reviewed.bundle
-    noteDe = reviewed.noteDe
-    nextBoard = {
-      ...nextBoard,
-      panels: nextBoard.panels.map((p) => (p.id === panelId ? reviewed.panel : p)),
+  if (paintedPanel && paintedUrl?.startsWith('http')) {
+    try {
+      const reviewed = await konfigReviewPaintedPanel(
+        dialog,
+        nextBoard,
+        approved,
+        paintedPanel,
+        paintedUrl,
+        userId,
+      )
+      approved = reviewed.bundle
+      noteDe = reviewed.noteDe
+      nextBoard = {
+        ...nextBoard,
+        panels: nextBoard.panels.map((p) => (p.id === panelId ? reviewed.panel : p)),
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.trim() : ''
+      approved = {
+        ...approved,
+        regieReview: {
+          at: new Date().toISOString(),
+          checked: false,
+          ok: false,
+          noteDe: msg || 'Automatische Prüfung fehlgeschlagen.',
+          replyDe:
+            'Das neue Bild ist da; die automatische Prüfung ist fehlgeschlagen. Schau dir die Vorschau an oder im Chat kurz beschreiben, was noch falsch ist.',
+        },
+        updatedAt: new Date().toISOString(),
+      }
+      noteDe =
+        'Szenenbild gemalt. Die Vorschau ist aktuell — die Regie-Prüfung danach ist fehlgeschlagen (Server-Zeit?).'
     }
   }
   board = boardWithBundle(nextBoard, approved)

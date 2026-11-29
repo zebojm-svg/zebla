@@ -614,17 +614,15 @@ export function FilmKonfigWorkbench({
         attachments: nextAttachments,
         attachmentsSummaryDe: attachmentSummaryDe(nextAttachments),
         ...(review.suggestedAttachments?.length ? { suggestedAttachments: review.suggestedAttachments } : {}),
-        sendLastStillToPainter: review.attachArchiveUrl
-          ? true
-          : bundle.sendLastStillToPainter,
         updatedAt: new Date().toISOString(),
       }
       const result = await api.ai.filmKonfigBundle(dialogId, next)
       onApplied(result.dialog, result.board)
       setPaintDraft(nextPaint)
       setAttachments(nextAttachments)
-      if (review.attachArchiveUrl) setSendLastStillToPainter(true)
-      setStatus('Korrekturvorschlag übernommen — du kannst «Senden — jetzt malen» drücken, wenn es passt.')
+      setStatus(
+        'Korrekturvorschlag übernommen — «Altes Szenenbild»-Haken nur an, wenn du bewusst vom Fehlversuch aus weiterbauen willst.',
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Korrektur konnte nicht übernommen werden.')
     } finally {
@@ -709,13 +707,31 @@ export function FilmKonfigWorkbench({
     if (!dialog) return []
     return sceneSpokenLines(scenePanels, dialog, sceneTitle)
   }, [dialog, scenePanels, sceneTitle])
-  const resultUrl =
-    bundle?.lastResultUrl ??
-    (mode === 'figures' && selectedPerson
-      ? portraitFor(continuity?.portraitStamps, selectedPerson)?.url
-      : mode === 'rooms' && selectedPlace
-        ? roomPlateFor(continuity?.plates, selectedPlace)?.url
-        : panel?.stillUrl)
+  const resultUrl = useMemo(() => {
+    if (mode === 'stills' && panel?.stillUrl?.startsWith('http')) {
+      return panel.stillUrl
+    }
+    if (bundle?.lastResultUrl?.startsWith('http')) return bundle.lastResultUrl
+    if (mode === 'figures' && selectedPerson) {
+      return portraitFor(continuity?.portraitStamps, selectedPerson)?.url
+    }
+    if (mode === 'rooms' && selectedPlace) {
+      return roomPlateFor(continuity?.plates, selectedPlace)?.url
+    }
+    return panel?.stillUrl
+  }, [
+    mode,
+    panel?.stillUrl,
+    bundle?.lastResultUrl,
+    selectedPerson,
+    selectedPlace,
+    continuity?.portraitStamps,
+    continuity?.plates,
+  ])
+  const resultUrlDisplay =
+    resultUrl?.startsWith('http') && (bundle?.updatedAt || board.updatedAt)
+      ? `${resultUrl}${resultUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(bundle?.updatedAt ?? board.updatedAt)}`
+      : resultUrl
   const malerContextLabel =
     bundle?.lastResultUrl?.startsWith('http')
       ? 'Letztes Bild vom Maler — die Regie sieht es beim nächsten Chat.'
@@ -1547,7 +1563,11 @@ export function FilmKonfigWorkbench({
                   className="film-konfig-preview-thumb-btn film-konfig-result-thumb-btn"
                   onClick={() => openRefPreview(resultUrl, 'Vorschau des Bildes')}
                 >
-                  <img src={resultUrl} alt="Vorschau des Bildes" className="film-konfig-result-img" />
+                  <img
+                    src={resultUrlDisplay}
+                    alt="Vorschau des Bildes"
+                    className="film-konfig-result-img"
+                  />
                 </button>
                 <figcaption className="muted">
                   {bundle?.approvedAt ? 'Übernommene Referenz' : 'Vorschau — bestehendes oder letztes gemaltes Bild'}
