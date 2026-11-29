@@ -148,7 +148,7 @@ Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Sz
 
 **Maler: Anatomie (29. Nov, Abend):** Zwei Gesten (Headset + Klick) → Programm schreibt **genau zwei Hände, ein Moment** in den Maler-Prompt; Regie soll im Chat **ein Staging** statt zwei Hand-Sätze. Blindes Neumalen bleibt möglich — «**Szene prüfen**» nutzt dieselbe Körper-Prüfliste. Bild-KI kann trotzdem scheitern; dann Handlung im Prompt vereinfachen oder zweites Bild nur für die zweite Geste.
 
-**Konfig: Prüfung nach Malen (29. Nov, Nacht):** Nach **Senden — jetzt malen** prüft die Regie **automatisch** (kein zweites Malen). Steht **Korrekturvorschlag** mit Maler-Prompt + Anhängen; **Übernehmen**, dann selbst **Senden**. **Zwischenergebnisse** archiviert — **Als Anhang** für Wiederholung. Vorschau = **Board-Bild** (nicht altes bundle.lastResultUrl); Maler-Ergebnis wird **vor** der Prüfung gespeichert; Korrekturübernahme schaltet **«Altes Szenenbild»** nicht automatisch an.
+**Konfig: Prüfung nach Malen (29. Nov, Nacht):** Nach **Senden — jetzt malen** prüft die Regie **automatisch** (kein zweites Malen). Steht **Korrekturvorschlag** mit Maler-Prompt + Anhängen; **Übernehmen**, dann selbst **Senden**. **Zwischenergebnisse** archiviert — **Als Anhang** für Wiederholung. Vorschau = **Board-Bild** (nicht altes bundle.lastResultUrl); Maler-Ergebnis wird **vor** der Prüfung gespeichert; Korrekturübernahme schaltet **«Altes Szenenbild»** nicht automatisch an. **Verlauf der Versuche** = Konfig-Archiv **plus** `regieAttempts` am Szenenbild (auch ältere Läufe).
 
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 

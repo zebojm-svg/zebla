@@ -3,6 +3,7 @@
  */
 
 import { normalizeActiveRefs, type FilmKonfigActiveRefs, type FilmKonfigRegiebuchSyncProposal } from './film-konfig-active.js'
+import type { RegieAttempt } from './film-regie-plan.js'
 
 export type KonfigWorkbenchMode = 'figures' | 'rooms' | 'stills'
 
@@ -103,6 +104,33 @@ export function normalizePaintArchive(raw: unknown): KonfigPaintArchiveEntry[] {
     })
   }
   return out.slice(-KONFIG_PAINT_ARCHIVE_MAX)
+}
+
+/** Verlauf aus Konfig-Archiv plus gespeicherte Malversuche am Szenenbild (Board). */
+export function konfigPaintArchiveMerged(
+  archive: unknown,
+  attempts: RegieAttempt[] | undefined,
+): KonfigPaintArchiveEntry[] {
+  const fromBundle = normalizePaintArchive(archive)
+  const fromAttempts: KonfigPaintArchiveEntry[] = (attempts ?? [])
+    .filter((a) => a.stillUrl?.startsWith('http'))
+    .map((a) => ({
+      url: a.stillUrl,
+      at: a.at,
+      ...(a.verdict ? { checked: !a.verdict.unchecked } : {}),
+      ...(typeof a.verdict?.ok === 'boolean' ? { ok: a.verdict.ok } : {}),
+      ...(a.verdict?.noteDe
+        ? { noteDe: a.verdict.noteDe.slice(0, 160) }
+        : a.planned
+          ? { noteDe: 'Geplant über Konfig' }
+          : { noteDe: 'Malversuch' }),
+    }))
+  const byUrl = new Map<string, KonfigPaintArchiveEntry>()
+  for (const entry of [...fromAttempts, ...fromBundle]) {
+    const prev = byUrl.get(entry.url)
+    if (!prev || entry.at.localeCompare(prev.at) > 0) byUrl.set(entry.url, entry)
+  }
+  return [...byUrl.values()].sort((a, b) => a.at.localeCompare(b.at)).slice(-KONFIG_PAINT_ARCHIVE_MAX)
 }
 
 export function normalizeRegieReview(raw: unknown): KonfigRegieReview | undefined {

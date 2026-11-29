@@ -320,6 +320,9 @@ if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigShotAn
 if (!konfigLib.includes('pushKonfigPaintArchive') || !readFileSync('shared/film-konfig.ts', 'utf8').includes('paintArchive')) {
   fail('Konfig: automatische Prüfung und Archiv nach Malen')
 }
+if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('konfigPaintArchiveMerged')) {
+  fail('Konfig: Verlauf aus Malversuchen am Board')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({
