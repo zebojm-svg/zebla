@@ -140,7 +140,7 @@ Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Sz
 
 **Konfig Szenenbilder (29. Nov):** Anhänge und Katalog-Vorschaubilder **grösser (~112 px)**, Klick = **Lightbox**; Katalog-Scroll höher. Reiter **Szenenbilder:** **Dialog — Szene**, fehlende aktive Refs als **`suggestedAttachments`** (assetId, Chips, **Empfehlung übernehmen**); erstes Öffnen = Seed + optional Regie-Vorschlag. **Senden — jetzt malen:** Maler nur **Konfig-Anhänge** (aktive Refs beim Malen), **kein** altes Board-Bild ohne Haken **«Altes Szenenbild als Referenz mitschicken»**; `lastResultUrl` bleibt nur fürs Regie-Chat-Vision. — **live** auf main (Merge PR #104).
 
-**Konfig Anhänge + Katalog-Nummer (29. Nov, Nachmittag):** Katalog-Thumbs **nummeriert** (1, 2, 3…, dieselbe Reihenfolge für Regie). **Szenenbild öffnen:** aktive Personen- und Raum-Refs **stehen schon in den Anhängen** (nicht leer bis «Empfehlung übernehmen»). Regie-**Chips nur mit echten Katalog-assetIds** — Ortsnamen aus dem **Regiebuch** (z. B. Lenas Zimmer), **kein Szenentitel** als Raum. Regie darf «Bild 7» sagen.
+**Konfig Anhänge + Katalog-Nummer (29. Nov, Nachmittag):** Katalog-Thumbs **nummeriert** (1, 2, 3…, dieselbe Reihenfolge für Regie). **Szenenbild öffnen:** aktive Personen- und Raum-Refs **stehen schon in den Anhängen** (nicht leer bis «Empfehlung übernehmen»). Regie-**Chips nur mit echten Katalog-assetIds** — Ortsnamen aus dem **Regiebuch** (z. B. Lenas Zimmer), **kein Szenentitel** als Raum. Regie darf «Bild 7» sagen. — **live** auf main (Merge PR #105, zebla.zebotools.ch).
 
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 
