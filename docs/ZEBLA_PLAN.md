@@ -148,6 +148,8 @@ Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Sz
 
 **Maler: Anatomie (29. Nov, Abend):** Zwei Gesten (Headset + Klick) → Programm schreibt **genau zwei Hände, ein Moment** in den Maler-Prompt; Regie soll im Chat **ein Staging** statt zwei Hand-Sätze. Blindes Neumalen bleibt möglich — «**Szene prüfen**» nutzt dieselbe Körper-Prüfliste. Bild-KI kann trotzdem scheitern; dann Handlung im Prompt vereinfachen oder zweites Bild nur für die zweite Geste.
 
+**Konfig: Prüfung nach Malen (29. Nov, Nacht):** Nach **Senden — jetzt malen** prüft die Regie **automatisch** (kein zweites Malen). Steht **Korrekturvorschlag** mit Maler-Prompt + Anhängen; **Übernehmen**, dann selbst **Senden**. **Zwischenergebnisse** archiviert — **Als Anhang** für Wiederholung.
+
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 
 Zebla gibt das Ziel, die Regie entscheidet den nächsten Schritt. Heute bestimmt noch Zebla die Reihenfolge auf dem Board — Konfig (oben) ersetzt das schrittweise.

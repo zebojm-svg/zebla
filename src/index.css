@@ -3924,6 +3924,59 @@ html[dir='rtl'] .slideshow-topbar {
   margin-top: 0.1rem;
 }
 
+.film-konfig-review {
+  margin: var(--space-md) 0;
+  padding: var(--space-md);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.film-konfig-review.is-ok {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.film-konfig-review.is-warn {
+  border-color: color-mix(in srgb, var(--warning, #c90) 45%, var(--border));
+}
+
+.film-konfig-review-title {
+  margin: 0 0 var(--space-xs);
+  font-size: 0.95rem;
+}
+
+.film-konfig-review-note {
+  margin: 0 0 var(--space-sm);
+  font-size: 0.9rem;
+}
+
+.film-konfig-archive {
+  margin: var(--space-sm) 0;
+  font-size: 0.9rem;
+}
+
+.film-konfig-archive-list {
+  list-style: none;
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.film-konfig-archive-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 7rem;
+}
+
+.film-konfig-archive-meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
 .film-konfig-result-thumb-btn {
   display: block;
   max-width: 100%;

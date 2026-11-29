@@ -57,6 +57,84 @@ export interface KonfigChatTurn {
   at: string
 }
 
+/** Zwischenergebnisse vom Maler (temporär pro Konfig-Bundle, zum erneut Anhängen). */
+export interface KonfigPaintArchiveEntry {
+  url: string
+  at: string
+  checked?: boolean
+  ok?: boolean
+  noteDe?: string
+}
+
+/** Nach automatischer Prüfung — kein zweites Malen, nur Vorschlag. */
+export interface KonfigRegieReview {
+  at: string
+  checked: boolean
+  ok: boolean
+  noteDe: string
+  seenDe?: string
+  failed?: string[]
+  fixEn?: string
+  replyDe?: string
+  suggestedPaintEn?: string
+  suggestedCameraDe?: string
+  suggestedAttachments?: KonfigSuggestedAttachment[]
+  /** Fehlversuch als Extra-Anhang (URL), wenn die Regie darauf weiterbauen will. */
+  attachArchiveUrl?: string
+}
+
+export const KONFIG_PAINT_ARCHIVE_MAX = 12
+
+export function normalizePaintArchive(raw: unknown): KonfigPaintArchiveEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: KonfigPaintArchiveEntry[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const o = item as Record<string, unknown>
+    const url = typeof o.url === 'string' ? o.url.trim() : ''
+    const at = typeof o.at === 'string' ? o.at : ''
+    if (!url.startsWith('http') || !at) continue
+    out.push({
+      url,
+      at,
+      ...(typeof o.checked === 'boolean' ? { checked: o.checked } : {}),
+      ...(typeof o.ok === 'boolean' ? { ok: o.ok } : {}),
+      ...(typeof o.noteDe === 'string' ? { noteDe: o.noteDe.trim() } : {}),
+    })
+  }
+  return out.slice(-KONFIG_PAINT_ARCHIVE_MAX)
+}
+
+export function normalizeRegieReview(raw: unknown): KonfigRegieReview | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const o = raw as Record<string, unknown>
+  const at = typeof o.at === 'string' ? o.at : ''
+  if (!at) return undefined
+  const checked = o.checked === true
+  const ok = o.ok === true
+  const noteDe = typeof o.noteDe === 'string' ? o.noteDe.trim() : ''
+  return {
+    at,
+    checked,
+    ok,
+    noteDe,
+    ...(typeof o.seenDe === 'string' ? { seenDe: o.seenDe.trim() } : {}),
+    ...(Array.isArray(o.failed)
+      ? { failed: o.failed.filter((x): x is string => typeof x === 'string').slice(0, 12) }
+      : {}),
+    ...(typeof o.fixEn === 'string' ? { fixEn: o.fixEn.trim() } : {}),
+    ...(typeof o.replyDe === 'string' ? { replyDe: o.replyDe.trim() } : {}),
+    ...(typeof o.suggestedPaintEn === 'string' ? { suggestedPaintEn: o.suggestedPaintEn.trim() } : {}),
+    ...(typeof o.suggestedCameraDe === 'string' ? { suggestedCameraDe: o.suggestedCameraDe.trim() } : {}),
+    ...(Array.isArray(o.suggestedAttachments)
+      ? { suggestedAttachments: normalizeSuggestedAttachments(o.suggestedAttachments) }
+      : {}),
+    ...(typeof o.attachArchiveUrl === 'string' && o.attachArchiveUrl.startsWith('http')
+      ? { attachArchiveUrl: o.attachArchiveUrl.trim() }
+      : {}),
+  }
+}
+
 export interface KonfigPromptBundle {
   key: string
   kind: 'person' | 'place' | 'panel'
@@ -75,6 +153,8 @@ export interface KonfigPromptBundle {
   lookDePending?: string
   /** Dialog widerspricht dem Vorschlag (kurz, Deutsch). */
   lookDeConflictDe?: string
+  paintArchive?: KonfigPaintArchiveEntry[]
+  regieReview?: KonfigRegieReview
   updatedAt: string
 }
 

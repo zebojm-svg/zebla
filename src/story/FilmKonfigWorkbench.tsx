@@ -573,6 +573,65 @@ export function FilmKonfigWorkbench({
     setAttachments((prev) => mergeKonfigAttachments(prev, [attach]))
   }
 
+  const applyReviewCorrection = async () => {
+    if (!bundle || !targetKey) return
+    const review = bundle.regieReview
+    if (!review || review.ok) return
+    setBusy('save')
+    setError('')
+    try {
+      let nextAttachments = [...attachments]
+      if (review.suggestedAttachments?.length) {
+        for (const s of review.suggestedAttachments) {
+          const resolved = resolveKonfigSuggestion(s, catalogAssets, activeRefs, continuity)
+          if (!resolved) continue
+          nextAttachments = mergeKonfigAttachments(nextAttachments, [
+            attachmentFromCatalogAsset(
+              resolved.asset,
+              resolved.labelDe,
+              resolved.slot,
+              resolved.slotName,
+            ),
+          ])
+        }
+      }
+      if (review.attachArchiveUrl?.startsWith('http')) {
+        const archiveAttach: KonfigAttachment = {
+          id: `archive-ref-${Date.now().toString(36)}`,
+          labelDe: 'Anlage Fehlversuch (Regie)',
+          url: review.attachArchiveUrl,
+          source: 'paste',
+          slot: 'extra',
+          slotName: 'Fehlversuch',
+        }
+        nextAttachments = mergeKonfigAttachments(nextAttachments, [archiveAttach])
+      }
+      const nextPaint = review.suggestedPaintEn?.trim() || paintDraft
+      const next: KonfigPromptBundle = {
+        ...bundle,
+        paintEn: nextPaint,
+        ...(review.suggestedCameraDe?.trim() ? { cameraDe: review.suggestedCameraDe.trim() } : {}),
+        attachments: nextAttachments,
+        attachmentsSummaryDe: attachmentSummaryDe(nextAttachments),
+        ...(review.suggestedAttachments?.length ? { suggestedAttachments: review.suggestedAttachments } : {}),
+        sendLastStillToPainter: review.attachArchiveUrl
+          ? true
+          : bundle.sendLastStillToPainter,
+        updatedAt: new Date().toISOString(),
+      }
+      const result = await api.ai.filmKonfigBundle(dialogId, next)
+      onApplied(result.dialog, result.board)
+      setPaintDraft(nextPaint)
+      setAttachments(nextAttachments)
+      if (review.attachArchiveUrl) setSendLastStillToPainter(true)
+      setStatus('Korrekturvorschlag übernommen — du kannst «Senden — jetzt malen» drücken, wenn es passt.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Korrektur konnte nicht übernommen werden.')
+    } finally {
+      setBusy('')
+    }
+  }
+
   const applySuggestedAttachments = async (only?: KonfigSuggestedAttachment) => {
     if (!bundle || !targetKey) return
     const suggestions = only ? [only] : (bundle.suggestedAttachments ?? [])
@@ -1415,6 +1474,72 @@ export function FilmKonfigWorkbench({
                 {busy === 'paint' ? 'Maler läuft …' : 'Senden — jetzt malen'}
               </button>
             </div>
+            {bundle?.regieReview?.checked ? (
+              <section
+                className={`film-konfig-review${bundle.regieReview.ok ? ' is-ok' : ' is-warn'}`}
+                aria-label="Regie-Prüfung"
+              >
+                <h3 className="film-konfig-review-title">
+                  {bundle.regieReview.ok ? 'Regie: Bild passt' : 'Regie: Korrektur vorschlagen'}
+                </h3>
+                <p className="film-konfig-review-note">
+                  {bundle.regieReview.replyDe || bundle.regieReview.noteDe}
+                </p>
+                {!bundle.regieReview.ok && bundle.regieReview.suggestedPaintEn ? (
+                  <p className="muted film-konfig-review-prompt">
+                    <span className="film-konfig-review-label">Vorschlag Maler:</span>{' '}
+                    {bundle.regieReview.suggestedPaintEn.slice(0, 280)}
+                    {bundle.regieReview.suggestedPaintEn.length > 280 ? '…' : ''}
+                  </p>
+                ) : null}
+                {!bundle.regieReview.ok &&
+                (bundle.regieReview.suggestedPaintEn ||
+                  bundle.regieReview.suggestedAttachments?.length ||
+                  bundle.regieReview.attachArchiveUrl) ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={locked}
+                    onClick={() => void applyReviewCorrection()}
+                  >
+                    Korrekturvorschlag übernehmen
+                  </button>
+                ) : null}
+              </section>
+            ) : null}
+            {bundle?.paintArchive?.length ? (
+              <details className="film-konfig-archive">
+                <summary>Zwischenergebnisse ({bundle.paintArchive.length})</summary>
+                <ul className="film-konfig-archive-list">
+                  {[...bundle.paintArchive].reverse().map((entry, revIdx) => {
+                    const n = bundle.paintArchive!.length - revIdx
+                    return (
+                      <li key={`${entry.url}-${entry.at}`} className="film-konfig-archive-item">
+                        <button
+                          type="button"
+                          className="film-konfig-preview-thumb-btn"
+                          onClick={() => openRefPreview(entry.url, `Versuch ${n}`)}
+                        >
+                          <img src={entry.url} alt="" className="film-konfig-attach-img" loading="lazy" />
+                        </button>
+                        <span className="film-konfig-archive-meta">
+                          Versuch {n}
+                          {entry.ok === false ? ' · beanstandet' : entry.ok ? ' · ok' : ''}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={locked}
+                          onClick={() => addStillPanelRef(entry.url, `Versuch ${n}`)}
+                        >
+                          Als Anhang
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </details>
+            ) : null}
             {resultUrl ? (
               <figure className="film-konfig-result">
                 <button
