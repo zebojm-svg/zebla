@@ -63,9 +63,13 @@ import {
   regiebuchNamesOnlyActive,
   regiebuchSyncConflicts,
   LOOK_EN_REF_POINTER,
+  konfigAttachmentsFromActiveRefsForPanel,
+  konfigCatalogListLineForRegie,
+  konfigPanelRegiebuchPlaceName,
   konfigSuggestedForPersonTarget,
   konfigSuggestedForPlaceTarget,
   konfigSuggestedFromActiveRefs,
+  filterResolvableKonfigSuggestions,
   mergeKonfigSuggestedAttachments,
   type FilmKonfigActiveRefs,
   type FilmKonfigRegiebuchSyncProposal,
@@ -97,9 +101,10 @@ Aktive Katalog-Referenzen (Stammbilder, Raumbilder) gelten für Aussehen und Ein
 paintEn: englischer Shot-Auftrag = Ort (Name), wer physisch da ist, Kamera-Stand und Blick, Mimik/Haltung/Handlung zu diesem Satz, wichtige Dinge im Bild — kurz «match active catalog reference for [Name]» / «match active room reference for [Place]», kein Haar-/Wand-Roman.
 Die aktiven Referenzen hängen beim Malen als Fotos (Ref-A/B oder Anlage-Labels) — nutze attachmentsSummaryDe mit Namen.
 Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe, was du siehst und ob es zum Satz passt; passe paintEn und cameraDe an.
-Anhänge heissen Ref-A, Ref-B — nicht «Bild 1/2» (Szenenbilder sind nummeriert als Szenenbild n).
+Anhänge heissen Ref-A, Ref-B — nicht «Bild n» (Bild n = nummerierte Katalog-Vorschaubilder in der Mitte).
 cameraDe: kurzer deutscher Satz zur Kamera (für «Handlung für Maler» in der UI).
-suggestedAttachments: welche aktiven Katalog-Stammbilder/Raumbilder für diesen Shot fehlen noch (nicht schon in Anhängen) — IMMER assetId aus der Liste «Fehlende aktive Referenzen», plus slot+slotName, labelDe «Anlage …».
+KATALOG (nummeriert): Nur «Bild 1», «Bild 2» … mit exaktem Namen aus der Liste unten — niemals Szenentitel oder Dialogzeile als Ortsname; Orte nur aus dem Regiebuch (z. B. «Lenas Zimmer»).
+suggestedAttachments: fehlende aktive Refs — IMMER gültige assetId aus Katalog-Liste oder «Fehlende aktive Referenzen»; slotName = Personen-/Ortsname im Regiebuch, labelDe «Anlage Lena» / «Anlage Raum (Lenas Zimmer)» — kein Szentitel.
 Nur JSON: { "replyDe": "", "paintEn": "", "cameraDe": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }], "suggestedAttachments": [{ "assetId": "", "slot": "person", "slotName": "", "labelDe": "" }] }`
 
 const KONFIG_REGIE_JSON_STRICT = `Gib NUR ein JSON-Objekt zurück — kein Markdown, kein Text davor oder danach. Alle Felder mit doppelten Anführungszeichen.`
@@ -351,7 +356,7 @@ function konfigActiveRefsLinesForPanel(
       `- ${name}: ${pickId ? `aktives Stammbild «${asset?.name ?? name}»` : 'kein aktives Stammbild gewählt'}`,
     )
   }
-  const placeName = panel.settingHint?.trim()
+  const placeName = konfigPanelRegiebuchPlaceName(panel, continuity)
   if (placeName) {
     const pickId = activeAssetIdForPlace(active, placeName) || roomPlateFor(continuity.plates, placeName)?.assetId
     const asset = library.find((a) => a.id === pickId)
@@ -377,63 +382,10 @@ function ensureKonfigPanelAttachments(
   continuity: FilmContinuity,
   active: FilmKonfigActiveRefs,
   library: import('../shared/story-types.js').StoryLibraryAsset[],
-  panel: import('../shared/film-storyboard.js').FilmPanel,
+  panel: import('../shared/film-storyboard.js').FilmStoryboardPanel,
   attachments: KonfigAttachment[],
 ): KonfigAttachment[] {
-  let next = [...attachments]
-  const addIfMissing = (
-    url: string | undefined,
-    labelDe: string,
-    slot: 'person' | 'place',
-    slotName: string,
-    assetId?: string,
-  ) => {
-    if (!url?.startsWith('http') || next.some((a) => a.url === url)) return
-    if (next.length >= 6) return
-    next = [
-      ...next,
-      {
-        id: `active-${slot}-${slotName.trim().toLowerCase()}-${Date.now().toString(36)}`,
-        labelDe,
-        url,
-        source: 'catalog',
-        ...(assetId ? { assetId } : {}),
-        slot,
-        slotName,
-      },
-    ]
-  }
-  const names = new Set<string>()
-  if (panel.closeupSpeaker) names.add(panel.closeupSpeaker.trim())
-  for (const pl of panel.placements) {
-    if (pl.name?.trim()) names.add(pl.name.trim())
-  }
-  for (const name of names) {
-    const pickId =
-      activeAssetIdForPerson(active, name) || portraitFor(continuity.portraitStamps, name)?.assetId
-    const url = activeRefUrlForTarget(
-      { continuity, panels: [panel] } as FilmStoryboard,
-      active,
-      library,
-      'person',
-      name,
-    )
-    addIfMissing(url, `Anlage ${name}`, 'person', name, pickId)
-  }
-  const placeName = panel.settingHint?.trim()
-  if (placeName) {
-    const pickId =
-      activeAssetIdForPlace(active, placeName) || roomPlateFor(continuity.plates, placeName)?.assetId
-    const url = activeRefUrlForTarget(
-      { continuity, panels: [panel] } as FilmStoryboard,
-      active,
-      library,
-      'place',
-      placeName,
-    )
-    addIfMissing(url, `Anlage Raum (${placeName})`, 'place', placeName, pickId)
-  }
-  return next
+  return konfigAttachmentsFromActiveRefsForPanel(continuity, active, library, panel, attachments)
 }
 
 function activeRefUrlForTarget(
@@ -507,6 +459,7 @@ export async function konfigChat(
 
   const library = await listStoryAssets(userId).catch(() => [] as StoryLibraryAsset[])
   const active = normalizeActiveRefs(board.konfig)
+  const catalogListDe = konfigCatalogListLineForRegie(library)
 
   let key: string
   let kind: KonfigPromptBundle['kind']
@@ -524,6 +477,7 @@ export async function konfigChat(
     const effectiveEn = konfigEffectiveLookEnPerson(person, continuity, active, library, baseB.paintEn)
     const malerLead = hasActive ? konfigMalerLeadEnPerson(person, active, library) : effectiveEn
     context = [
+      `KATALOG nummeriert:\n${catalogListDe}`,
       `Person: ${person.name}`,
       `AKTIVE REFERENZ (gilt für Maler, Bild vor Text): ${malerLead}`,
       person.lookDe && !isMinimalLookDe(person.lookDe) ? `Regiebuch (Deutsch, Zusatz): ${person.lookDe}` : '',
@@ -552,6 +506,7 @@ export async function konfigChat(
     )
     const malerLead = hasActive ? konfigMalerLeadEnPlace(place, active, library) : effectiveEn
     context = [
+      `KATALOG nummeriert:\n${catalogListDe}`,
       `Ort: ${place.name}`,
       `AKTIVE REFERENZ (gilt für Maler, Bild vor Text): ${malerLead}`,
       place.lookDe && !isMinimalLookDe(place.lookDe) ? `Regiebuch (Deutsch, Zusatz): ${place.lookDe}` : '',
@@ -582,7 +537,7 @@ export async function konfigChat(
         return `${p.name}: ${p.lookDe ?? p.lookEn}`
       })
       .join('\n')
-    const placeName = panel.settingHint || continuity?.places[0]?.name || ''
+    const placeName = konfigPanelRegiebuchPlaceName(panel, continuity) || ''
     const placeRow = placeName
       ? continuity?.places.find((pl) => pl.name.trim().toLowerCase() === placeName.trim().toLowerCase())
       : undefined
@@ -597,7 +552,8 @@ export async function konfigChat(
       bookPeople ? `Figuren (Referenz zuerst):\n${bookPeople}` : '',
       bookPlace ? `Ort: ${bookPlace}` : '',
       activeLines.length ? `Aktive Referenzen für dieses Bild:\n${activeLines.join('\n')}` : '',
-      `Szene: ${scene?.title ?? panel.sceneId}`,
+      `KATALOG nummeriert (Jean-Marie sieht dieselbe Reihenfolge):\n${catalogListDe}`,
+      `Szene (nur Kontext, kein Ortsname für Anhänge): ${scene?.title ?? panel.sceneId}`,
       `Satz / Handlung für dieses Bild: ${panel.caption}`,
       panel.directorNote ? `Regie-Notiz: ${panel.directorNote}` : '',
       panel.imageCue ? `Bild-Hinweis: ${panel.imageCue}` : '',
@@ -609,10 +565,22 @@ export async function konfigChat(
       .join('\n\n')
   }
 
+  let chatAttachments = attachments
+  const panelEarly = mode === 'stills' ? board.panels.find((p) => p.id === target) : undefined
+  if (panelEarly && continuity && !chatAttachments.length) {
+    chatAttachments = konfigAttachmentsFromActiveRefsForPanel(
+      continuity,
+      active,
+      library,
+      panelEarly,
+      chatAttachments,
+    )
+  }
+
   if (kind === 'panel' && continuity) {
     const panelRow = board.panels.find((p) => p.id === target)
     if (panelRow) {
-      const missing = konfigSuggestedFromActiveRefs(continuity, active, library, panelRow, attachments)
+      const missing = konfigSuggestedFromActiveRefs(continuity, active, library, panelRow, chatAttachments)
       if (missing.length) {
         context = [
           context,
@@ -626,7 +594,7 @@ export async function konfigChat(
 
   const base = bundleFor(board, key, kind, target)
   const lastPaintedUrl = base.lastResultUrl?.startsWith('http') ? base.lastResultUrl : undefined
-  const attachLine = `Anhänge: ${formatKonfigAttachmentsDe(attachments, Boolean(lastPaintedUrl))}`
+  const attachLine = `Anhänge: ${formatKonfigAttachmentsDe(chatAttachments, Boolean(lastPaintedUrl))}`
   context = [attachLine, context].join(kind === 'panel' ? '\n\n' : '\n')
   const history = formatKonfigChatHistory(base.chat)
   const imageContext = lastPaintedUrl
@@ -641,7 +609,11 @@ export async function konfigChat(
     .join('\n\n')
 
   const activeRefUrl = activeRefUrlForTarget(board, active, library, kind, target)
-  const { parts: images, malerPartMissing } = await buildKonfigChatImages(attachments, lastPaintedUrl, activeRefUrl)
+  const { parts: images, malerPartMissing } = await buildKonfigChatImages(
+    chatAttachments,
+    lastPaintedUrl,
+    activeRefUrl,
+  )
   const contextForRegie = malerPartMissing
     ? `${contextWithPainted}\n\nHinweis: ${KONFIG_MALER_IMAGE_DE} konnte technisch nicht geladen werden — bitte trotzdem auf Jean-Maries Worte eingehen; sag kurz Bescheid.`
     : contextWithPainted
@@ -656,7 +628,7 @@ export async function konfigChat(
   const chatWarnDe = needsRetry ? KONFIG_CHAT_RETRY_DE : undefined
   if (parseError) console.error('[konfig-chat] endgültiger Parse-Fehler', { parseError })
 
-  let nextAttachments = mergeAttachmentLabels(attachments, value.attachmentNotes)
+  let nextAttachments = mergeAttachmentLabels(chatAttachments, value.attachmentNotes)
   let suggestedNext = normalizeSuggestedAttachments(value.suggestedAttachments)
   const panelRow = kind === 'panel' ? board.panels.find((p) => p.id === target) : undefined
   if (panelRow && continuity) {
@@ -675,6 +647,13 @@ export async function konfigChat(
       konfigSuggestedForPlaceTarget(continuity, active, library, target, nextAttachments),
     )
   }
+  suggestedNext = filterResolvableKonfigSuggestions(
+    suggestedNext,
+    library,
+    active,
+    continuity,
+    panelRow,
+  )
   const chat: KonfigChatTurn[] = [
     ...base.chat,
     { role: 'user', text: msg, at: new Date().toISOString() },
@@ -1058,12 +1037,25 @@ export async function konfigSeedStillPanel(
   const active = normalizeActiveRefs(board.konfig)
   const key = konfigKeyPanel(panelId)
   const base = bundleFor(board, key, 'panel', panelId)
+  const defaultAttachments =
+    continuity && library.length
+      ? konfigAttachmentsFromActiveRefsForPanel(continuity, active, library, panel, base.attachments)
+      : base.attachments
   const suggestions =
     continuity && library.length
-      ? konfigSuggestedFromActiveRefs(continuity, active, library, panel, base.attachments)
+      ? filterResolvableKonfigSuggestions(
+          konfigSuggestedFromActiveRefs(continuity, active, library, panel, defaultAttachments),
+          library,
+          active,
+          continuity,
+          panel,
+        )
       : []
   let bundle: KonfigPromptBundle = {
     ...base,
+    attachments: defaultAttachments,
+    attachmentsSummaryDe:
+      formatKonfigAttachSummaryDe(defaultAttachments, Boolean(base.lastResultUrl)) || base.attachmentsSummaryDe,
     updatedAt: new Date().toISOString(),
   }
   if (suggestions.length) bundle.suggestedAttachments = suggestions
@@ -1077,7 +1069,7 @@ export async function konfigSeedStillPanel(
       'stills',
       panelId,
       KONFIG_STILL_SEED_MSG,
-      base.attachments,
+      defaultAttachments,
       profile,
     )
     return { ...withRegie, seededChat: true }

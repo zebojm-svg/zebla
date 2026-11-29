@@ -244,6 +244,18 @@ if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('resolveKonfi
 if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigSuggestedFromActiveRefs')) {
   fail('Konfig: Vorschlag fehlende aktive Referenzen')
 }
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigCatalogPickAssets')) {
+  fail('Konfig: nummerierter Katalog')
+}
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigAttachmentsFromActiveRefsForPanel')) {
+  fail('Konfig: Standard-Anhänge aus aktiven Referenzen')
+}
+if (!readFileSync('lib/film-konfig.ts', 'utf8').includes('konfigCatalogListLineForRegie')) {
+  fail('Konfig-Chat: Katalog-Liste für Regie')
+}
+if (!konfigUi.includes('film-konfig-catalog-num')) {
+  fail('Konfig-UI: Katalog-Nummer auf Vorschaubild')
+}
 if (!konfigLib.includes('konfigRegieRefsFromAttachments') || !konfigLib.includes('sendLastStillToPainter')) {
   fail('Konfig-Senden: Maler nur Konfig-Anhänge ohne altes Board-Bild')
 }

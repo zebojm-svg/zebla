@@ -29,7 +29,11 @@ import {
   regiebuchStaleFromActiveRefs,
   konfigMalerLeadEnPerson,
   konfigMalerLeadEnPlace,
-  konfigSuggestionLabelDe,
+  konfigAttachmentsFromActiveRefsForPanel,
+  konfigCatalogIndexByAssetId,
+  konfigCatalogPickAssets,
+  konfigCatalogThumbLabel,
+  konfigSuggestionChipLabel,
   mergeKonfigAttachments,
   resolveKonfigSuggestion,
   type FilmKonfigActiveRefs,
@@ -105,6 +109,9 @@ export function FilmKonfigWorkbench({
 
   const continuity = board.continuity
 
+  const catalogPickAssets = useMemo(() => konfigCatalogPickAssets(catalogAssets), [catalogAssets])
+  const catalogIndex = useMemo(() => konfigCatalogIndexByAssetId(catalogAssets), [catalogAssets])
+
   useEffect(() => {
     void api.story.listLibrary().then(({ assets }) => setCatalogAssets(assets))
   }, [])
@@ -150,9 +157,38 @@ export function FilmKonfigWorkbench({
       bundle?.paintEn ??
         defaultPaintEn(mode, board, selectedPerson, selectedPlace, selectedPanelId, catalogAssets),
     )
-    setAttachments(bundle?.attachments ?? [])
+    let att = bundle?.attachments ?? []
+    const panelForAtt = board.panels.find((p) => p.id === selectedPanelId)
+    if (
+      mode === 'stills' &&
+      panelForAtt &&
+      continuity &&
+      catalogAssets.length &&
+      !att.length
+    ) {
+      att = konfigAttachmentsFromActiveRefsForPanel(
+        continuity,
+        activeRefs,
+        catalogAssets,
+        panelForAtt,
+        att,
+      )
+    }
+    setAttachments(att)
     setSendLastStillToPainter(Boolean(bundle?.sendLastStillToPainter))
-  }, [bundle?.key, bundle?.updatedAt, mode, selectedPerson, selectedPlace, selectedPanelId, catalogAssets])
+  }, [
+    bundle?.key,
+    bundle?.updatedAt,
+    bundle?.attachments,
+    mode,
+    selectedPerson,
+    selectedPlace,
+    selectedPanelId,
+    catalogAssets,
+    continuity,
+    activeRefs,
+    board.panels,
+  ])
 
   const scenePanels = useMemo(
     () =>
@@ -1109,7 +1145,7 @@ export function FilmKonfigWorkbench({
                       disabled={locked}
                       onClick={() => void applySuggestedAttachments(s)}
                     >
-                      {konfigSuggestionLabelDe(s)}
+                      {konfigSuggestionChipLabel(s, catalogIndex)}
                     </button>
                   ))}
                 </div>
@@ -1155,17 +1191,19 @@ export function FilmKonfigWorkbench({
                 ))}
               </div>
               <div className="film-konfig-catalog-pick">
-                {catalogAssets
-                  .filter((a) => a.imageUrl && (a.type === 'character' || a.type === 'environment'))
-                  .slice(0, 24)
-                  .map((asset) => (
+                {catalogPickAssets.map((asset) => {
+                  const n = catalogIndex.get(asset.id) ?? 0
+                  return (
                     <div key={asset.id} className="film-konfig-catalog-btn">
                       <button
                         type="button"
                         className="film-konfig-preview-thumb-btn"
-                        title={`${asset.name} — gross ansehen`}
-                        onClick={() => openRefPreview(asset.imageUrl, asset.name)}
+                        title={`Bild ${n}: ${asset.name} — gross ansehen`}
+                        onClick={() => openRefPreview(asset.imageUrl, `Bild ${n}: ${asset.name}`)}
                       >
+                        <span className="film-konfig-catalog-num" aria-hidden>
+                          {n}
+                        </span>
                         <img src={asset.imageUrl} alt="" className="film-konfig-preview-thumb" />
                       </button>
                       <button
@@ -1173,10 +1211,11 @@ export function FilmKonfigWorkbench({
                         className="film-konfig-catalog-add"
                         onClick={() => addCatalogAsset(asset)}
                       >
-                        {asset.name}
+                        {konfigCatalogThumbLabel(asset, n)}
                       </button>
                     </div>
-                  ))}
+                  )
+                })}
               </div>
               <input
                 ref={pasteRef}
