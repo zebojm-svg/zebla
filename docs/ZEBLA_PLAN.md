@@ -144,6 +144,8 @@ Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Sz
 
 **Konfig Anhänge + Katalog-Nummer (29. Nov, Nachmittag):** Katalog-Thumbs **nummeriert** (1, 2, 3…, dieselbe Reihenfolge für Regie). **Szenenbild öffnen:** aktive Personen- und Raum-Refs **stehen schon in den Anhängen** (nicht leer bis «Empfehlung übernehmen»). Regie-**Chips nur mit echten Katalog-assetIds** — Ortsnamen aus dem **Regiebuch** (z. B. Lenas Zimmer), **kein Szenentitel** als Raum. Regie darf «Bild 7» sagen. — **live** auf main (Merge PR #105, zebla.zebotools.ch).
 
+**Konfig Maler-Refs (29. Nov, Abend):** Beim **Senden** baut das Programm den Maler-Prompt: **Image 1 = Figur**, **Image 2 = Raum** (fest, kein vages «match active catalog»). Anhänge zuerst, gleiche **ROOM PLATE**-Sätze wie beim Board-Weg; **cameraEn** nicht mehr = ganzer paintEn. Nahaufnahme: Stammbild nur für Gesicht/Kleidung, nicht Ganzkörper-Pose. Regie plant im Chat nur Handlung/Kamera.
+
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 
 Zebla gibt das Ziel, die Regie entscheidet den nächsten Schritt. Heute bestimmt noch Zebla die Reihenfolge auf dem Board — Konfig (oben) ersetzt das schrittweise.

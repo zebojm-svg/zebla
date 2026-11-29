@@ -5,6 +5,7 @@ import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { isNarratorName, isStageSpeaker, type Dialog, type DialogLine, type FilmInventory } from '../shared/types.js'
 import { deriveFilmInventory } from '../shared/film-inventory.js'
 import { filmKonfigModeActive, konfigBlockedPrepareDe } from '../shared/film-konfig.js'
+import { konfigRefsIncludeRoomPlate } from '../shared/film-konfig-active.js'
 import {
   alignCueImageWithStillFix,
   alignDialogLineCueAfterStill,
@@ -1933,8 +1934,12 @@ export async function stillFilmPanel(
       const plateLibrary = libraryForCompose(await listStoryAssets(userId).catch(() => []))
       const plateOf = (name: string) => roomPlateUrl(working.continuity, plateLibrary, dialog.catalogCast, name)
       const cameraPlate = plan.place ? plateOf(plan.place) : undefined
+      const konfigMode = Boolean(genOpts?.konfigPaint)
+      const skipBoardPlate = konfigMode && konfigRefsIncludeRoomPlate(chosen)
       const plateRefs: FilmRegiePlanRef[] = []
-      if (cameraPlate) plateRefs.push({ id: 'R1', url: cameraPlate, useEn: roomPlateUseEn(plan.place) })
+      if (cameraPlate && !skipBoardPlate) {
+        plateRefs.push({ id: 'R1', url: cameraPlate, useEn: roomPlateUseEn(plan.place) })
+      }
       for (const surface of plan.surfaces ?? []) {
         if (!surface.place || surface.place.trim().toLowerCase() === plan.place.trim().toLowerCase()) continue
         const url = plateOf(surface.place)
@@ -1942,7 +1947,11 @@ export async function stillFilmPanel(
           plateRefs.push({ id: `R${plateRefs.length + 1}`, url, useEn: surfacePlateUseEn(surface.place, surface.thing) })
         }
       }
-      const refs = [...plateRefs, ...chosen.filter((ref) => !plateRefs.some((plate) => plate.url === ref.url))]
+      const refs = konfigMode
+        ? [...chosen, ...plateRefs.filter((ref) => !chosen.some((pick) => pick.url === ref.url))]
+        : [...plateRefs, ...chosen.filter((ref) => !plateRefs.some((plate) => plate.url === ref.url))]
+      const roomPlateForPrompt =
+        (konfigMode ? chosen.find((r) => /\bROOM PLATE\b/i.test(r.useEn))?.url : undefined) ?? cameraPlate
       const at = working.panels.findIndex((item) => item.id === panelId)
       const prevStill = at > 0 ? working.panels[at - 1]?.stillUrl : undefined
       const compareUrls =
@@ -1975,7 +1984,7 @@ export async function stillFilmPanel(
         targetLanguage,
         fixEn: fixEn || undefined,
         compareUrls,
-        roomPlateUrl: cameraPlate,
+        roomPlateUrl: roomPlateForPrompt,
       })
       const url = painted.url
       let nextBoard = withAttempt(applyPanelStill(working, panelId, url, resolvedStyle), url, true, refs, painted.copyOf)

@@ -274,6 +274,62 @@ if (!konfigUi.includes('film-konfig-catalog-num')) {
 if (!konfigLib.includes('konfigRegieRefsFromAttachments') || !konfigLib.includes('sendLastStillToPainter')) {
   fail('Konfig-Senden: Maler nur Konfig-Anhänge ohne altes Board-Bild')
 }
+if (
+  !readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigScenePaintEnForMaler') ||
+  !readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigAttachmentUseEn')
+) {
+  fail('Konfig: strukturierte Ref-Rollen für Maler-Prompt')
+}
+if (!konfigLib.includes('konfigScenePaintEnForMaler') || !konfigLib.includes('konfigCameraEnForPlan')) {
+  fail('Konfig-Senden: erweiterter paintEn, keine cameraEn=paintEn')
+}
+if (!readFileSync('lib/film-storyboard.ts', 'utf8').includes('konfigRefsIncludeRoomPlate')) {
+  fail('Konfig-Senden: Konfig-Raumanhang zuerst, kein doppeltes Board-Raumbild')
+}
+const {
+  konfigRegieRefsFromAttachments,
+  konfigScenePaintEnForMaler,
+} = await import('../shared/film-konfig-active.js')
+const konfigRefs = konfigRegieRefsFromAttachments([
+  {
+    id: 'a',
+    labelDe: 'Anlage Lena',
+    url: 'https://example.com/lena.png',
+    source: 'catalog',
+    slot: 'person',
+    slotName: 'Lena',
+  },
+  {
+    id: 'b',
+    labelDe: 'Anlage Raum (Lenas Zimmer)',
+    url: 'https://example.com/room.png',
+    source: 'catalog',
+    slot: 'place',
+    slotName: 'Lenas Zimmer',
+  },
+])
+if (!konfigRefs[0]?.useEn.includes('CHARACTER REFERENCE for Lena')) {
+  fail('Konfig-Ref-A: Figur mit fester Rolle')
+}
+if (!konfigRefs[1]?.useEn.includes('ROOM PLATE of Lenas Zimmer')) {
+  fail('Konfig-Ref-B: Raum mit ROOM PLATE Satz')
+}
+const expanded = konfigScenePaintEnForMaler(
+  'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
+  konfigRefs.map((r, i) => ({
+    id: String(i),
+    labelDe: 'x',
+    url: r.url,
+    source: 'catalog' as const,
+    slot: i === 0 ? 'person' : 'place',
+    slotName: i === 0 ? 'Lena' : 'Lenas Zimmer',
+  })),
+  'Über die Schulter',
+)
+if (/match active catalog/i.test(expanded)) fail('Konfig paintEn ohne vages match catalog')
+if (!expanded.includes('REFERENCE MAP') || !expanded.includes('Image 1: CHARACTER')) {
+  fail('Konfig paintEn mit Referenz-Karte')
+}
 if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-seed-still')) {
   fail('API: Konfig Szenenbild Seed')
 }
@@ -473,6 +529,14 @@ const paint = regiePaintPromptEn({
 if (!paint.startsWith('DIRECTOR FIX')) fail('die Korrektur der Regie steht zuerst')
 if (!paint.includes('camera behind her right shoulder') || !paint.includes('window left')) fail('Plan und Ort gehen an den Maler')
 if (!paint.includes('green coat') || !paint.includes('Seen only on a screen')) fail('Aussehen und Bildschirm-Leute gehen an den Maler')
+const closePaint = regiePaintPromptEn({
+  plan: { ...plan, paintEn: 'Close-up on Lena hands on keyboard.' },
+  continuity: { ...room, people: [{ name: 'Lena', lookEn: 'green coat' }], places: [{ name: 'Lenas Zimmer', lookEn: 'window left' }] },
+  styleLabel: 'Filmzeichnung',
+  stylePrompt: 'ink',
+  languageEn: 'Persian',
+})
+if (!closePaint.includes('CLOSE-UP / PARTIAL FRAME')) fail('Nahaufnahme: kein Ganzkörper-Stammbild einfügen')
 if (/video|laptop|webcam|tea|duck|ente/i.test(paint)) fail('der Plan-Auftrag hat keine Regeln für bestimmte Lagen')
 if (!regieAttachmentLegendEn(plan.refs).includes("1. Lena's face and clothes only")) fail('jede Vorlage trägt den Satz der Regie')
 if (!regiePlanSummaryDe(plan).includes('Lenas Zimmer')) fail('der Plan wird für spätere Bilder kurz gefasst')

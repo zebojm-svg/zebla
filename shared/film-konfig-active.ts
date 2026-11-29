@@ -8,7 +8,8 @@ import { placeLookDeDialogConflicts } from './film-continuity.js'
 import type { KonfigAttachment, KonfigSuggestedAttachment } from './film-konfig.js'
 import { stillPackNumber } from './film-still-pack.js'
 import { portraitFor } from './film-portrait-plate.js'
-import { roomPlateFor } from './film-room-plate.js'
+import { roomPlateFor, roomPlateUseEn } from './film-room-plate.js'
+import type { FilmRegiePlanRef } from './film-regie-plan.js'
 import type { FilmStoryboard, FilmStoryboardPanel } from './film-storyboard.js'
 import type { StoryLibraryAsset } from './story-types.js'
 import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog } from './types.js'
@@ -364,6 +365,89 @@ export function konfigAttachUiLabel(attach: KonfigAttachment, index: number): st
     return who ? `Anlage ${who}` : konfigAttachRefCode(index)
   }
   return `${konfigAttachRefCode(index)}: ${attach.labelDe}`
+}
+
+/** Englischer Satz pro Anhang — gleiche Reihenfolge wie Fotos beim Maler. */
+export function konfigAttachmentUseEn(attach: KonfigAttachment, imageIndex: number): string {
+  const who = attach.slotName?.trim() || attach.labelDe.trim()
+  if (attach.slot === 'person') {
+    const name = who.replace(/^Anlage\s+/i, '').trim() || who
+    return (
+      `CHARACTER REFERENCE for ${name} (attached image ${imageIndex}): ` +
+      `MUST match face, hair, skin tone, and every clothing piece from this photo. ` +
+      `The shot may crop tight (hands, over-shoulder, close-up) — identity and wardrobe ONLY; ` +
+      `do NOT paste the full standing front pose into the frame unless the director asks for it.`
+    )
+  }
+  if (attach.slot === 'place') {
+    const place =
+      who.replace(/^Anlage Raum \(\s*/i, '').replace(/\)\s*$/, '').trim() ||
+      attach.slotName?.trim() ||
+      who
+    return roomPlateUseEn(place)
+  }
+  return (
+    attach.labelDe?.trim() ||
+    `Catalog reference ${imageIndex} for this shot — match only what the director instruction names.`
+  )
+}
+
+export function konfigRegieRefsFromAttachments(attachments: KonfigAttachment[]): FilmRegiePlanRef[] {
+  return attachments
+    .filter((a) => a.url?.startsWith('http'))
+    .slice(0, 6)
+    .map((a, i) => ({
+      id: `K${i + 1}`,
+      url: a.url,
+      useEn: konfigAttachmentUseEn(a, i + 1),
+    }))
+}
+
+const KONFIG_VAGUE_REF_EN = /\bmatch\s+(the\s+)?active\s+catalog\s+reference(?:\s+for\s+[^.;]+)?[.;]?\s*/gi
+
+/** Backend erweitert den Regie-paintEn vor dem Maler — Attachments mit Rolle, kein vages «match catalog». */
+export function konfigScenePaintEnForMaler(
+  paintEn: string,
+  attachments: KonfigAttachment[],
+  cameraDe?: string,
+): string {
+  const shot = paintEn
+    .trim()
+    .replace(KONFIG_VAGUE_REF_EN, '')
+    .replace(new RegExp(LOOK_EN_REF_POINTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  const lines: string[] = []
+  const refs = attachments.filter((a) => a.url?.startsWith('http')).slice(0, 6)
+  if (refs.length) {
+    lines.push('REFERENCE MAP (attached photos, in send order — match these visually; compose a NEW shot):')
+    refs.forEach((a, i) => {
+      const role = a.slot === 'person' ? 'CHARACTER' : a.slot === 'place' ? 'ROOM' : 'REF'
+      const who = a.slotName?.trim() || a.labelDe.trim() || `ref ${i + 1}`
+      lines.push(`Image ${i + 1}: ${role} — ${who}.`)
+    })
+    lines.push(
+      'ROOM refs: same wall colors and patterns, windows, doors, desk and furniture positions — do not invent a different room.',
+    )
+    lines.push(
+      'CHARACTER refs: same face, hair, clothes — camera may crop; do not import a full-body standing pose into close-ups.',
+    )
+    lines.push('Only write on-screen text the shot instruction names; no random letters or UI gibberish.')
+  }
+  lines.push(shot ? `SHOT INSTRUCTION: ${shot}` : 'SHOT INSTRUCTION: (see camera note).')
+  const cam = cameraDe?.trim()
+  if (cam) lines.push(`CAMERA (director, German): ${cam}`)
+  return lines.join('\n')
+}
+
+export function konfigCameraEnForPlan(cameraDe?: string): string | undefined {
+  const t = cameraDe?.trim()
+  if (!t) return undefined
+  return `Camera and framing for this still (director note, may be German): ${t}`
+}
+
+export function konfigRefsIncludeRoomPlate(refs: Array<{ useEn: string }>): boolean {
+  return refs.some((r) => /\bROOM PLATE\b/i.test(r.useEn))
 }
 
 export function formatKonfigAttachSummaryDe(

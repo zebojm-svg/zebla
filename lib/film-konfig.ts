@@ -64,8 +64,12 @@ import {
   regiebuchSyncConflicts,
   LOOK_EN_REF_POINTER,
   konfigAttachmentsFromActiveRefsForPanel,
+  konfigCameraEnForPlan,
   konfigCatalogListLineForRegie,
   konfigPanelRegiebuchPlaceName,
+  konfigPanelPeopleInShot,
+  konfigRegieRefsFromAttachments,
+  konfigScenePaintEnForMaler,
   konfigSuggestedForPersonTarget,
   konfigSuggestedForPlaceTarget,
   konfigSuggestedFromActiveRefs,
@@ -98,7 +102,7 @@ Nur JSON: { "replyDe": "", "paintEn": "", "lookDeSync": "", "attachmentsSummaryD
 
 const CHAT_STILL = `Du bist die Regie. Jean-Marie plant EIN Szenenbild (Standbild), bevor der Maler läuft.
 Aktive Katalog-Referenzen (Stammbilder, Raumbilder) gelten für Aussehen und Einrichtung — wiederhole keinen langen lookDe-/Raumbeschreibungstext im paintEn.
-paintEn: englischer Shot-Auftrag = Ort (Name), wer physisch da ist, Kamera-Stand und Blick, Mimik/Haltung/Handlung zu diesem Satz, wichtige Dinge im Bild — kurz «match active catalog reference for [Name]» / «match active room reference for [Place]», kein Haar-/Wand-Roman.
+paintEn: nur englischer SHOT-Auftrag — Ort (Name), wer physisch da ist, Kamera-Stand und Blick, Mimik/Haltung/Handlung zu diesem Satz, Lesbarkeit auf Bildschirmen. KEIN «match active catalog» — Referenz-Fotos und Rollen (Figur/Raum) legt beim Senden das Programm fest.
 Die aktiven Referenzen hängen beim Malen als Fotos (Ref-A/B oder Anlage-Labels) — nutze attachmentsSummaryDe mit Namen.
 Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe, was du siehst und ob es zum Satz passt; passe paintEn und cameraDe an.
 Anhänge heissen Ref-A, Ref-B — nicht «Bild n» (Bild n = nummerierte Katalog-Vorschaubilder in der Mitte).
@@ -365,17 +369,6 @@ function konfigActiveRefsLinesForPanel(
     )
   }
   return lines
-}
-
-function konfigRegieRefsFromAttachments(attachments: KonfigAttachment[]): FilmRegiePlanRef[] {
-  return attachments
-    .filter((a) => a.url?.startsWith('http'))
-    .slice(0, 6)
-    .map((a, i) => ({
-      id: `K${i + 1}`,
-      url: a.url,
-      useEn: a.labelDe?.trim() || `Catalog reference ${i + 1} for this shot.`,
-    }))
 }
 
 function ensureKonfigPanelAttachments(
@@ -969,6 +962,23 @@ export async function konfigPaint(
   const panel = nextBoard.panels.find((p) => p.id === panelId)
   if (!panel) throw new Error('Bild nicht gefunden.')
   const refs = konfigRegieRefsFromAttachments(bundle.attachments)
+  const expandedPaintEn = konfigScenePaintEnForMaler(
+    bundle.paintEn,
+    bundle.attachments,
+    bundle.cameraDe || panel.regiePlan?.cameraDe,
+  )
+  const placeName =
+    konfigPanelRegiebuchPlaceName(panel, continuity) ||
+    panel.regiePlan?.place ||
+    panel.settingHint ||
+    ''
+  const shotPeople = konfigPanelPeopleInShot(panel, continuity, dialog)
+  const bodies =
+    panel.regiePlan?.bodies?.length
+      ? panel.regiePlan.bodies
+      : shotPeople.length
+        ? shotPeople
+        : panel.placements.map((p) => p.name)
   if (bundle.sendLastStillToPainter) {
     const legacyUrl =
       bundle.lastResultUrl?.startsWith('http')
@@ -986,14 +996,14 @@ export async function konfigPaint(
     }
   }
   const customPlan: FilmRegiePlan = {
-    place: panel.settingHint || panel.regiePlan?.place || '',
-    bodies: panel.placements.map((p) => p.name),
+    place: placeName,
+    bodies,
     screens: panel.regiePlan?.screens ?? [],
     surfaces: panel.regiePlan?.surfaces,
     refs,
-    paintEn: bundle.paintEn,
+    paintEn: expandedPaintEn,
     cameraDe: bundle.cameraDe || panel.regiePlan?.cameraDe || 'Wie im Prompt.',
-    cameraEn: bundle.paintEn,
+    cameraEn: konfigCameraEnForPlan(bundle.cameraDe || panel.regiePlan?.cameraDe),
     sameFraming: false,
     model: 'konfig',
     modelNoteDe: 'Geplant über Konfig-Senden — nur Konfig-Anhänge, kein altes Board-Bild ohne Haken.',

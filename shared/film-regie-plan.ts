@@ -339,6 +339,9 @@ export function regiePaintPromptEn(opts: {
     return `PICTURE ON ${surface.thing}: ${surface.showsEn}${who}${where} This image exists only inside the frame of ${surface.thing}.${room}`
   })
   const camera = opts.plan.cameraEn?.trim()
+  const closeShot = /\b(close[\s-]?up|tight on|hands?|fingers|macro|wrist|nahaufnahme)\b/i.test(
+    opts.plan.paintEn,
+  )
   return [
     fix ? `DIRECTOR FIX, the last try of this picture was wrong. This comes first: ${fix}` : '',
     'FINISHED STILL FRAME for an illustrated story. One single coherent illustration, not a collage, not cut-outs, not a sketch.',
@@ -370,6 +373,9 @@ export function regiePaintPromptEn(opts: {
     'No speech bubbles, no subtitles, no captions, no written stage directions on the image.',
     `Do not invent lettering. Only write text the instruction names; any visible text is in ${opts.languageEn}.`,
     'Widescreen 16:9.',
+    closeShot
+      ? 'CLOSE-UP / PARTIAL FRAME: Character reference photos may show full body — use them ONLY for face, hair and clothes. Compose the new crop and pose; do not paste the standing portrait pose (e.g. crossed legs) unless the instruction asks for it.'
+      : '',
     camera ? `CAMERA AND GAZE (most important, repeated): ${camera}` : '',
   ]
     .filter(Boolean)
