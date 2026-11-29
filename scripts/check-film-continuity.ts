@@ -314,6 +314,9 @@ if (!konfigRefs[0]?.useEn.includes('CHARACTER REFERENCE for Lena')) {
 if (!konfigRefs[1]?.useEn.includes('ROOM PLATE of Lenas Zimmer')) {
   fail('Konfig-Ref-B: Raum mit ROOM PLATE Satz')
 }
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigShotAnatomyGuardEn')) {
+  fail('Konfig: Anatomie-Guard gegen überzählige Hände')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({

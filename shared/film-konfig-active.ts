@@ -405,6 +405,26 @@ export function konfigRegieRefsFromAttachments(attachments: KonfigAttachment[]):
 
 const KONFIG_VAGUE_REF_EN = /\bmatch\s+(the\s+)?active\s+catalog\s+reference(?:\s+for\s+[^.;]+)?[.;]?\s*/gi
 
+/** Zusatzregeln wenn der Shot mehrere Hand-/Gesten-Aufträge stapelt (typisch: drei Hände). */
+export function konfigShotAnatomyGuardEn(paintEn: string, personInShot: number): string[] {
+  const people = Math.max(1, personInShot)
+  const lines: string[] = [
+    'ANATOMY (mandatory): Each listed person has exactly two arms and two hands total. No third hand, no extra floating hand, no duplicate limb on one body.',
+  ]
+  const multiHandMoment =
+    /\b(headset|headphones|kopfhörer)\b/i.test(paintEn) &&
+    /\b(click|button|mouse|trackpad|laptop|screen|klick|annehmen)\b/i.test(paintEn)
+  const crowdedHands =
+    (paintEn.match(/\bhands?\b/gi)?.length ?? 0) >= 2 ||
+    (/\band\b/i.test(paintEn) && /\b(hand|finger|click|put|setzt|set)\b/i.test(paintEn))
+  if (people <= 2 && (multiHandMoment || crowdedHands)) {
+    lines.push(
+      'ONE MOMENT, ONE POSE: For headset plus laptop, show one seated person — one hand at the ear cup, the other on trackpad or mouse on the same desk. Do not paint a separate third hand for a second action.',
+    )
+  }
+  return lines
+}
+
 /** Backend erweitert den Regie-paintEn vor dem Maler — Attachments mit Rolle, kein vages «match catalog». */
 export function konfigScenePaintEnForMaler(
   paintEn: string,
@@ -433,6 +453,10 @@ export function konfigScenePaintEnForMaler(
       'CHARACTER refs: same face, hair, clothes — camera may crop; do not import a full-body standing pose into close-ups.',
     )
     lines.push('Only write on-screen text the shot instruction names; no random letters or UI gibberish.')
+    const peopleInShot = refs.filter((a) => a.slot === 'person').length
+    lines.push(...konfigShotAnatomyGuardEn(shot, peopleInShot))
+  } else {
+    lines.push(...konfigShotAnatomyGuardEn(shot, 1))
   }
   lines.push(shot ? `SHOT INSTRUCTION: ${shot}` : 'SHOT INSTRUCTION: (see camera note).')
   const cam = cameraDe?.trim()

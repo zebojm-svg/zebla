@@ -103,6 +103,7 @@ Nur JSON: { "replyDe": "", "paintEn": "", "lookDeSync": "", "attachmentsSummaryD
 const CHAT_STILL = `Du bist die Regie. Jean-Marie plant EIN Szenenbild (Standbild), bevor der Maler läuft.
 Aktive Katalog-Referenzen (Stammbilder, Raumbilder) gelten für Aussehen und Einrichtung — wiederhole keinen langen lookDe-/Raumbeschreibungstext im paintEn.
 paintEn: nur englischer SHOT-Auftrag — Ort (Name), wer physisch da ist, Kamera-Stand und Blick, Mimik/Haltung/Handlung zu diesem Satz, Lesbarkeit auf Bildschirmen. KEIN «match active catalog» — Referenz-Fotos und Rollen (Figur/Raum) legt beim Senden das Programm fest.
+Zwei Handlungen mit Händen (z. B. Headset aufsetzen UND Mausklick): nicht als zwei getrennte Sätze, die der Maler als extra Hand malen könnte. Lieber EIN Moment — «eine Person, linke Hand am Headset, rechte Hand auf Trackpad» — oder nur die wichtigere Geste.
 Die aktiven Referenzen hängen beim Malen als Fotos (Ref-A/B oder Anlage-Labels) — nutze attachmentsSummaryDe mit Namen.
 Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe, was du siehst und ob es zum Satz passt; passe paintEn und cameraDe an.
 Anhänge heissen Ref-A, Ref-B — nicht «Bild n» (Bild n = nummerierte Katalog-Vorschaubilder in der Mitte).

@@ -146,6 +146,8 @@ Oben auf **Konfig**: drei Reiter **Figuren planen** · **Räume planen** · **Sz
 
 **Konfig Maler-Refs (29. Nov, Abend):** Beim **Senden** baut das Programm den Maler-Prompt: **Image 1 = Figur**, **Image 2 = Raum** (fest, kein vages «match active catalog»). Anhänge zuerst, gleiche **ROOM PLATE**-Sätze wie beim Board-Weg; **cameraEn** nicht mehr = ganzer paintEn. Nahaufnahme: Stammbild nur für Gesicht/Kleidung, nicht Ganzkörper-Pose. Regie plant im Chat nur Handlung/Kamera.
 
+**Maler: Anatomie (29. Nov, Abend):** Zwei Gesten (Headset + Klick) → Programm schreibt **genau zwei Hände, ein Moment** in den Maler-Prompt; Regie soll im Chat **ein Staging** statt zwei Hand-Sätze. Blindes Neumalen bleibt möglich — «**Szene prüfen**» nutzt dieselbe Körper-Prüfliste. Bild-KI kann trotzdem scheitern; dann Handlung im Prompt vereinfachen oder zweites Bild nur für die zweite Geste.
+
 ## Regie als eigener Agent (28. Nov 2026, so steht es — technisch, bis Konfig UI da ist)
 
 Zebla gibt das Ziel, die Regie entscheidet den nächsten Schritt. Heute bestimmt noch Zebla die Reihenfolge auf dem Board — Konfig (oben) ersetzt das schrittweise.
