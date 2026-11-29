@@ -89,6 +89,7 @@ export function FilmKonfigWorkbench({
   const [catalogAssets, setCatalogAssets] = useState<
     import('../../shared/story-types').StoryLibraryAsset[]
   >([])
+  const [refLightbox, setRefLightbox] = useState<{ url: string; title: string } | null>(null)
   const pasteRef = useRef<HTMLInputElement>(null)
 
   const continuity = board.continuity
@@ -504,18 +505,68 @@ export function FilmKonfigWorkbench({
 
   const syncProposal = board.konfig?.regiebuchSyncProposal
 
+  const openRefPreview = (url: string | undefined | null, title: string) => {
+    if (!url?.startsWith('http')) return
+    setRefLightbox({ url, title })
+  }
+
   return (
     <section className="film-konfig" aria-label="Konfig Regieseite">
+      {refLightbox ? (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setRefLightbox(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setRefLightbox(null)
+          }}
+        >
+          <h2 id="film-konfig-ref-lightbox-title" className="visually-hidden">
+            {refLightbox.title}
+          </h2>
+          <figure
+            className="modal film-konfig-ref-lightbox"
+            role="dialog"
+            aria-labelledby="film-konfig-ref-lightbox-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img src={refLightbox.url} alt={refLightbox.title} />
+            <figcaption className="muted">{refLightbox.title}</figcaption>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setRefLightbox(null)}>
+                Schliessen
+              </button>
+            </div>
+          </figure>
+        </div>
+      ) : null}
+      <div className="film-konfig-zones muted">
+        <p>
+          <strong>Konfig</strong> (Reiter unten): hier planst und änderst du — Figuren, Räume, Szenenbilder, Chat,
+          Senden an den Maler.
+        </p>
+        <p>
+          <strong>Aktive Referenzen</strong> (Kasten darunter): welche Katalog-Bilder <em>diese Geschichte</em> für Chat
+          und Maler nutzt — nicht der ganze Katalog.
+        </p>
+        <p>
+          <strong>
+            <Link to={`/library?dialog=${dialogId}`}>Bibliothek: Bilder speichern &amp; holen</Link>
+          </strong>{' '}
+          — über alle Geschichten; «Nehmen» legt ein Bild im Katalog ab, hier wählst du es als aktiv.
+        </p>
+      </div>
       {regiebuchStale ? (
         <div className="alert alert-warn film-konfig-banner" role="status">
           {regiebuchStale.bannerDe}
         </div>
       ) : null}
       <div className="film-konfig-active-refs">
-        <h2 className="film-konfig-col-title">Aktive Referenzen</h2>
+        <h2 className="film-konfig-col-title">Aktive Referenzen — für diese Geschichte</h2>
         <p className="muted">
-          Pro Person und Ort genau ein Katalogbild — nur diese gehen in Chat und Maler. Viele gleiche Namen im
-          Katalog? Hier eine wählen, Rest optional ausblenden.
+          Pro Person und Ort genau ein Katalogbild — nur diese gehen in Chat und Maler. Klick aufs Vorschaubild öffnet
+          es gross, damit du mit der Regie drüber reden kannst. Viele gleiche Namen im Katalog? Hier eine wählen, Rest
+          optional ausblenden.
         </p>
         <label className="film-konfig-field film-konfig-adopt-opt">
           <input
@@ -562,11 +613,18 @@ export function FilmKonfigWorkbench({
                   ))}
                 </select>
                 {value ? (
-                  <img
-                    className="film-konfig-active-thumb"
-                    src={options.find((a) => a.id === value)?.imageUrl}
-                    alt=""
-                  />
+                  <button
+                    type="button"
+                    className="film-konfig-active-thumb-btn"
+                    title={`${person.name}: Referenzbild in gross`}
+                    onClick={() => openRefPreview(options.find((a) => a.id === value)?.imageUrl, person.name)}
+                  >
+                    <img
+                      className="film-konfig-active-thumb"
+                      src={options.find((a) => a.id === value)?.imageUrl}
+                      alt=""
+                    />
+                  </button>
                 ) : null}
               </li>
             )
@@ -594,11 +652,18 @@ export function FilmKonfigWorkbench({
                   ))}
                 </select>
                 {value ? (
-                  <img
-                    className="film-konfig-active-thumb"
-                    src={options.find((a) => a.id === value)?.imageUrl}
-                    alt=""
-                  />
+                  <button
+                    type="button"
+                    className="film-konfig-active-thumb-btn"
+                    title={`${place.name}: Referenzbild in gross`}
+                    onClick={() => openRefPreview(options.find((a) => a.id === value)?.imageUrl, place.name)}
+                  >
+                    <img
+                      className="film-konfig-active-thumb"
+                      src={options.find((a) => a.id === value)?.imageUrl}
+                      alt=""
+                    />
+                  </button>
                 ) : null}
               </li>
             )
@@ -617,20 +682,22 @@ export function FilmKonfigWorkbench({
         {syncProposal ? (
           <div className="film-konfig-regiebuch-pending">
             <p className="muted">
-              <strong>Vorschlag fürs ganze Regiebuch:</strong> {syncProposal.noteDe}
+              <strong>Vorschlag fürs ganze Regiebuch:</strong>{' '}
+              {namesOnlyEffective
+                ? syncProposal.noteDe ||
+                  'Nur Kurzzeiger — Aussehen und Räume stehen in den aktiven Katalog-Bildern.'
+                : syncProposal.noteDe}
             </p>
             <ul className="film-konfig-sync-list">
               {syncProposal.people.map((p) => (
                 <li key={p.name}>
-                  <strong>{p.name}:</strong> {p.lookDe.slice(0, 120)}
-                  {p.lookDe.length > 120 ? '…' : ''}
+                  <strong>{p.name}:</strong> {p.lookDe}
                   {p.conflictDe ? ` — ${p.conflictDe}` : ''}
                 </li>
               ))}
               {syncProposal.places.map((p) => (
                 <li key={p.name}>
-                  <strong>{p.name}:</strong> {p.lookDe.slice(0, 120)}
-                  {p.lookDe.length > 120 ? '…' : ''}
+                  <strong>{p.name}:</strong> {p.lookDe}
                   {p.conflictDe ? ` — ${p.conflictDe}` : ''}
                 </li>
               ))}
@@ -659,6 +726,7 @@ export function FilmKonfigWorkbench({
           </div>
         ) : null}
       </div>
+      <p className="muted film-konfig-modes-lead">Planen und ändern — Figuren, Räume, dann Szenenbilder.</p>
       <div className="film-konfig-modes" role="tablist">
         {MODES.map((item) => (
           <button
@@ -978,6 +1046,35 @@ export function FilmKonfigWorkbench({
 
           <div className="film-konfig-prompt-col">
             <h2 className="film-konfig-col-title">Prompt an den Maler</h2>
+            {mode === 'stills' ? (
+              <p className="muted film-konfig-still-help">
+                Die Regie schreibt hier die <strong>Einstellung und Handlung</strong> für genau dieses Bild.
+                Aussehen von Personen und Raum kommt aus den <strong>aktiven Referenzen</strong> (Anlage …) — nicht
+                noch einmal als langer Text im Prompt.
+              </p>
+            ) : null}
+            {mode === 'stills' && panel ? (
+              <section className="film-konfig-handlung" aria-label="Handlung für Maler">
+                <h3 className="film-konfig-handlung-title">Handlung für Maler</h3>
+                <p className="film-konfig-handlung-line">
+                  <span className="muted">Satz / Handlung:</span> {panel.caption}
+                </p>
+                {panel.directorNote ? (
+                  <p className="film-konfig-handlung-line">
+                    <span className="muted">Regie-Notiz:</span> {panel.directorNote}
+                  </p>
+                ) : null}
+                {bundle?.cameraDe ? (
+                  <p className="film-konfig-handlung-line">
+                    <span className="muted">Kamera:</span> {bundle.cameraDe}
+                  </p>
+                ) : panel.regiePlan?.cameraDe ? (
+                  <p className="film-konfig-handlung-line">
+                    <span className="muted">Kamera (Plan):</span> {panel.regiePlan.cameraDe}
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
             <p className="muted film-konfig-attach-sum">
               {bundle?.attachmentsSummaryDe || attachmentSummaryDe(attachments) || 'Noch keine Anhänge.'}
             </p>

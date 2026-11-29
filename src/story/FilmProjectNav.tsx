@@ -189,12 +189,15 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
         })}
         <Link
           to={dialogId ? `/library?dialog=${dialogId}` : '/library'}
-          className={`story-workflow-step${worldActive ? ' is-active' : ''}`}
-          title="Katalog"
+          className={`story-workflow-step film-nav-library${worldActive ? ' is-active' : ''}`}
+          title="Bibliothek: Bilder speichern und holen"
           aria-current={worldActive ? 'page' : undefined}
         >
           <StoryPictogram name="world" />
-          <span className="story-workflow-caption">Katalog</span>
+          <span className="story-workflow-caption">
+            <span className="film-nav-library-short">Katalog</span>
+            <span className="film-nav-library-long">Bibliothek: Bilder speichern &amp; holen</span>
+          </span>
         </Link>
       </nav>
     </div>

@@ -311,6 +311,20 @@ export function regiebuchStaleFromActiveRefs(
   }
 }
 
+function clampLookDeForSync(
+  name: string,
+  kind: 'person' | 'place',
+  lookDe: string,
+  usePointer: boolean,
+  namesOnly: boolean,
+): string {
+  const trimmed = lookDe.trim()
+  if (namesOnly) return minimalLookDePointer(name, kind)
+  if (usePointer && trimmed && !isMinimalLookDe(trimmed)) return minimalLookDePointer(name, kind)
+  if (usePointer && !trimmed) return minimalLookDePointer(name, kind)
+  return trimmed || (usePointer ? minimalLookDePointer(name, kind) : '')
+}
+
 export function normalizeRegiebuchSyncProposal(
   continuity: FilmContinuity,
   active: FilmKonfigActiveRefs,
@@ -321,11 +335,12 @@ export function normalizeRegiebuchSyncProposal(
     const hit = raw.people.find((x) => normKey(x.name) === normKey(person.name))
     const pickId = activeAssetIdForPerson(active, person.name) || portraitFor(continuity.portraitStamps, person.name)?.assetId
     const usePointer = namesOnly || Boolean(pickId)
-    const lookDe =
-      usePointer && (!hit?.lookDe?.trim() || !isMinimalLookDe(hit.lookDe))
-        ? minimalLookDePointer(person.name, 'person')
-        : hit?.lookDe?.trim() || person.lookDe?.trim() || (usePointer ? minimalLookDePointer(person.name, 'person') : '')
-    const lookEn = hit?.lookEn?.trim() || (usePointer ? LOOK_EN_REF_POINTER : person.lookEn)
+    const fromAi = hit?.lookDe?.trim() || person.lookDe?.trim() || ''
+    const lookDe = clampLookDeForSync(person.name, 'person', fromAi, usePointer, namesOnly)
+    const lookEn =
+      namesOnly || usePointer
+        ? LOOK_EN_REF_POINTER
+        : hit?.lookEn?.trim() || person.lookEn || LOOK_EN_REF_POINTER
     return {
       name: person.name,
       lookDe,
@@ -337,11 +352,12 @@ export function normalizeRegiebuchSyncProposal(
     const hit = raw.places.find((x) => normKey(x.name) === normKey(place.name))
     const pickId = activeAssetIdForPlace(active, place.name) || roomPlateFor(continuity.plates, place.name)?.assetId
     const usePointer = namesOnly || Boolean(pickId)
-    const lookDe =
-      usePointer && (!hit?.lookDe?.trim() || !isMinimalLookDe(hit.lookDe))
-        ? minimalLookDePointer(place.name, 'place')
-        : hit?.lookDe?.trim() || place.lookDe?.trim() || (usePointer ? minimalLookDePointer(place.name, 'place') : '')
-    const lookEn = hit?.lookEn?.trim() || (usePointer ? LOOK_EN_REF_POINTER : place.lookEn)
+    const fromAi = hit?.lookDe?.trim() || place.lookDe?.trim() || ''
+    const lookDe = clampLookDeForSync(place.name, 'place', fromAi, usePointer, namesOnly)
+    const lookEn =
+      namesOnly || usePointer
+        ? LOOK_EN_REF_POINTER
+        : hit?.lookEn?.trim() || place.lookEn || LOOK_EN_REF_POINTER
     return {
       name: place.name,
       lookDe,
@@ -349,9 +365,13 @@ export function normalizeRegiebuchSyncProposal(
       ...(hit?.conflictDe?.trim() ? { conflictDe: hit.conflictDe.trim() } : {}),
     }
   })
+  const noteDe = namesOnly
+    ? raw.noteDe?.trim() ||
+      'Kurzzeiger fürs ganze Regiebuch — Aussehen und Räume stehen in den aktiven Katalog-Bildern.'
+    : raw.noteDe
   return {
     at: raw.at,
-    noteDe: raw.noteDe,
+    noteDe,
     people: people.filter((p) => p.lookDe.trim()),
     places: places.filter((p) => p.lookDe.trim()),
   }

@@ -19,7 +19,9 @@
 
 ### 2. Block «Aktive Referenzen» (oben auf Konfig)
 
-- Pro **Person** und pro **Ort** aus dem Regiebuch: **eine** Kachel aus dem Katalog wählen (Dropdown mit Vorschaubild).
+- Pro **Person** und pro **Ort** aus dem Regiebuch: **eine** Kachel aus dem Katalog wählen (Dropdown mit **grösserem** Vorschaubild).
+- **Klick aufs Bild** öffnet es gross (Lightbox) — zum Besprechen mit der Regie, ohne neues Fenster.
+- Drei Bereiche nicht verwechseln: **Konfig-Reiter** = planen · **Aktive Referenzen** = welche Bilder *diese Geschichte* nutzt · **Bibliothek** (Navigation) = Bilder speichern und holen über alle Geschichten.
 - Haken **«Andere Katalog-Doppelte … ausblenden»**: in der Auswahl siehst du nur noch die gewählte Variante pro Name.
 - Nur diese aktiven Bilder fliessen in **Chat mit der Regie** und **Prompt an den Maler** — bis du das Regiebuch bewusst nachziehst.
 
@@ -40,7 +42,7 @@
 1. **Aktive Referenzen:** Raum = grünes Zimmer, Lena = die eine Lena aus dem Katalog.
 2. **Räume planen** — chatten, malen, **Bild als Referenz übernehmen**.
 3. Wenn die Regie noch «gelb» sagt: Banner lesen → **Drehbuch an Referenzen anpassen** → bestätigen.
-4. **Szenenbilder:** Anhänge zeigen **Anlage Raum** / **Anlage Lena**, nicht «Bild 1/2».
+4. **Szenenbilder:** Anhänge zeigen **Anlage Raum** / **Anlage Lena**, nicht «Bild 1/2». **Handlung für Maler** steht getrennt vom Aussehen; der Prompt ist Einstellung + Satz — keine langen lookDe-Texte.
 5. **Senden** — kein Vorlagen-Stopp mehr.
 
 ## Nicht verwechseln
