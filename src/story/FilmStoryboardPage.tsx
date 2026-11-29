@@ -512,6 +512,7 @@ export function FilmStoryboardPage() {
 
           <FilmKonfigWorkbench
             dialogId={dialog.id}
+            dialog={dialog}
             board={board}
             styleId={activeStyle}
             disabled={locked}

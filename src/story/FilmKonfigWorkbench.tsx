@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Dialog } from '../types'
+import { inferDialogLineKind } from '../../shared/types'
+import { lineGermanText } from '../../shared/film-dialog-native'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
+import { panelDialogueLines, sceneSpokenLines } from '../../shared/film-storyboard'
 import {
   konfigKeyPanel,
   konfigKeyPerson,
@@ -11,6 +14,7 @@ import {
   KONFIG_CHAT_RETRY_DE,
   type KonfigAttachment,
   type KonfigPromptBundle,
+  type KonfigSuggestedAttachment,
   type KonfigWorkbenchMode,
 } from '../../shared/film-konfig'
 import {
@@ -25,6 +29,9 @@ import {
   regiebuchStaleFromActiveRefs,
   konfigMalerLeadEnPerson,
   konfigMalerLeadEnPlace,
+  konfigSuggestionLabelDe,
+  mergeKonfigAttachments,
+  resolveKonfigSuggestion,
   type FilmKonfigActiveRefs,
 } from '../../shared/film-konfig-active'
 import { portraitFor } from '../../shared/film-portrait-plate'
@@ -42,6 +49,7 @@ const MODES: Array<{ id: KonfigWorkbenchMode; label: string }> = [
 
 type Props = {
   dialogId: string
+  dialog?: Dialog | null
   board: FilmStoryboard
   styleId: StoryArtStyleId
   disabled?: boolean
@@ -54,6 +62,7 @@ type Props = {
 
 export function FilmKonfigWorkbench({
   dialogId,
+  dialog,
   board,
   styleId,
   disabled,
@@ -439,28 +448,83 @@ export function FilmKonfigWorkbench({
     }
   }
 
+  const attachmentFromCatalogAsset = (
+    asset: import('../../shared/story-types').StoryLibraryAsset,
+    labelDe?: string,
+    slot?: KonfigAttachment['slot'],
+    slotName?: string,
+  ): KonfigAttachment => {
+    const resolvedSlot =
+      slot ??
+      (asset.type === 'character' ? 'person' : asset.type === 'environment' ? 'place' : 'extra')
+    const resolvedSlotName =
+      slotName?.trim() ||
+      (resolvedSlot === 'place' && selectedPlace
+        ? selectedPlace
+        : resolvedSlot === 'person' && selectedPerson
+          ? selectedPerson
+          : asset.name)
+    return {
+      id: `catalog-${asset.id}-${Date.now().toString(36)}`,
+      labelDe: labelDe?.trim() || asset.description?.trim() || asset.name,
+      url: asset.imageUrl as string,
+      source: 'catalog',
+      assetId: asset.id,
+      slot: resolvedSlot,
+      slotName: resolvedSlotName,
+    }
+  }
+
   const addCatalogAsset = (asset: import('../../shared/story-types').StoryLibraryAsset) => {
     if (!asset.imageUrl) return
-    const slot: KonfigAttachment['slot'] =
-      asset.type === 'environment' ? 'place' : asset.type === 'character' ? 'person' : 'extra'
-    const slotName =
-      slot === 'place' && selectedPlace
-        ? selectedPlace
-        : slot === 'person' && selectedPerson
-          ? selectedPerson
-          : asset.name
-    setAttachments((prev) => [
-      ...prev,
-      {
-        id: `catalog-${asset.id}-${Date.now().toString(36)}`,
-        labelDe: asset.description?.trim() || asset.name,
-        url: asset.imageUrl as string,
-        source: 'catalog',
-        assetId: asset.id,
-        slot,
-        slotName,
-      },
-    ])
+    setAttachments((prev) => [...prev, attachmentFromCatalogAsset(asset)])
+  }
+
+  const applySuggestedAttachments = async (only?: KonfigSuggestedAttachment) => {
+    if (!bundle || !targetKey) return
+    const suggestions = only ? [only] : (bundle.suggestedAttachments ?? [])
+    if (!suggestions.length) return
+    const added: KonfigAttachment[] = []
+    for (const s of suggestions) {
+      const resolved = resolveKonfigSuggestion(s, catalogAssets, activeRefs, continuity)
+      if (!resolved) continue
+      added.push(
+        attachmentFromCatalogAsset(
+          resolved.asset,
+          resolved.labelDe,
+          resolved.slot,
+          resolved.slotName,
+        ),
+      )
+    }
+    if (!added.length) {
+      setError('Die Empfehlung konnte keinem Katalog-Bild zugeordnet werden.')
+      return
+    }
+    const nextAttachments = mergeKonfigAttachments(attachments, added)
+    setAttachments(nextAttachments)
+    setBusy('save')
+    setError('')
+    try {
+      const rest =
+        only && bundle.suggestedAttachments
+          ? bundle.suggestedAttachments.filter((x) => x !== only)
+          : undefined
+      const next: KonfigPromptBundle = {
+        ...bundle,
+        attachments: nextAttachments,
+        updatedAt: new Date().toISOString(),
+      }
+      if (only && rest?.length) next.suggestedAttachments = rest
+      else delete next.suggestedAttachments
+      const result = await api.ai.filmKonfigBundle(dialogId, next)
+      onApplied(result.dialog, result.board)
+      setStatus('Empfohlene Anhänge übernommen.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+    } finally {
+      setBusy('')
+    }
   }
 
   const onPasteFile = useCallback(
@@ -478,6 +542,21 @@ export function FilmKonfigWorkbench({
   )
 
   const panel = board.panels.find((p) => p.id === selectedPanelId)
+  const scene = board.scenes.find((s) => s.id === selectedSceneId)
+  const sceneTitle = scene?.title ?? ''
+  const currentPanelLineIds = useMemo(() => {
+    if (!panel || !dialog) return new Set<string>()
+    const lines = panelDialogueLines(panel, dialog, scenePanels, sceneTitle)
+    const ids = new Set(panel.lineIds ?? [])
+    for (const line of lines) {
+      if (line.lineId) ids.add(line.lineId)
+    }
+    return ids
+  }, [panel, dialog, scenePanels, sceneTitle])
+  const sceneDialogLines = useMemo(() => {
+    if (!dialog) return []
+    return sceneSpokenLines(scenePanels, dialog, sceneTitle)
+  }, [dialog, scenePanels, sceneTitle])
   const resultUrl =
     bundle?.lastResultUrl ??
     (mode === 'figures' && selectedPerson
@@ -982,17 +1061,50 @@ export function FilmKonfigWorkbench({
               </button>
             </div>
 
+            {bundle?.suggestedAttachments?.length ? (
+              <div className="film-konfig-suggest" role="status">
+                <p className="film-konfig-suggest-title">Regie empfiehlt diese Anhänge</p>
+                <div className="film-konfig-suggest-chips">
+                  {bundle.suggestedAttachments.map((s, i) => (
+                    <button
+                      key={`${s.slotName ?? s.assetId ?? i}`}
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={locked}
+                      onClick={() => void applySuggestedAttachments(s)}
+                    >
+                      {konfigSuggestionLabelDe(s)}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={locked}
+                  onClick={() => void applySuggestedAttachments()}
+                >
+                  Empfehlung übernehmen
+                </button>
+              </div>
+            ) : null}
+
             <details className="film-konfig-attach">
               <summary>Anhänge (Katalog oder Foto)</summary>
               <p className="muted">
                 Aus dem{' '}
                 <Link to={`/library?dialog=${dialogId}`}>Katalog</Link> oder Foto einfügen. Die Regie
-                sagt im Chat, wofür jedes Bild gilt.
+                sagt im Chat, wofür jedes Bild gilt. Auf ein Vorschaubild klicken = gross ansehen.
               </p>
               <div className="film-konfig-attach-list">
                 {attachments.map((a, i) => (
                   <figure key={a.id} className="film-konfig-attach-item">
-                    <img src={a.url} alt="" />
+                    <button
+                      type="button"
+                      className="film-konfig-preview-thumb-btn"
+                      onClick={() => openRefPreview(a.url, konfigAttachUiLabel(a, i))}
+                    >
+                      <img src={a.url} alt="" className="film-konfig-preview-thumb" />
+                    </button>
                     <figcaption>
                       {konfigAttachUiLabel(a, i)}
                       <button
@@ -1011,16 +1123,23 @@ export function FilmKonfigWorkbench({
                   .filter((a) => a.imageUrl && (a.type === 'character' || a.type === 'environment'))
                   .slice(0, 24)
                   .map((asset) => (
-                    <button
-                      key={asset.id}
-                      type="button"
-                      className="film-konfig-catalog-btn"
-                      title={asset.name}
-                      onClick={() => addCatalogAsset(asset)}
-                    >
-                      <img src={asset.imageUrl} alt="" />
-                      <span>{asset.name}</span>
-                    </button>
+                    <div key={asset.id} className="film-konfig-catalog-btn">
+                      <button
+                        type="button"
+                        className="film-konfig-preview-thumb-btn"
+                        title={`${asset.name} — gross ansehen`}
+                        onClick={() => openRefPreview(asset.imageUrl, asset.name)}
+                      >
+                        <img src={asset.imageUrl} alt="" className="film-konfig-preview-thumb" />
+                      </button>
+                      <button
+                        type="button"
+                        className="film-konfig-catalog-add"
+                        onClick={() => addCatalogAsset(asset)}
+                      >
+                        {asset.name}
+                      </button>
+                    </div>
                   ))}
               </div>
               <input
@@ -1052,6 +1171,43 @@ export function FilmKonfigWorkbench({
                 Aussehen von Personen und Raum kommt aus den <strong>aktiven Referenzen</strong> (Anlage …) — nicht
                 noch einmal als langer Text im Prompt.
               </p>
+            ) : null}
+            {mode === 'stills' && dialog && scene ? (
+              <section className="film-konfig-dialog" aria-label="Dialog dieser Szene">
+                <h3 className="film-konfig-dialog-title">
+                  Dialog — {scene.title || 'Szene'}
+                  {panel ? (
+                    <span className="muted">
+                      {' '}
+                      · {KONFIG_SCENE_STILL_LABEL} {stillPackNumber(board, panel)}
+                    </span>
+                  ) : null}
+                </h3>
+                {sceneDialogLines.length ? (
+                  <ol className="film-konfig-dialog-lines">
+                    {sceneDialogLines.map((line) => {
+                      const kind = line.kind ?? inferDialogLineKind(line)
+                      const text = lineGermanText(line, dialog.targetLanguage, dialog.sourceLanguage)
+                      const speaker = kind === 'action' ? 'Handlung' : line.speaker?.trim() || '—'
+                      const active = currentPanelLineIds.has(line.id)
+                      return (
+                        <li
+                          key={line.id}
+                          className={`film-konfig-dialog-line${active ? ' is-active' : ''}`}
+                        >
+                          <span className="film-konfig-dialog-who">
+                            {speaker}
+                            {kind === 'narrator' ? ' (Erzähler)' : kind === 'action' ? '' : null}
+                          </span>
+                          <span className="film-konfig-dialog-text">{text || '—'}</span>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                ) : (
+                  <p className="muted">Für diese Szene steht noch kein Dialogtext bereit.</p>
+                )}
+              </section>
             ) : null}
             {mode === 'stills' && panel ? (
               <section className="film-konfig-handlung" aria-label="Handlung für Maler">
@@ -1106,7 +1262,13 @@ export function FilmKonfigWorkbench({
             </div>
             {resultUrl ? (
               <figure className="film-konfig-result">
-                <img src={resultUrl} alt="Vorschau des Bildes" />
+                <button
+                  type="button"
+                  className="film-konfig-preview-thumb-btn film-konfig-result-thumb-btn"
+                  onClick={() => openRefPreview(resultUrl, 'Vorschau des Bildes')}
+                >
+                  <img src={resultUrl} alt="Vorschau des Bildes" className="film-konfig-result-img" />
+                </button>
                 <figcaption className="muted">
                   {bundle?.approvedAt ? 'Übernommene Referenz' : 'Vorschau — bestehendes oder letztes gemaltes Bild'}
                 </figcaption>
