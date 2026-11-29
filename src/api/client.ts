@@ -788,13 +788,22 @@ export const api = {
     filmKonfigActiveRefs: (
       dialogId: string,
       activeRefs: import('../../shared/film-konfig-active').FilmKonfigActiveRefs,
+      regiebuchNamesOnly?: boolean,
     ) =>
       request<{
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
       }>('/film-konfig-active-refs', {
         method: 'POST',
-        body: JSON.stringify({ dialogId, activeRefs }),
+        body: JSON.stringify({
+          dialogId,
+          activeRefs,
+          ...(regiebuchNamesOnly === true
+            ? { regiebuchNamesOnly: true }
+            : regiebuchNamesOnly === false
+              ? { regiebuchNamesOnly: false }
+              : {}),
+        }),
       }),
     filmKonfigRegiebuchSyncPropose: (dialogId: string) =>
       request<{

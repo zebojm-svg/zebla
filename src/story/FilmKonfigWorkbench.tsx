@@ -21,7 +21,10 @@ import {
   KONFIG_SCENE_STILL_LABEL,
   konfigAttachUiLabel,
   normalizeActiveRefs,
+  regiebuchNamesOnlyActive,
   regiebuchStaleFromActiveRefs,
+  konfigMalerLeadEnPerson,
+  konfigMalerLeadEnPlace,
   type FilmKonfigActiveRefs,
 } from '../../shared/film-konfig-active'
 import { portraitFor } from '../../shared/film-portrait-plate'
@@ -75,6 +78,9 @@ export function FilmKonfigWorkbench({
   const [syncConflict, setSyncConflict] = useState<string[]>([])
   const [activeRefs, setActiveRefs] = useState<FilmKonfigActiveRefs>(() => normalizeActiveRefs(board.konfig))
   const [hideOtherCatalog, setHideOtherCatalog] = useState(false)
+  const [regiebuchNamesOnly, setRegiebuchNamesOnly] = useState<boolean | undefined>(
+    () => board.konfig?.regiebuchNamesOnly,
+  )
   const [adoptRefApproved, setAdoptRefApproved] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -93,7 +99,8 @@ export function FilmKonfigWorkbench({
 
   useEffect(() => {
     setActiveRefs(normalizeActiveRefs(board.konfig))
-  }, [board.konfig?.activeRefs, board.updatedAt])
+    setRegiebuchNamesOnly(board.konfig?.regiebuchNamesOnly)
+  }, [board.konfig?.activeRefs, board.konfig?.regiebuchNamesOnly, board.updatedAt])
 
   useEffect(() => {
     if (jumpPerson) {
@@ -127,9 +134,12 @@ export function FilmKonfigWorkbench({
   const bundle: KonfigPromptBundle | undefined = targetKey ? board.konfig?.bundles[targetKey] : undefined
 
   useEffect(() => {
-    setPaintDraft(bundle?.paintEn ?? defaultPaintEn(mode, board, selectedPerson, selectedPlace, selectedPanelId))
+    setPaintDraft(
+      bundle?.paintEn ??
+        defaultPaintEn(mode, board, selectedPerson, selectedPlace, selectedPanelId, catalogAssets),
+    )
     setAttachments(bundle?.attachments ?? [])
-  }, [bundle?.key, bundle?.updatedAt, mode, selectedPerson, selectedPlace, selectedPanelId])
+  }, [bundle?.key, bundle?.updatedAt, mode, selectedPerson, selectedPlace, selectedPanelId, catalogAssets])
 
   const scenePanels = useMemo(
     () =>
@@ -167,17 +177,27 @@ export function FilmKonfigWorkbench({
     return hidden
   }, [hideOtherCatalog, continuity, activeRefs, catalogAssets])
 
-  const regiebuchStale = useMemo(
-    () =>
-      regiebuchStaleFromActiveRefs(continuity, activeRefs, catalogAssets, board.konfig?.bundles),
-    [continuity, activeRefs, catalogAssets, board.konfig?.bundles],
+  const namesOnlyEffective = useMemo(
+    () => regiebuchNamesOnlyActive(continuity, activeRefs, regiebuchNamesOnly),
+    [continuity, activeRefs, regiebuchNamesOnly],
   )
 
-  const saveActiveRefs = async (next: FilmKonfigActiveRefs) => {
+  const regiebuchStale = useMemo(
+    () =>
+      regiebuchStaleFromActiveRefs(continuity, activeRefs, catalogAssets, board.konfig?.bundles, {
+        namesOnly: namesOnlyEffective,
+      }),
+    [continuity, activeRefs, catalogAssets, board.konfig?.bundles, namesOnlyEffective],
+  )
+
+  const saveActiveRefs = async (
+    next: FilmKonfigActiveRefs,
+    namesOnly?: boolean,
+  ) => {
     setBusy('active')
     setError('')
     try {
-      const result = await api.ai.filmKonfigActiveRefs(dialogId, next)
+      const result = await api.ai.filmKonfigActiveRefs(dialogId, next, namesOnly)
       setActiveRefs(normalizeActiveRefs(result.board.konfig))
       onApplied(result.dialog, result.board)
       setStatus('Aktive Referenzen gespeichert.')
@@ -195,7 +215,7 @@ export function FilmKonfigWorkbench({
       personAssetId: { ...activeRefs.personAssetId, [key]: assetId },
     }
     setActiveRefs(next)
-    void saveActiveRefs(next)
+    void saveActiveRefs(next, regiebuchNamesOnly)
   }
 
   const pickActivePlace = (name: string, assetId: string) => {
@@ -205,7 +225,13 @@ export function FilmKonfigWorkbench({
       placeAssetId: { ...activeRefs.placeAssetId, [key]: assetId },
     }
     setActiveRefs(next)
-    void saveActiveRefs(next)
+    void saveActiveRefs(next, regiebuchNamesOnly)
+  }
+
+  const toggleRegiebuchNamesOnly = (checked: boolean) => {
+    const explicit = checked ? true : false
+    setRegiebuchNamesOnly(explicit)
+    void saveActiveRefs(activeRefs, explicit)
   }
 
   const proposeRegiebuchSync = async () => {
@@ -499,6 +525,18 @@ export function FilmKonfigWorkbench({
             onChange={(e) => setHideOtherCatalog(e.target.checked)}
           />
           <span>Andere Katalog-Doppelte in der Auswahl ausblenden</span>
+        </label>
+        <label className="film-konfig-field film-konfig-adopt-opt">
+          <input
+            type="checkbox"
+            checked={namesOnlyEffective}
+            disabled={locked}
+            onChange={(e) => toggleRegiebuchNamesOnly(e.target.checked)}
+          />
+          <span>
+            Drehbuch: nur Namen + Notizen
+            {regiebuchNamesOnly === undefined && namesOnlyEffective ? ' (automatisch, weil alle Referenzen gewählt)' : ''}
+          </span>
         </label>
         <ul className="film-konfig-active-list">
           {(continuity?.people ?? []).map((person) => {
@@ -1016,13 +1054,23 @@ function defaultPaintEn(
   person: string,
   place: string,
   panelId: string,
+  catalogAssets: import('../../shared/story-types').StoryLibraryAsset[],
 ): string {
   const c = board.continuity
+  const active = normalizeActiveRefs(board.konfig)
   if (mode === 'figures' && person) {
-    return c?.people.find((p) => p.name === person)?.lookEn ?? ''
+    const row = c?.people.find((p) => p.name === person)
+    if (row && activeAssetIdForPerson(active, person)) {
+      return konfigMalerLeadEnPerson(row, active, catalogAssets)
+    }
+    return row?.lookEn ?? ''
   }
   if (mode === 'rooms' && place) {
-    const look = c?.places.find((p) => p.name === place)?.lookEn ?? ''
+    const row = c?.places.find((p) => p.name === place)
+    if (row && activeAssetIdForPlace(active, place)) {
+      return ensureRoomPlatePaintEn(konfigMalerLeadEnPlace(row, active, catalogAssets))
+    }
+    const look = row?.lookEn ?? ''
     return look ? ensureRoomPlatePaintEn(look) : ''
   }
   if (mode === 'stills' && panelId) {

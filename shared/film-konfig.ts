@@ -51,6 +51,8 @@ export interface FilmKonfigState {
   bundles: Record<string, KonfigPromptBundle>
   activeRefs?: FilmKonfigActiveRefs
   regiebuchSyncProposal?: FilmKonfigRegiebuchSyncProposal
+  /** true = Regiebuch nur Lage + Kurzzeiger; false = alte Langtexte erlaubt; fehlt = Auto wenn alle Aktiven gesetzt. */
+  regiebuchNamesOnly?: boolean
 }
 
 export function filmKonfigModeActive(board: { konfig?: FilmKonfigState } | null | undefined): boolean {
@@ -81,6 +83,11 @@ export function normalizeKonfigState(state: FilmKonfigState | undefined): FilmKo
     bundles: state.bundles && typeof state.bundles === 'object' ? { ...state.bundles } : {},
     activeRefs: normalizeActiveRefs(state),
     ...(state.regiebuchSyncProposal ? { regiebuchSyncProposal: state.regiebuchSyncProposal } : {}),
+    ...(state.regiebuchNamesOnly === true
+      ? { regiebuchNamesOnly: true }
+      : state.regiebuchNamesOnly === false
+        ? { regiebuchNamesOnly: false }
+        : {}),
   }
 }
 

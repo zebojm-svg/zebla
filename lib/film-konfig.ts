@@ -44,31 +44,43 @@ import { CHARACTER_REFERENCE_LINE } from '../shared/reference-catalog.js'
 import { imagePartFromUrl } from './film-image-parts.js'
 import {
   KONFIG_MALER_IMAGE_DE,
+  activeAssetIdForPerson,
+  activeAssetIdForPlace,
   catalogCastFromActiveRefs,
   formatKonfigAttachLineForRegie,
   formatKonfigAttachSummaryDe,
   konfigAttachRefCode,
   konfigEffectiveLookEnPerson,
   konfigEffectiveLookEnPlace,
+  konfigMalerLeadEnPerson,
+  konfigMalerLeadEnPlace,
+  isMinimalLookDe,
+  minimalLookDePointer,
   normalizeActiveRefs,
+  normalizeRegiebuchSyncProposal,
+  regiebuchNamesOnlyActive,
+  regiebuchSyncConflicts,
+  LOOK_EN_REF_POINTER,
   type FilmKonfigActiveRefs,
   type FilmKonfigRegiebuchSyncProposal,
 } from '../shared/film-konfig-active.js'
+import { mergeRegiebuchLookPatches } from './film-continuity.js'
 
 const CHAT_FIGURE = `Du bist die Regie. Jean-Marie plant das Aussehen einer Figur (Stammbild), bevor der Maler läuft.
 Sprich Deutsch, kurz, eine Frage nach der anderen wenn etwas offen ist.
-Wenn «${KONFIG_MALER_IMAGE_DE}» das letzte Ergebnis vom Maler ist: beschreibe in replyDe zuerst, was du auf dem Bild siehst, und vergleiche mit der AKTIVEN REFERENZ (Katalog/Stammbild). Das Regiebuch kann noch alt sein — für paintEn gilt die aktive Referenz, bis Jean-Marie «Ins Regiebuch übernehmen» sagt.
+AKTIVE REFERENZ (Katalog-Bild) ist die Hauptquelle für den Maler — Regiebuch-Text ist nur Zusatz. Steht im Regiebuch ein Kurzzeiger («siehe Referenzbild»), gilt nur das Katalogbild.
+Wenn «${KONFIG_MALER_IMAGE_DE}» das letzte Ergebnis vom Maler ist: beschreibe in replyDe zuerst, was du auf dem Bild siehst, und vergleiche mit der AKTIVEN REFERENZ.
 Erkläre im Chat, wofür jedes Anhang-Foto gilt — nutze Ref-A, Ref-B, niemals «Bild 1» (das sind Szenenbildnummern auf dem Board).
-Aktualisiere paintEn (englischer Auftrag an den Maler: Ganzkörper von vorne, neutraler Hintergrund, Haare, Kleidung, Alter, Haut, was sie tragen — konkret mit Farben).
+paintEn: englischer Auftrag — zuerst «match active catalog reference image», dann Details nur als Ergänzung (Ganzkörper von vorne, neutraler Hintergrund).
 attachmentsSummaryDe: ein deutscher Satz mit Ref-A/B, was jedes Foto mitmacht.
 Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
 
-const CHAT_ROOM = `Du bist die Regie. Jean-Marie plant das Raumbild: der Raum MIT Möbeln und Farben, aber ohne Personen, bevor der Maler läuft.
-Sprich Deutsch, einfach. Frage nach, wenn Möbel oder Wände unklar sind.
-Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe zuerst nüchtern Wandfarbe, Tapete, Möbel, Fenster, Perspektive. Vergleiche AKTIVE REFERENZ (Katalog/Raumbild) mit dem Regiebuch — wenn das Buch z.B. gelbe Wände sagt, die Referenz aber grün ist, gilt für paintEn die Referenz; erwähne den Unterschied und schlage lookDeSync vor.
-Widerspricht etwas dem Dialog (z.B. «roter Teppich»), warne — noch nichts überschreiben ohne «Ins Regiebuch übernehmen».
-paintEn: vollständiger englischer Auftrag — möblierter Raum wie AKTIVE REFERENZ, NO people; Kamera Augenhöhe innen, Weitwinkel; KEIN Isometric/Puppenhaus.
-lookDeSync: nur wenn Jean-Marie bestätigt oder klar sagt, wie es im Regiebuch heissen soll — sonst leer.
+const CHAT_ROOM = `Du bist die Regie. Jean-Marie plant das Raumbild: der Raum MIT Möbeln, aber ohne Personen, bevor der Maler läuft.
+Sprich Deutsch, einfach. AKTIVE REFERENZ (Katalog-Raumbild) ist Hauptquelle — Regiebuch-Text nur Zusatz oder Kurzzeiger («Siehe Referenzbild»).
+Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe Wände, Möbel, Perspektive; für paintEn gilt die aktive Referenz.
+Nur wenn Jean-Marie ausdrücklich einen widersprüchlichen Farb-Satz im Dialog anspricht (z.B. «roter Teppich» im Text), warne — sonst kein lookDeSync.
+paintEn: «match active catalog reference», möblierter Raum, NO people; Augenhöhe, Weitwinkel; KEIN Puppenhaus.
+lookDeSync: höchstens ein Kurzzeiger oder eine Zeile — kein langer Raumtext, wenn eine aktive Referenz da ist.
 attachmentsSummaryDe mit Ref-A/B, nicht «Bild n».
 Nur JSON: { "replyDe": "", "paintEn": "", "lookDeSync": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }] }`
 
@@ -283,6 +295,7 @@ function formatKonfigChatHistory(turns: KonfigChatTurn[]): string {
 async function buildKonfigChatImages(
   attachments: KonfigAttachment[],
   lastPaintedUrl: string | undefined,
+  activeRefUrl?: string,
 ): Promise<{ parts: Array<{ mimeType: string; data: string }>; malerPartMissing?: boolean }> {
   const out: Array<{ mimeType: string; data: string }> = []
   let malerPartMissing = false
@@ -294,9 +307,64 @@ async function buildKonfigChatImages(
       console.error('[konfig-chat] Malerbild nicht ladbar', { url: lastPaintedUrl.slice(0, 120) })
     }
   }
+  if (
+    activeRefUrl?.startsWith('http') &&
+  !lastPaintedUrl &&
+    !attachments.some((a) => a.url === activeRefUrl)
+  ) {
+    const part = await imagePartFromUrl(activeRefUrl, { timeoutMs: 12_000, maxWidth: 512 })
+    if (part) out.push(part)
+  }
   const maxAttach = lastPaintedUrl ? 5 : 6
   const attachParts = await chatImages(attachments.slice(0, maxAttach))
   return { parts: [...out, ...attachParts], ...(malerPartMissing ? { malerPartMissing: true } : {}) }
+}
+
+function activeRefUrlForTarget(
+  board: FilmStoryboard,
+  active: FilmKonfigActiveRefs,
+  library: import('../shared/story-types.js').StoryLibraryAsset[],
+  kind: KonfigPromptBundle['kind'],
+  target: string,
+): string | undefined {
+  const continuity = board.continuity
+  if (!continuity) return undefined
+  if (kind === 'person') {
+    const pickId =
+      active.personAssetId[target.trim().toLowerCase()] ||
+      portraitFor(continuity.portraitStamps, target)?.assetId
+    const asset = library.find((a) => a.id === pickId)
+    return asset?.imageUrl?.startsWith('http')
+      ? asset.imageUrl
+      : portraitFor(continuity.portraitStamps, target)?.url
+  }
+  if (kind === 'place') {
+    const pickId =
+      active.placeAssetId[target.trim().toLowerCase()] ||
+      roomPlateFor(continuity.plates, target)?.assetId
+    const asset = library.find((a) => a.id === pickId)
+    return asset?.imageUrl?.startsWith('http') ? asset.imageUrl : roomPlateFor(continuity.plates, target)?.url
+  }
+  return undefined
+}
+
+function ensureActiveRefAttachment(
+  attachments: KonfigAttachment[],
+  url: string | undefined,
+  labelDe: string,
+): KonfigAttachment[] {
+  if (!url?.startsWith('http')) return attachments
+  if (attachments.some((a) => a.url === url)) return attachments
+  return [
+    {
+      id: `active-ref-${Date.now().toString(36)}`,
+      labelDe,
+      url,
+      source: 'catalog',
+      slot: labelDe.includes('Raum') ? 'place' : 'person',
+    },
+    ...attachments,
+  ].slice(0, 6)
 }
 
 export async function konfigChat(
@@ -336,14 +404,16 @@ export async function konfigChat(
     kind = 'person'
     system = CHAT_FIGURE
     const baseB = bundleFor(board, key, kind, person.name)
+    const hasActive = Boolean(activeAssetIdForPerson(active, person.name))
     const effectiveEn = konfigEffectiveLookEnPerson(person, continuity, active, library, baseB.paintEn)
+    const malerLead = hasActive ? konfigMalerLeadEnPerson(person, active, library) : effectiveEn
     context = [
       `Person: ${person.name}`,
-      `AKTIVE REFERENZ (gilt für Maler): ${effectiveEn}`,
-      `Regiebuch (Englisch, kann alt sein): ${person.lookEn}`,
-      person.lookDe ? `Regiebuch (Deutsch): ${person.lookDe}` : '',
+      `AKTIVE REFERENZ (gilt für Maler, Bild vor Text): ${malerLead}`,
+      person.lookDe && !isMinimalLookDe(person.lookDe) ? `Regiebuch (Deutsch, Zusatz): ${person.lookDe}` : '',
+      person.lookEn && !isMinimalLookDe(person.lookDe) ? `Regiebuch (Englisch, Zusatz): ${person.lookEn}` : '',
       continuity?.situationDe ? `Lage: ${continuity.situationDe}` : '',
-      `Bisheriger Maler-Prompt: ${baseB.paintEn || effectiveEn}`,
+      `Bisheriger Maler-Prompt: ${baseB.paintEn || malerLead}`,
       `Jean-Marie schreibt: ${msg}`,
     ]
       .filter(Boolean)
@@ -355,6 +425,7 @@ export async function konfigChat(
     kind = 'place'
     system = CHAT_ROOM
     const baseB = bundleFor(board, key, kind, place.name)
+    const hasActive = Boolean(activeAssetIdForPlace(active, place.name))
     const effectiveEn = konfigEffectiveLookEnPlace(
       place,
       continuity,
@@ -363,13 +434,14 @@ export async function konfigChat(
       baseB.paintEn,
       baseB.lookDePending,
     )
+    const malerLead = hasActive ? konfigMalerLeadEnPlace(place, active, library) : effectiveEn
     context = [
       `Ort: ${place.name}`,
-      `AKTIVE REFERENZ (gilt für Maler): ${effectiveEn}`,
-      `Regiebuch (Englisch, kann alt sein): ${place.lookEn}`,
-      place.lookDe ? `Regiebuch (Deutsch): ${place.lookDe}` : '',
+      `AKTIVE REFERENZ (gilt für Maler, Bild vor Text): ${malerLead}`,
+      place.lookDe && !isMinimalLookDe(place.lookDe) ? `Regiebuch (Deutsch, Zusatz): ${place.lookDe}` : '',
+      place.lookEn && !isMinimalLookDe(place.lookDe) ? `Regiebuch (Englisch, Zusatz): ${place.lookEn}` : '',
       baseB.lookDePending ? `Vorschlag fürs Regiebuch (noch nicht übernommen): ${baseB.lookDePending}` : '',
-      `Bisheriger Maler-Prompt: ${baseB.paintEn || effectiveEn}`,
+      `Bisheriger Maler-Prompt: ${baseB.paintEn || malerLead}`,
       `Jean-Marie: ${msg}`,
     ]
       .filter(Boolean)
@@ -409,7 +481,8 @@ export async function konfigChat(
     .filter(Boolean)
     .join('\n\n')
 
-  const { parts: images, malerPartMissing } = await buildKonfigChatImages(attachments, lastPaintedUrl)
+  const activeRefUrl = activeRefUrlForTarget(board, active, library, kind, target)
+  const { parts: images, malerPartMissing } = await buildKonfigChatImages(attachments, lastPaintedUrl, activeRefUrl)
   const contextForRegie = malerPartMissing
     ? `${contextWithPainted}\n\nHinweis: ${KONFIG_MALER_IMAGE_DE} konnte technisch nicht geladen werden — bitte trotzdem auf Jean-Maries Worte eingehen; sag kurz Bescheid.`
     : contextWithPainted
@@ -561,6 +634,8 @@ export async function konfigPaint(
   const style = await styleForDialog(dialog, styleId)
   const continuity = board.continuity
   if (!continuity) throw new Error('Zuerst Regiebuch: Die Regie muss die Geschichte lesen.')
+  const library = await listStoryAssets(userId).catch(() => [] as StoryLibraryAsset[])
+  const active = normalizeActiveRefs(board.konfig)
 
   const approved: KonfigPromptBundle = {
     ...bundle,
@@ -574,8 +649,14 @@ export async function konfigPaint(
       (p) => p.name.trim().toLowerCase() === bundle.target.trim().toLowerCase(),
     )
     if (!person) throw new Error('Person nicht im Regiebuch.')
-    const refUrl = bundle.attachments[0]?.url
-    const description = `${bundle.paintEn}\n${CHARACTER_REFERENCE_LINE}`
+    const activeUrl = activeRefUrlForTarget(board, active, library, 'person', person.name)
+    const refUrl = bundle.attachments[0]?.url || activeUrl
+    const paintLead =
+      bundle.paintEn.trim() ||
+      (activeAssetIdForPerson(active, person.name)
+        ? konfigMalerLeadEnPerson(person, active, library)
+        : person.lookEn)
+    const description = `${paintLead}\n${CHARACTER_REFERENCE_LINE}`
     const drawn = await generateStoryCharacter(
       description,
       person.name,
@@ -645,11 +726,22 @@ export async function konfigPaint(
       (p) => p.name.trim().toLowerCase() === bundle.target.trim().toLowerCase(),
     )
     if (!place) throw new Error('Ort nicht im Regiebuch.')
-    const ref = bundle.attachments[0]
+    const activeUrl = activeRefUrlForTarget(board, active, library, 'place', place.name)
+    const ref =
+      bundle.attachments[0] ||
+      (activeUrl
+        ? ({
+            url: activeUrl,
+            labelDe: `Aktives Raumbild ${place.name}`,
+          } as KonfigAttachment)
+        : undefined)
+    const paintLead = activeAssetIdForPlace(active, place.name)
+      ? ensureRoomPlatePaintEn(konfigMalerLeadEnPlace(place, active, library))
+      : paintEn
     const painted = await paintRoomPlate({
       userId,
       name: place.name,
-      lookEn: paintEn,
+      lookEn: paintLead,
       styleId: isStoryArtStyleId(style) ? style : undefined,
       ...(ref ? { change: { fromUrl: ref.url, hintDe: bundle.attachmentsSummaryDe || ref.labelDe } } : {}),
     })
@@ -905,16 +997,10 @@ export async function konfigApplyLookDe(
       conflicts,
     }
   }
-  const base = regiebuchFromContinuity(continuity)
-  const edit: RegiebuchEdit = {
-    ...base,
-    places: base.places.map((p) =>
-      p.name.trim().toLowerCase() === place.name.trim().toLowerCase() ? { ...p, lookDe: nextLookDe } : p,
-    ),
-  }
-  const saved = await regiebuchFilm(dialogId, userId, { edit }, opts.profile)
-  if (saved.errorDe) throw new Error(saved.errorDe)
-  let nextBoard = normalizeFilmStoryboard(saved.board)
+  const nextContinuity = mergeRegiebuchLookPatches(continuity, {
+    places: [{ name: place.name, lookDe: nextLookDe, lookEn: place.lookEn }],
+  })
+  let nextBoard: FilmStoryboard = normalizeFilmStoryboard({ ...board, continuity: nextContinuity })
   const cleared: KonfigPromptBundle = {
     ...bundle,
     lookDePending: undefined,
@@ -938,9 +1024,11 @@ export async function konfigApplyLookDe(
   }
 }
 
-const SYNC_REGIEBUCH_SYSTEM = `Du bist die Regie. Jean-Marie will das Regiebuch (lookDe und lookEn) an die aktiven Referenzbilder aus dem Katalog anpassen.
-Du liest den Dialog und siehst kleine Vorschaubilder. Schlage pro Person und pro Ort deutschen lookDe und englischen lookEn vor — Wände, Möbel, Kleidung, Haare konkret mit Farben.
-Widerspricht der Dialog dem Bild, setze conflictDe mit einem kurzen deutschen Satz, sonst leer weglassen.
+const SYNC_REGIEBUCH_SYSTEM = `Du bist die Regie. Jean-Marie will das Regiebuch schlank halten: Namen, Lage, Notizen — kein langer Raum- oder Kleidungstext, wenn es schon ein aktives Katalog-Bild gibt.
+Du liest den Dialog und siehst Vorschaubilder. Pro Person/Ort mit Referenzbild: lookDe nur Kurzzeiger (z.B. «Lena: siehe aktives Stammbild im Katalog.» oder «Siehe Referenzbild (aktiver Katalog).») plus situationDe und notesDe nur Story-Fakten.
+Beschreibe Wände/Möbel/Kleidung NICHT ausführlich — das steht im Bild. lookEn: «Match the active catalog reference image exactly.»
+Nur bei klarem Widerspruch zwischen Dialog-Text und Bild: conflictDe mit einem kurzen deutschen Satz, sonst weglassen.
+Gib alle genannten Figuren und Orte wieder — nichts weglassen.
 Nur JSON: { "noteDe": "", "people": [{ "name": "", "lookDe": "", "lookEn": "", "conflictDe": "" }], "places": [{ "name": "", "lookDe": "", "lookEn": "", "conflictDe": "" }] }`
 
 export async function konfigSaveActiveRefs(
@@ -948,13 +1036,22 @@ export async function konfigSaveActiveRefs(
   userId: string,
   activeRefs: FilmKonfigActiveRefs,
   profile?: UserProfile | null,
+  opts?: { regiebuchNamesOnly?: boolean },
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
   const library = await listStoryAssets(userId).catch(() => [])
   let board = normalizeFilmStoryboard(dialog.filmStoryboard)
   const konfig = normalizeKonfigState(board.konfig)
-  const nextKonfig = { ...konfig, activeRefs: normalizeActiveRefs({ activeRefs }) }
+  const nextKonfig = {
+    ...konfig,
+    activeRefs: normalizeActiveRefs({ activeRefs }),
+    ...(opts?.regiebuchNamesOnly === true
+      ? { regiebuchNamesOnly: true }
+      : opts?.regiebuchNamesOnly === false
+        ? { regiebuchNamesOnly: false }
+        : {}),
+  }
   board = { ...board, konfig: nextKonfig, updatedAt: new Date().toISOString() }
   const catalogCast = catalogCastFromActiveRefs(dialog.catalogCast, nextKonfig.activeRefs!, library)
   const updated = await updateDialog(
@@ -981,6 +1078,7 @@ export async function konfigProposeRegiebuchFromRefs(
   if (!continuity) throw new Error('Zuerst Regiebuch: Die Regie muss die Geschichte lesen.')
   const library = await listStoryAssets(userId).catch(() => [])
   const active = normalizeActiveRefs(board.konfig)
+  const namesOnly = regiebuchNamesOnlyActive(continuity, active, board.konfig?.regiebuchNamesOnly)
   const dialogText = storyTextForContinuity(dialog, board)
   const imageUrls: string[] = []
   const lines: string[] = [`Dialog-Auszug:\n${dialogText.slice(0, 6000)}`, 'Aktive Referenzen:']
@@ -1015,12 +1113,17 @@ export async function konfigProposeRegiebuchFromRefs(
     people?: Array<{ name: string; lookDe: string; lookEn: string; conflictDe?: string }>
     places?: Array<{ name: string; lookDe: string; lookEn: string; conflictDe?: string }>
   }>(SYNC_REGIEBUCH_SYSTEM, lines.join('\n'), images, { preferPro: true })
-  const proposal: FilmKonfigRegiebuchSyncProposal = {
-    at: new Date().toISOString(),
-    noteDe: typeof value.noteDe === 'string' ? value.noteDe.trim() : 'Vorschlag aus aktiven Referenzen.',
-    people: (value.people ?? []).filter((p) => p.name?.trim() && p.lookDe?.trim()),
-    places: (value.places ?? []).filter((p) => p.name?.trim() && p.lookDe?.trim()),
-  }
+  const proposal = normalizeRegiebuchSyncProposal(
+    continuity,
+    active,
+    {
+      at: new Date().toISOString(),
+      noteDe: typeof value.noteDe === 'string' ? value.noteDe.trim() : 'Kurzzeiger + Lage — Details im Katalog.',
+      people: (value.people ?? []).filter((p) => p.name?.trim()),
+      places: (value.places ?? []).filter((p) => p.name?.trim()),
+    },
+    namesOnly,
+  )
   const konfig = normalizeKonfigState(board.konfig)
   board = {
     ...board,
@@ -1047,14 +1150,7 @@ export async function konfigApplyRegiebuchSyncProposal(
   const continuity = board.continuity ? tidyContinuity(board.continuity) : undefined
   if (!continuity) throw new Error('Zuerst Regiebuch.')
   const dialogText = storyTextForContinuity(dialog, board)
-  const conflicts: string[] = []
-  for (const place of proposal.places) {
-    const old = continuity.places.find((p) => p.name.trim().toLowerCase() === place.name.trim().toLowerCase())
-    if (place.conflictDe?.trim()) conflicts.push(place.conflictDe.trim())
-    else if (old) {
-      conflicts.push(...placeLookDeDialogConflicts(dialogText, old.lookDe ?? '', place.lookDe))
-    }
-  }
+  const conflicts = regiebuchSyncConflicts(dialogText, proposal)
   if (conflicts.length && !opts.force) {
     return {
       dialog,
@@ -1063,21 +1159,20 @@ export async function konfigApplyRegiebuchSyncProposal(
       conflicts,
     }
   }
-  const base = regiebuchFromContinuity(continuity)
-  const edit: RegiebuchEdit = {
-    ...base,
-    people: base.people.map((p) => {
-      const hit = proposal.people.find((x) => x.name.trim().toLowerCase() === p.name.trim().toLowerCase())
-      return hit ? { ...p, lookDe: hit.lookDe.trim(), lookEn: hit.lookEn.trim() || p.lookEn } : p
-    }),
-    places: base.places.map((p) => {
-      const hit = proposal.places.find((x) => x.name.trim().toLowerCase() === p.name.trim().toLowerCase())
-      return hit ? { ...p, lookDe: hit.lookDe.trim(), lookEn: hit.lookEn.trim() || p.lookEn } : p
-    }),
-  }
-  const saved = await regiebuchFilm(dialogId, userId, { edit }, opts.profile)
-  if (saved.errorDe) throw new Error(saved.errorDe)
-  let nextBoard = normalizeFilmStoryboard(saved.board)
+  const nextContinuity = mergeRegiebuchLookPatches(continuity, {
+    people: proposal.people.map((p) => ({
+      name: p.name,
+      lookDe: p.lookDe.trim(),
+      lookEn: p.lookEn.trim() || LOOK_EN_REF_POINTER,
+    })),
+    places: proposal.places.map((p) => ({
+      name: p.name,
+      lookDe: p.lookDe.trim(),
+      lookEn: p.lookEn.trim() || LOOK_EN_REF_POINTER,
+    })),
+    ...(proposal.noteDe ? {} : {}),
+  })
+  let nextBoard: FilmStoryboard = normalizeFilmStoryboard({ ...board, continuity: nextContinuity })
   const konfig = normalizeKonfigState(nextBoard.konfig)
   nextBoard = {
     ...nextBoard,

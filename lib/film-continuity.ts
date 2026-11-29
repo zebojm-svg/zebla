@@ -315,6 +315,55 @@ export async function rereadFilmContinuity(
   return got.continuity ? { continuity: { ...got.continuity, ...keepFromCached(cached) } } : got
 }
 
+export type RegiebuchLookPatch = {
+  situationDe?: string
+  notesDe?: string[]
+  people?: Array<{ name: string; lookDe?: string; lookEn?: string }>
+  places?: Array<{ name: string; lookDe?: string; lookEn?: string }>
+}
+
+/** Nur lookDe/lookEn anpassen — ohne die Geschichte neu zu lesen (keine Figuren/Ort-Drops). */
+export function mergeRegiebuchLookPatches(continuity: FilmContinuity, patch: RegiebuchLookPatch): FilmContinuity {
+  const people = continuity.people.map((person) => {
+    const hit = patch.people?.find(
+      (row) => row.name.trim().toLowerCase() === person.name.trim().toLowerCase(),
+    )
+    if (!hit) return person
+    return {
+      ...person,
+      ...(hit.lookDe !== undefined ? { lookDe: hit.lookDe.trim() } : {}),
+      ...(hit.lookEn !== undefined ? { lookEn: hit.lookEn.trim() || person.lookEn } : {}),
+    }
+  })
+  const places = continuity.places.map((place) => {
+    const hit = patch.places?.find(
+      (row) => row.name.trim().toLowerCase() === place.name.trim().toLowerCase(),
+    )
+    if (!hit) return place
+    return {
+      ...place,
+      ...(hit.lookDe !== undefined ? { lookDe: hit.lookDe.trim() } : {}),
+      ...(hit.lookEn !== undefined ? { lookEn: hit.lookEn.trim() || place.lookEn } : {}),
+    }
+  })
+  const edit: RegiebuchEdit = {
+    situationDe: patch.situationDe ?? continuity.situationDe,
+    people: people.map((p) => ({ name: p.name, lookDe: p.lookDe ?? '' })),
+    places: places.map((p) => ({ name: p.name, lookDe: p.lookDe ?? '' })),
+    notesDe: patch.notesDe ?? continuity.notesDe ?? [],
+  }
+  return {
+    ...continuity,
+    ...(patch.situationDe !== undefined ? { situationDe: patch.situationDe.trim() } : {}),
+    ...(patch.notesDe !== undefined ? { notesDe: patch.notesDe } : {}),
+    people,
+    places,
+    byUser: true,
+    plates: platesAfterEdit(continuity, edit),
+    portraitStamps: portraitsAfterEdit(continuity, edit),
+  }
+}
+
 /** Jean-Marie hat das Regiebuch geändert. Die Regie liest die Geschichte mit seinen Sätzen als Vorgabe neu. */
 export async function applyRegiebuchEdit(
   dialog: Dialog,

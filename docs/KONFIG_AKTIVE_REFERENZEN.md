@@ -23,11 +23,12 @@
 - Haken **«Andere Katalog-Doppelte … ausblenden»**: in der Auswahl siehst du nur noch die gewählte Variante pro Name.
 - Nur diese aktiven Bilder fliessen in **Chat mit der Regie** und **Prompt an den Maler** — bis du das Regiebuch bewusst nachziehst.
 
-### 3. Regiebuch noch alt?
+### 3. Regiebuch: Namen statt Roman
 
-- Gelber Streifen: **«Regiebuch noch alt — Vorschlag: …»**
-- Für **einen Raum** nach dem Chat: weiterhin **«Ins Regiebuch übernehmen»** (wie bisher).
-- Für **alles auf einmal**: **«Drehbuch an Referenzen anpassen»** — Regie Pro liest Dialog + deine Referenzbilder, schlägt neue Sätze vor → **«Vorschlag ins Regiebuch übernehmen»** (bei Widerspruch zum Dialog: **«Trotzdem»**).
+- Haken **«Drehbuch: nur Namen + Notizen»** (automatisch an, wenn alle Referenzen gewählt): im Buch stehen **Namen + Lage + Notizen**, Aussehen im **Katalogbild** — kein langer Wand-/Kleidungstext.
+- Gelber Streifen nur, wenn noch **lange** lookDe-Sätze da sind oder ein Vorschlag offen ist — nicht nur weil Katalog und Buch unterschiedlich klingen.
+- Für **einen Raum** nach dem Chat: weiterhin **«Ins Regiebuch übernehmen»** (kurzer Zeiger reicht).
+- **«Drehbuch an Referenzen anpassen»** (mehrfach ok): schlägt **Kurzzeiger** vor, **lässt alle Figuren und Orte stehen** → **«Vorschlag ins Regiebuch übernehmen»** (nur bei klarem Dialog-Widerspruch: **«Trotzdem»**).
 
 ### 4. Szenenbild senden ohne Vorlagen-Stopp
 

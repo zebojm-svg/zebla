@@ -2318,15 +2318,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-konfig-active-refs' && req.method === 'POST') {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
-      const { dialogId, activeRefs } = req.body as {
+      const { dialogId, activeRefs, regiebuchNamesOnly } = req.body as {
         dialogId?: string
         activeRefs?: import('../shared/film-konfig-active.js').FilmKonfigActiveRefs
+        regiebuchNamesOnly?: boolean
       }
       if (!dialogId?.trim() || !activeRefs) {
         res.status(400).json({ error: 'dialogId oder activeRefs fehlt.' })
         return
       }
-      const result = await konfigSaveActiveRefs(dialogId.trim(), user.uid, activeRefs, profile)
+      const result = await konfigSaveActiveRefs(dialogId.trim(), user.uid, activeRefs, profile, {
+        ...(regiebuchNamesOnly === true
+          ? { regiebuchNamesOnly: true }
+          : regiebuchNamesOnly === false
+            ? { regiebuchNamesOnly: false }
+            : {}),
+      })
       res.json(result)
       return
     }

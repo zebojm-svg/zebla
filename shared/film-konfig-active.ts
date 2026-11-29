@@ -4,6 +4,7 @@
 
 import { namesMatch, type CatalogCast } from './catalog-cast.js'
 import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace } from './film-continuity.js'
+import { placeLookDeDialogConflicts } from './film-continuity.js'
 import type { KonfigAttachment } from './film-konfig.js'
 import { portraitFor } from './film-portrait-plate.js'
 import { roomPlateFor } from './film-room-plate.js'
@@ -41,6 +42,90 @@ export function normalizeActiveRefs(state: { activeRefs?: FilmKonfigActiveRefs }
 
 export const KONFIG_MALER_IMAGE_DE = 'Malerbild'
 export const KONFIG_SCENE_STILL_LABEL = 'Szenenbild'
+
+/** Kurzzeiger im Regiebuch, wenn das Aussehen im Katalog-Bild liegt. */
+export const LOOK_DE_REF_POINTER = 'Siehe Referenzbild (aktiver Katalog).'
+export const LOOK_EN_REF_POINTER =
+  'Match the active catalog reference image exactly; treat any text description as secondary.'
+
+export function minimalLookDePointer(name: string, kind: 'person' | 'place'): string {
+  const label = kind === 'person' ? 'Stammbild' : 'Raumbild'
+  return `${name}: siehe aktives ${label} im Katalog.`
+}
+
+export function isMinimalLookDe(lookDe: string | undefined): boolean {
+  if (!lookDe?.trim()) return true
+  const t = lookDe.trim().toLowerCase()
+  if (t === LOOK_DE_REF_POINTER.toLowerCase()) return true
+  if (/^siehe referenzbild/.test(t)) return true
+  if (/siehe aktives (stamm|raum)bild/.test(t)) return true
+  if (t.length <= 96 && /(aktiver katalog|aktive referenz|referenzbild)/.test(t)) return true
+  return false
+}
+
+export function storyRolesHaveActiveCatalogRef(
+  continuity: FilmContinuity | undefined,
+  active: FilmKonfigActiveRefs,
+): boolean {
+  if (!continuity?.people.length && !continuity?.places.length) return false
+  for (const person of continuity.people) {
+    const pick =
+      activeAssetIdForPerson(active, person.name) || portraitFor(continuity.portraitStamps, person.name)?.assetId
+    if (!pick) return false
+  }
+  for (const place of continuity.places) {
+    const pick = activeAssetIdForPlace(active, place.name) || roomPlateFor(continuity.plates, place.name)?.assetId
+    if (!pick) return false
+  }
+  return true
+}
+
+/** Automatisch «nur Namen + Notizen», wenn alle Aktiven gesetzt sind — oder Jean-Marie schaltet es an. */
+export function regiebuchNamesOnlyActive(
+  continuity: FilmContinuity | undefined,
+  active: FilmKonfigActiveRefs,
+  explicit?: boolean,
+): boolean {
+  if (explicit === true) return true
+  if (explicit === false) return false
+  return storyRolesHaveActiveCatalogRef(continuity, active)
+}
+
+export function konfigMalerLeadEnPerson(
+  person: FilmContinuityPerson,
+  active: FilmKonfigActiveRefs,
+  library: StoryLibraryAsset[],
+): string {
+  const pickId = activeAssetIdForPerson(active, person.name)
+  const asset = libraryAssetById(library, pickId)
+  const hint = asset?.description?.trim()
+  return [
+    LOOK_EN_REF_POINTER,
+    `Character: ${person.name}.`,
+    hint ? `Catalog note (secondary): ${hint}` : '',
+    person.lookEn?.trim() && !isMinimalLookDe(person.lookDe) ? `Book note (secondary): ${person.lookEn.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+export function konfigMalerLeadEnPlace(
+  place: FilmContinuityPlace,
+  active: FilmKonfigActiveRefs,
+  library: StoryLibraryAsset[],
+): string {
+  const pickId = activeAssetIdForPlace(active, place.name)
+  const asset = libraryAssetById(library, pickId)
+  const hint = asset?.description?.trim()
+  return [
+    LOOK_EN_REF_POINTER,
+    `Place: ${place.name}. Furnished room, NO people.`,
+    hint ? `Catalog note (secondary): ${hint}` : '',
+    place.lookEn?.trim() && !isMinimalLookDe(place.lookDe) ? `Book note (secondary): ${place.lookEn.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 
 export function konfigAttachRefCode(index: number): string {
   const letter = String.fromCharCode(65 + (index % 26))
@@ -168,29 +253,128 @@ export function regiebuchStaleFromActiveRefs(
   active: FilmKonfigActiveRefs,
   library: StoryLibraryAsset[],
   bundles: Record<string, { kind?: string; target?: string; lookDePending?: string }> | undefined,
+  opts?: { namesOnly?: boolean },
 ): RegiebuchStaleHint | undefined {
   if (!continuity) return undefined
+  const namesOnly = regiebuchNamesOnlyActive(continuity, active, opts?.namesOnly)
   const bits: string[] = []
+  const warnEntity = (
+    name: string,
+    book: string,
+    lookDe: string | undefined,
+    pickId: string | undefined,
+    pending: string | undefined,
+    visual: string | undefined,
+  ) => {
+    if (pending?.trim()) {
+      bits.push(`«${name}»: Regie schlägt noch einen anderen lookDe vor — bitte übernehmen oder verwerfen.`)
+      return
+    }
+    if (pickId && (namesOnly || isMinimalLookDe(lookDe))) return
+    if (pickId && book && !isMinimalLookDe(lookDe)) {
+      bits.push(
+        `«${name}»: Regiebuch beschreibt noch lang «${shorten(book)}» — mit aktivem Katalog reicht ein Kurzzeiger.`,
+      )
+      return
+    }
+    if (!pickId && visual && book && !textsRoughlyMatch(visual, book)) {
+      bits.push(`«${name}»: Regiebuch sagt noch «${shorten(book)}», Referenz eher «${shorten(visual)}».`)
+    }
+  }
+  for (const person of continuity.people) {
+    const bundle = Object.values(bundles ?? {}).find(
+      (b) => b?.kind === 'person' && b.target && normKey(b.target) === normKey(person.name),
+    )
+    const stamp = portraitFor(continuity.portraitStamps, person.name)
+    const pickId = activeAssetIdForPerson(active, person.name) || stamp?.assetId
+    const asset = libraryAssetById(library, pickId)
+    const visual = asset?.description?.trim() || stamp?.hintDe?.trim()
+    const book = (person.lookDe || person.lookEn || '').trim()
+    warnEntity(person.name, book, person.lookDe, pickId, bundle?.lookDePending, visual)
+  }
   for (const place of continuity.places) {
     const bundle = Object.values(bundles ?? {}).find(
       (b) => b?.kind === 'place' && b.target && normKey(b.target) === normKey(place.name),
     )
-    const pending = bundle?.lookDePending?.trim()
     const plate = roomPlateFor(continuity.plates, place.name)
-  const pickId = activeAssetIdForPlace(active, place.name) || plate?.assetId
+    const pickId = activeAssetIdForPlace(active, place.name) || plate?.assetId
     const asset = libraryAssetById(library, pickId)
-    const visual = pending || asset?.description?.trim() || plate?.hintDe?.trim()
+    const visual = asset?.description?.trim() || plate?.hintDe?.trim()
     const book = (place.lookDe || place.lookEn || '').trim()
-    if (visual && book && !textsRoughlyMatch(visual, book)) {
-      bits.push(`«${place.name}»: Regiebuch sagt noch «${shorten(book)}», aktive Referenz eher «${shorten(visual)}».`)
-    }
+    warnEntity(place.name, book, place.lookDe, pickId, bundle?.lookDePending, visual)
   }
   if (!bits.length) return undefined
   const syncSnippetDe = bits.map((b) => b.replace(/^«/, '').replace(/»:.*/, '')).join(', ')
   return {
-    bannerDe: `Regiebuch noch alt — Vorschlag: ${bits.join(' ')} Mit «Drehbuch an Referenzen anpassen» kann die Regie lookDe vorschlagen; erst nach deinem Ja ins Regiebuch.`,
+    bannerDe: `${bits.join(' ')} «Drehbuch an Referenzen anpassen» schlägt Kurzzeiger vor — erst nach deinem Ja ins Regiebuch.`,
     syncSnippetDe,
   }
+}
+
+export function normalizeRegiebuchSyncProposal(
+  continuity: FilmContinuity,
+  active: FilmKonfigActiveRefs,
+  raw: FilmKonfigRegiebuchSyncProposal,
+  namesOnly: boolean,
+): FilmKonfigRegiebuchSyncProposal {
+  const people = continuity.people.map((person) => {
+    const hit = raw.people.find((x) => normKey(x.name) === normKey(person.name))
+    const pickId = activeAssetIdForPerson(active, person.name) || portraitFor(continuity.portraitStamps, person.name)?.assetId
+    const usePointer = namesOnly || Boolean(pickId)
+    const lookDe =
+      usePointer && (!hit?.lookDe?.trim() || !isMinimalLookDe(hit.lookDe))
+        ? minimalLookDePointer(person.name, 'person')
+        : hit?.lookDe?.trim() || person.lookDe?.trim() || (usePointer ? minimalLookDePointer(person.name, 'person') : '')
+    const lookEn = hit?.lookEn?.trim() || (usePointer ? LOOK_EN_REF_POINTER : person.lookEn)
+    return {
+      name: person.name,
+      lookDe,
+      lookEn,
+      ...(hit?.conflictDe?.trim() ? { conflictDe: hit.conflictDe.trim() } : {}),
+    }
+  })
+  const places = continuity.places.map((place) => {
+    const hit = raw.places.find((x) => normKey(x.name) === normKey(place.name))
+    const pickId = activeAssetIdForPlace(active, place.name) || roomPlateFor(continuity.plates, place.name)?.assetId
+    const usePointer = namesOnly || Boolean(pickId)
+    const lookDe =
+      usePointer && (!hit?.lookDe?.trim() || !isMinimalLookDe(hit.lookDe))
+        ? minimalLookDePointer(place.name, 'place')
+        : hit?.lookDe?.trim() || place.lookDe?.trim() || (usePointer ? minimalLookDePointer(place.name, 'place') : '')
+    const lookEn = hit?.lookEn?.trim() || (usePointer ? LOOK_EN_REF_POINTER : place.lookEn)
+    return {
+      name: place.name,
+      lookDe,
+      lookEn,
+      ...(hit?.conflictDe?.trim() ? { conflictDe: hit.conflictDe.trim() } : {}),
+    }
+  })
+  return {
+    at: raw.at,
+    noteDe: raw.noteDe,
+    people: people.filter((p) => p.lookDe.trim()),
+    places: places.filter((p) => p.lookDe.trim()),
+  }
+}
+
+export function regiebuchSyncConflicts(
+  dialogText: string,
+  proposal: FilmKonfigRegiebuchSyncProposal,
+): string[] {
+  const conflicts: string[] = []
+  for (const person of proposal.people) {
+    if (person.conflictDe?.trim()) conflicts.push(person.conflictDe.trim())
+    else if (!isMinimalLookDe(person.lookDe)) {
+      conflicts.push(...placeLookDeDialogConflicts(dialogText, '', person.lookDe))
+    }
+  }
+  for (const place of proposal.places) {
+    if (place.conflictDe?.trim()) conflicts.push(place.conflictDe.trim())
+    else if (!isMinimalLookDe(place.lookDe)) {
+      conflicts.push(...placeLookDeDialogConflicts(dialogText, '', place.lookDe))
+    }
+  }
+  return conflicts
 }
 
 function shorten(t: string, max = 72): string {

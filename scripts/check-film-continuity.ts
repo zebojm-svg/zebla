@@ -241,6 +241,50 @@ if (!konfigUi.includes('Ins Regiebuch übernehmen')) {
 if (!konfigUi.includes('Aktive Referenzen') || !konfigUi.includes('Drehbuch an Referenzen anpassen')) {
   fail('Konfig: Aktive Referenzen und Regiebuch-Sync')
 }
+if (!konfigUi.includes('Drehbuch: nur Namen + Notizen')) {
+  fail('Konfig-UI: Drehbuch nur Namen + Notizen')
+}
+const activeSrc = readFileSync('shared/film-konfig-active.ts', 'utf8')
+if (!activeSrc.includes('isMinimalLookDe') || !readFileSync('lib/film-continuity.ts', 'utf8').includes('mergeRegiebuchLookPatches')) {
+  fail('Konfig: minimal lookDe und Merge ohne Neu-Lesen fehlt in Quelle')
+}
+const { isMinimalLookDe, normalizeRegiebuchSyncProposal } = await import('../shared/film-konfig-active.js')
+const { mergeRegiebuchLookPatches } = await import('../lib/film-continuity.js')
+if (!isMinimalLookDe('Siehe Referenzbild (aktiver Katalog).')) fail('isMinimalLookDe Kurzzeiger')
+if (isMinimalLookDe('Gelbe Wände und blaues Sofa im Wohnzimmer mit großem Fenster')) fail('isMinimalLookDe lang')
+const merged = mergeRegiebuchLookPatches(
+  {
+    version: 1,
+    sourceKey: 't',
+    situationDe: 'Lage',
+    situationEn: 'Sit',
+    together: true,
+    people: [
+      { name: 'Amir', lookEn: 'boy', lookDe: 'lang' },
+      { name: 'Lena', lookEn: 'girl', lookDe: 'lang' },
+    ],
+    places: [{ name: 'Zimmer', lookEn: 'room', lookDe: 'lang' }],
+    locksEn: [],
+    shots: [],
+  },
+  { people: [{ name: 'Lena', lookDe: 'Kurz' }] },
+)
+if (merged.people.length !== 2 || !merged.people.some((p) => p.name === 'Amir')) {
+  fail('mergeRegiebuchLookPatches behält alle Personen')
+}
+const proposal = normalizeRegiebuchSyncProposal(
+  merged,
+  { personAssetId: { lena: 'a1' }, placeAssetId: { zimmer: 'r1' } },
+  {
+    at: '',
+    people: [{ name: 'Lena', lookDe: ' sehr lang beschrieben ', lookEn: '' }],
+    places: [{ name: 'Zimmer', lookDe: 'Wände gelb', lookEn: '' }],
+  },
+  true,
+)
+if (proposal.people.length !== 2) fail('Sync-Vorschlag: alle Personen')
+if (!isMinimalLookDe(proposal.people.find((p) => p.name === 'Lena')?.lookDe)) fail('Sync normalisiert Kurzzeiger')
+if (!konfigLib.includes('mergeRegiebuchLookPatches')) fail('Konfig übernimmt ohne regiebuchFilm Neu-Lesen')
 if (!konfigUi.includes('Szenenbild')) {
   fail('Konfig: Szenenbild-Label statt Bild in der Sidebar')
 }
