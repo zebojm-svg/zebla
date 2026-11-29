@@ -11,6 +11,42 @@ import { roomPlateFor } from './film-room-plate.js'
 import type { FilmStoryboardPanel } from './film-storyboard.js'
 import type { StoryLibraryAsset } from './story-types.js'
 
+/** Katalog-Reihenfolge in Konfig (Mittelspalte) — stabil sortiert, alle Figuren/Räume mit Bild. */
+export function konfigCatalogPickAssets(library: StoryLibraryAsset[]): StoryLibraryAsset[] {
+  return library
+    .filter((a) => a.imageUrl?.startsWith('http') && (a.type === 'character' || a.type === 'environment'))
+    .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id, 'de'))
+}
+
+export function konfigCatalogIndexByAssetId(library: StoryLibraryAsset[]): Map<string, number> {
+  const list = konfigCatalogPickAssets(library)
+  return new Map(list.map((a, i) => [a.id, i + 1]))
+}
+
+export function konfigCatalogListLineForRegie(library: StoryLibraryAsset[]): string {
+  const list = konfigCatalogPickAssets(library)
+  if (!list.length) return '(keine Katalog-Figuren/Räume)'
+  return list
+    .map((a, i) => {
+      const kind = a.type === 'character' ? 'Figur' : 'Raum'
+      return `Bild ${i + 1}: «${a.name}» (${kind}, assetId ${a.id})`
+    })
+    .join('\n')
+}
+
+export function konfigCatalogThumbLabel(asset: StoryLibraryAsset, index: number): string {
+  return `${index}. ${asset.name}`
+}
+
+export function konfigSuggestionChipLabel(
+  s: KonfigSuggestedAttachment,
+  catalogIndex: Map<string, number>,
+): string {
+  const base = konfigSuggestionLabelDe(s)
+  const n = s.assetId ? catalogIndex.get(s.assetId) : undefined
+  return n ? `Bild ${n} · ${base}` : base
+}
+
 export interface FilmKonfigActiveRefs {
   /** Klein geschriebener Personenname → Katalog-Asset-ID. */
   personAssetId: Record<string, string>
@@ -229,7 +265,7 @@ export function konfigSuggestedFromActiveRefs(
     if (!libraryAssetById(library, pickId)?.imageUrl) continue
     out.push({ assetId: pickId, slot: 'person', slotName: name, labelDe: `Anlage ${name}` })
   }
-  const placeName = panel.settingHint?.trim()
+  const placeName = konfigPanelRegiebuchPlaceName(panel, continuity)
   if (placeName) {
     const pickId =
       activeAssetIdForPlace(active, placeName) || roomPlateFor(continuity.plates, placeName)?.assetId
@@ -326,6 +362,161 @@ export function formatKonfigAttachLineForRegie(
 
 function normKey(name: string): string {
   return name.trim().toLowerCase()
+}
+
+function continuityPersonName(name: string, continuity: FilmContinuity | undefined): string | undefined {
+  if (!continuity?.people.length || !name.trim()) return undefined
+  for (const p of continuity.people) {
+    if (namesMatch(p.name, name)) return p.name
+  }
+  return undefined
+}
+
+function continuityPlaceName(name: string, continuity: FilmContinuity | undefined): string | undefined {
+  if (!continuity?.places.length || !name.trim()) return undefined
+  for (const p of continuity.places) {
+    if (namesMatch(p.name, name)) return p.name
+  }
+  return undefined
+}
+
+/** Ort aus Regiebuch — nie Szenentitel als Raumname (settingHint kann Szene heissen). */
+export function konfigPanelRegiebuchPlaceName(
+  panel: Pick<FilmStoryboardPanel, 'settingHint' | 'imageCue' | 'caption' | 'regiePlan'>,
+  continuity: FilmContinuity | undefined,
+): string | undefined {
+  if (!continuity?.places.length) {
+    return continuityPlaceName(panel.regiePlan?.place ?? '', continuity) || panel.settingHint?.trim()
+  }
+  const fromRegie = continuityPlaceName(panel.regiePlan?.place ?? '', continuity)
+  if (fromRegie) return fromRegie
+  const fromHint = continuityPlaceName(panel.settingHint ?? '', continuity)
+  if (fromHint) return fromHint
+  const blob = `${panel.imageCue || ''} ${panel.caption || ''}`
+  for (const place of continuity.places) {
+    if (blob.toLowerCase().includes(place.name.toLowerCase())) return place.name
+  }
+  if (continuity.places.length === 1) return continuity.places[0]!.name
+  return continuity.places[0]?.name
+}
+
+function panelPeopleInShot(panel: FilmStoryboardPanel): string[] {
+  const names = new Set<string>()
+  if (panel.closeupSpeaker?.trim()) names.add(panel.closeupSpeaker.trim())
+  for (const pl of panel.placements) {
+    if (pl.name?.trim()) names.add(pl.name.trim())
+  }
+  return [...names]
+}
+
+/** Aktive Stammbilder/Raumbilder als Anhänge — Standard beim Öffnen eines Szenenbilds. */
+export function konfigAttachmentsFromActiveRefsForPanel(
+  continuity: FilmContinuity,
+  active: FilmKonfigActiveRefs,
+  library: StoryLibraryAsset[],
+  panel: FilmStoryboardPanel,
+  existing: KonfigAttachment[] = [],
+): KonfigAttachment[] {
+  let next = [...existing]
+  const stamp = () => Date.now().toString(36)
+  const addIfMissing = (
+    assetId: string | undefined,
+    slot: 'person' | 'place',
+    slotName: string,
+    labelDe: string,
+  ) => {
+    const asset = libraryAssetById(library, assetId)
+    const url = asset?.imageUrl
+    if (!url?.startsWith('http')) return
+    if (next.some((a) => a.url === url || (assetId && a.assetId === assetId))) return
+    if (next.length >= 6) return
+    next = [
+      ...next,
+      {
+        id: `active-${slot}-${normKey(slotName)}-${stamp()}`,
+        labelDe,
+        url,
+        source: 'catalog' as const,
+        assetId,
+        slot,
+        slotName,
+      },
+    ]
+  }
+  for (const name of panelPeopleInShot(panel)) {
+    const bookName = continuityPersonName(name, continuity) ?? name
+    const pickId =
+      activeAssetIdForPerson(active, bookName) || portraitFor(continuity.portraitStamps, bookName)?.assetId
+    addIfMissing(pickId, 'person', bookName, `Anlage ${bookName}`)
+  }
+  const placeName = konfigPanelRegiebuchPlaceName(panel, continuity)
+  if (placeName) {
+    const pickId =
+      activeAssetIdForPlace(active, placeName) || roomPlateFor(continuity.plates, placeName)?.assetId
+    addIfMissing(pickId, 'place', placeName, `Anlage Raum (${placeName})`)
+  }
+  return next
+}
+
+/** Nur Vorschläge, die im Katalog auflösbar sind — Labels wie Katalog/Anlage. */
+export function filterResolvableKonfigSuggestions(
+  suggestions: KonfigSuggestedAttachment[],
+  library: StoryLibraryAsset[],
+  active: FilmKonfigActiveRefs,
+  continuity: FilmContinuity | undefined,
+  panel?: FilmStoryboardPanel,
+): KonfigSuggestedAttachment[] {
+  const out: KonfigSuggestedAttachment[] = []
+  for (const raw of suggestions) {
+    let s = { ...raw }
+    if (s.slot === 'place' && panel && continuity) {
+      const place = konfigPanelRegiebuchPlaceName(panel, continuity)
+      if (place) {
+        const pickId =
+          activeAssetIdForPlace(active, place) || roomPlateFor(continuity.plates, place)?.assetId
+        if (pickId && libraryAssetById(library, pickId)?.imageUrl) {
+          s = {
+            assetId: pickId,
+            slot: 'place',
+            slotName: place,
+            labelDe: `Anlage Raum (${place})`,
+          }
+        }
+      }
+    }
+    if (s.slot === 'person' && s.slotName && continuity) {
+      const bookName = continuityPersonName(s.slotName, continuity)
+      if (bookName) {
+        const pickId =
+          activeAssetIdForPerson(active, bookName) ||
+          portraitFor(continuity.portraitStamps, bookName)?.assetId
+        if (pickId && libraryAssetById(library, pickId)?.imageUrl) {
+          s = {
+            assetId: pickId,
+            slot: 'person',
+            slotName: bookName,
+            labelDe: `Anlage ${bookName}`,
+          }
+        }
+      }
+    }
+    if (s.assetId && !libraryAssetById(library, s.assetId)?.imageUrl) {
+      s = { ...s, assetId: undefined }
+    }
+    const resolved = resolveKonfigSuggestion(s, library, active, continuity)
+    if (!resolved) continue
+    out.push({
+      assetId: resolved.asset.id,
+      slot: resolved.slot,
+      slotName: resolved.slotName,
+      labelDe: konfigSuggestionLabelDe({
+        ...s,
+        slot: resolved.slot,
+        slotName: resolved.slotName,
+      }),
+    })
+  }
+  return out
 }
 
 export function activeAssetIdForPerson(active: FilmKonfigActiveRefs, name: string): string | undefined {
