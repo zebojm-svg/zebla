@@ -13,6 +13,17 @@ import {
   type KonfigPromptBundle,
   type KonfigWorkbenchMode,
 } from '../../shared/film-konfig'
+import {
+  activeAssetIdForPerson,
+  activeAssetIdForPlace,
+  assetsForRegiebuchName,
+  formatKonfigAttachSummaryDe,
+  KONFIG_SCENE_STILL_LABEL,
+  konfigAttachUiLabel,
+  normalizeActiveRefs,
+  regiebuchStaleFromActiveRefs,
+  type FilmKonfigActiveRefs,
+} from '../../shared/film-konfig-active'
 import { portraitFor } from '../../shared/film-portrait-plate'
 import { roomPlateFor } from '../../shared/film-room-plate'
 import { stillPackNumber } from '../../shared/film-still-pack'
@@ -57,8 +68,13 @@ export function FilmKonfigWorkbench({
   const [chatDraft, setChatDraft] = useState('')
   const [paintDraft, setPaintDraft] = useState('')
   const [attachments, setAttachments] = useState<KonfigAttachment[]>([])
-  const [busy, setBusy] = useState<'chat' | 'paint' | 'save' | 'adopt' | 'regiebuch' | ''>('')
+  const [busy, setBusy] = useState<
+    'chat' | 'paint' | 'save' | 'adopt' | 'regiebuch' | 'active' | 'sync' | ''
+  >('')
   const [regiebuchConflict, setRegiebuchConflict] = useState<string[]>([])
+  const [syncConflict, setSyncConflict] = useState<string[]>([])
+  const [activeRefs, setActiveRefs] = useState<FilmKonfigActiveRefs>(() => normalizeActiveRefs(board.konfig))
+  const [hideOtherCatalog, setHideOtherCatalog] = useState(false)
   const [adoptRefApproved, setAdoptRefApproved] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -74,6 +90,10 @@ export function FilmKonfigWorkbench({
   useEffect(() => {
     void api.story.listLibrary().then(({ assets }) => setCatalogAssets(assets))
   }, [])
+
+  useEffect(() => {
+    setActiveRefs(normalizeActiveRefs(board.konfig))
+  }, [board.konfig?.activeRefs, board.updatedAt])
 
   useEffect(() => {
     if (jumpPerson) {
@@ -124,6 +144,107 @@ export function FilmKonfigWorkbench({
   }, [scenePanels, selectedPanelId])
 
   const locked = disabled || busy !== ''
+
+  const hiddenSet = useMemo(() => {
+    if (!hideOtherCatalog) return new Set<string>()
+    const hidden = new Set<string>()
+    for (const person of continuity?.people ?? []) {
+      const pick =
+        activeAssetIdForPerson(activeRefs, person.name) ||
+        portraitFor(continuity?.portraitStamps, person.name)?.assetId
+      for (const asset of assetsForRegiebuchName(catalogAssets, 'character', person.name, new Set())) {
+        if (pick && asset.id !== pick) hidden.add(asset.id)
+      }
+    }
+    for (const place of continuity?.places ?? []) {
+      const pick =
+        activeAssetIdForPlace(activeRefs, place.name) ||
+        roomPlateFor(continuity?.plates, place.name)?.assetId
+      for (const asset of assetsForRegiebuchName(catalogAssets, 'environment', place.name, new Set())) {
+        if (pick && asset.id !== pick) hidden.add(asset.id)
+      }
+    }
+    return hidden
+  }, [hideOtherCatalog, continuity, activeRefs, catalogAssets])
+
+  const regiebuchStale = useMemo(
+    () =>
+      regiebuchStaleFromActiveRefs(continuity, activeRefs, catalogAssets, board.konfig?.bundles),
+    [continuity, activeRefs, catalogAssets, board.konfig?.bundles],
+  )
+
+  const saveActiveRefs = async (next: FilmKonfigActiveRefs) => {
+    setBusy('active')
+    setError('')
+    try {
+      const result = await api.ai.filmKonfigActiveRefs(dialogId, next)
+      setActiveRefs(normalizeActiveRefs(result.board.konfig))
+      onApplied(result.dialog, result.board)
+      setStatus('Aktive Referenzen gespeichert.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const pickActivePerson = (name: string, assetId: string) => {
+    const key = name.trim().toLowerCase()
+    const next: FilmKonfigActiveRefs = {
+      ...activeRefs,
+      personAssetId: { ...activeRefs.personAssetId, [key]: assetId },
+    }
+    setActiveRefs(next)
+    void saveActiveRefs(next)
+  }
+
+  const pickActivePlace = (name: string, assetId: string) => {
+    const key = name.trim().toLowerCase()
+    const next: FilmKonfigActiveRefs = {
+      ...activeRefs,
+      placeAssetId: { ...activeRefs.placeAssetId, [key]: assetId },
+    }
+    setActiveRefs(next)
+    void saveActiveRefs(next)
+  }
+
+  const proposeRegiebuchSync = async () => {
+    setBusy('sync')
+    setError('')
+    setSyncConflict([])
+    setStatus('Die Regie liest Dialog und Referenzen …')
+    try {
+      const result = await api.ai.filmKonfigRegiebuchSyncPropose(dialogId)
+      onApplied(result.dialog, result.board)
+      setStatus(result.proposal.noteDe ?? 'Vorschlag steht — bitte bestätigen.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Vorschlag fehlgeschlagen.')
+      setStatus('')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const applyRegiebuchSync = async (force = false) => {
+    setBusy('sync')
+    setError('')
+  setSyncConflict([])
+    try {
+      const result = await api.ai.filmKonfigRegiebuchSyncApply(dialogId, force)
+      if (!force && result.conflicts?.length) {
+        setSyncConflict(result.conflicts)
+        setStatus(result.noteDe)
+        return
+      }
+      onApplied(result.dialog, result.board)
+      setSyncConflict([])
+      setStatus(result.noteDe)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Regiebuch konnte nicht angepasst werden.')
+    } finally {
+      setBusy('')
+    }
+  }
 
   const sendChat = async (overrideMsg?: string) => {
     const msg = (overrideMsg ?? chatDraft).trim()
@@ -293,14 +414,24 @@ export function FilmKonfigWorkbench({
 
   const addCatalogAsset = (asset: import('../../shared/story-types').StoryLibraryAsset) => {
     if (!asset.imageUrl) return
+    const slot: KonfigAttachment['slot'] =
+      asset.type === 'environment' ? 'place' : asset.type === 'character' ? 'person' : 'extra'
+    const slotName =
+      slot === 'place' && selectedPlace
+        ? selectedPlace
+        : slot === 'person' && selectedPerson
+          ? selectedPerson
+          : asset.name
     setAttachments((prev) => [
       ...prev,
       {
-        id: `catalog-${asset.id}`,
-        labelDe: asset.name,
+        id: `catalog-${asset.id}-${Date.now().toString(36)}`,
+        labelDe: asset.description?.trim() || asset.name,
         url: asset.imageUrl as string,
         source: 'catalog',
         assetId: asset.id,
+        slot,
+        slotName,
       },
     ])
   }
@@ -345,8 +476,151 @@ export function FilmKonfigWorkbench({
       ? 'Passt dir dieses Bild? Dann übernehmen — der Maler läuft nicht noch einmal.'
       : ''
 
+  const syncProposal = board.konfig?.regiebuchSyncProposal
+
   return (
     <section className="film-konfig" aria-label="Konfig Regieseite">
+      {regiebuchStale ? (
+        <div className="alert alert-warn film-konfig-banner" role="status">
+          {regiebuchStale.bannerDe}
+        </div>
+      ) : null}
+      <div className="film-konfig-active-refs">
+        <h2 className="film-konfig-col-title">Aktive Referenzen</h2>
+        <p className="muted">
+          Pro Person und Ort genau ein Katalogbild — nur diese gehen in Chat und Maler. Viele gleiche Namen im
+          Katalog? Hier eine wählen, Rest optional ausblenden.
+        </p>
+        <label className="film-konfig-field film-konfig-adopt-opt">
+          <input
+            type="checkbox"
+            checked={hideOtherCatalog}
+            disabled={locked}
+            onChange={(e) => setHideOtherCatalog(e.target.checked)}
+          />
+          <span>Andere Katalog-Doppelte in der Auswahl ausblenden</span>
+        </label>
+        <ul className="film-konfig-active-list">
+          {(continuity?.people ?? []).map((person) => {
+            const options = assetsForRegiebuchName(catalogAssets, 'character', person.name, hiddenSet)
+            const value =
+              activeAssetIdForPerson(activeRefs, person.name) ||
+              portraitFor(continuity?.portraitStamps, person.name)?.assetId ||
+              ''
+            return (
+              <li key={person.name} className="film-konfig-active-row">
+                <span className="film-konfig-active-label">{person.name}</span>
+                <select
+                  className="input"
+                  disabled={locked || !options.length}
+                  value={value}
+                  onChange={(e) => pickActivePerson(person.name, e.target.value)}
+                >
+                  <option value="">{options.length ? '— wählen —' : 'Kein Katalogbild'}</option>
+                  {options.map((asset) => (
+                    <option key={asset.id} value={asset.id}>
+                      {asset.name}
+                    </option>
+                  ))}
+                </select>
+                {value ? (
+                  <img
+                    className="film-konfig-active-thumb"
+                    src={options.find((a) => a.id === value)?.imageUrl}
+                    alt=""
+                  />
+                ) : null}
+              </li>
+            )
+          })}
+          {(continuity?.places ?? []).map((place) => {
+            const options = assetsForRegiebuchName(catalogAssets, 'environment', place.name, hiddenSet)
+            const value =
+              activeAssetIdForPlace(activeRefs, place.name) ||
+              roomPlateFor(continuity?.plates, place.name)?.assetId ||
+              ''
+            return (
+              <li key={place.name} className="film-konfig-active-row">
+                <span className="film-konfig-active-label">{place.name}</span>
+                <select
+                  className="input"
+                  disabled={locked || !options.length}
+                  value={value}
+                  onChange={(e) => pickActivePlace(place.name, e.target.value)}
+                >
+                  <option value="">{options.length ? '— wählen —' : 'Kein Raumbild'}</option>
+                  {options.map((asset) => (
+                    <option key={asset.id} value={asset.id}>
+                      {asset.name}
+                    </option>
+                  ))}
+                </select>
+                {value ? (
+                  <img
+                    className="film-konfig-active-thumb"
+                    src={options.find((a) => a.id === value)?.imageUrl}
+                    alt=""
+                  />
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+        <div className="film-konfig-prompt-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={locked}
+            onClick={() => void proposeRegiebuchSync()}
+          >
+            {busy === 'sync' ? '…' : 'Drehbuch an Referenzen anpassen'}
+          </button>
+        </div>
+        {syncProposal ? (
+          <div className="film-konfig-regiebuch-pending">
+            <p className="muted">
+              <strong>Vorschlag fürs ganze Regiebuch:</strong> {syncProposal.noteDe}
+            </p>
+            <ul className="film-konfig-sync-list">
+              {syncProposal.people.map((p) => (
+                <li key={p.name}>
+                  <strong>{p.name}:</strong> {p.lookDe.slice(0, 120)}
+                  {p.lookDe.length > 120 ? '…' : ''}
+                  {p.conflictDe ? ` — ${p.conflictDe}` : ''}
+                </li>
+              ))}
+              {syncProposal.places.map((p) => (
+                <li key={p.name}>
+                  <strong>{p.name}:</strong> {p.lookDe.slice(0, 120)}
+                  {p.lookDe.length > 120 ? '…' : ''}
+                  {p.conflictDe ? ` — ${p.conflictDe}` : ''}
+                </li>
+              ))}
+            </ul>
+            {syncConflict.length ? (
+              <p className="alert alert-warn" role="alert">
+                {syncConflict.join(' ')}{' '}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={locked}
+                  onClick={() => void applyRegiebuchSync(true)}
+                >
+                  Trotzdem ins Regiebuch
+                </button>
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={locked}
+              onClick={() => void applyRegiebuchSync(false)}
+            >
+              {busy === 'sync' ? '…' : 'Vorschlag ins Regiebuch übernehmen'}
+            </button>
+          </div>
+        ) : null}
+      </div>
       <div className="film-konfig-modes" role="tablist">
         {MODES.map((item) => (
           <button
@@ -452,7 +726,7 @@ export function FilmKonfigWorkbench({
                       disabled={locked}
                       onClick={() => setSelectedPanelId(p.id)}
                     >
-                      Bild {stillPackNumber(board, p)} — {p.caption.slice(0, 42)}
+                      {KONFIG_SCENE_STILL_LABEL} {stillPackNumber(board, p)} — {p.caption.slice(0, 42)}
                       {p.caption.length > 42 ? '…' : ''}
                     </button>
                   </li>
@@ -614,7 +888,7 @@ export function FilmKonfigWorkbench({
                   <figure key={a.id} className="film-konfig-attach-item">
                     <img src={a.url} alt="" />
                     <figcaption>
-                      Bild {i + 1}: {a.labelDe}
+                      {konfigAttachUiLabel(a, i)}
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
@@ -733,8 +1007,7 @@ export function FilmKonfigWorkbench({
 }
 
 function attachmentSummaryDe(attachments: KonfigAttachment[]): string {
-  if (!attachments.length) return ''
-  return attachments.map((a, i) => `Bild ${i + 1}: ${a.labelDe}`).join(' · ')
+  return formatKonfigAttachSummaryDe(attachments)
 }
 
 function defaultPaintEn(

@@ -134,8 +134,11 @@ import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, rege
 import {
   konfigAdopt,
   konfigApplyLookDe,
+  konfigApplyRegiebuchSyncProposal,
   konfigChat,
   konfigPaint,
+  konfigProposeRegiebuchFromRefs,
+  konfigSaveActiveRefs,
   konfigSaveBundle,
   konfigUploadAttach,
 } from '../lib/film-konfig.js'
@@ -2305,6 +2308,53 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await konfigApplyLookDe(dialogId.trim(), user.uid, bundleKey.trim(), {
+        force: force === true,
+        profile,
+      })
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-active-refs' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, activeRefs } = req.body as {
+        dialogId?: string
+        activeRefs?: import('../shared/film-konfig-active.js').FilmKonfigActiveRefs
+      }
+      if (!dialogId?.trim() || !activeRefs) {
+        res.status(400).json({ error: 'dialogId oder activeRefs fehlt.' })
+        return
+      }
+      const result = await konfigSaveActiveRefs(dialogId.trim(), user.uid, activeRefs, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-regiebuch-sync-propose' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await konfigProposeRegiebuchFromRefs(dialogId.trim(), user.uid, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-regiebuch-sync-apply' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, force } = req.body as { dialogId?: string; force?: boolean }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await konfigApplyRegiebuchSyncProposal(dialogId.trim(), user.uid, {
         force: force === true,
         profile,
       })

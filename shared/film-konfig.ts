@@ -2,7 +2,11 @@
  * Konfig / Regieseite: Chat mit der Regie, «Prompt an den Maler», erst Senden malt.
  */
 
+import { normalizeActiveRefs, type FilmKonfigActiveRefs, type FilmKonfigRegiebuchSyncProposal } from './film-konfig-active.js'
+
 export type KonfigWorkbenchMode = 'figures' | 'rooms' | 'stills'
+
+export type { FilmKonfigActiveRefs, FilmKonfigRegiebuchSyncProposal }
 
 export type KonfigAttachmentSource = 'catalog' | 'paste'
 
@@ -12,6 +16,9 @@ export interface KonfigAttachment {
   url: string
   source: KonfigAttachmentSource
   assetId?: string
+  /** Für UI: «Anlage Lena» / «Anlage Raum» — nicht «Bild 1». */
+  slot?: 'person' | 'place' | 'extra'
+  slotName?: string
 }
 
 export interface KonfigChatTurn {
@@ -42,6 +49,8 @@ export interface FilmKonfigState {
   /** true = kein stilles Stammbild/Raumbild/Szenen-Batch. Fehlt = true. */
   konfigMode?: boolean
   bundles: Record<string, KonfigPromptBundle>
+  activeRefs?: FilmKonfigActiveRefs
+  regiebuchSyncProposal?: FilmKonfigRegiebuchSyncProposal
 }
 
 export function filmKonfigModeActive(board: { konfig?: FilmKonfigState } | null | undefined): boolean {
@@ -70,6 +79,8 @@ export function normalizeKonfigState(state: FilmKonfigState | undefined): FilmKo
   return {
     konfigMode: state.konfigMode !== false,
     bundles: state.bundles && typeof state.bundles === 'object' ? { ...state.bundles } : {},
+    activeRefs: normalizeActiveRefs(state),
+    ...(state.regiebuchSyncProposal ? { regiebuchSyncProposal: state.regiebuchSyncProposal } : {}),
   }
 }
 

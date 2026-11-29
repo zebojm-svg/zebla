@@ -211,7 +211,10 @@ if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-adopt')) {
   fail('API Konfig-Bild übernehmen')
 }
 const konfigLib = readFileSync('lib/film-konfig.ts', 'utf8')
-if (!konfigLib.includes('buildKonfigChatImages') || !konfigLib.includes('Letztes Ergebnis vom Maler')) {
+if (
+  !konfigLib.includes('buildKonfigChatImages') ||
+  (!konfigLib.includes('Letztes Ergebnis vom Maler') && !konfigLib.includes('KONFIG_MALER_IMAGE_DE'))
+) {
   fail('Konfig-Chat: Regie sieht das letzte Malerbild')
 }
 if (!konfigLib.includes('konfigRegieChatJson') || !konfigLib.includes('regieContentWithModel')) {
@@ -234,6 +237,21 @@ if (!konfigLib.includes('konfigApplyLookDe') || !readFileSync('api/[...slug].ts'
 }
 if (!konfigUi.includes('Ins Regiebuch übernehmen')) {
   fail('Konfig-UI: Ins Regiebuch übernehmen')
+}
+if (!konfigUi.includes('Aktive Referenzen') || !konfigUi.includes('Drehbuch an Referenzen anpassen')) {
+  fail('Konfig: Aktive Referenzen und Regiebuch-Sync')
+}
+if (!konfigUi.includes('Szenenbild')) {
+  fail('Konfig: Szenenbild-Label statt Bild in der Sidebar')
+}
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigAttachRefCode')) {
+  fail('Konfig: Ref-A/B statt Bild-Nummern bei Anhängen')
+}
+if (!konfigLib.includes('skipRefApproval: true')) {
+  fail('Konfig-Senden: kein alter Vorlage-freigeben-Stopp')
+}
+if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-active-refs')) {
+  fail('API: aktive Referenzen speichern')
 }
 if (!boardUi.includes('Alle Details aufklappen') || !boardUi.includes('estimatePrintPagesDe')) {
   fail('Bilder-Seite: Seitenschätzung und alle Details aufklappen')

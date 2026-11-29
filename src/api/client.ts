@@ -785,6 +785,40 @@ export const api = {
         },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmKonfigActiveRefs: (
+      dialogId: string,
+      activeRefs: import('../../shared/film-konfig-active').FilmKonfigActiveRefs,
+    ) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-konfig-active-refs', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, activeRefs }),
+      }),
+    filmKonfigRegiebuchSyncPropose: (dialogId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        proposal: import('../../shared/film-konfig-active').FilmKonfigRegiebuchSyncProposal
+      }>('/film-konfig-regiebuch-sync-propose', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId }),
+      }),
+    filmKonfigRegiebuchSyncApply: (dialogId: string, force?: boolean) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        noteDe: string
+        conflicts?: string[]
+      }>(
+        '/film-konfig-regiebuch-sync-apply',
+        {
+          method: 'POST',
+          body: JSON.stringify({ dialogId, force }),
+        },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmStill: (
       dialogId: string,
       panelId: string,

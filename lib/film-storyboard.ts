@@ -1764,6 +1764,7 @@ export async function stillFilmPanel(
   note?: string,
   regie?: { fixEn: string; freshRefs: boolean },
   planErrorDe?: string,
+  genOpts?: { skipRefApproval?: boolean },
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
@@ -1790,7 +1791,9 @@ export async function stillFilmPanel(
     ? { ...found, stillCorrection: correction, directorNote: correction, regiePlanError: undefined }
     : found
   const continuityForRefs = board.continuity ?? (await ensureFilmContinuity(dialog, board))
-  assertRefApprovalForGeneration(board, panelId, { continuity: continuityForRefs, hint: correction })
+  if (!genOpts?.skipRefApproval) {
+    assertRefApprovalForGeneration(board, panelId, { continuity: continuityForRefs, hint: correction })
+  }
   let working: FilmStoryboard = correction
     ? {
         ...board,

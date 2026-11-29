@@ -3793,6 +3793,49 @@ html[dir='rtl'] .slideshow-topbar {
   border-radius: var(--radius);
 }
 
+.film-konfig-active-refs {
+  margin: 0.75rem 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.film-konfig-active-list {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.film-konfig-active-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 8rem) 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.film-konfig-active-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.film-konfig-active-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.film-konfig-sync-list {
+  margin: 0.5rem 0;
+  padding-left: 1.1rem;
+  font-size: 0.9rem;
+}
+
 .film-konfig-banner {
   margin-top: 0.5rem;
 }

@@ -9,7 +9,7 @@ export function emptyCatalogCast(): CatalogCast {
   return { personIds: [], placeIds: [] }
 }
 
-function namesMatch(assetName: string, want: string): boolean {
+export function namesMatch(assetName: string, want: string): boolean {
   const left = assetName.trim().toLowerCase()
   const right = want.trim().toLowerCase()
   if (!left || !right) return false
