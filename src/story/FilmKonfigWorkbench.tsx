@@ -91,6 +91,8 @@ export function FilmKonfigWorkbench({
     () => board.konfig?.regiebuchNamesOnly,
   )
   const [adoptRefApproved, setAdoptRefApproved] = useState(false)
+  const [sendLastStillToPainter, setSendLastStillToPainter] = useState(false)
+  const stillSeedStarted = useRef(new Set<string>())
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [chatWarn, setChatWarn] = useState('')
@@ -149,6 +151,7 @@ export function FilmKonfigWorkbench({
         defaultPaintEn(mode, board, selectedPerson, selectedPlace, selectedPanelId, catalogAssets),
     )
     setAttachments(bundle?.attachments ?? [])
+    setSendLastStillToPainter(Boolean(bundle?.sendLastStillToPainter))
   }, [bundle?.key, bundle?.updatedAt, mode, selectedPerson, selectedPlace, selectedPanelId, catalogAssets])
 
   const scenePanels = useMemo(
@@ -164,6 +167,33 @@ export function FilmKonfigWorkbench({
   }, [scenePanels, selectedPanelId])
 
   const locked = disabled || busy !== ''
+
+  useEffect(() => {
+    if (mode !== 'stills' || !selectedPanelId || locked || !catalogAssets.length) return
+    const key = konfigKeyPanel(selectedPanelId)
+    if (stillSeedStarted.current.has(key)) return
+    const b = board.konfig?.bundles[key]
+    if (b?.chat?.length && (b.suggestedAttachments?.length ?? 0) > 0) {
+      stillSeedStarted.current.add(key)
+      return
+    }
+    stillSeedStarted.current.add(key)
+    void api.ai
+      .filmKonfigSeedStill(dialogId, selectedPanelId)
+      .then((result) => {
+        onApplied(result.dialog, result.board)
+        if (result.bundle) {
+          setPaintDraft(result.bundle.paintEn)
+          setAttachments(result.bundle.attachments ?? [])
+        }
+        if (result.seededChat) {
+          setStatus('Die Regie hat einen ersten Vorschlag für Prompt und Anhänge gemacht.')
+        }
+      })
+      .catch(() => {
+        /* Seed ist optional — kein harter Fehler. */
+      })
+  }, [mode, selectedPanelId, catalogAssets.length, dialogId, board.konfig?.bundles, locked, onApplied])
 
   const hiddenSet = useMemo(() => {
     if (!hideOtherCatalog) return new Set<string>()
@@ -353,6 +383,9 @@ export function FilmKonfigWorkbench({
         ...bundle,
         paintEn: paintDraft.trim(),
         attachments,
+        ...(mode === 'stills'
+          ? { sendLastStillToPainter: sendLastStillToPainter || undefined }
+          : {}),
         updatedAt: new Date().toISOString(),
       }
       const result = await api.ai.filmKonfigBundle(dialogId, next)
@@ -435,6 +468,9 @@ export function FilmKonfigWorkbench({
         ...base,
         paintEn: paintDraft.trim(),
         attachments,
+        ...(mode === 'stills'
+          ? { sendLastStillToPainter: sendLastStillToPainter || undefined }
+          : {}),
       })
       onApplied(saved.dialog, saved.board)
       const painted = await api.ai.filmKonfigPaint(dialogId, targetKey, styleId)
@@ -1061,11 +1097,11 @@ export function FilmKonfigWorkbench({
               </button>
             </div>
 
-            {bundle?.suggestedAttachments?.length ? (
+            {(bundle?.suggestedAttachments?.length ?? 0) > 0 ? (
               <div className="film-konfig-suggest" role="status">
                 <p className="film-konfig-suggest-title">Regie empfiehlt diese Anhänge</p>
                 <div className="film-konfig-suggest-chips">
-                  {bundle.suggestedAttachments.map((s, i) => (
+                  {(bundle?.suggestedAttachments ?? []).map((s, i) => (
                     <button
                       key={`${s.slotName ?? s.assetId ?? i}`}
                       type="button"
@@ -1242,6 +1278,20 @@ export function FilmKonfigWorkbench({
               onChange={(e) => setPaintDraft(e.target.value)}
               spellCheck={false}
             />
+            {mode === 'stills' ? (
+              <label className="film-konfig-field film-konfig-adopt-opt">
+                <input
+                  type="checkbox"
+                  checked={sendLastStillToPainter}
+                  disabled={locked}
+                  onChange={(e) => setSendLastStillToPainter(e.target.checked)}
+                />
+                <span>
+                  Altes Szenenbild als Referenz mitschicken (sonst nur aktive Referenzen und deine
+                  Anhänge)
+                </span>
+              </label>
+            ) : null}
             <div className="film-konfig-prompt-actions">
               <button
                 type="button"

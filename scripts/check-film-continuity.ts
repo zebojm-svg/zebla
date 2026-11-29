@@ -241,6 +241,18 @@ if (!konfigUi.includes('film-konfig-preview-thumb')) {
 if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('resolveKonfigSuggestion')) {
   fail('Konfig: Empfehlung in Katalog-Anhang auflösen')
 }
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigSuggestedFromActiveRefs')) {
+  fail('Konfig: Vorschlag fehlende aktive Referenzen')
+}
+if (!konfigLib.includes('konfigRegieRefsFromAttachments') || !konfigLib.includes('sendLastStillToPainter')) {
+  fail('Konfig-Senden: Maler nur Konfig-Anhänge ohne altes Board-Bild')
+}
+if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-seed-still')) {
+  fail('API: Konfig Szenenbild Seed')
+}
+if (!konfigUi.includes('Altes Szenenbild als Referenz mitschicken')) {
+  fail('Konfig-UI: opt-in altes Szenenbild an Maler')
+}
 if (!readFileSync('shared/film-continuity.ts', 'utf8').includes('placeLookDeDialogConflicts')) {
   fail('Konfig: Dialog-Abgleich für lookDe')
 }
