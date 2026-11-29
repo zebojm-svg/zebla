@@ -1,34 +1,40 @@
 import { regieContentWithModel, regieJsonWithModel } from './ai.js'
 import { extractJsonObject } from '../shared/film-still-pack.js'
 import { getDialog, updateDialog } from './firestore.js'
-import { stillFilmPanel } from './film-storyboard.js'
+import { panelLinesDeForJudge, stillFilmPanel } from './film-storyboard.js'
 import { normalizeFilmStoryboard, isFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
 import type { Dialog, UserProfile } from '../shared/types.js'
 import {
   type KonfigAttachment,
   type KonfigChatTurn,
+  type KonfigPaintArchiveEntry,
   type KonfigPromptBundle,
+  type KonfigRegieReview,
   type KonfigSuggestedAttachment,
   type KonfigWorkbenchMode,
   ensureRoomPlatePaintEn,
   KONFIG_CHAT_RETRY_DE,
+  KONFIG_PAINT_ARCHIVE_MAX,
   konfigKeyPanel,
   konfigKeyPerson,
   konfigKeyPlace,
   normalizeKonfigState,
+  normalizePaintArchive,
   normalizeSuggestedAttachments,
 } from '../shared/film-konfig.js'
 import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace, RegiebuchEdit } from '../shared/film-continuity.js'
 import {
   placeLookDeDialogConflicts,
   regiebuchFromContinuity,
+  regiebuchVorgabenDe,
   tidyContinuity,
 } from '../shared/film-continuity.js'
 import { regiebuchFilm } from './film-storyboard.js'
 import { storyTextForContinuity } from './film-continuity.js'
 import type { FilmRegiePlan, FilmRegiePlanRef } from '../shared/film-regie-plan.js'
+import { regiePlanSummaryDe } from '../shared/film-regie-plan.js'
 import { uploadDialogImage } from './image-storage.js'
-import { judgePortraitPlate, paintRoomPlate } from './film-continuity.js'
+import { judgePortraitPlate, judgeStoryStill, paintRoomPlate } from './film-continuity.js'
 import {
   portraitFor,
   portraitLookKey,
@@ -43,6 +49,9 @@ import { characterPlateTags, roomPlateTags } from '../shared/catalog-order.js'
 import { generateStoryCharacter } from './story-asset-gen.js'
 import { DEFAULT_STORY_ART_STYLE, isStoryArtStyleId, paintingStyleId } from '../shared/story-art-styles.js'
 import { CHARACTER_REFERENCE_LINE } from '../shared/reference-catalog.js'
+import { storedRegieCheck } from '../shared/film-regie-judge.js'
+import { libraryForCompose } from '../shared/film-library-harvest.js'
+import type { FilmStoryboardPanel } from '../shared/film-storyboard.js'
 import { imagePartFromUrl } from './film-image-parts.js'
 import {
   KONFIG_MALER_IMAGE_DE,
@@ -246,6 +255,240 @@ function boardWithBundle(board: FilmStoryboard, bundle: KonfigPromptBundle): Fil
   return {
     ...board,
     konfig: { ...konfig, bundles: { ...konfig.bundles, [bundle.key]: bundle } },
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+const KONFIG_REVIEW_FIX_SCHEMA = `Gib NUR JSON:
+{
+  "replyDe": "kurz auf Deutsch: was falsch ist und was du vorschlägst (kein automatisches Malen)",
+  "suggestedPaintEn": "englischer Maler-Prompt für den NÄCHSTEN Versuch, nur Shot/Handlung/Kamera — keine «match catalog»",
+  "suggestedCameraDe": "optional, deutscher Kamera-Satz",
+  "suggestedAttachments": [{ "assetId": "...", "slot": "person|place", "slotName": "...", "labelDe": "Anlage …" }],
+  "attachArchiveUrl": "URL des Fehlversuchs NUR wenn kleine Korrektur darauf aufbaut, sonst leer"
+}
+Stammbilder/Raumbilder aus dem Katalog: assetId aus der Liste. Fehlversuch nie statt Stammbild tauschen.`
+
+const KONFIG_REVIEW_FIX_SYSTEM = `Du bist die Regie in Zebla Konfig. Jean-Marie hat gemalt — du schlägst vor, was beim nächsten manuellen «Senden» anders sein soll. KEIN automatisches Neuzeichnen.
+Nutze das Urteil (fixEn, failed). EIN klares Staging, zwei Hände pro Person. attachArchiveUrl nur bei Feintuning (Pose/Klick), nicht bei falschem Raum oder Aussehen.
+${KONFIG_REVIEW_FIX_SCHEMA}`
+
+function pushKonfigPaintArchive(
+  bundle: KonfigPromptBundle,
+  url: string,
+  meta?: Partial<KonfigPaintArchiveEntry>,
+): KonfigPaintArchiveEntry[] {
+  const prev = normalizePaintArchive(bundle.paintArchive)
+  const entry: KonfigPaintArchiveEntry = {
+    url,
+    at: new Date().toISOString(),
+    ...meta,
+  }
+  return [...prev.filter((e) => e.url !== url), entry].slice(-KONFIG_PAINT_ARCHIVE_MAX)
+}
+
+type KonfigReviewFixJson = {
+  replyDe?: string
+  suggestedPaintEn?: string
+  suggestedCameraDe?: string
+  suggestedAttachments?: KonfigSuggestedAttachment[]
+  attachArchiveUrl?: string
+}
+
+async function konfigProposeFixAfterVerdict(
+  dialog: Dialog,
+  board: FilmStoryboard,
+  bundle: KonfigPromptBundle,
+  panel: FilmStoryboardPanel | undefined,
+  paintedUrl: string,
+  verdict: import('../shared/film-regie-judge.js').RegieVerdict,
+  library: import('../shared/story-types.js').StoryLibraryAsset[],
+  active: import('../shared/film-konfig-active.js').FilmKonfigActiveRefs,
+  continuity: FilmContinuity,
+): Promise<KonfigRegieReview | undefined> {
+  if (verdict.ok) {
+    return {
+      at: new Date().toISOString(),
+      checked: verdict.checked,
+      ok: true,
+      noteDe: verdict.noteDe || 'Die Regie findet: passt zum Plan.',
+      seenDe: verdict.seenDe,
+    }
+  }
+  if (!verdict.checked) {
+    return {
+      at: new Date().toISOString(),
+      checked: false,
+      ok: false,
+      noteDe: verdict.noteDe || 'Die Regie konnte das Bild nicht prüfen.',
+      seenDe: verdict.seenDe,
+    }
+  }
+  const catalogLine = konfigCatalogListLineForRegie(library)
+  const ask = [
+    `URTEIL: ${verdict.noteDe}`,
+    verdict.fixEn ? `FIX (englisch): ${verdict.fixEn}` : '',
+    verdict.failed?.length ? `Nicht bestanden: ${verdict.failed.join(', ')}` : '',
+    verdict.seenDe ? `Gesehen: ${verdict.seenDe}` : '',
+    `Bisheriger paintEn:\n${bundle.paintEn.trim()}`,
+    bundle.cameraDe ? `Kamera: ${bundle.cameraDe}` : '',
+    `Anhänge jetzt: ${bundle.attachments.map((a) => a.labelDe).join(' · ') || 'keine'}`,
+    catalogLine,
+    `Fehlversuch-URL (Archiv): ${paintedUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+  const paintedPart = await imagePartFromUrl(paintedUrl, { timeoutMs: 15_000, maxWidth: 1024 })
+  const refParts = await Promise.all(
+    bundle.attachments
+      .slice(0, 4)
+      .map((a) => imagePartFromUrl(a.url, { timeoutMs: 10_000, maxWidth: 768 })),
+  )
+  try {
+    const { value } = await regieJsonWithModel<KonfigReviewFixJson>(
+      KONFIG_REVIEW_FIX_SYSTEM,
+      ask,
+      [paintedPart, ...refParts.filter(Boolean)].filter(Boolean) as Array<{ mimeType: string; data: string }>,
+      { temperature: 0.2, timeoutMs: 90_000, timeoutMessage: 'Die Regie brauchte zu lange für den Korrekturvorschlag.' },
+    )
+    const suggestedAttachments = filterResolvableKonfigSuggestions(
+      normalizeSuggestedAttachments(value?.suggestedAttachments),
+      library,
+      active,
+      continuity,
+      panel,
+    )
+    const attachUrl =
+      typeof value?.attachArchiveUrl === 'string' && value.attachArchiveUrl.trim() === paintedUrl
+        ? paintedUrl
+        : undefined
+    const replyDe = value?.replyDe?.trim() || verdict.noteDe
+    return {
+      at: new Date().toISOString(),
+      checked: true,
+      ok: false,
+      noteDe: verdict.noteDe,
+      seenDe: verdict.seenDe,
+      failed: verdict.failed,
+      fixEn: verdict.fixEn,
+      replyDe,
+      suggestedPaintEn: value?.suggestedPaintEn?.trim() || undefined,
+      suggestedCameraDe: value?.suggestedCameraDe?.trim() || undefined,
+      ...(suggestedAttachments.length ? { suggestedAttachments } : {}),
+      ...(attachUrl ? { attachArchiveUrl: attachUrl } : {}),
+    }
+  } catch {
+    return {
+      at: new Date().toISOString(),
+      checked: true,
+      ok: false,
+      noteDe: verdict.noteDe,
+      seenDe: verdict.seenDe,
+      failed: verdict.failed,
+      fixEn: verdict.fixEn,
+      replyDe: verdict.fixEn
+        ? `Technischer Fix-Hinweis: ${verdict.fixEn}`
+        : 'Bitte im Chat sagen, was noch falsch ist.',
+      suggestedPaintEn: verdict.fixEn?.trim() || undefined,
+    }
+  }
+}
+
+async function konfigReviewPaintedPanel(
+  dialog: Dialog,
+  board: FilmStoryboard,
+  bundle: KonfigPromptBundle,
+  panel: FilmStoryboardPanel,
+  paintedUrl: string,
+  _userId: string,
+): Promise<{ bundle: KonfigPromptBundle; panel: FilmStoryboardPanel; noteDe: string }> {
+  const continuity = board.continuity ? tidyContinuity(board.continuity) : undefined
+  if (!continuity) throw new Error('Kein Regiebuch für die Prüfung.')
+  const library = libraryForCompose(await listStoryAssets(userId).catch(() => []))
+  const active = normalizeActiveRefs(board.konfig)
+  const index = board.panels.findIndex((p) => p.id === panel.id)
+  const plan = panel.regiePlan
+  const refs = bundle.attachments
+    .filter((a) => a.url?.startsWith('http'))
+    .slice(0, 6)
+    .map((a) => ({ url: a.url, roleDe: a.labelDe || 'Referenz' }))
+  const verdict = await judgeStoryStill({
+    imageUrl: paintedUrl,
+    regiebuchDe: regiebuchVorgabenDe(regiebuchFromContinuity(continuity)),
+    linesDe: {
+      before: index > 0 ? panelLinesDeForJudge(dialog, board.panels[index - 1]!) : '',
+      now: panelLinesDeForJudge(dialog, panel),
+      after: board.panels[index + 1] ? panelLinesDeForJudge(dialog, board.panels[index + 1]!) : '',
+    },
+    planDe: plan ? regiePlanSummaryDe(plan) : panel.caption,
+    paintEn: plan?.paintEn || bundle.paintEn,
+    plannedCameraText: bundle.cameraDe || plan?.cameraDe || plan?.cameraEn,
+    refs,
+  })
+  const review = await konfigProposeFixAfterVerdict(
+    dialog,
+    board,
+    bundle,
+    panel,
+    paintedUrl,
+    verdict,
+    library,
+    active,
+    continuity,
+  )
+  const archive = pushKonfigPaintArchive(bundle, paintedUrl, {
+    checked: verdict.checked,
+    ok: verdict.ok,
+    noteDe: verdict.noteDe?.slice(0, 200),
+  })
+  const chat = [...bundle.chat]
+  if (review?.replyDe?.trim()) {
+    chat.push({ role: 'regie', text: review.replyDe.trim(), at: new Date().toISOString() })
+  }
+  const nextPanel: FilmStoryboardPanel = {
+    ...panel,
+    stillUrl: paintedUrl,
+    regieCheck: { ...storedRegieCheck(verdict), stillUrl: paintedUrl },
+  }
+  return {
+    bundle: {
+      ...bundle,
+      paintArchive: archive,
+      ...(review ? { regieReview: review } : {}),
+      suggestedAttachments: review?.suggestedAttachments?.length
+        ? review.suggestedAttachments
+        : bundle.suggestedAttachments,
+      chat,
+      updatedAt: new Date().toISOString(),
+    },
+    panel: nextPanel,
+    noteDe: verdict.ok
+      ? 'Szenenbild gemalt. Die Regie findet: passt.'
+      : 'Szenenbild gemalt. Die Regie hat geprüft — Korrekturvorschlag steht unten (kein zweites Malen automatisch).',
+  }
+}
+
+async function konfigReviewPaintedSimple(
+  bundle: KonfigPromptBundle,
+  paintedUrl: string,
+  ok: boolean,
+  noteDe: string,
+): Promise<KonfigPromptBundle> {
+  const archive = pushKonfigPaintArchive(bundle, paintedUrl, { checked: true, ok, noteDe: noteDe.slice(0, 200) })
+  const review: KonfigRegieReview = {
+    at: new Date().toISOString(),
+    checked: true,
+    ok,
+    noteDe,
+    replyDe: ok ? noteDe : `Prüfung: ${noteDe}`,
+  }
+  const chat = [...bundle.chat]
+  if (review.replyDe) chat.push({ role: 'regie', text: review.replyDe, at: new Date().toISOString() })
+  return {
+    ...bundle,
+    paintArchive: archive,
+    regieReview: review,
+    chat,
     updatedAt: new Date().toISOString(),
   }
 }
@@ -877,6 +1120,13 @@ export async function konfigPaint(
       },
     }
     approved.lastResultUrl = saved.imageUrl
+    const imageUrl = saved.imageUrl as string
+    approved = await konfigReviewPaintedSimple(
+      approved,
+      imageUrl,
+      checked?.ok !== false,
+      checked?.noteDe || `Stammbild von ${person.name} gemalt.`,
+    )
     board = boardWithBundle(board, approved)
     const updated = await updateDialog(dialogId, userId, { filmStoryboard: normalizeFilmStoryboard(board) }, profile)
     if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
@@ -885,7 +1135,9 @@ export async function konfigPaint(
     return {
       dialog: updated,
       board: normalizeFilmStoryboard(updated.filmStoryboard),
-      noteDe: `Stammbild von ${person.name} gemalt. ${checked?.noteDe ?? ''}`.trim(),
+      noteDe: approved.regieReview?.ok
+        ? `Stammbild von ${person.name} gemalt. Die Regie findet: passt.`
+        : `Stammbild von ${person.name} gemalt. ${approved.regieReview?.replyDe ?? checked?.noteDe ?? ''}`.trim(),
     }
   }
 
@@ -926,6 +1178,13 @@ export async function konfigPaint(
       continuity: { ...continuity, plates: withRoomPlate(continuity.plates, plate) },
     }
     approved.lastResultUrl = painted.asset.imageUrl
+    const imageUrl = painted.asset.imageUrl as string
+    approved = await konfigReviewPaintedSimple(
+      approved,
+      imageUrl,
+      true,
+      `Raumbild «${place.name}» gemalt — bitte visuell prüfen.`,
+    )
     board = boardWithBundle(board, approved)
     const updated = await updateDialog(dialogId, userId, { filmStoryboard: normalizeFilmStoryboard(board) }, profile)
     if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
@@ -934,7 +1193,7 @@ export async function konfigPaint(
     return {
       dialog: updated,
       board: normalizeFilmStoryboard(updated.filmStoryboard),
-      noteDe: `Raumbild «${place.name}» gemalt.`,
+      noteDe: `Raumbild «${place.name}» gemalt. Im Archiv gespeichert.`,
     }
   }
 
@@ -1034,6 +1293,23 @@ export async function konfigPaint(
   nextBoard = normalizeFilmStoryboard(painted.board)
   const paintedPanel = nextBoard.panels.find((p) => p.id === panelId)
   approved.lastResultUrl = paintedPanel?.stillUrl
+  let noteDe = 'Szenenbild gemalt.'
+  if (paintedPanel?.stillUrl?.startsWith('http')) {
+    const reviewed = await konfigReviewPaintedPanel(
+      dialog,
+      nextBoard,
+      approved,
+      paintedPanel,
+      paintedPanel.stillUrl,
+      userId,
+    )
+    approved = reviewed.bundle
+    noteDe = reviewed.noteDe
+    nextBoard = {
+      ...nextBoard,
+      panels: nextBoard.panels.map((p) => (p.id === panelId ? reviewed.panel : p)),
+    }
+  }
   board = boardWithBundle(nextBoard, approved)
   const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
   if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
@@ -1042,7 +1318,7 @@ export async function konfigPaint(
   return {
     dialog: updated,
     board: normalizeFilmStoryboard(updated.filmStoryboard),
-    noteDe: 'Szenenbild gemalt.',
+    noteDe,
   }
 }
 

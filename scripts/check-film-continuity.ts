@@ -317,6 +317,9 @@ if (!konfigRefs[1]?.useEn.includes('ROOM PLATE of Lenas Zimmer')) {
 if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigShotAnatomyGuardEn')) {
   fail('Konfig: Anatomie-Guard gegen überzählige Hände')
 }
+if (!konfigLib.includes('pushKonfigPaintArchive') || !readFileSync('shared/film-konfig.ts', 'utf8').includes('paintArchive')) {
+  fail('Konfig: automatische Prüfung und Archiv nach Malen')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({

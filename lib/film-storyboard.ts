@@ -1051,6 +1051,10 @@ export async function planFilmPanelStillEdit(
   })
 }
 
+export function panelLinesDeForJudge(dialog: Dialog, panel: FilmStoryboardPanel): string {
+  return panelLinesDe(dialog, panel)
+}
+
 function panelLinesDe(dialog: Dialog, panel: FilmStoryboardPanel): string {
   const lines = dialog.sections.flatMap((section) => section.lines)
   const said = panel.lineIds
