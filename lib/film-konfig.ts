@@ -384,8 +384,16 @@ function ensureKonfigPanelAttachments(
   library: import('../shared/story-types.js').StoryLibraryAsset[],
   panel: import('../shared/film-storyboard.js').FilmStoryboardPanel,
   attachments: KonfigAttachment[],
+  dialog?: Dialog | null,
 ): KonfigAttachment[] {
-  return konfigAttachmentsFromActiveRefsForPanel(continuity, active, library, panel, attachments)
+  return konfigAttachmentsFromActiveRefsForPanel(
+    continuity,
+    active,
+    library,
+    panel,
+    attachments,
+    dialog ?? undefined,
+  )
 }
 
 function activeRefUrlForTarget(
@@ -574,13 +582,21 @@ export async function konfigChat(
       library,
       panelEarly,
       chatAttachments,
+      dialog,
     )
   }
 
   if (kind === 'panel' && continuity) {
     const panelRow = board.panels.find((p) => p.id === target)
     if (panelRow) {
-      const missing = konfigSuggestedFromActiveRefs(continuity, active, library, panelRow, chatAttachments)
+      const missing = konfigSuggestedFromActiveRefs(
+        continuity,
+        active,
+        library,
+        panelRow,
+        chatAttachments,
+        dialog,
+      )
       if (missing.length) {
         context = [
           context,
@@ -634,7 +650,7 @@ export async function konfigChat(
   if (panelRow && continuity) {
     suggestedNext = mergeKonfigSuggestedAttachments(
       suggestedNext,
-      konfigSuggestedFromActiveRefs(continuity, active, library, panelRow, nextAttachments),
+      konfigSuggestedFromActiveRefs(continuity, active, library, panelRow, nextAttachments, dialog),
     )
   } else if (kind === 'person' && continuity) {
     suggestedNext = mergeKonfigSuggestedAttachments(
@@ -931,7 +947,14 @@ export async function konfigPaint(
   const panelId = bundle.target
   const panelBefore = board.panels.find((p) => p.id === panelId)
   if (panelBefore && continuity && bundle.kind === 'panel') {
-    const withRefs = ensureKonfigPanelAttachments(continuity, active, library, panelBefore, bundle.attachments)
+    const withRefs = ensureKonfigPanelAttachments(
+      continuity,
+      active,
+      library,
+      panelBefore,
+      bundle.attachments,
+      dialog,
+    )
     if (withRefs.length !== bundle.attachments.length) {
       bundle = {
         ...bundle,
@@ -1039,12 +1062,12 @@ export async function konfigSeedStillPanel(
   const base = bundleFor(board, key, 'panel', panelId)
   const defaultAttachments =
     continuity && library.length
-      ? konfigAttachmentsFromActiveRefsForPanel(continuity, active, library, panel, base.attachments)
+      ? konfigAttachmentsFromActiveRefsForPanel(continuity, active, library, panel, base.attachments, dialog)
       : base.attachments
   const suggestions =
     continuity && library.length
       ? filterResolvableKonfigSuggestions(
-          konfigSuggestedFromActiveRefs(continuity, active, library, panel, defaultAttachments),
+          konfigSuggestedFromActiveRefs(continuity, active, library, panel, defaultAttachments, dialog),
           library,
           active,
           continuity,

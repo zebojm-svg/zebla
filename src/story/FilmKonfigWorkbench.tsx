@@ -31,7 +31,7 @@ import {
   konfigMalerLeadEnPlace,
   konfigAttachmentsFromActiveRefsForPanel,
   konfigCatalogIndexByAssetId,
-  konfigCatalogPickAssets,
+  konfigCatalogPickSections,
   konfigCatalogThumbLabel,
   konfigSuggestionChipLabel,
   mergeKonfigAttachments,
@@ -109,7 +109,6 @@ export function FilmKonfigWorkbench({
 
   const continuity = board.continuity
 
-  const catalogPickAssets = useMemo(() => konfigCatalogPickAssets(catalogAssets), [catalogAssets])
   const catalogIndex = useMemo(() => konfigCatalogIndexByAssetId(catalogAssets), [catalogAssets])
 
   useEffect(() => {
@@ -159,19 +158,14 @@ export function FilmKonfigWorkbench({
     )
     let att = bundle?.attachments ?? []
     const panelForAtt = board.panels.find((p) => p.id === selectedPanelId)
-    if (
-      mode === 'stills' &&
-      panelForAtt &&
-      continuity &&
-      catalogAssets.length &&
-      !att.length
-    ) {
+    if (mode === 'stills' && panelForAtt && continuity && catalogAssets.length) {
       att = konfigAttachmentsFromActiveRefsForPanel(
         continuity,
         activeRefs,
         catalogAssets,
         panelForAtt,
         att,
+        dialog ?? undefined,
       )
     }
     setAttachments(att)
@@ -188,6 +182,7 @@ export function FilmKonfigWorkbench({
     continuity,
     activeRefs,
     board.panels,
+    dialog,
   ])
 
   const scenePanels = useMemo(
@@ -252,6 +247,19 @@ export function FilmKonfigWorkbench({
     }
     return hidden
   }, [hideOtherCatalog, continuity, activeRefs, catalogAssets])
+
+  const catalogSections = useMemo(
+    () =>
+      konfigCatalogPickSections({
+        library: catalogAssets,
+        board,
+        continuity,
+        active: activeRefs,
+        currentPanelId: mode === 'stills' ? selectedPanelId : undefined,
+        hiddenAssetIds: hiddenSet,
+      }),
+    [catalogAssets, board, continuity, activeRefs, mode, selectedPanelId, hiddenSet],
+  )
 
   const namesOnlyEffective = useMemo(
     () => regiebuchNamesOnlyActive(continuity, activeRefs, regiebuchNamesOnly),
@@ -549,7 +557,20 @@ export function FilmKonfigWorkbench({
 
   const addCatalogAsset = (asset: import('../../shared/story-types').StoryLibraryAsset) => {
     if (!asset.imageUrl) return
-    setAttachments((prev) => [...prev, attachmentFromCatalogAsset(asset)])
+    setAttachments((prev) => mergeKonfigAttachments(prev, [attachmentFromCatalogAsset(asset)]))
+  }
+
+  const addStillPanelRef = (stillUrl: string, labelDe: string) => {
+    if (!stillUrl.startsWith('http')) return
+    const attach: KonfigAttachment = {
+      id: `still-ref-${Date.now().toString(36)}`,
+      labelDe,
+      url: stillUrl,
+      source: 'catalog',
+      slot: 'extra',
+      slotName: labelDe,
+    }
+    setAttachments((prev) => mergeKonfigAttachments(prev, [attach]))
   }
 
   const applySuggestedAttachments = async (only?: KonfigSuggestedAttachment) => {
@@ -1190,33 +1211,78 @@ export function FilmKonfigWorkbench({
                   </figure>
                 ))}
               </div>
-              <div className="film-konfig-catalog-pick">
-                {catalogPickAssets.map((asset) => {
-                  const n = catalogIndex.get(asset.id) ?? 0
+              {catalogSections.map((section) => {
+                const body = (
+                  <div className="film-konfig-catalog-pick">
+                    {section.items.map((item) => {
+                      if (item.kind === 'still') {
+                        return (
+                          <div key={item.panelId} className="film-konfig-catalog-btn">
+                            <button
+                              type="button"
+                              className="film-konfig-preview-thumb-btn"
+                              title={`${item.labelDe} — gross ansehen`}
+                              onClick={() => openRefPreview(item.stillUrl, item.labelDe)}
+                            >
+                              <img src={item.stillUrl} alt="" className="film-konfig-preview-thumb" />
+                            </button>
+                            <button
+                              type="button"
+                              className="film-konfig-catalog-add"
+                              onClick={() => addStillPanelRef(item.stillUrl, item.labelDe)}
+                            >
+                              <span>{item.labelDe}</span>
+                              {item.subtitleDe ? (
+                                <span className="film-konfig-catalog-thumb-sub">{item.subtitleDe}</span>
+                              ) : null}
+                            </button>
+                          </div>
+                        )
+                      }
+                      const { asset, catalogNumber: n, subtitleDe } = item
+                      return (
+                        <div key={asset.id} className="film-konfig-catalog-btn">
+                          <button
+                            type="button"
+                            className="film-konfig-preview-thumb-btn"
+                            title={`Bild ${n}: ${asset.name} — gross ansehen`}
+                            onClick={() => openRefPreview(asset.imageUrl, `Bild ${n}: ${asset.name}`)}
+                          >
+                            <span className="film-konfig-catalog-num" aria-hidden>
+                              {n}
+                            </span>
+                            <img src={asset.imageUrl} alt="" className="film-konfig-preview-thumb" />
+                          </button>
+                          <button
+                            type="button"
+                            className="film-konfig-catalog-add"
+                            onClick={() => addCatalogAsset(asset)}
+                          >
+                            <span>{konfigCatalogThumbLabel(asset, n).split('\n')[0]}</span>
+                            {subtitleDe ? (
+                              <span className="film-konfig-catalog-thumb-sub">{subtitleDe}</span>
+                            ) : null}
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+                if (section.collapsed) {
                   return (
-                    <div key={asset.id} className="film-konfig-catalog-btn">
-                      <button
-                        type="button"
-                        className="film-konfig-preview-thumb-btn"
-                        title={`Bild ${n}: ${asset.name} — gross ansehen`}
-                        onClick={() => openRefPreview(asset.imageUrl, `Bild ${n}: ${asset.name}`)}
-                      >
-                        <span className="film-konfig-catalog-num" aria-hidden>
-                          {n}
-                        </span>
-                        <img src={asset.imageUrl} alt="" className="film-konfig-preview-thumb" />
-                      </button>
-                      <button
-                        type="button"
-                        className="film-konfig-catalog-add"
-                        onClick={() => addCatalogAsset(asset)}
-                      >
-                        {konfigCatalogThumbLabel(asset, n)}
-                      </button>
-                    </div>
+                    <details key={section.id} className="film-konfig-catalog-section">
+                      <summary className="film-konfig-catalog-section-title">{section.titleDe}</summary>
+                      {body}
+                    </details>
                   )
-                })}
-              </div>
+                }
+                return (
+                  <div key={section.id} className="film-konfig-catalog-section">
+                    <p className="film-konfig-catalog-section-title">{section.titleDe}</p>
+                    {body}
+                  </div>
+                )
+              })}
               <input
                 ref={pasteRef}
                 type="file"

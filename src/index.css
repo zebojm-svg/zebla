@@ -3767,6 +3767,25 @@ html[dir='rtl'] .slideshow-topbar {
   border: 1px solid var(--border);
 }
 
+.film-konfig-catalog-section {
+  margin: 0.65rem 0 0.35rem;
+}
+
+.film-konfig-catalog-section-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin: 0 0 0.35rem;
+  color: var(--text-muted);
+}
+
+.film-konfig-catalog-thumb-sub {
+  display: block;
+  font-size: 0.62rem;
+  line-height: 1.25;
+  color: var(--text-muted);
+  margin-top: 0.12rem;
+}
+
 .film-konfig-catalog-pick {
   display: flex;
   flex-wrap: wrap;

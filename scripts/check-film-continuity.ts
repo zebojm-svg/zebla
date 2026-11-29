@@ -247,6 +247,21 @@ if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigSugges
 if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigCatalogPickAssets')) {
   fail('Konfig: nummerierter Katalog')
 }
+if (
+  !readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigCatalogPickSections') ||
+  !readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigPanelPeopleInShot')
+) {
+  fail('Konfig: Katalog-Sektionen und Leute im Shot')
+}
+if (
+  !readFileSync('shared/film-konfig-active.ts', 'utf8').includes('Mehr aus Katalog') ||
+  !readFileSync('shared/film-konfig-active.ts', 'utf8').includes('Frühere Szenenbilder')
+) {
+  fail('Konfig: sortierte Katalog-Sektionen')
+}
+if (!konfigUi.includes('film-konfig-catalog-section')) {
+  fail('Konfig-UI: Katalog-Sektionen layout')
+}
 if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigAttachmentsFromActiveRefsForPanel')) {
   fail('Konfig: Standard-Anhänge aus aktiven Referenzen')
 }
@@ -284,8 +299,85 @@ const activeSrc = readFileSync('shared/film-konfig-active.ts', 'utf8')
 if (!activeSrc.includes('isMinimalLookDe') || !readFileSync('lib/film-continuity.ts', 'utf8').includes('mergeRegiebuchLookPatches')) {
   fail('Konfig: minimal lookDe und Merge ohne Neu-Lesen fehlt in Quelle')
 }
-const { isMinimalLookDe, normalizeRegiebuchSyncProposal } = await import('../shared/film-konfig-active.js')
+const {
+  isMinimalLookDe,
+  normalizeRegiebuchSyncProposal,
+  konfigPanelPeopleInShot,
+  konfigCatalogPickSections,
+} = await import('../shared/film-konfig-active.js')
 const { mergeRegiebuchLookPatches } = await import('../lib/film-continuity.js')
+const shotPeople = konfigPanelPeopleInShot(
+  {
+    id: 'p2',
+    sceneId: 's1',
+    sceneIndex: 0,
+    panelIndex: 1,
+    sectionId: 'sec',
+    lineIds: ['line-lena'],
+    caption: 'Lena schaut auf den Bildschirm.',
+    imageCue: '',
+    soundCue: '',
+    speechCue: '',
+    settingHint: 'Erste Begegnung im Videochat',
+    placements: [],
+    background: { hint: '', match: 'missing', matchNoteDe: '' },
+    regiePlan: { place: 'Lenas Zimmer', bodies: ['Lena'], screens: ['Amir'], cameraDe: '', paintEn: '', refs: [] },
+  },
+  {
+    version: 1,
+    sourceKey: 't',
+    situationDe: '',
+    situationEn: '',
+    together: true,
+    people: [
+      { name: 'Lena', lookEn: '', lookDe: '' },
+      { name: 'Amir', lookEn: '', lookDe: '' },
+    ],
+    places: [{ name: 'Lenas Zimmer', lookEn: '', lookDe: '' }],
+    locksEn: [],
+    shots: [],
+    portraitStamps: [],
+    plates: [],
+  },
+  {
+    sections: [
+      {
+        id: 'sec',
+        title: 'Szene',
+        lines: [{ id: 'line-lena', speaker: 'Lena', german: 'Hallo Amir' }],
+      },
+    ],
+  },
+)
+if (!shotPeople.includes('Lena') || !shotPeople.includes('Amir')) {
+  fail('Konfig: Leute aus Regie/Dialog im Shot')
+}
+const sections = konfigCatalogPickSections({
+  library: [
+    {
+      id: 'lena',
+      type: 'character',
+      name: 'Lena',
+      imageUrl: 'https://example.com/lena.png',
+    },
+    {
+      id: 'amir',
+      type: 'character',
+      name: 'Amir',
+      imageUrl: 'https://example.com/amir.png',
+    },
+    {
+      id: 'room',
+      type: 'environment',
+      name: 'Lenas Zimmer',
+      imageUrl: 'https://example.com/room.png',
+    },
+  ],
+  active: { personAssetId: { lena: 'lena' }, placeAssetId: { 'lenas zimmer': 'room' } },
+})
+if (!sections.some((s) => s.id === 'active') || !sections.some((s) => s.id === 'more')) {
+  fail('Konfig: aktive Sektion vor Rest-Katalog')
+}
 if (!isMinimalLookDe('Siehe Referenzbild (aktiver Katalog).')) fail('isMinimalLookDe Kurzzeiger')
 if (isMinimalLookDe('Gelbe Wände und blaues Sofa im Wohnzimmer mit großem Fenster')) fail('isMinimalLookDe lang')
 const merged = mergeRegiebuchLookPatches(

@@ -6,10 +6,12 @@ import { namesMatch, type CatalogCast } from './catalog-cast.js'
 import type { FilmContinuity, FilmContinuityPerson, FilmContinuityPlace } from './film-continuity.js'
 import { placeLookDeDialogConflicts } from './film-continuity.js'
 import type { KonfigAttachment, KonfigSuggestedAttachment } from './film-konfig.js'
+import { stillPackNumber } from './film-still-pack.js'
 import { portraitFor } from './film-portrait-plate.js'
 import { roomPlateFor } from './film-room-plate.js'
-import type { FilmStoryboardPanel } from './film-storyboard.js'
+import type { FilmStoryboard, FilmStoryboardPanel } from './film-storyboard.js'
 import type { StoryLibraryAsset } from './story-types.js'
+import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog } from './types.js'
 
 /** Katalog-Reihenfolge in Konfig (Mittelspalte) — stabil sortiert, alle Figuren/Räume mit Bild. */
 export function konfigCatalogPickAssets(library: StoryLibraryAsset[]): StoryLibraryAsset[] {
@@ -34,8 +36,191 @@ export function konfigCatalogListLineForRegie(library: StoryLibraryAsset[]): str
     .join('\n')
 }
 
-export function konfigCatalogThumbLabel(asset: StoryLibraryAsset, index: number): string {
-  return `${index}. ${asset.name}`
+export function konfigCatalogThumbLabel(
+  asset: StoryLibraryAsset,
+  index: number,
+  subtitleDe?: string,
+): string {
+  return subtitleDe?.trim() ? `${index}. ${asset.name}\n${subtitleDe.trim()}` : `${index}. ${asset.name}`
+}
+
+export type KonfigCatalogStillPick = {
+  kind: 'still'
+  panelId: string
+  stillUrl: string
+  labelDe: string
+  subtitleDe?: string
+}
+
+export type KonfigCatalogAssetPick = {
+  kind: 'asset'
+  asset: StoryLibraryAsset
+  catalogNumber: number
+  subtitleDe?: string
+}
+
+export type KonfigCatalogPickerSection = {
+  id: 'active' | 'story' | 'stills' | 'more'
+  titleDe: string
+  collapsed?: boolean
+  items: Array<KonfigCatalogAssetPick | KonfigCatalogStillPick>
+}
+
+function collectStoryCatalogAssetIds(
+  board: FilmStoryboard | undefined,
+  continuity: FilmContinuity | undefined,
+  active: FilmKonfigActiveRefs,
+): Set<string> {
+  const ids = new Set<string>()
+  const bundles = board?.konfig?.bundles
+  if (bundles) {
+    for (const bundle of Object.values(bundles)) {
+      for (const att of bundle.attachments ?? []) {
+        if (att.assetId?.trim()) ids.add(att.assetId.trim())
+      }
+    }
+  }
+  for (const stamp of continuity?.portraitStamps ?? []) {
+    if (stamp.assetId?.trim()) ids.add(stamp.assetId.trim())
+  }
+  for (const plate of continuity?.plates ?? []) {
+    if (plate.assetId?.trim()) ids.add(plate.assetId.trim())
+  }
+  for (const id of Object.values(active.personAssetId)) {
+    if (id?.trim()) ids.add(id.trim())
+  }
+  for (const id of Object.values(active.placeAssetId)) {
+    if (id?.trim()) ids.add(id.trim())
+  }
+  return ids
+}
+
+function activeCatalogAssetIds(active: FilmKonfigActiveRefs): Set<string> {
+  const ids = new Set<string>()
+  for (const id of Object.values(active.personAssetId)) {
+    if (id?.trim()) ids.add(id.trim())
+  }
+  for (const id of Object.values(active.placeAssetId)) {
+    if (id?.trim()) ids.add(id.trim())
+  }
+  return ids
+}
+
+/** Kurzer Hinweis, wo ein Katalogbild schon vorkam (z. B. «Lena — Szenenbild 4»). */
+export function konfigCatalogUsageSubtitleDe(
+  assetId: string,
+  assetName: string,
+  board: FilmStoryboard | undefined,
+): string | undefined {
+  if (!board?.panels.length) return undefined
+  const hits: string[] = []
+  for (const panel of board.panels) {
+    const num = stillPackNumber(board, panel)
+    const key = `panel:${panel.id}`
+    const bundle = board.konfig?.bundles[key]
+    const att = bundle?.attachments?.find((a) => a.assetId === assetId)
+    if (att) {
+      const who = att.slotName?.trim() || assetName
+      hits.push(`${who} — Szenenbild ${num}`)
+      continue
+    }
+    if (panel.background?.libraryAssetId === assetId) {
+      hits.push(`${assetName} — Szenenbild ${num}`)
+      continue
+    }
+    for (const pl of panel.placements) {
+      if (pl.libraryAssetId === assetId) {
+        const who = pl.name?.trim() || assetName
+        hits.push(`${who} — Szenenbild ${num}`)
+        break
+      }
+    }
+  }
+  if (!hits.length) return undefined
+  return hits[0]
+}
+
+export function konfigCatalogPickSections(opts: {
+  library: StoryLibraryAsset[]
+  board?: FilmStoryboard
+  continuity?: FilmContinuity
+  active: FilmKonfigActiveRefs
+  currentPanelId?: string
+  hiddenAssetIds?: Set<string>
+}): KonfigCatalogPickerSection[] {
+  const { library, board, continuity, active, currentPanelId } = opts
+  const hidden = opts.hiddenAssetIds ?? new Set<string>()
+  const catalogIndex = konfigCatalogIndexByAssetId(library)
+  const byId = new Map(library.map((a) => [a.id, a]))
+  const activeIds = activeCatalogAssetIds(active)
+  const storyIds = collectStoryCatalogAssetIds(board, continuity, active)
+
+  const assetPick = (assetId: string): KonfigCatalogAssetPick | undefined => {
+    if (hidden.has(assetId)) return undefined
+    const asset = byId.get(assetId)
+    if (!asset?.imageUrl?.startsWith('http')) return undefined
+    const n = catalogIndex.get(assetId) ?? 0
+    if (!n) return undefined
+    const subtitleDe = konfigCatalogUsageSubtitleDe(assetId, asset.name, board)
+    return { kind: 'asset', asset, catalogNumber: n, ...(subtitleDe ? { subtitleDe } : {}) }
+  }
+
+  const activeItems: KonfigCatalogAssetPick[] = []
+  for (const id of activeIds) {
+    const pick = assetPick(id)
+    if (pick) activeItems.push(pick)
+  }
+  activeItems.sort((a, b) => a.catalogNumber - b.catalogNumber)
+
+  const storyItems: KonfigCatalogAssetPick[] = []
+  for (const id of storyIds) {
+    if (activeIds.has(id)) continue
+    const pick = assetPick(id)
+    if (pick) storyItems.push(pick)
+  }
+  storyItems.sort((a, b) => a.catalogNumber - b.catalogNumber)
+
+  const stillItems: KonfigCatalogStillPick[] = []
+  if (board?.panels.length) {
+    const ordered = [...board.panels].sort((a, b) => a.panelIndex - b.panelIndex)
+    for (const panel of ordered) {
+      if (currentPanelId && panel.id === currentPanelId) continue
+      const url = panel.stillUrl?.trim()
+      if (!url?.startsWith('http')) continue
+      const num = stillPackNumber(board, panel)
+      stillItems.push({
+        kind: 'still',
+        panelId: panel.id,
+        stillUrl: url,
+        labelDe: `${KONFIG_SCENE_STILL_LABEL} ${num}`,
+        subtitleDe: panel.caption.trim().slice(0, 48) || undefined,
+      })
+    }
+  }
+
+  const usedInSections = new Set<string>([...activeIds, ...storyIds])
+  const moreItems: KonfigCatalogAssetPick[] = []
+  for (const asset of konfigCatalogPickAssets(library)) {
+    if (usedInSections.has(asset.id) || hidden.has(asset.id)) continue
+    const n = catalogIndex.get(asset.id) ?? 0
+    if (!n) continue
+    moreItems.push({ kind: 'asset', asset, catalogNumber: n })
+  }
+
+  const sections: KonfigCatalogPickerSection[] = []
+  if (activeItems.length) {
+    sections.push({ id: 'active', titleDe: 'Für diese Geschichte (aktiv)', items: activeItems })
+  }
+  if (storyItems.length) {
+    sections.push({ id: 'story', titleDe: 'Schon in diesem Film', items: storyItems })
+  }
+  if (stillItems.length) {
+    sections.push({ id: 'stills', titleDe: 'Frühere Szenenbilder', items: stillItems })
+  }
+  if (moreItems.length) {
+    sections.push({ id: 'more', titleDe: 'Mehr aus Katalog', collapsed: true, items: moreItems })
+  }
+  return sections
 }
 
 export function konfigSuggestionChipLabel(
@@ -251,14 +436,10 @@ export function konfigSuggestedFromActiveRefs(
   library: StoryLibraryAsset[],
   panel: FilmStoryboardPanel,
   attachments: KonfigAttachment[],
+  dialog?: Pick<Dialog, 'sections'> | null,
 ): KonfigSuggestedAttachment[] {
   const out: KonfigSuggestedAttachment[] = []
-  const names = new Set<string>()
-  if (panel.closeupSpeaker?.trim()) names.add(panel.closeupSpeaker.trim())
-  for (const pl of panel.placements) {
-    if (pl.name?.trim()) names.add(pl.name.trim())
-  }
-  for (const name of names) {
+  for (const name of konfigPanelPeopleInShot(panel, continuity, dialog)) {
     const pickId =
       activeAssetIdForPerson(active, name) || portraitFor(continuity.portraitStamps, name)?.assetId
     if (!pickId || attachmentHasActiveRef(attachments, 'person', name, pickId)) continue
@@ -400,12 +581,64 @@ export function konfigPanelRegiebuchPlaceName(
   return continuity.places[0]?.name
 }
 
-function panelPeopleInShot(panel: FilmStoryboardPanel): string[] {
-  const names = new Set<string>()
-  if (panel.closeupSpeaker?.trim()) names.add(panel.closeupSpeaker.trim())
-  for (const pl of panel.placements) {
-    if (pl.name?.trim()) names.add(pl.name.trim())
+function dialogSpeakersForPanel(
+  panel: Pick<FilmStoryboardPanel, 'lineIds'>,
+  dialog?: Pick<Dialog, 'sections'> | null,
+): string[] {
+  if (!dialog?.sections?.length || !panel.lineIds?.length) return []
+  const ids = new Set(panel.lineIds)
+  const names: string[] = []
+  for (const section of dialog.sections) {
+    for (const line of section.lines ?? []) {
+      if (!ids.has(line.id)) continue
+      const kind = inferDialogLineKind(line)
+      if (kind === 'action' || kind === 'narrator') continue
+      const sp = line.speaker?.trim()
+      if (!sp || isStageSpeaker(sp) || isNarratorName(sp)) continue
+      names.push(sp)
+    }
   }
+  return names
+}
+
+function peopleMentionedInText(text: string, continuity: FilmContinuity): string[] {
+  const hay = text.toLowerCase()
+  return continuity.people
+    .filter((p) => {
+      const n = p.name.trim()
+      return n && hay.includes(n.toLowerCase())
+    })
+    .map((p) => p.name)
+}
+
+/** Wer in diesem Shot vorkommt — Regie, Dialog, Board, nicht nur Platzierungen. */
+export function konfigPanelPeopleInShot(
+  panel: FilmStoryboardPanel,
+  continuity: FilmContinuity,
+  dialog?: Pick<Dialog, 'sections'> | null,
+): string[] {
+  const names = new Set<string>()
+  const add = (raw?: string) => {
+    if (!raw?.trim()) return
+    const book = continuityPersonName(raw, continuity)
+    if (book) names.add(book)
+    else if (continuity.people.some((p) => namesMatch(p.name, raw))) names.add(raw.trim())
+  }
+  if (panel.closeupSpeaker?.trim()) add(panel.closeupSpeaker)
+  for (const pl of panel.placements) add(pl.name)
+  for (const sp of dialogSpeakersForPanel(panel, dialog)) add(sp)
+  const plan = panel.regiePlan
+  if (plan) {
+    for (const name of plan.bodies ?? []) add(name)
+    for (const name of plan.screens ?? []) add(name)
+    for (const surface of plan.surfaces ?? []) {
+      for (const name of surface.people ?? []) add(name)
+    }
+  }
+  const textBlob = [panel.caption, panel.directorNote, panel.imageCue, plan?.paintEn, plan?.cameraDe]
+    .filter(Boolean)
+    .join(' ')
+  for (const name of peopleMentionedInText(textBlob, continuity)) add(name)
   return [...names]
 }
 
@@ -416,6 +649,7 @@ export function konfigAttachmentsFromActiveRefsForPanel(
   library: StoryLibraryAsset[],
   panel: FilmStoryboardPanel,
   existing: KonfigAttachment[] = [],
+  dialog?: Pick<Dialog, 'sections'> | null,
 ): KonfigAttachment[] {
   let next = [...existing]
   const stamp = () => Date.now().toString(36)
@@ -443,7 +677,7 @@ export function konfigAttachmentsFromActiveRefsForPanel(
       },
     ]
   }
-  for (const name of panelPeopleInShot(panel)) {
+  for (const name of konfigPanelPeopleInShot(panel, continuity, dialog)) {
     const bookName = continuityPersonName(name, continuity) ?? name
     const pickId =
       activeAssetIdForPerson(active, bookName) || portraitFor(continuity.portraitStamps, bookName)?.assetId
@@ -468,7 +702,7 @@ export function filterResolvableKonfigSuggestions(
 ): KonfigSuggestedAttachment[] {
   const out: KonfigSuggestedAttachment[] = []
   for (const raw of suggestions) {
-    let s = { ...raw }
+    let s: KonfigSuggestedAttachment = { ...raw, labelDe: undefined }
     if (s.slot === 'place' && panel && continuity) {
       const place = konfigPanelRegiebuchPlaceName(panel, continuity)
       if (place) {
@@ -479,13 +713,16 @@ export function filterResolvableKonfigSuggestions(
             assetId: pickId,
             slot: 'place',
             slotName: place,
-            labelDe: `Anlage Raum (${place})`,
           }
-        }
+        } else continue
+      } else if (s.slotName && !continuityPlaceName(s.slotName, continuity)) {
+        continue
       }
     }
-    if (s.slot === 'person' && s.slotName && continuity) {
-      const bookName = continuityPersonName(s.slotName, continuity)
+    if (s.slot === 'person' && continuity) {
+      const rawName = s.slotName?.trim()
+      const bookName = rawName ? continuityPersonName(rawName, continuity) : undefined
+      if (rawName && !bookName) continue
       if (bookName) {
         const pickId =
           activeAssetIdForPerson(active, bookName) ||
@@ -495,25 +732,36 @@ export function filterResolvableKonfigSuggestions(
             assetId: pickId,
             slot: 'person',
             slotName: bookName,
-            labelDe: `Anlage ${bookName}`,
           }
-        }
+        } else if (!s.assetId) continue
       }
+    }
+    if (s.slot === 'place' && s.slotName && continuity && !continuityPlaceName(s.slotName, continuity)) {
+      continue
     }
     if (s.assetId && !libraryAssetById(library, s.assetId)?.imageUrl) {
       s = { ...s, assetId: undefined }
     }
     const resolved = resolveKonfigSuggestion(s, library, active, continuity)
     if (!resolved) continue
+    const slotOk =
+      !resolved.slot ||
+      resolved.slot === 'extra' ||
+      (resolved.slot === 'person' &&
+        (!resolved.slotName || Boolean(continuityPersonName(resolved.slotName, continuity)))) ||
+      (resolved.slot === 'place' &&
+        (!resolved.slotName || Boolean(continuityPlaceName(resolved.slotName, continuity))))
+    if (!slotOk) continue
+    const labelDe = konfigSuggestionLabelDe({
+      assetId: resolved.asset.id,
+      slot: resolved.slot,
+      slotName: resolved.slotName,
+    })
     out.push({
       assetId: resolved.asset.id,
       slot: resolved.slot,
       slotName: resolved.slotName,
-      labelDe: konfigSuggestionLabelDe({
-        ...s,
-        slot: resolved.slot,
-        slotName: resolved.slotName,
-      }),
+      labelDe,
     })
   }
   return out
