@@ -67,6 +67,8 @@ export interface KonfigPromptBundle {
   attachments: KonfigAttachment[]
   attachmentsSummaryDe: string
   suggestedAttachments?: KonfigSuggestedAttachment[]
+  /** Nur mit Haken: bestehendes Szenenbild / letztes Konfig-Ergebnis als Maler-Vorlage mitschicken. */
+  sendLastStillToPainter?: boolean
   approvedAt?: string
   lastResultUrl?: string
   /** Vorschlag der Regie für lookDe im Regiebuch — erst nach «Ins Regiebuch übernehmen». */

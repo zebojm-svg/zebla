@@ -1764,7 +1764,12 @@ export async function stillFilmPanel(
   note?: string,
   regie?: { fixEn: string; freshRefs: boolean },
   planErrorDe?: string,
-  genOpts?: { skipRefApproval?: boolean },
+  genOpts?: {
+    skipRefApproval?: boolean
+    /** Konfig-Senden: keine früheren Szenenbilder aus dem Board als Maler-Vorlage. */
+    konfigPaint?: boolean
+    includePanelStillAsRef?: boolean
+  },
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
@@ -1940,19 +1945,22 @@ export async function stillFilmPanel(
       const refs = [...plateRefs, ...chosen.filter((ref) => !plateRefs.some((plate) => plate.url === ref.url))]
       const at = working.panels.findIndex((item) => item.id === panelId)
       const prevStill = at > 0 ? working.panels[at - 1]?.stillUrl : undefined
-      const compareUrls = plan.sameFraming
-        ? []
-        : [
-            ...(correction && panel.stillUrl?.startsWith('http') ? [panel.stillUrl] : []),
-            prevStill,
-            ...refs.map((ref) => ref.url),
-          ].filter(
-            (url): url is string =>
-              Boolean(url?.startsWith('http')) &&
-              (paintedUrls.has(url as string) || url === panel.stillUrl) &&
-              !refBlocked.has(url as string) &&
-              stillUrlOkAsRefSource(working, url as string),
-          )
+      const compareUrls =
+        genOpts?.konfigPaint && !genOpts?.includePanelStillAsRef
+          ? []
+          : plan.sameFraming
+            ? []
+            : [
+                ...(correction && panel.stillUrl?.startsWith('http') ? [panel.stillUrl] : []),
+                prevStill,
+                ...refs.map((ref) => ref.url),
+              ].filter(
+                (url): url is string =>
+                  Boolean(url?.startsWith('http')) &&
+                  (paintedUrls.has(url as string) || url === panel.stillUrl) &&
+                  !refBlocked.has(url as string) &&
+                  stillUrlOkAsRefSource(working, url as string),
+              )
       const fixEn = [
         regie?.fixEn,
         correction,

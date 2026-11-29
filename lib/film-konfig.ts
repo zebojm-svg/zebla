@@ -1,7 +1,7 @@
 import { regieContentWithModel, regieJsonWithModel } from './ai.js'
 import { extractJsonObject } from '../shared/film-still-pack.js'
 import { getDialog, updateDialog } from './firestore.js'
-import { planFilmPanel, stillFilmPanel } from './film-storyboard.js'
+import { stillFilmPanel } from './film-storyboard.js'
 import { normalizeFilmStoryboard, isFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
 import type { Dialog, UserProfile } from '../shared/types.js'
 import {
@@ -26,7 +26,7 @@ import {
 } from '../shared/film-continuity.js'
 import { regiebuchFilm } from './film-storyboard.js'
 import { storyTextForContinuity } from './film-continuity.js'
-import type { FilmRegiePlan } from '../shared/film-regie-plan.js'
+import type { FilmRegiePlan, FilmRegiePlanRef } from '../shared/film-regie-plan.js'
 import { uploadDialogImage } from './image-storage.js'
 import { judgePortraitPlate, paintRoomPlate } from './film-continuity.js'
 import {
@@ -63,6 +63,10 @@ import {
   regiebuchNamesOnlyActive,
   regiebuchSyncConflicts,
   LOOK_EN_REF_POINTER,
+  konfigSuggestedForPersonTarget,
+  konfigSuggestedForPlaceTarget,
+  konfigSuggestedFromActiveRefs,
+  mergeKonfigSuggestedAttachments,
   type FilmKonfigActiveRefs,
   type FilmKonfigRegiebuchSyncProposal,
 } from '../shared/film-konfig-active.js'
@@ -95,8 +99,8 @@ Die aktiven Referenzen hängen beim Malen als Fotos (Ref-A/B oder Anlage-Labels)
 Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe, was du siehst und ob es zum Satz passt; passe paintEn und cameraDe an.
 Anhänge heissen Ref-A, Ref-B — nicht «Bild 1/2» (Szenenbilder sind nummeriert als Szenenbild n).
 cameraDe: kurzer deutscher Satz zur Kamera (für «Handlung für Maler» in der UI).
-suggestedAttachments: welche aktiven Katalog-Stammbilder/Raumbilder für diesen Shot fehlen noch (nicht schon in Anhängen) — assetId oder slot+slotName, labelDe «Anlage …».
-Nur JSON: { "replyDe": "", "paintEn": "", "cameraDe": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }], "suggestedAttachments": [{ "slot": "person", "slotName": "", "labelDe": "" }] }`
+suggestedAttachments: welche aktiven Katalog-Stammbilder/Raumbilder für diesen Shot fehlen noch (nicht schon in Anhängen) — IMMER assetId aus der Liste «Fehlende aktive Referenzen», plus slot+slotName, labelDe «Anlage …».
+Nur JSON: { "replyDe": "", "paintEn": "", "cameraDe": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }], "suggestedAttachments": [{ "assetId": "", "slot": "person", "slotName": "", "labelDe": "" }] }`
 
 const KONFIG_REGIE_JSON_STRICT = `Gib NUR ein JSON-Objekt zurück — kein Markdown, kein Text davor oder danach. Alle Felder mit doppelten Anführungszeichen.`
 
@@ -358,6 +362,17 @@ function konfigActiveRefsLinesForPanel(
   return lines
 }
 
+function konfigRegieRefsFromAttachments(attachments: KonfigAttachment[]): FilmRegiePlanRef[] {
+  return attachments
+    .filter((a) => a.url?.startsWith('http'))
+    .slice(0, 6)
+    .map((a, i) => ({
+      id: `K${i + 1}`,
+      url: a.url,
+      useEn: a.labelDe?.trim() || `Catalog reference ${i + 1} for this shot.`,
+    }))
+}
+
 function ensureKonfigPanelAttachments(
   continuity: FilmContinuity,
   active: FilmKonfigActiveRefs,
@@ -366,7 +381,13 @@ function ensureKonfigPanelAttachments(
   attachments: KonfigAttachment[],
 ): KonfigAttachment[] {
   let next = [...attachments]
-  const addIfMissing = (url: string | undefined, labelDe: string, slot: 'person' | 'place', slotName: string) => {
+  const addIfMissing = (
+    url: string | undefined,
+    labelDe: string,
+    slot: 'person' | 'place',
+    slotName: string,
+    assetId?: string,
+  ) => {
     if (!url?.startsWith('http') || next.some((a) => a.url === url)) return
     if (next.length >= 6) return
     next = [
@@ -376,6 +397,7 @@ function ensureKonfigPanelAttachments(
         labelDe,
         url,
         source: 'catalog',
+        ...(assetId ? { assetId } : {}),
         slot,
         slotName,
       },
@@ -387,6 +409,8 @@ function ensureKonfigPanelAttachments(
     if (pl.name?.trim()) names.add(pl.name.trim())
   }
   for (const name of names) {
+    const pickId =
+      activeAssetIdForPerson(active, name) || portraitFor(continuity.portraitStamps, name)?.assetId
     const url = activeRefUrlForTarget(
       { continuity, panels: [panel] } as FilmStoryboard,
       active,
@@ -394,10 +418,12 @@ function ensureKonfigPanelAttachments(
       'person',
       name,
     )
-    addIfMissing(url, `Anlage ${name}`, 'person', name)
+    addIfMissing(url, `Anlage ${name}`, 'person', name, pickId)
   }
   const placeName = panel.settingHint?.trim()
   if (placeName) {
+    const pickId =
+      activeAssetIdForPlace(active, placeName) || roomPlateFor(continuity.plates, placeName)?.assetId
     const url = activeRefUrlForTarget(
       { continuity, panels: [panel] } as FilmStoryboard,
       active,
@@ -405,7 +431,7 @@ function ensureKonfigPanelAttachments(
       'place',
       placeName,
     )
-    addIfMissing(url, `Anlage Raum (${placeName})`, 'place', placeName)
+    addIfMissing(url, `Anlage Raum (${placeName})`, 'place', placeName, pickId)
   }
   return next
 }
@@ -583,6 +609,21 @@ export async function konfigChat(
       .join('\n\n')
   }
 
+  if (kind === 'panel' && continuity) {
+    const panelRow = board.panels.find((p) => p.id === target)
+    if (panelRow) {
+      const missing = konfigSuggestedFromActiveRefs(continuity, active, library, panelRow, attachments)
+      if (missing.length) {
+        context = [
+          context,
+          `Fehlende aktive Referenzen (in suggestedAttachments mit assetId eintragen): ${missing
+            .map((m) => `${m.slot} ${m.slotName} → assetId ${m.assetId}`)
+            .join('; ')}`,
+        ].join('\n\n')
+      }
+    }
+  }
+
   const base = bundleFor(board, key, kind, target)
   const lastPaintedUrl = base.lastResultUrl?.startsWith('http') ? base.lastResultUrl : undefined
   const attachLine = `Anhänge: ${formatKonfigAttachmentsDe(attachments, Boolean(lastPaintedUrl))}`
@@ -616,11 +657,23 @@ export async function konfigChat(
   if (parseError) console.error('[konfig-chat] endgültiger Parse-Fehler', { parseError })
 
   let nextAttachments = mergeAttachmentLabels(attachments, value.attachmentNotes)
-  if (kind === 'panel' && continuity) {
-    const panelRow = board.panels.find((p) => p.id === target)
-    if (panelRow) {
-      nextAttachments = ensureKonfigPanelAttachments(continuity, active, library, panelRow, nextAttachments)
-    }
+  let suggestedNext = normalizeSuggestedAttachments(value.suggestedAttachments)
+  const panelRow = kind === 'panel' ? board.panels.find((p) => p.id === target) : undefined
+  if (panelRow && continuity) {
+    suggestedNext = mergeKonfigSuggestedAttachments(
+      suggestedNext,
+      konfigSuggestedFromActiveRefs(continuity, active, library, panelRow, nextAttachments),
+    )
+  } else if (kind === 'person' && continuity) {
+    suggestedNext = mergeKonfigSuggestedAttachments(
+      suggestedNext,
+      konfigSuggestedForPersonTarget(continuity, active, library, target, nextAttachments),
+    )
+  } else if (kind === 'place' && continuity) {
+    suggestedNext = mergeKonfigSuggestedAttachments(
+      suggestedNext,
+      konfigSuggestedForPlaceTarget(continuity, active, library, target, nextAttachments),
+    )
   }
   const chat: KonfigChatTurn[] = [
     ...base.chat,
@@ -645,7 +698,6 @@ export async function konfigChat(
       : []
     lookDeConflictDe = conflicts.length ? conflicts.join(' ') : undefined
   }
-  const suggestedNext = normalizeSuggestedAttachments(value.suggestedAttachments)
   const bundle: KonfigPromptBundle = {
     ...base,
     key,
@@ -911,30 +963,46 @@ export async function konfigPaint(
       board = boardWithBundle(board, bundle)
     }
   }
-  const planned = await planFilmPanel(dialogId, userId, panelId, profile)
-  let nextBoard = normalizeFilmStoryboard(planned.board)
+  let nextBoard = board
   const panel = nextBoard.panels.find((p) => p.id === panelId)
   if (!panel) throw new Error('Bild nicht gefunden.')
+  const refs = konfigRegieRefsFromAttachments(bundle.attachments)
+  if (bundle.sendLastStillToPainter) {
+    const legacyUrl =
+      bundle.lastResultUrl?.startsWith('http')
+        ? bundle.lastResultUrl
+        : panel.stillUrl?.startsWith('http')
+          ? panel.stillUrl
+          : undefined
+    if (legacyUrl && !refs.some((r) => r.url === legacyUrl)) {
+      refs.push({
+        id: `K${refs.length + 1}`,
+        url: legacyUrl,
+        useEn:
+          'Previous painted still for this panel — only adjust what the prompt asks; keep room layout and faces unless the prompt says otherwise.',
+      })
+    }
+  }
   const customPlan: FilmRegiePlan = {
-    ...(panel.regiePlan ?? {
-      place: panel.settingHint || '',
-      bodies: panel.placements.map((p) => p.name),
-      screens: [],
-      refs: [],
-    }),
+    place: panel.settingHint || panel.regiePlan?.place || '',
+    bodies: panel.placements.map((p) => p.name),
+    screens: panel.regiePlan?.screens ?? [],
+    surfaces: panel.regiePlan?.surfaces,
+    refs,
     paintEn: bundle.paintEn,
     cameraDe: bundle.cameraDe || panel.regiePlan?.cameraDe || 'Wie im Prompt.',
     cameraEn: bundle.paintEn,
+    sameFraming: false,
     model: 'konfig',
-    modelNoteDe: 'Geplant über Konfig-Senden.',
+    modelNoteDe: 'Geplant über Konfig-Senden — nur Konfig-Anhänge, kein altes Board-Bild ohne Haken.',
   }
-  if (customPlan) {
-    nextBoard = {
-      ...nextBoard,
-      panels: nextBoard.panels.map((p) => (p.id === panelId ? { ...p, regiePlan: customPlan, regiePlanError: undefined } : p)),
-    }
-    await updateDialog(dialogId, userId, { filmStoryboard: nextBoard }, profile)
+  nextBoard = {
+    ...nextBoard,
+    panels: nextBoard.panels.map((p) =>
+      p.id === panelId ? { ...p, regiePlan: customPlan, regiePlanError: undefined } : p,
+    ),
   }
+  await updateDialog(dialogId, userId, { filmStoryboard: normalizeFilmStoryboard(nextBoard) }, profile)
   const painted = await stillFilmPanel(
     dialogId,
     userId,
@@ -944,7 +1012,11 @@ export async function konfigPaint(
     undefined,
     undefined,
     undefined,
-    { skipRefApproval: true },
+    {
+      skipRefApproval: true,
+      konfigPaint: true,
+      includePanelStillAsRef: Boolean(bundle.sendLastStillToPainter),
+    },
   )
   nextBoard = normalizeFilmStoryboard(painted.board)
   const paintedPanel = nextBoard.panels.find((p) => p.id === panelId)
@@ -958,6 +1030,68 @@ export async function konfigPaint(
     dialog: updated,
     board: normalizeFilmStoryboard(updated.filmStoryboard),
     noteDe: 'Szenenbild gemalt.',
+  }
+}
+
+const KONFIG_STILL_SEED_MSG =
+  '[Beim ersten Öffnen] Schlage kurz paintEn und cameraDe für diesen Shot vor. Trage alle fehlenden aktiven Referenzen in suggestedAttachments (mit assetId) ein — keine Rückfrage.'
+
+/** Beim ersten Öffnen eines Szenenbilds: Chips aus aktiven Referenzen, optional ein Regie-Vorschlag. */
+export async function konfigSeedStillPanel(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{
+  dialog: Dialog
+  board: FilmStoryboard
+  bundle: KonfigPromptBundle
+  seededChat?: boolean
+}> {
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  let board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const panel = board.panels.find((p) => p.id === panelId)
+  if (!panel) throw new Error('Bild nicht gefunden.')
+  const continuity = board.continuity ? tidyContinuity(board.continuity) : undefined
+  const library = await listStoryAssets(userId).catch(() => [] as StoryLibraryAsset[])
+  const active = normalizeActiveRefs(board.konfig)
+  const key = konfigKeyPanel(panelId)
+  const base = bundleFor(board, key, 'panel', panelId)
+  const suggestions =
+    continuity && library.length
+      ? konfigSuggestedFromActiveRefs(continuity, active, library, panel, base.attachments)
+      : []
+  let bundle: KonfigPromptBundle = {
+    ...base,
+    updatedAt: new Date().toISOString(),
+  }
+  if (suggestions.length) bundle.suggestedAttachments = suggestions
+  else delete bundle.suggestedAttachments
+  board = boardWithBundle(board, bundle)
+  let seededChat = false
+  if (!base.chat.length) {
+    const withRegie = await konfigChat(
+      dialogId,
+      userId,
+      'stills',
+      panelId,
+      KONFIG_STILL_SEED_MSG,
+      base.attachments,
+      profile,
+    )
+    return { ...withRegie, seededChat: true }
+  }
+  const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
+  if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Konfig konnte nicht gespeichert werden.')
+  }
+  const outBoard = normalizeFilmStoryboard(updated.filmStoryboard)
+  return {
+    dialog: updated,
+    board: outBoard,
+    bundle: outBoard.konfig?.bundles[key] ?? bundle,
+    seededChat,
   }
 }
 

@@ -140,6 +140,7 @@ import {
   konfigProposeRegiebuchFromRefs,
   konfigSaveActiveRefs,
   konfigSaveBundle,
+  konfigSeedStillPanel,
   konfigUploadAttach,
 } from '../lib/film-konfig.js'
 import { getOrCreateSceneBed, readSceneBed } from '../lib/scene-bed.js'
@@ -2223,6 +2224,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         Array.isArray(attachments) ? attachments : [],
         profile,
       )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-seed-still' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
+      if (!dialogId?.trim() || !panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId oder panelId fehlt.' })
+        return
+      }
+      const result = await konfigSeedStillPanel(dialogId.trim(), user.uid, panelId.trim(), profile)
       res.json(result)
       return
     }

@@ -738,6 +738,17 @@ export const api = {
         },
         FILM_STEP_CLIENT_TIMEOUT_MS,
       ),
+    filmKonfigSeedStill: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        bundle: import('../../shared/film-konfig').KonfigPromptBundle
+        seededChat?: boolean
+      }>(
+        '/film-konfig-seed-still',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
+        FILM_STEP_CLIENT_TIMEOUT_MS,
+      ),
     filmKonfigPaint: (dialogId: string, bundleKey: string, styleId?: string) =>
       request<{
         dialog: import('../types').Dialog

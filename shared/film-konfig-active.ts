@@ -8,6 +8,7 @@ import { placeLookDeDialogConflicts } from './film-continuity.js'
 import type { KonfigAttachment, KonfigSuggestedAttachment } from './film-konfig.js'
 import { portraitFor } from './film-portrait-plate.js'
 import { roomPlateFor } from './film-room-plate.js'
+import type { FilmStoryboardPanel } from './film-storyboard.js'
 import type { StoryLibraryAsset } from './story-types.js'
 
 export interface FilmKonfigActiveRefs {
@@ -190,6 +191,111 @@ export function resolveKonfigSuggestion(
     ...(slot ? { slot } : {}),
     ...(slotName ? { slotName } : {}),
   }
+}
+
+function attachmentHasActiveRef(
+  attachments: KonfigAttachment[],
+  slot: 'person' | 'place',
+  slotName: string,
+  assetId?: string,
+): boolean {
+  const key = normKey(slotName)
+  return attachments.some(
+    (a) =>
+      (assetId && a.assetId === assetId) ||
+      (a.slot === slot && a.slotName && normKey(a.slotName) === key) ||
+      (slot === 'person' && a.labelDe?.toLowerCase().includes(key)),
+  )
+}
+
+/** Fehlende aktive Katalog-Refs für diesen Shot — für Chips / suggestedAttachments. */
+export function konfigSuggestedFromActiveRefs(
+  continuity: FilmContinuity,
+  active: FilmKonfigActiveRefs,
+  library: StoryLibraryAsset[],
+  panel: FilmStoryboardPanel,
+  attachments: KonfigAttachment[],
+): KonfigSuggestedAttachment[] {
+  const out: KonfigSuggestedAttachment[] = []
+  const names = new Set<string>()
+  if (panel.closeupSpeaker?.trim()) names.add(panel.closeupSpeaker.trim())
+  for (const pl of panel.placements) {
+    if (pl.name?.trim()) names.add(pl.name.trim())
+  }
+  for (const name of names) {
+    const pickId =
+      activeAssetIdForPerson(active, name) || portraitFor(continuity.portraitStamps, name)?.assetId
+    if (!pickId || attachmentHasActiveRef(attachments, 'person', name, pickId)) continue
+    if (!libraryAssetById(library, pickId)?.imageUrl) continue
+    out.push({ assetId: pickId, slot: 'person', slotName: name, labelDe: `Anlage ${name}` })
+  }
+  const placeName = panel.settingHint?.trim()
+  if (placeName) {
+    const pickId =
+      activeAssetIdForPlace(active, placeName) || roomPlateFor(continuity.plates, placeName)?.assetId
+    if (pickId && !attachmentHasActiveRef(attachments, 'place', placeName, pickId)) {
+      if (libraryAssetById(library, pickId)?.imageUrl) {
+        out.push({
+          assetId: pickId,
+          slot: 'place',
+          slotName: placeName,
+          labelDe: `Anlage Raum (${placeName})`,
+        })
+      }
+    }
+  }
+  return out
+}
+
+export function konfigSuggestedForPersonTarget(
+  continuity: FilmContinuity | undefined,
+  active: FilmKonfigActiveRefs,
+  library: StoryLibraryAsset[],
+  personName: string,
+  attachments: KonfigAttachment[],
+): KonfigSuggestedAttachment[] {
+  const pickId =
+    activeAssetIdForPerson(active, personName) ||
+    portraitFor(continuity?.portraitStamps, personName)?.assetId
+  if (!pickId || attachmentHasActiveRef(attachments, 'person', personName, pickId)) return []
+  if (!libraryAssetById(library, pickId)?.imageUrl) return []
+  return [{ assetId: pickId, slot: 'person', slotName: personName, labelDe: `Anlage ${personName}` }]
+}
+
+export function konfigSuggestedForPlaceTarget(
+  continuity: FilmContinuity | undefined,
+  active: FilmKonfigActiveRefs,
+  library: StoryLibraryAsset[],
+  placeName: string,
+  attachments: KonfigAttachment[],
+): KonfigSuggestedAttachment[] {
+  const pickId =
+    activeAssetIdForPlace(active, placeName) || roomPlateFor(continuity?.plates, placeName)?.assetId
+  if (!pickId || attachmentHasActiveRef(attachments, 'place', placeName, pickId)) return []
+  if (!libraryAssetById(library, pickId)?.imageUrl) return []
+  return [
+    { assetId: pickId, slot: 'place', slotName: placeName, labelDe: `Anlage Raum (${placeName})` },
+  ]
+}
+
+export function mergeKonfigSuggestedAttachments(
+  primary: KonfigSuggestedAttachment[],
+  extra: KonfigSuggestedAttachment[],
+): KonfigSuggestedAttachment[] {
+  const out = [...primary]
+  for (const s of extra) {
+    const dupe = out.some(
+      (x) =>
+        (s.assetId && x.assetId === s.assetId) ||
+        (s.slot &&
+          x.slot === s.slot &&
+          s.slotName &&
+          x.slotName &&
+          normKey(s.slotName) === normKey(x.slotName)),
+    )
+    if (!dupe) out.push(s)
+  }
+  return out.slice(0, 8)
 }
 
 export function mergeKonfigAttachments(
