@@ -341,6 +341,12 @@ if (!konfigLib.includes('regieReview: undefined')) {
 if (!readFileSync('lib/film-storyboard.ts', 'utf8').includes('!genOpts?.konfigPaint')) {
   fail('Konfig-Malen: Verlauf am Panel nicht bei jedem Senden leeren')
 }
+if (!readFileSync('lib/film-continuity.ts', 'utf8').includes('judgeKonfigExtraLimbs')) {
+  fail('Konfig: zweite Anatomie-Prüfung bei Drei-Hände-Risiko')
+}
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigPaintAnatomyRisk')) {
+  fail('Konfig: Drei-Hände-Risiko am Prompt erkennen')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({

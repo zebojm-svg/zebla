@@ -406,6 +406,19 @@ export function konfigRegieRefsFromAttachments(attachments: KonfigAttachment[]):
 const KONFIG_VAGUE_REF_EN = /\bmatch\s+(the\s+)?active\s+catalog\s+reference(?:\s+for\s+[^.;]+)?[.;]?\s*/gi
 
 /** Zusatzregeln wenn der Shot mehrere Hand-/Gesten-Aufträge stapelt (typisch: drei Hände). */
+/** Konfig: Prompt deutet auf Drei-Hände-Risiko — nach Malen Extra-Prüfung. */
+export function konfigPaintAnatomyRisk(paintEn: string): boolean {
+  const t = paintEn.trim()
+  if (!t) return false
+  const multiHandMoment =
+    /\b(headset|headphones|kopfhörer)\b/i.test(t) &&
+    /\b(click|button|mouse|trackpad|laptop|screen|klick|annehmen)\b/i.test(t)
+  const crowdedHands =
+    (t.match(/\bhands?\b/gi)?.length ?? 0) >= 2 ||
+    (/\band\b/i.test(t) && /\b(hand|finger|click|put|setzt|set)\b/i.test(t))
+  return multiHandMoment || crowdedHands
+}
+
 export function konfigShotAnatomyGuardEn(paintEn: string, personInShot: number): string[] {
   const people = Math.max(1, personInShot)
   const lines: string[] = [

@@ -37,7 +37,13 @@ import { storyTextForContinuity } from './film-continuity.js'
 import type { FilmRegiePlan, FilmRegiePlanRef } from '../shared/film-regie-plan.js'
 import { regiePlanSummaryDe } from '../shared/film-regie-plan.js'
 import { uploadDialogImage } from './image-storage.js'
-import { judgePortraitPlate, judgeStoryStill, paintRoomPlate } from './film-continuity.js'
+import {
+  judgeKonfigExtraLimbs,
+  judgePortraitPlate,
+  judgeStoryStill,
+  paintRoomPlate,
+  regieVerdictFailKoerper,
+} from './film-continuity.js'
 import {
   portraitFor,
   portraitLookKey,
@@ -80,6 +86,7 @@ import {
   konfigCatalogListLineForRegie,
   konfigPanelRegiebuchPlaceName,
   konfigPanelPeopleInShot,
+  konfigPaintAnatomyRisk,
   konfigRegieRefsFromAttachments,
   konfigScenePaintEnForMaler,
   konfigSuggestedForPersonTarget,
@@ -423,7 +430,9 @@ async function konfigReviewPaintedPanel(
     .filter((a) => a.url?.startsWith('http'))
     .slice(0, 6)
     .map((a) => ({ url: a.url, roleDe: a.labelDe || 'Referenz' }))
-  const verdict = await judgeStoryStill({
+  const paintForJudge = plan?.paintEn || bundle.paintEn
+  const anatomyRisk = konfigPaintAnatomyRisk(paintForJudge)
+  let verdict = await judgeStoryStill({
     imageUrl: paintedUrl,
     regiebuchDe: regiebuchVorgabenDe(regiebuchFromContinuity(continuity)),
     linesDe: {
@@ -432,10 +441,22 @@ async function konfigReviewPaintedPanel(
       after: board.panels[index + 1] ? panelLinesDeForJudge(dialog, board.panels[index + 1]!) : '',
     },
     planDe: plan ? regiePlanSummaryDe(plan) : panel.caption,
-    paintEn: plan?.paintEn || bundle.paintEn,
+    paintEn: paintForJudge,
     plannedCameraText: bundle.cameraDe || plan?.cameraDe || plan?.cameraEn,
     refs,
+    ...(anatomyRisk
+      ? {
+          anatomyFocusDe:
+            'Der Maler sollte Kopfhörer und Klick mit zwei Händen einer Person malen — genau zwei Hände, kein dritter Arm.',
+        }
+      : {}),
   })
+  if (verdict.ok && anatomyRisk) {
+    const limbs = await judgeKonfigExtraLimbs(paintedUrl)
+    if (limbs.checked && limbs.extraLimbs) {
+      verdict = regieVerdictFailKoerper(verdict, limbs.noteDe)
+    }
+  }
   const review = await konfigProposeFixAfterVerdict(
     dialog,
     board,
