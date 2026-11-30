@@ -3969,10 +3969,11 @@ html[dir='rtl'] .slideshow-topbar {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  max-width: 7rem;
+  width: 100%;
+  max-width: min(100%, 520px);
 }
 
-.film-konfig-archive-item.is-current .film-konfig-attach-img {
+.film-konfig-archive-item.is-current .film-konfig-result-img {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--radius-sm, 4px);

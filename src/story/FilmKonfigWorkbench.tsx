@@ -1614,7 +1614,7 @@ export function FilmKonfigWorkbench({
                           className="film-konfig-preview-thumb-btn"
                           onClick={() => openRefPreview(entry.url, `Versuch ${n}`)}
                         >
-                          <img src={entry.url} alt="" className="film-konfig-attach-img" loading="lazy" />
+                          <img src={entry.url} alt="" className="film-konfig-result-img" loading="lazy" />
                         </button>
                         <span className="film-konfig-archive-meta">
                           Versuch {n}

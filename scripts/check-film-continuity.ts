@@ -338,6 +338,9 @@ if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('stillUrl?: string')
 if (!konfigLib.includes('regieReview: undefined')) {
   fail('Konfig: alte Regie-Box nach neuem Malen löschen')
 }
+if (!readFileSync('lib/film-storyboard.ts', 'utf8').includes('!genOpts?.konfigPaint')) {
+  fail('Konfig-Malen: Verlauf am Panel nicht bei jedem Senden leeren')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({
