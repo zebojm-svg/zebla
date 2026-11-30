@@ -37,6 +37,7 @@ const IMAGE_GEN_PATHS = new Set([
   '/film-storyboard-sketch',
   '/film-storyboard-still',
   '/film-konfig-paint',
+  '/film-konfig-review',
 ])
 
 const KONFIG_CHAT_PATHS = new Set(['/film-konfig-chat'])

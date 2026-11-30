@@ -528,7 +528,23 @@ export function FilmKonfigWorkbench({
       onApplied(saved.dialog, saved.board)
       const painted = await api.ai.filmKonfigPaint(dialogId, targetKey, styleId)
       onApplied(painted.dialog, painted.board)
-      setStatus(painted.noteDe)
+      if (mode === 'stills' && painted.reviewPending) {
+        setStatus('Neues Bild ist da — die Regie prüft noch …')
+        try {
+          const reviewed = await api.ai.filmKonfigReviewAfterPaint(dialogId, targetKey)
+          onApplied(reviewed.dialog, reviewed.board)
+          setStatus(reviewed.noteDe)
+        } catch (reviewErr) {
+          setError(
+            reviewErr instanceof Error
+              ? reviewErr.message
+              : 'Regie-Prüfung fehlgeschlagen — das neue Bild bleibt trotzdem in der Vorschau.',
+          )
+          setStatus('Neues Bild ist gespeichert. Regie-Prüfung offen — Seite neu laden oder kurz warten.')
+        }
+      } else {
+        setStatus(painted.noteDe)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Malen fehlgeschlagen.')
       setStatus('')
