@@ -86,7 +86,7 @@ export function FilmKonfigWorkbench({
   const [paintDraft, setPaintDraft] = useState('')
   const [attachments, setAttachments] = useState<KonfigAttachment[]>([])
   const [busy, setBusy] = useState<
-    'chat' | 'paint' | 'save' | 'adopt' | 'regiebuch' | 'active' | 'sync' | ''
+    'chat' | 'paint' | 'regie-review' | 'save' | 'adopt' | 'regiebuch' | 'active' | 'sync' | ''
   >('')
   const [regiebuchConflict, setRegiebuchConflict] = useState<string[]>([])
   const [syncConflict, setSyncConflict] = useState<string[]>([])
@@ -529,7 +529,8 @@ export function FilmKonfigWorkbench({
       const painted = await api.ai.filmKonfigPaint(dialogId, targetKey, styleId)
       onApplied(painted.dialog, painted.board)
       if (mode === 'stills' && painted.reviewPending) {
-        setStatus('Neues Bild ist da — die Regie prüft noch …')
+        setStatus('Neues Bild ist da — die Regie prüft genau diese Vorschau (kein zweites Malen).')
+        setBusy('regie-review')
         try {
           const reviewed = await api.ai.filmKonfigReviewAfterPaint(dialogId, targetKey)
           onApplied(reviewed.dialog, reviewed.board)
@@ -774,10 +775,21 @@ export function FilmKonfigWorkbench({
     continuity?.portraitStamps,
     continuity?.plates,
   ])
+  const previewVersion = useMemo(() => {
+    if (!resultUrl?.startsWith('http')) return ''
+    const entry = paintArchive.find((e) => e.url === resultUrl)
+    return entry?.at ?? ''
+  }, [resultUrl, paintArchive])
   const resultUrlDisplay =
-    resultUrl?.startsWith('http') && (bundle?.updatedAt || board.updatedAt)
-      ? `${resultUrl}${resultUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(bundle?.updatedAt ?? board.updatedAt)}`
+    resultUrl?.startsWith('http') && previewVersion
+      ? `${resultUrl}${resultUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(previewVersion)}`
       : resultUrl
+  const regieReviewForPreview = useMemo(() => {
+    const r = bundle?.regieReview
+    if (!r || !panel?.stillUrl?.startsWith('http')) return r
+    if (!r.stillUrl || r.stillUrl === panel.stillUrl) return r
+    return undefined
+  }, [bundle?.regieReview, panel?.stillUrl])
   const malerContextLabel =
     bundle?.lastResultUrl?.startsWith('http')
       ? 'Letztes Bild vom Maler — die Regie sieht es beim nächsten Chat.'
@@ -1536,36 +1548,42 @@ export function FilmKonfigWorkbench({
                 {busy === 'paint' ? 'Maler läuft …' : 'Senden — jetzt malen'}
               </button>
             </div>
-            {bundle?.regieReview ? (
+            {busy === 'regie-review' ? (
+              <p className="muted film-konfig-review-pending" role="status">
+                Schritt 2: Die Regie schaut genau das Vorschaubild an — der Maler zeichnet nicht noch einmal.
+              </p>
+            ) : null}
+            {regieReviewForPreview ? (
               <section
-                className={`film-konfig-review${bundle.regieReview.ok ? ' is-ok' : ' is-warn'}`}
+                className={`film-konfig-review${regieReviewForPreview.ok ? ' is-ok' : ' is-warn'}`}
                 aria-label="Regie-Prüfung"
               >
                 <h3 className="film-konfig-review-title">
-                  {bundle.regieReview.ok
+                  {regieReviewForPreview.ok
                     ? 'Regie: Bild passt'
-                    : bundle.regieReview.checked
+                    : regieReviewForPreview.checked
                       ? 'Regie: Korrektur vorschlagen'
                       : 'Regie: Prüfung unklar'}
                 </h3>
+                <p className="muted film-konfig-review-still-hint">Beurteilung gilt für die Vorschau oben.</p>
                 <p className="film-konfig-review-note">
-                  {bundle.regieReview.replyDe || bundle.regieReview.noteDe || '—'}
+                  {regieReviewForPreview.replyDe || regieReviewForPreview.noteDe || '—'}
                 </p>
-                {!bundle.regieReview.ok &&
-                (bundle.regieReview.suggestedPaintEn || bundle.regieReview.fixEn) ? (
+                {!regieReviewForPreview.ok &&
+                (regieReviewForPreview.suggestedPaintEn || regieReviewForPreview.fixEn) ? (
                   <p className="muted film-konfig-review-prompt">
                     <span className="film-konfig-review-label">Vorschlag Maler:</span>{' '}
-                    {(bundle.regieReview.suggestedPaintEn || bundle.regieReview.fixEn || '').slice(0, 280)}
-                    {(bundle.regieReview.suggestedPaintEn || bundle.regieReview.fixEn || '').length > 280
+                    {(regieReviewForPreview.suggestedPaintEn || regieReviewForPreview.fixEn || '').slice(0, 280)}
+                    {(regieReviewForPreview.suggestedPaintEn || regieReviewForPreview.fixEn || '').length > 280
                       ? '…'
                       : ''}
                   </p>
                 ) : null}
-                {!bundle.regieReview.ok &&
-                (bundle.regieReview.suggestedPaintEn ||
-                  bundle.regieReview.fixEn ||
-                  bundle.regieReview.suggestedAttachments?.length ||
-                  bundle.regieReview.attachArchiveUrl) ? (
+                {!regieReviewForPreview.ok &&
+                (regieReviewForPreview.suggestedPaintEn ||
+                  regieReviewForPreview.fixEn ||
+                  regieReviewForPreview.suggestedAttachments?.length ||
+                  regieReviewForPreview.attachArchiveUrl) ? (
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -1583,8 +1601,14 @@ export function FilmKonfigWorkbench({
                 <ul className="film-konfig-archive-list">
                   {[...paintArchive].reverse().map((entry, revIdx) => {
                     const n = paintArchive.length - revIdx
+                    const isCurrent = mode === 'stills' && entry.url === panel?.stillUrl
+                    const isReviewed =
+                      Boolean(regieReviewForPreview?.stillUrl && entry.url === regieReviewForPreview.stillUrl)
                     return (
-                      <li key={`${entry.url}-${entry.at}`} className="film-konfig-archive-item">
+                      <li
+                        key={`${entry.url}-${entry.at}`}
+                        className={`film-konfig-archive-item${isCurrent ? ' is-current' : ''}${isReviewed ? ' is-regie-reviewed' : ''}`}
+                      >
                         <button
                           type="button"
                           className="film-konfig-preview-thumb-btn"
@@ -1594,6 +1618,8 @@ export function FilmKonfigWorkbench({
                         </button>
                         <span className="film-konfig-archive-meta">
                           Versuch {n}
+                          {isCurrent ? ' · Vorschau' : ''}
+                          {isReviewed ? ' · Regie' : ''}
                           {entry.ok === false ? ' · beanstandet' : entry.ok ? ' · ok' : ''}
                         </span>
                         {mode === 'stills' && entry.url !== panel?.stillUrl ? (
@@ -1634,7 +1660,13 @@ export function FilmKonfigWorkbench({
                   />
                 </button>
                 <figcaption className="muted">
-                  {bundle?.approvedAt ? 'Übernommene Referenz' : 'Vorschau — bestehendes oder letztes gemaltes Bild'}
+                  {busy === 'regie-review'
+                    ? 'Vorschau — die Regie prüft genau dieses Bild (ein Malen, ein Prüfschritt).'
+                    : bundle?.approvedAt
+                      ? 'Übernommene Referenz'
+                      : regieReviewForPreview
+                        ? 'Vorschau — zuletzt von der Regie beurteilt'
+                        : 'Vorschau — letztes gemaltes Bild'}
                 </figcaption>
                 {adoptHint ? <p className="muted film-konfig-adopt-hint">{adoptHint}</p> : null}
                 {mode === 'stills' ? (

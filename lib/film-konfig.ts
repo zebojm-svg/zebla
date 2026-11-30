@@ -320,6 +320,7 @@ async function konfigProposeFixAfterVerdict(
       ok: true,
       noteDe: verdict.noteDe || 'Die Regie findet: passt zum Plan.',
       seenDe: verdict.seenDe,
+      stillUrl: paintedUrl,
     }
   }
   if (!verdict.checked) {
@@ -329,6 +330,7 @@ async function konfigProposeFixAfterVerdict(
       ok: false,
       noteDe: verdict.noteDe || 'Die Regie konnte das Bild nicht prüfen.',
       seenDe: verdict.seenDe,
+      stillUrl: paintedUrl,
     }
   }
   const catalogLine = konfigCatalogListLineForRegie(library)
@@ -379,6 +381,7 @@ async function konfigProposeFixAfterVerdict(
       failed: verdict.failed,
       fixEn: verdict.fixEn,
       replyDe,
+      stillUrl: paintedUrl,
       suggestedPaintEn: value?.suggestedPaintEn?.trim() || undefined,
       suggestedCameraDe: value?.suggestedCameraDe?.trim() || undefined,
       ...(suggestedAttachments.length ? { suggestedAttachments } : {}),
@@ -393,6 +396,7 @@ async function konfigProposeFixAfterVerdict(
       seenDe: verdict.seenDe,
       failed: verdict.failed,
       fixEn: verdict.fixEn,
+      stillUrl: paintedUrl,
       replyDe: verdict.fixEn
         ? `Technischer Fix-Hinweis: ${verdict.fixEn}`
         : 'Bitte im Chat sagen, was noch falsch ist.',
@@ -407,7 +411,7 @@ async function konfigReviewPaintedPanel(
   bundle: KonfigPromptBundle,
   panel: FilmStoryboardPanel,
   paintedUrl: string,
-  _userId: string,
+  userId: string,
 ): Promise<{ bundle: KonfigPromptBundle; panel: FilmStoryboardPanel; noteDe: string }> {
   const continuity = board.continuity ? tidyContinuity(board.continuity) : undefined
   if (!continuity) throw new Error('Kein Regiebuch für die Prüfung.')
@@ -492,6 +496,7 @@ async function konfigReviewPaintedSimple(
     checked: true,
     ok,
     noteDe,
+    stillUrl: paintedUrl,
     replyDe: clipKonfigReplyDe(ok ? 'Passt.' : noteDe),
   }
   const chat = [...bundle.chat]
@@ -1308,6 +1313,7 @@ export async function konfigPaint(
   approved = {
     ...approved,
     approvedAt: undefined,
+    regieReview: undefined,
     lastResultUrl: paintedUrl,
     paintArchive: paintedUrl?.startsWith('http')
       ? pushKonfigPaintArchive(approved, paintedUrl, { noteDe: 'Gerade gemalt' })
@@ -1371,6 +1377,7 @@ export async function konfigReviewAfterPaint(
         at: new Date().toISOString(),
         checked: false,
         ok: false,
+        stillUrl: paintedUrl,
         noteDe: msg || 'Prüfung fehlgeschlagen.',
         replyDe: clipKonfigReplyDe(
           'Prüfung hat nicht geklappt — Vorschau ist trotzdem das neue Bild. Kurz im Chat sagen, was noch falsch ist.',

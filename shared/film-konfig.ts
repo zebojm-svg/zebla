@@ -82,6 +82,8 @@ export interface KonfigRegieReview {
   suggestedAttachments?: KonfigSuggestedAttachment[]
   /** Fehlversuch als Extra-Anhang (URL), wenn die Regie darauf weiterbauen will. */
   attachArchiveUrl?: string
+  /** Genau dieses Bild wurde geprüft (gleich wie Vorschau — sonst Hinweis). */
+  stillUrl?: string
 }
 
 export const KONFIG_PAINT_ARCHIVE_MAX = 12
@@ -173,6 +175,7 @@ export function normalizeRegieReview(raw: unknown): KonfigRegieReview | undefine
     ...(typeof o.attachArchiveUrl === 'string' && o.attachArchiveUrl.startsWith('http')
       ? { attachArchiveUrl: o.attachArchiveUrl.trim() }
       : {}),
+    ...(typeof o.stillUrl === 'string' && o.stillUrl.startsWith('http') ? { stillUrl: o.stillUrl.trim() } : {}),
   }
 }
 
