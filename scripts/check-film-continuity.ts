@@ -347,6 +347,12 @@ if (!readFileSync('lib/film-continuity.ts', 'utf8').includes('judgeKonfigExtraLi
 if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigPaintAnatomyRisk')) {
   fail('Konfig: Drei-Hände-Risiko am Prompt erkennen')
 }
+if (!readFileSync('lib/film-continuity.ts', 'utf8').includes('judgeKonfigStaging')) {
+  fail('Konfig: Stellung im Raum und Proportionen prüfen')
+}
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigPaintStagingFocusDe')) {
+  fail('Konfig: Stellung im Raum aus Prompt lesen')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({
