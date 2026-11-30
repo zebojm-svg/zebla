@@ -39,7 +39,7 @@ export const REGIE_CHECKS: RegieCheckRule[] = [
     hard: true,
     labelDe: 'Körper',
     askDe:
-      'Keine überzähligen oder herrenlosen Körperteile: jede Hand, jedes Bein, jeder Fuss, jeder Kopf gehört sichtbar zu einer erlaubten Person und sitzt an der richtigen Stelle. Sitz, Stehen und Haltung passen zum Möbel (Stuhl, Tisch): Beine unter dem Körper, Oberkörper zum Tisch — kein versetzter Torso, keine Beine ohne Sitz.',
+      'Keine überzähligen oder herrenlosen Körperteile: jede Hand, jedes Bein, jeder Fuss, jeder Kopf gehört sichtbar zu einer erlaubten Person und sitzt an der richtigen Stelle. Pro Person höchstens zwei Hände und zwei Arme — eine Hand aus Brust oder Bauch, ein dritter Arm oder eine freie Hand ohne Arm ist immer false. Sitz, Stehen und Haltung passen zum Möbel (Stuhl, Tisch): Beine unter dem Körper, Oberkörper zum Tisch — kein versetzter Torso, keine Beine ohne Sitz.',
   },
   {
     id: 'aussehen',

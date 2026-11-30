@@ -1,6 +1,11 @@
 import { regieJson, regieJsonWithModel } from './ai.js'
 import { imagePartFromUrl, type InlinePart } from './film-image-parts.js'
-import { readJudgeAnswer, REGIE_CHECKS, uncheckedVerdict, type RegieVerdict } from '../shared/film-regie-judge.js'
+import {
+  readJudgeAnswer,
+  REGIE_CHECKS,
+  uncheckedVerdict,
+  type RegieVerdict,
+} from '../shared/film-regie-judge.js'
 import { saveStoryAsset, setStoryAssetTags } from './story-library.js'
 import { generateStoryCharacter, generateStoryEnvironment } from './story-asset-gen.js'
 import { CHARACTER_REFERENCE_LINE, REFERENCE_TAG } from '../shared/reference-catalog.js'
@@ -594,7 +599,7 @@ Sei streng wie ein aufmerksamer Zuschauer: was er sofort als falsch sieht, ist e
 
 SCHRITT 1 — HINSCHAUEN. Beschreibe nüchtern, was auf Bild 1 wirklich zu sehen ist, bevor du urteilst. Nicht was zu sehen sein sollte.
 - people: jede Person (auch halb, am Rand, im Hintergrund, auf einer Fläche), mit Haaren und Kleidung
-- bodyParts: jede sichtbare Hand, jeder Arm, jedes Bein, jeder Fuss, jeder Kopf, und zu wem es gehört. Gehört etwas zu niemandem, schreib das.
+- bodyParts: zähle jede sichtbare Hand und jeden Arm pro Person. Pro Person höchstens zwei Hände und zwei Arme; eine Hand, die aus Brust, Bauch oder Hoodie wächst, oder eine Hand ohne Schulter/Arm, sofort notieren. Gehört etwas zu niemandem, schreib das.
 - surfaces: Bildschirme, Fernseher, Telefone, Spiegel, Tafeln, Bilder an der Wand, und was darauf zu sehen ist. Ein Bild oder Fenster, das frei in der Luft schwebt, nennst du extra.
 - place: Wände (Farbe), Boden, Fenster, Türen, jedes Möbelstück mit Anzahl (zwei gleiche = zwei), auffällige Dinge, und wo im Bild sie sind (an welcher Wand, gerade oder schräg)
 - camera: von wo die Kamera schaut (von vorne, von der Seite, von hinten) und wie nah
@@ -619,6 +624,57 @@ noteDe nur bei pass false: ein kurzer deutscher Satz für Jean-Marie, ohne Fachw
 fixEn: was der Maler beim nächsten Versuch anders machen muss, englisch, konkret, mit Namen, nur zu den nicht bestandenen Prüfungen.
 freshRefs ist true, wenn das Bild den Raum oder Dinge aus einem früheren Bild eines anderen Ortes übernommen hat.`
 
+const KONFIG_ANATOMY_JUDGE = `Du zählst nur Arme und Hände auf Bild 1 (Szenenbild, eine Hauptperson am Schreibtisch o.ä.).
+Jede Person hat GENAU zwei Arme und zwei Hände, die an Schultern/Armen hängen.
+extraLimbs ist true, wenn eine Person mehr als zwei sichtbare Hände hat, ein Arm oder eine Hand aus Brust/Bauch/Hoodie wächst, oder eine Hand ohne Schulter im Raum hängt.
+
+Nur JSON: { "extraLimbs": true|false, "noteDe": "ein kurzer deutscher Satz für Jean-Marie" }`
+
+/** Zweite Prüfung bei Konfig, wenn der Prompt Kopfhörer plus Klick kombiniert (typisch: dritte Hand). */
+export async function judgeKonfigExtraLimbs(
+  imageUrl: string,
+): Promise<{ extraLimbs: boolean; noteDe: string; checked: boolean; model?: string }> {
+  const still = await imagePartFromUrl(imageUrl, { timeoutMs: 15_000, maxWidth: 1024 })
+  if (!still) return { extraLimbs: false, noteDe: '', checked: false }
+  try {
+    const { value, model } = await regieJsonWithModel<{ extraLimbs?: boolean; noteDe?: string }>(
+      KONFIG_ANATOMY_JUDGE,
+      'Zähle Arme und Hände der Hauptperson auf Bild 1.',
+      [still],
+      {
+        temperature: 0.05,
+        timeoutMs: 35_000,
+        timeoutMessage: 'Die Anatomie-Prüfung hat zu lange gedauert.',
+      },
+    )
+    return {
+      extraLimbs: value?.extraLimbs === true,
+      noteDe: typeof value?.noteDe === 'string' ? value.noteDe.trim().slice(0, 240) : 'Zu viele Hände oder Arme.',
+      checked: true,
+      ...(model ? { model } : {}),
+    }
+  } catch {
+    return { extraLimbs: false, noteDe: '', checked: false }
+  }
+}
+
+export function regieVerdictFailKoerper(verdict: RegieVerdict, noteDe: string): RegieVerdict {
+  const failNote = noteDe.trim() || 'Eine Person hat zu viele Hände oder Arme.'
+  const fixEn =
+    verdict.fixEn.trim() ||
+    'Each person has exactly two arms and two hands at the shoulders. Remove any third hand or arm from the torso or chest. For headset plus laptop: one hand at the ear cup, one on trackpad — only two hands total.'
+  const failed = verdict.failed.includes('koerper') ? verdict.failed : [...verdict.failed, 'koerper']
+  return {
+    ...verdict,
+    ok: false,
+    checked: true,
+    failed,
+    noteDe: failNote,
+    fixEn,
+    seenDe: verdict.seenDe || failNote,
+  }
+}
+
 /** Die Regie schaut sich ein Bild höchstens so lange an; danach bleibt Zeit für Laden und Speichern (180 s je Anfrage). */
 export const JUDGE_TIMEOUT_MS = 110_000
 /** Vorlagen für das Urteil: verkleinert, damit es billig und schnell bleibt. */
@@ -640,6 +696,8 @@ export async function judgeStoryStill(opts: {
   refs: Array<{ url: string; roleDe: string }>
   /** Bildvergleich ohne KI: mögliche Kopie — die Regie entscheidet (Gegenschuss = ok). */
   nearCopyOfUrl?: string
+  /** Konfig: Kopfhörer plus Klick — beim Zählen besonders streng. */
+  anatomyFocusDe?: string
 }): Promise<RegieVerdict> {
   const picked = opts.refs.slice(0, JUDGE_MAX_REFS)
   const [still, ...parts] = await Promise.all([
@@ -662,6 +720,9 @@ export async function judgeStoryStill(opts: {
     'Was erst im Satz danach passiert, muss hier noch nicht zu sehen sein.',
     opts.nearCopyOfUrl
       ? `HINWEIS BILDVERGLEICH: Das neue Bild sieht dem angehängten früheren Bild sehr ähnlich (fast gleicher Aufbau). Entscheide in der Prüfung «neu»: Gegenschuss, Nahaufnahme nach Weitbild oder ein anderes bewusstes Wiederholen ist erlaubt. Nur false, wenn dieses Bild wirklich kaum Neues zum Satz zeigt.`
+      : '',
+    opts.anatomyFocusDe
+      ? `ANATOMIE (harte Prüfung koerper): ${opts.anatomyFocusDe} Zähle Hände pro Person in bodyParts — mehr als zwei Händen an einer Person = koerper false.`
       : '',
     legend,
   ]
