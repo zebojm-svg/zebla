@@ -323,6 +323,12 @@ if (!konfigLib.includes('pushKonfigPaintArchive') || !readFileSync('shared/film-
 if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('konfigPaintArchiveMerged')) {
   fail('Konfig: Verlauf aus Malversuchen am Board')
 }
+if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('clipKonfigReplyDe')) {
+  fail('Konfig: kurze Regie-Antworten im Chat')
+}
+if (!konfigLib.includes('konfigRestorePanelStill')) {
+  fail('Konfig: Szenenbild aus Verlauf wiederherstellen')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({

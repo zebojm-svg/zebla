@@ -141,6 +141,7 @@ import {
   konfigSaveActiveRefs,
   konfigSaveBundle,
   konfigSeedStillPanel,
+  konfigRestorePanelStill,
   konfigUploadAttach,
 } from '../lib/film-konfig.js'
 import { getOrCreateSceneBed, readSceneBed } from '../lib/scene-bed.js'
@@ -2305,6 +2306,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         refApproved: refApproved === true,
         profile,
       })
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-restore-still' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, bundleKey, imageUrl } = req.body as {
+        dialogId?: string
+        bundleKey?: string
+        imageUrl?: string
+      }
+      if (!dialogId?.trim() || !bundleKey?.trim() || !imageUrl?.trim()) {
+        res.status(400).json({ error: 'dialogId, bundleKey oder imageUrl fehlt.' })
+        return
+      }
+      const result = await konfigRestorePanelStill(
+        dialogId.trim(),
+        user.uid,
+        bundleKey.trim(),
+        imageUrl.trim(),
+        profile,
+      )
       res.json(result)
       return
     }
