@@ -782,6 +782,15 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, bundleKey, refApproved }),
       }),
+    filmKonfigRestoreStill: (dialogId: string, bundleKey: string, imageUrl: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        noteDe: string
+      }>('/film-konfig-restore-still', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, bundleKey, imageUrl }),
+      }),
     filmKonfigRegiebuchLookDe: (dialogId: string, bundleKey: string, force?: boolean) =>
       request<{
         dialog: import('../types').Dialog

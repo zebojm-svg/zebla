@@ -14,7 +14,9 @@ import {
   type KonfigWorkbenchMode,
   ensureRoomPlatePaintEn,
   KONFIG_CHAT_RETRY_DE,
+  KONFIG_REGIE_REPLY_RULE,
   KONFIG_PAINT_ARCHIVE_MAX,
+  clipKonfigReplyDe,
   konfigKeyPanel,
   konfigKeyPerson,
   konfigKeyPlace,
@@ -92,8 +94,9 @@ import { mergeRegiebuchLookPatches } from './film-continuity.js'
 
 const CHAT_FIGURE = `Du bist die Regie. Jean-Marie plant das Aussehen einer Figur (Stammbild), bevor der Maler läuft.
 Sprich Deutsch, kurz, eine Frage nach der anderen wenn etwas offen ist.
+${KONFIG_REGIE_REPLY_RULE}
 AKTIVE REFERENZ (Katalog-Bild) ist die Hauptquelle für den Maler — Regiebuch-Text ist nur Zusatz. Steht im Regiebuch ein Kurzzeiger («siehe Referenzbild»), gilt nur das Katalogbild.
-Wenn «${KONFIG_MALER_IMAGE_DE}» das letzte Ergebnis vom Maler ist: beschreibe in replyDe zuerst, was du auf dem Bild siehst, und vergleiche mit der AKTIVEN REFERENZ.
+Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: nur Abweichungen zur AKTIVEN REFERENZ — nicht alles beschreiben.
 Erkläre im Chat, wofür jedes Anhang-Foto gilt — nutze Ref-A, Ref-B, niemals «Bild 1» (das sind Szenenbildnummern auf dem Board).
 paintEn: englischer Auftrag — zuerst «match active catalog reference image», dann Details nur als Ergänzung (Ganzkörper von vorne, neutraler Hintergrund).
 attachmentsSummaryDe: ein deutscher Satz mit Ref-A/B, was jedes Foto mitmacht.
@@ -102,7 +105,8 @@ Nur JSON: { "replyDe": "", "paintEn": "", "attachmentsSummaryDe": "", "attachmen
 
 const CHAT_ROOM = `Du bist die Regie. Jean-Marie plant das Raumbild: der Raum MIT Möbeln, aber ohne Personen, bevor der Maler läuft.
 Sprich Deutsch, einfach. AKTIVE REFERENZ (Katalog-Raumbild) ist Hauptquelle — Regiebuch-Text nur Zusatz oder Kurzzeiger («Siehe Referenzbild»).
-Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe Wände, Möbel, Perspektive; für paintEn gilt die aktive Referenz.
+${KONFIG_REGIE_REPLY_RULE}
+Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: nur Abweichungen zur Referenz nennen (Wände, Möbel, Perspektive).
 Nur wenn Jean-Marie ausdrücklich einen widersprüchlichen Farb-Satz im Dialog anspricht (z.B. «roter Teppich» im Text), warne — sonst kein lookDeSync.
 paintEn: «match active catalog reference», möblierter Raum, NO people; Augenhöhe, Weitwinkel; KEIN Puppenhaus.
 lookDeSync: höchstens ein Kurzzeiger oder eine Zeile — kein langer Raumtext, wenn eine aktive Referenz da ist.
@@ -111,11 +115,12 @@ suggestedAttachments: fehlende Raum-Referenzen (assetId oder slot place + slotNa
 Nur JSON: { "replyDe": "", "paintEn": "", "lookDeSync": "", "attachmentsSummaryDe": "", "attachmentNotes": [{ "index": 1, "noteDe": "" }], "suggestedAttachments": [{ "slot": "place", "slotName": "", "labelDe": "" }] }`
 
 const CHAT_STILL = `Du bist die Regie. Jean-Marie plant EIN Szenenbild (Standbild), bevor der Maler läuft.
+${KONFIG_REGIE_REPLY_RULE}
 Aktive Katalog-Referenzen (Stammbilder, Raumbilder) gelten für Aussehen und Einrichtung — wiederhole keinen langen lookDe-/Raumbeschreibungstext im paintEn.
 paintEn: nur englischer SHOT-Auftrag — Ort (Name), wer physisch da ist, Kamera-Stand und Blick, Mimik/Haltung/Handlung zu diesem Satz, Lesbarkeit auf Bildschirmen. KEIN «match active catalog» — Referenz-Fotos und Rollen (Figur/Raum) legt beim Senden das Programm fest.
 Zwei Handlungen mit Händen (z. B. Headset aufsetzen UND Mausklick): nicht als zwei getrennte Sätze, die der Maler als extra Hand malen könnte. Lieber EIN Moment — «eine Person, linke Hand am Headset, rechte Hand auf Trackpad» — oder nur die wichtigere Geste.
 Die aktiven Referenzen hängen beim Malen als Fotos (Ref-A/B oder Anlage-Labels) — nutze attachmentsSummaryDe mit Namen.
-Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: beschreibe in replyDe, was du siehst und ob es zum Satz passt; passe paintEn und cameraDe an.
+Wenn «${KONFIG_MALER_IMAGE_DE}» da ist: nur was nicht zum Satz passt; sonst «passt» in einem Satz; passe paintEn/cameraDe an.
 Anhänge heissen Ref-A, Ref-B — nicht «Bild n» (Bild n = nummerierte Katalog-Vorschaubilder in der Mitte).
 cameraDe: kurzer deutscher Satz zur Kamera (für «Handlung für Maler» in der UI).
 KATALOG (nummeriert): Nur «Bild 1», «Bild 2» … mit exaktem Namen aus der Liste unten — niemals Szenentitel oder Dialogzeile als Ortsname; Orte nur aus dem Regiebuch (z. B. «Lenas Zimmer»).
@@ -271,6 +276,7 @@ const KONFIG_REVIEW_FIX_SCHEMA = `Gib NUR JSON:
 Stammbilder/Raumbilder aus dem Katalog: assetId aus der Liste. Fehlversuch nie statt Stammbild tauschen.`
 
 const KONFIG_REVIEW_FIX_SYSTEM = `Du bist die Regie in Zebla Konfig. Jean-Marie hat gemalt — du schlägst vor, was beim nächsten manuellen «Senden» anders sein soll. KEIN automatisches Neuzeichnen.
+${KONFIG_REGIE_REPLY_RULE}
 Nutze das Urteil (fixEn, failed). EIN klares Staging, zwei Hände pro Person. attachArchiveUrl nur bei Feintuning (Pose/Klick), nicht bei falschem Raum oder Aussehen.
 ${KONFIG_REVIEW_FIX_SCHEMA}`
 
@@ -363,7 +369,7 @@ async function konfigProposeFixAfterVerdict(
       typeof value?.attachArchiveUrl === 'string' && value.attachArchiveUrl.trim() === paintedUrl
         ? paintedUrl
         : undefined
-    const replyDe = value?.replyDe?.trim() || verdict.noteDe
+    const replyDe = clipKonfigReplyDe(value?.replyDe?.trim() || verdict.noteDe)
     return {
       at: new Date().toISOString(),
       checked: true,
@@ -443,8 +449,12 @@ async function konfigReviewPaintedPanel(
     noteDe: verdict.noteDe?.slice(0, 200),
   })
   const chat = [...bundle.chat]
-  if (review?.replyDe?.trim()) {
-    chat.push({ role: 'regie', text: review.replyDe.trim(), at: new Date().toISOString() })
+  if (review && !review.ok && review.replyDe?.trim()) {
+    chat.push({
+      role: 'regie',
+      text: clipKonfigReplyDe(`Nach dem Malen: ${review.replyDe}`),
+      at: new Date().toISOString(),
+    })
   }
   const nextPanel: FilmStoryboardPanel = {
     ...panel,
@@ -482,10 +492,9 @@ async function konfigReviewPaintedSimple(
     checked: true,
     ok,
     noteDe,
-    replyDe: ok ? noteDe : `Prüfung: ${noteDe}`,
+    replyDe: clipKonfigReplyDe(ok ? 'Passt.' : noteDe),
   }
   const chat = [...bundle.chat]
-  if (review.replyDe) chat.push({ role: 'regie', text: review.replyDe, at: new Date().toISOString() })
   return {
     ...bundle,
     paintArchive: archive,
@@ -856,7 +865,7 @@ export async function konfigChat(
     ? [
         `${KONFIG_MALER_IMAGE_DE} = letztes Ergebnis vom Maler. Weitere Fotos = Ref-A, Ref-B (keine Szenenbild-Nummern).`,
         'Jean-Marie will oft genau dieses Bild besprechen (z.B. falsche Perspektive, andere Wandfarbe).',
-        `Wenn ${KONFIG_MALER_IMAGE_DE} da ist: in replyDe zuerst beschreiben, was du siehst, dann aktive Referenz mit Regiebuch vergleichen.`,
+        `Wenn ${KONFIG_MALER_IMAGE_DE} da ist: nur Abweichungen zur Referenz nennen (${KONFIG_REGIE_REPLY_RULE}).`,
       ].join(' ')
     : ''
   const contextWithPainted = [imageContext, history ? `Bisheriger Chat:\n${history}` : '', context]
@@ -914,7 +923,8 @@ export async function konfigChat(
     { role: 'user', text: msg, at: new Date().toISOString() },
     {
       role: 'regie',
-      text: typeof value.replyDe === 'string' ? value.replyDe.trim() : '…',
+      text:
+        typeof value.replyDe === 'string' ? clipKonfigReplyDe(value.replyDe) : '…',
       at: new Date().toISOString(),
     },
   ]
@@ -1406,7 +1416,10 @@ export async function konfigSeedStillPanel(
   else delete bundle.suggestedAttachments
   board = boardWithBundle(board, bundle)
   let seededChat = false
-  if (!base.chat.length) {
+  const skipSeedChat =
+    Boolean(panel.stillUrl?.startsWith('http')) &&
+    Boolean(base.paintEn.trim() || base.approvedAt || base.regieReview?.ok)
+  if (!base.chat.length && !skipSeedChat) {
     const withRegie = await konfigChat(
       dialogId,
       userId,
@@ -1568,6 +1581,53 @@ export async function konfigAdopt(
     throw new Error('Übernehmen konnte nicht gespeichert werden.')
   }
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard), noteDe }
+}
+
+/** Früheres Zwischenergebnis wieder als aktuelles Szenenbild setzen — kein Maler-Lauf. */
+export async function konfigRestorePanelStill(
+  dialogId: string,
+  userId: string,
+  bundleKey: string,
+  imageUrl: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; noteDe: string }> {
+  const url = imageUrl.trim()
+  if (!url.startsWith('http')) throw new Error('Ungültige Bild-Adresse.')
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  let board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const bundle = board.konfig?.bundles[bundleKey]
+  if (!bundle || bundle.kind !== 'panel') throw new Error('Nur für Szenenbilder.')
+  const panelId = bundle.target
+  const panel = board.panels.find((p) => p.id === panelId)
+  if (!panel) throw new Error('Bild nicht gefunden.')
+  const allowed = new Set(
+    konfigPaintArchiveMerged(bundle.paintArchive, panel.regieAttempts).map((e) => e.url),
+  )
+  if (panel.stillUrl) allowed.add(panel.stillUrl)
+  if (!allowed.has(url)) throw new Error('Dieses Bild gehört nicht zum Verlauf dieses Szenenbilds.')
+  board = {
+    ...board,
+    panels: board.panels.map((p) =>
+      p.id === panelId ? { ...p, stillUrl: url, regieCheck: undefined } : p,
+    ),
+  }
+  const nextBundle: KonfigPromptBundle = {
+    ...bundle,
+    lastResultUrl: url,
+    approvedAt: undefined,
+    updatedAt: new Date().toISOString(),
+  }
+  board = boardWithBundle(board, nextBundle)
+  const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
+  if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Wiederherstellen fehlgeschlagen.')
+  }
+  return {
+    dialog: updated,
+    board: normalizeFilmStoryboard(updated.filmStoryboard),
+    noteDe: 'Diese Version ist wieder das aktuelle Szenenbild. Nichts wurde neu gemalt.',
+  }
 }
 
 /** Vorschlag lookDe aus Konfig ins Regiebuch — gleicher Weg wie «Regiebuch speichern», mit Dialog-Abgleich. */

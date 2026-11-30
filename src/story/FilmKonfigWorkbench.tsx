@@ -205,6 +205,14 @@ export function FilmKonfigWorkbench({
     const key = konfigKeyPanel(selectedPanelId)
     if (stillSeedStarted.current.has(key)) return
     const b = board.konfig?.bundles[key]
+    const panelRow = board.panels.find((p) => p.id === selectedPanelId)
+    if (
+      panelRow?.stillUrl?.startsWith('http') &&
+      (b?.approvedAt || b?.regieReview?.ok || b?.paintEn?.trim())
+    ) {
+      stillSeedStarted.current.add(key)
+      return
+    }
     if (b?.chat?.length && (b.suggestedAttachments?.length ?? 0) > 0) {
       stillSeedStarted.current.add(key)
       return
@@ -214,7 +222,7 @@ export function FilmKonfigWorkbench({
       .filmKonfigSeedStill(dialogId, selectedPanelId)
       .then((result) => {
         onApplied(result.dialog, result.board)
-        if (result.bundle) {
+        if (result.bundle && !panelRow?.stillUrl?.startsWith('http')) {
           setPaintDraft(result.bundle.paintEn)
           setAttachments(result.bundle.attachments ?? [])
         }
@@ -574,6 +582,21 @@ export function FilmKonfigWorkbench({
     setAttachments((prev) => mergeKonfigAttachments(prev, [attach]))
   }
 
+  const restoreStill = async (imageUrl: string) => {
+    if (!targetKey) return
+    setBusy('save')
+    setError('')
+    try {
+      const result = await api.ai.filmKonfigRestoreStill(dialogId, targetKey, imageUrl)
+      onApplied(result.dialog, result.board)
+      setStatus(result.noteDe)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Wiederherstellen fehlgeschlagen.')
+    } finally {
+      setBusy('')
+    }
+  }
+
   const applyReviewCorrection = async () => {
     if (!bundle || !targetKey) return
     const review = bundle.regieReview
@@ -607,7 +630,7 @@ export function FilmKonfigWorkbench({
         }
         nextAttachments = mergeKonfigAttachments(nextAttachments, [archiveAttach])
       }
-      const nextPaint = review.suggestedPaintEn?.trim() || paintDraft
+      const nextPaint = review.suggestedPaintEn?.trim() || review.fixEn?.trim() || paintDraft
       const next: KonfigPromptBundle = {
         ...bundle,
         paintEn: nextPaint,
@@ -1497,26 +1520,34 @@ export function FilmKonfigWorkbench({
                 {busy === 'paint' ? 'Maler läuft …' : 'Senden — jetzt malen'}
               </button>
             </div>
-            {bundle?.regieReview?.checked ? (
+            {bundle?.regieReview ? (
               <section
                 className={`film-konfig-review${bundle.regieReview.ok ? ' is-ok' : ' is-warn'}`}
                 aria-label="Regie-Prüfung"
               >
                 <h3 className="film-konfig-review-title">
-                  {bundle.regieReview.ok ? 'Regie: Bild passt' : 'Regie: Korrektur vorschlagen'}
+                  {bundle.regieReview.ok
+                    ? 'Regie: Bild passt'
+                    : bundle.regieReview.checked
+                      ? 'Regie: Korrektur vorschlagen'
+                      : 'Regie: Prüfung unklar'}
                 </h3>
                 <p className="film-konfig-review-note">
-                  {bundle.regieReview.replyDe || bundle.regieReview.noteDe}
+                  {bundle.regieReview.replyDe || bundle.regieReview.noteDe || '—'}
                 </p>
-                {!bundle.regieReview.ok && bundle.regieReview.suggestedPaintEn ? (
+                {!bundle.regieReview.ok &&
+                (bundle.regieReview.suggestedPaintEn || bundle.regieReview.fixEn) ? (
                   <p className="muted film-konfig-review-prompt">
                     <span className="film-konfig-review-label">Vorschlag Maler:</span>{' '}
-                    {bundle.regieReview.suggestedPaintEn.slice(0, 280)}
-                    {bundle.regieReview.suggestedPaintEn.length > 280 ? '…' : ''}
+                    {(bundle.regieReview.suggestedPaintEn || bundle.regieReview.fixEn || '').slice(0, 280)}
+                    {(bundle.regieReview.suggestedPaintEn || bundle.regieReview.fixEn || '').length > 280
+                      ? '…'
+                      : ''}
                   </p>
                 ) : null}
                 {!bundle.regieReview.ok &&
                 (bundle.regieReview.suggestedPaintEn ||
+                  bundle.regieReview.fixEn ||
                   bundle.regieReview.suggestedAttachments?.length ||
                   bundle.regieReview.attachArchiveUrl) ? (
                   <button
@@ -1549,6 +1580,16 @@ export function FilmKonfigWorkbench({
                           Versuch {n}
                           {entry.ok === false ? ' · beanstandet' : entry.ok ? ' · ok' : ''}
                         </span>
+                        {mode === 'stills' && entry.url !== panel?.stillUrl ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={locked}
+                            onClick={() => void restoreStill(entry.url)}
+                          >
+                            Aktuell setzen
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"

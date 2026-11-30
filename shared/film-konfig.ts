@@ -86,6 +86,19 @@ export interface KonfigRegieReview {
 
 export const KONFIG_PAINT_ARCHIVE_MAX = 12
 
+export const KONFIG_REGIE_REPLY_MAX = 360
+
+/** Regie-Chat kurz halten — kein Bild-Roman. */
+export function clipKonfigReplyDe(text: string): string {
+  let t = text.trim().replace(/\s+/g, ' ')
+  t = t.replace(/^(ich sehe( auf dem bild)?[^.!?]*[.!?]\s*)+/gi, '')
+  t = t.replace(/^(auf dem bild[^.!?]*[.!?]\s*)+/gi, '')
+  if (t.length <= KONFIG_REGIE_REPLY_MAX) return t
+  return `${t.slice(0, KONFIG_REGIE_REPLY_MAX - 1).trimEnd()}…`
+}
+
+export const KONFIG_REGIE_REPLY_RULE = `replyDe (Deutsch): höchstens ${KONFIG_REGIE_REPLY_MAX} Zeichen, maximal 4 kurze Sätze. Kein Einstieg «Ich sehe…» / «Auf dem Bild…». Nur Problem(e) und konkrete Korrektur (Prompt, Kamera, Anhänge).`
+
 export function normalizePaintArchive(raw: unknown): KonfigPaintArchiveEntry[] {
   if (!Array.isArray(raw)) return []
   const out: KonfigPaintArchiveEntry[] = []
