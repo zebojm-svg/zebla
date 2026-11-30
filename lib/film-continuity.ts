@@ -604,7 +604,7 @@ SCHRITT 1 — HINSCHAUEN. Beschreibe nüchtern, was auf Bild 1 wirklich zu sehen
 - place: Wände (Farbe), Boden, Fenster, Türen, jedes Möbelstück mit Anzahl (zwei gleiche = zwei), auffällige Dinge, und wo im Bild sie sind (an welcher Wand, gerade oder schräg)
 - camera: von wo die Kamera schaut (von vorne, von der Seite, von hinten) und wie nah
 - gaze: wohin jede Person schaut
-- action: was die Leute gerade tun
+- action: was die Leute gerade tun; wo im Raum (Mitte, am Schreibtisch, vor dem Fenster) und wie gross sie wirken gegenüber Möbeln und Wänden
 
 SCHRITT 2 — PRÜFEN. Vergleiche deine Beschreibung mit Regiebuch, Plan, Sätzen und den anderen Bildern. Beantworte jede Prüfung mit pass true oder false:
 ${REGIE_CHECKS.map((rule) => `- ${rule.id}: ${rule.askDe}`).join('\n')}
@@ -658,6 +658,58 @@ export async function judgeKonfigExtraLimbs(
   }
 }
 
+const KONFIG_STAGING_JUDGE = `Du prüfst auf Bild 1 nur: Wo sitzt oder steht die Hauptperson im Raum, und ob Person, Stuhl und Möbel die gleiche Größenstufe haben wie ein normales Zimmer (Raumbild-Vorlage).
+Der Auftrag (englisch/deutsch) sagt oft, ob die Person am Schreibtisch/Pult ist oder mitten/frei im Raum.
+JSON: { "matchesPlan": true|false, "scaleOk": true|false, "noteDe": "ein kurzer deutscher Satz" }
+matchesPlan false wenn der Auftrag Person in der Mitte / nicht am Tisch / frei im Raum will, das Bild sie aber am Pult-Schreibtischstuhl zeigt (oder umgekehrt).
+scaleOk false wenn Person, Stuhl, Schreibtisch und Fenster unmögliche Proportionen haben (Mini-Person im Hallenraum oder Riesin auf Kinderstuhl).`
+
+/** Konfig mit Raumbild: Platzierung und Proportionen gegen Prompt und Satz. */
+export async function judgeKonfigStaging(
+  imageUrl: string,
+  planSnippet: string,
+): Promise<{ matchesPlan: boolean; scaleOk: boolean; noteDe: string; checked: boolean }> {
+  const still = await imagePartFromUrl(imageUrl, { timeoutMs: 15_000, maxWidth: 1024 })
+  if (!still) return { matchesPlan: true, scaleOk: true, noteDe: '', checked: false }
+  const ask = `AUFGABE FÜR DIESES BILD:\n${planSnippet.slice(0, 2000)}`
+  try {
+    const { value } = await regieJsonWithModel<{
+      matchesPlan?: boolean
+      scaleOk?: boolean
+      noteDe?: string
+    }>(KONFIG_STAGING_JUDGE, ask, [still], {
+      temperature: 0.05,
+      timeoutMs: 40_000,
+      timeoutMessage: 'Die Stellungs-Prüfung hat zu lange gedauert.',
+    })
+    return {
+      matchesPlan: value?.matchesPlan !== false,
+      scaleOk: value?.scaleOk !== false,
+      noteDe: typeof value?.noteDe === 'string' ? value.noteDe.trim().slice(0, 240) : 'Stellung oder Größe passt nicht zum Plan.',
+      checked: true,
+    }
+  } catch {
+    return { matchesPlan: true, scaleOk: true, noteDe: '', checked: false }
+  }
+}
+
+export function regieVerdictFailHandlung(verdict: RegieVerdict, noteDe: string): RegieVerdict {
+  const failNote = noteDe.trim() || 'Stellung im Raum oder Handlung passt nicht zum Satz.'
+  const fixEn =
+    verdict.fixEn.trim() ||
+    'Place the character where the shot instruction says (e.g. center of room on the rug — not at the desk). Match person scale to the ROOM reference: same proportions as furniture and windows.'
+  const failed = verdict.failed.includes('handlung') ? verdict.failed : [...verdict.failed, 'handlung']
+  return {
+    ...verdict,
+    ok: false,
+    checked: true,
+    failed,
+    noteDe: failNote,
+    fixEn,
+    seenDe: verdict.seenDe || failNote,
+  }
+}
+
 export function regieVerdictFailKoerper(verdict: RegieVerdict, noteDe: string): RegieVerdict {
   const failNote = noteDe.trim() || 'Eine Person hat zu viele Hände oder Arme.'
   const fixEn =
@@ -698,6 +750,8 @@ export async function judgeStoryStill(opts: {
   nearCopyOfUrl?: string
   /** Konfig: Kopfhörer plus Klick — beim Zählen besonders streng. */
   anatomyFocusDe?: string
+  /** Konfig: Stellung im Raum / Proportionen aus Prompt. */
+  stagingFocusDe?: string
 }): Promise<RegieVerdict> {
   const picked = opts.refs.slice(0, JUDGE_MAX_REFS)
   const [still, ...parts] = await Promise.all([
@@ -723,6 +777,9 @@ export async function judgeStoryStill(opts: {
       : '',
     opts.anatomyFocusDe
       ? `ANATOMIE (harte Prüfung koerper): ${opts.anatomyFocusDe} Zähle Hände pro Person in bodyParts — mehr als zwei Händen an einer Person = koerper false.`
+      : '',
+    opts.stagingFocusDe
+      ? `STELLUNG IM RAUM (harte Prüfung handlung): ${opts.stagingFocusDe} Vergleiche action/place mit paintEn — falscher Platz oder unmögliche Größen = handlung false.`
       : '',
     legend,
   ]

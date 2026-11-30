@@ -74,7 +74,7 @@ export const REGIE_CHECKS: RegieCheckRule[] = [
     hard: true,
     labelDe: 'Handlung',
     askDe:
-      'Was in diesem Satz passiert (Handlung, Geste, Ausdruck), ist deutlich zu sehen. Passt der Gesichtsausdruck zum gesprochenen oder beschriebenen Satz (Stimmung, nicht nur neutrales Lächeln, wenn der Satz etwas anderes sagt).',
+      'Was in diesem Satz passiert (Handlung, Geste, Ausdruck), ist deutlich zu sehen. Passt der Gesichtsausdruck zum gesprochenen oder beschriebenen Satz (Stimmung, nicht nur neutrales Lächeln, wenn der Satz etwas anderes sagt). Sagt der Plan oder paintEn, die Person sitzt mitten im Raum, frei im Raum oder nicht am Schreibtisch/Pult: dann darf sie nicht wie «am Pult klebend» dargestellt sein — false. Größenverhältnis Person zu Möbeln und Raum plausible wie im Raumbild.',
   },
   {
     id: 'kamera',

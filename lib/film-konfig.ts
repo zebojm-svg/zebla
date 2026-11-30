@@ -39,9 +39,11 @@ import { regiePlanSummaryDe } from '../shared/film-regie-plan.js'
 import { uploadDialogImage } from './image-storage.js'
 import {
   judgeKonfigExtraLimbs,
+  judgeKonfigStaging,
   judgePortraitPlate,
   judgeStoryStill,
   paintRoomPlate,
+  regieVerdictFailHandlung,
   regieVerdictFailKoerper,
 } from './film-continuity.js'
 import {
@@ -87,6 +89,7 @@ import {
   konfigPanelRegiebuchPlaceName,
   konfigPanelPeopleInShot,
   konfigPaintAnatomyRisk,
+  konfigPaintStagingFocusDe,
   konfigRegieRefsFromAttachments,
   konfigScenePaintEnForMaler,
   konfigSuggestedForPersonTarget,
@@ -432,6 +435,10 @@ async function konfigReviewPaintedPanel(
     .map((a) => ({ url: a.url, roleDe: a.labelDe || 'Referenz' }))
   const paintForJudge = plan?.paintEn || bundle.paintEn
   const anatomyRisk = konfigPaintAnatomyRisk(paintForJudge)
+  const stagingFocus = konfigPaintStagingFocusDe(paintForJudge, bundle.cameraDe)
+  const lineNow = panelLinesDeForJudge(dialog, panel)
+  const stagingPlan = [paintForJudge, bundle.cameraDe, lineNow].filter(Boolean).join('\n')
+  const hasRoomRef = bundle.attachments.some((a) => a.slot === 'place' && a.url?.startsWith('http'))
   let verdict = await judgeStoryStill({
     imageUrl: paintedUrl,
     regiebuchDe: regiebuchVorgabenDe(regiebuchFromContinuity(continuity)),
@@ -450,11 +457,18 @@ async function konfigReviewPaintedPanel(
             'Der Maler sollte Kopfhörer und Klick mit zwei Händen einer Person malen — genau zwei Hände, kein dritter Arm.',
         }
       : {}),
+    ...(stagingFocus ? { stagingFocusDe: stagingFocus } : {}),
   })
   if (verdict.ok && anatomyRisk) {
     const limbs = await judgeKonfigExtraLimbs(paintedUrl)
     if (limbs.checked && limbs.extraLimbs) {
       verdict = regieVerdictFailKoerper(verdict, limbs.noteDe)
+    }
+  }
+  if (verdict.ok && hasRoomRef) {
+    const staging = await judgeKonfigStaging(paintedUrl, stagingPlan)
+    if (staging.checked && (!staging.matchesPlan || !staging.scaleOk)) {
+      verdict = regieVerdictFailHandlung(verdict, staging.noteDe)
     }
   }
   const review = await konfigProposeFixAfterVerdict(

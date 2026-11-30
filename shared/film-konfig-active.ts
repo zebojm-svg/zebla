@@ -406,6 +406,40 @@ export function konfigRegieRefsFromAttachments(attachments: KonfigAttachment[]):
 const KONFIG_VAGUE_REF_EN = /\bmatch\s+(the\s+)?active\s+catalog\s+reference(?:\s+for\s+[^.;]+)?[.;]?\s*/gi
 
 /** Zusatzregeln wenn der Shot mehrere Hand-/Gesten-Aufträge stapelt (typisch: drei Hände). */
+/** Konfig: Prompt nennt Stellung im Raum oder Größen — Regie prüft Platzierung und Proportionen. */
+export function konfigPaintStagingFocusDe(paintEn: string, cameraDe?: string): string | undefined {
+  const t = `${paintEn}\n${cameraDe ?? ''}`
+  const centerRoom =
+    /\b(mitten\s+im\s+raum|in\s+der\s+mitte\s+des\s+raums|center\s+of\s+the\s+room|middle\s+of\s+the\s+room|mid-?room)\b/i.test(
+      t,
+    )
+  const notAtDesk =
+    /\b(nicht\s+am\s+(schreib)?tisch|not\s+at\s+(the\s+)?desk|away\s+from\s+(the\s+)?desk|vom\s+(schreib)?tisch\s+weg|vom\s+pult\s+weg|not\s+at\s+(the\s+)?pult)\b/i.test(
+      t,
+    )
+  const freeInRoom =
+    /\b(frei\s+im\s+raum|freistehend(?:\s+im\s+raum)?|sitzt\s+mittig|sitzt\s+mitten|steht\s+mitten)\b/i.test(
+      t,
+    )
+  const scale =
+    /\b(grössenverhältnis|größenverhältnis|proportion|proportions|zu\s+groß|zu\s+klein|riesig(?:er)?\s+raum|miniatur)\b/i.test(
+      t,
+    )
+  const bits: string[] = []
+  if (centerRoom || notAtDesk || freeInRoom) {
+    bits.push(
+      'Person laut Plan im freien Raum / in der Mitte — nicht am Schreibtisch-Pult klebend, wenn der Auftrag das verbietet.',
+    )
+  }
+  if (scale) {
+    bits.push('Größenverhältnis Person, Stuhl, Schreibtisch und Raum wie im Raumbild — kein Puppenhaus, keine Riesenfigur.')
+  }
+  if (centerRoom || freeInRoom) {
+    bits.push('In action und place beschreiben: wo sitzt die Person zwischen Wänden, Fenster, Schreibtisch und Regal.')
+  }
+  return bits.length ? bits.join(' ') : undefined
+}
+
 /** Konfig: Prompt deutet auf Drei-Hände-Risiko — nach Malen Extra-Prüfung. */
 export function konfigPaintAnatomyRisk(paintEn: string): boolean {
   const t = paintEn.trim()
@@ -474,6 +508,11 @@ export function konfigScenePaintEnForMaler(
   lines.push(shot ? `SHOT INSTRUCTION: ${shot}` : 'SHOT INSTRUCTION: (see camera note).')
   const cam = cameraDe?.trim()
   if (cam) lines.push(`CAMERA (director, German): ${cam}`)
+  if (/\b(mitten|center of the room|mid-?room|middle of the room)\b/i.test(shot) || /\b(mitten|nicht am (schreib)?tisch)\b/i.test(cam ?? '')) {
+    lines.push(
+      'STAGING (mandatory): Person in the CENTER of the room as instructed — NOT seated at the desk unless the shot text says so. Desk stays at the wall; person scale matches ROOM reference proportions.',
+    )
+  }
   return lines.join('\n')
 }
 
