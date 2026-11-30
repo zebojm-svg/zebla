@@ -332,6 +332,12 @@ if (!konfigLib.includes('konfigRestorePanelStill')) {
 if (!konfigLib.includes('konfigReviewAfterPaint')) {
   fail('Konfig: Regie-Prüfung getrennt vom Malen (Zeitlimit)')
 }
+if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('stillUrl?: string')) {
+  fail('Konfig: Regie-Prüfung speichert geprüftes Bild (stillUrl)')
+}
+if (!konfigLib.includes('regieReview: undefined')) {
+  fail('Konfig: alte Regie-Box nach neuem Malen löschen')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({
