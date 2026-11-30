@@ -1830,7 +1830,8 @@ export async function stillFilmPanel(
   }
 
   let nextSections = dialog.sections
-  const firstTry = !correction && !regie?.fixEn
+  /** Konfig-Malen: Versuche am Panel sammeln (Verlauf), nicht bei jedem Senden leeren. */
+  const firstTry = !correction && !regie?.fixEn && !genOpts?.konfigPaint
   const withAttempt = (
     nextBoard: FilmStoryboard,
     stillUrl: string,
