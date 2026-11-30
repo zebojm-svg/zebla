@@ -137,6 +137,7 @@ import {
   konfigApplyRegiebuchSyncProposal,
   konfigChat,
   konfigPaint,
+  konfigReviewAfterPaint,
   konfigProposeRegiebuchFromRefs,
   konfigSaveActiveRefs,
   konfigSaveBundle,
@@ -2257,6 +2258,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await konfigPaint(dialogId.trim(), user.uid, bundleKey.trim(), styleId?.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-konfig-review' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, bundleKey } = req.body as { dialogId?: string; bundleKey?: string }
+      if (!dialogId?.trim() || !bundleKey?.trim()) {
+        res.status(400).json({ error: 'dialogId oder bundleKey fehlt.' })
+        return
+      }
+      const result = await konfigReviewAfterPaint(
+        dialogId.trim(),
+        user.uid,
+        bundleKey.trim(),
+        profile,
+      )
       res.json(result)
       return
     }

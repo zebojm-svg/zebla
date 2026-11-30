@@ -329,6 +329,9 @@ if (!readFileSync('shared/film-konfig.ts', 'utf8').includes('clipKonfigReplyDe')
 if (!konfigLib.includes('konfigRestorePanelStill')) {
   fail('Konfig: Szenenbild aus Verlauf wiederherstellen')
 }
+if (!konfigLib.includes('konfigReviewAfterPaint')) {
+  fail('Konfig: Regie-Prüfung getrennt vom Malen (Zeitlimit)')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({

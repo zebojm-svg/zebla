@@ -356,7 +356,7 @@ async function konfigProposeFixAfterVerdict(
       KONFIG_REVIEW_FIX_SYSTEM,
       ask,
       [paintedPart, ...refParts.filter(Boolean)].filter(Boolean) as Array<{ mimeType: string; data: string }>,
-      { temperature: 0.2, timeoutMs: 90_000, timeoutMessage: 'Die Regie brauchte zu lange für den Korrekturvorschlag.' },
+      { temperature: 0.2, timeoutMs: 45_000, timeoutMessage: 'Die Regie brauchte zu lange für den Korrekturvorschlag.' },
     )
     const suggestedAttachments = filterResolvableKonfigSuggestions(
       normalizeSuggestedAttachments(value?.suggestedAttachments),
@@ -1318,43 +1318,6 @@ export async function konfigPaint(
     approved.paintArchive = konfigPaintArchiveMerged(approved.paintArchive, paintedPanel.regieAttempts)
   }
   board = boardWithBundle(nextBoard, approved)
-  await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
-  let noteDe = 'Szenenbild gemalt.'
-  if (paintedPanel && paintedUrl?.startsWith('http')) {
-    try {
-      const reviewed = await konfigReviewPaintedPanel(
-        dialog,
-        nextBoard,
-        approved,
-        paintedPanel,
-        paintedUrl,
-        userId,
-      )
-      approved = reviewed.bundle
-      noteDe = reviewed.noteDe
-      nextBoard = {
-        ...nextBoard,
-        panels: nextBoard.panels.map((p) => (p.id === panelId ? reviewed.panel : p)),
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message.trim() : ''
-      approved = {
-        ...approved,
-        regieReview: {
-          at: new Date().toISOString(),
-          checked: false,
-          ok: false,
-          noteDe: msg || 'Automatische Prüfung fehlgeschlagen.',
-          replyDe:
-            'Das neue Bild ist da; die automatische Prüfung ist fehlgeschlagen. Schau dir die Vorschau an oder im Chat kurz beschreiben, was noch falsch ist.',
-        },
-        updatedAt: new Date().toISOString(),
-      }
-      noteDe =
-        'Szenenbild gemalt. Die Vorschau ist aktuell — die Regie-Prüfung danach ist fehlgeschlagen (Server-Zeit?).'
-    }
-  }
-  board = boardWithBundle(nextBoard, approved)
   const updated = await updateDialog(dialogId, userId, { filmStoryboard: board }, profile)
   if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
     throw new Error('Szenenbild konnte nicht gespeichert werden.')
@@ -1362,8 +1325,67 @@ export async function konfigPaint(
   return {
     dialog: updated,
     board: normalizeFilmStoryboard(updated.filmStoryboard),
-    noteDe,
+    noteDe: 'Szenenbild gemalt. Die Regie prüft als Nächstes (eigener Schritt).',
+    reviewPending: true,
   }
+}
+
+/** Regie-Prüfung + Korrekturvorschlag nach Malen — eigene Anfrage (Vercel-Zeitlimit). */
+export async function konfigReviewAfterPaint(
+  dialogId: string,
+  userId: string,
+  bundleKey: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; noteDe: string }> {
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const bundle = board.konfig?.bundles[bundleKey]
+  if (!bundle || bundle.kind !== 'panel') throw new Error('Nur nach Szenenbild-Malen.')
+  const panel = board.panels.find((p) => p.id === bundle.target)
+  if (!panel?.stillUrl?.startsWith('http')) throw new Error('Kein frisches Bild zum Prüfen.')
+  const paintedUrl = panel.stillUrl
+  let noteDe = 'Die Regie hat geprüft.'
+  let nextBoard = board
+  let approved = bundle
+  try {
+    const reviewed = await konfigReviewPaintedPanel(
+      dialog,
+      board,
+      bundle,
+      panel,
+      paintedUrl,
+      userId,
+    )
+    approved = reviewed.bundle
+    noteDe = reviewed.noteDe
+    nextBoard = {
+      ...board,
+      panels: board.panels.map((p) => (p.id === panel.id ? reviewed.panel : p)),
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.trim() : ''
+    approved = {
+      ...bundle,
+      regieReview: {
+        at: new Date().toISOString(),
+        checked: false,
+        ok: false,
+        noteDe: msg || 'Prüfung fehlgeschlagen.',
+        replyDe: clipKonfigReplyDe(
+          'Prüfung hat nicht geklappt — Vorschau ist trotzdem das neue Bild. Kurz im Chat sagen, was noch falsch ist.',
+        ),
+      },
+      updatedAt: new Date().toISOString(),
+    }
+    noteDe = 'Die Regie konnte nicht fertig prüfen. Das gemalte Bild bleibt in der Vorschau.'
+  }
+  const out = boardWithBundle(nextBoard, approved)
+  const updated = await updateDialog(dialogId, userId, { filmStoryboard: out }, profile)
+  if (!updated?.filmStoryboard || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Prüfung konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard), noteDe }
 }
 
 const KONFIG_STILL_SEED_MSG =

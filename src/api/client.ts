@@ -754,9 +754,20 @@ export const api = {
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
         noteDe: string
+        reviewPending?: boolean
       }>(
         '/film-konfig-paint',
         { method: 'POST', body: JSON.stringify({ dialogId, bundleKey, styleId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmKonfigReviewAfterPaint: (dialogId: string, bundleKey: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        noteDe: string
+      }>(
+        '/film-konfig-review',
+        { method: 'POST', body: JSON.stringify({ dialogId, bundleKey }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
     filmKonfigBundle: (dialogId: string, bundle: import('../../shared/film-konfig').KonfigPromptBundle) =>
