@@ -218,6 +218,8 @@ Bauschritte:
 - **Stammbilder:** Regie vergleicht Katalog-Stammbild mit Regiebuch; bei Abweichung «Stammbild neu zeichnen» im Regiebuch. An den Maler geht nur ein geprüftes Stammbild. **Höchstens zwei automatische Neuzeichnungen** je Person und Lauf — danach hält «Szene erzeugen» an mit deutscher Meldung (Regiebuch oder Katalog). Vorbereitung zeigt «Stammbild …», nicht «Bild 0». «Anhalten» bricht auch die laufende Anfrage ab; Schritte über 120 s sagen Zeitlimit.
 - **Druckansicht (kompakt, live auf main):** Adresse `…/dialog/<Geschichte>/board/druck` (alte `…/druck` leitet um). Auf Bilder oben «Druckansicht», je Szene mit Seitenschätzung und denselben Knöpfen «Alle Details aufklappen / zuklappen». Standard ist kompakt: kleine Bilder (~300 px), knappe Schrift, oft zwei Spalten; Regie-Verlauf je Versuch eine Zeile. «Ausführlich drucken» nur mit Haken (volle Prompts). **Stammbild:** im Regiebuch «Stammbild passt nicht — neu zeichnen», wenn Kleidung nicht zum Buch passt. **Handlung / Regie / Ton** unter jedem Bild: kleine Felder, wachsen mit dem Text (nicht mehr die hohe Standard-Box).
 
+**3D-Bühne (Konfig, Dez 2026):** Hilfsmodell im Browser — Schreibtisch an Wand, Kamera drehen, Skizze «3D-Kamera-Skizze» an Maler. Kein Blender. Später: Raum aus Katalog, Tiefenkarte.
+
 **Nächste Baustellen (noch nicht hier):**
 
 - Figur läuft / schiebt sich durchs Bild — **erst** wenn Board, Dialog und Stimmen stimmen

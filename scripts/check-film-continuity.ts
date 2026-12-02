@@ -353,6 +353,12 @@ if (!readFileSync('lib/film-continuity.ts', 'utf8').includes('judgeKonfigStaging
 if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigPaintStagingFocusDe')) {
   fail('Konfig: Stellung im Raum aus Prompt lesen')
 }
+if (!readFileSync('src/story/FilmKonfigStage3d.tsx', 'utf8').includes('FilmKonfigStage3d')) {
+  fail('Konfig: 3D-Hilfsbühne für Kamera')
+}
+if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('CAMERA BLOCKOUT')) {
+  fail('Konfig: 3D-Skizze als Maler-Vorlage')
+}
 const expanded = konfigScenePaintEnForMaler(
   'Match active catalog reference for Lena. Lena types at desk, screen shows chat.',
   konfigRefs.map((r, i) => ({

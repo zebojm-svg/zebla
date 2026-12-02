@@ -3985,6 +3985,54 @@ html[dir='rtl'] .slideshow-topbar {
   font-size: 0.85rem;
 }
 
+.film-konfig-stage3d {
+  margin: var(--space-md) 0;
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.film-konfig-stage3d-title {
+  margin: 0 0 var(--space-xs);
+  font-size: 0.95rem;
+}
+
+.film-konfig-stage3d-help {
+  margin: 0 0 var(--space-sm);
+  font-size: 0.85rem;
+}
+
+.film-konfig-stage3d-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.film-konfig-stage3d-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.film-konfig-stage3d-view {
+  width: 100%;
+  min-height: 280px;
+  margin-bottom: var(--space-sm);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.film-konfig-stage3d-view canvas {
+  display: block;
+  width: 100% !important;
+  height: 280px !important;
+}
+
 .film-konfig-archive-meta {
   font-size: 0.75rem;
   color: var(--muted);
