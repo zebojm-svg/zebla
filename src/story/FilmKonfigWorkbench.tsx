@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Dialog } from '../types'
@@ -44,6 +44,11 @@ import { roomPlateFor } from '../../shared/film-room-plate'
 import { stillPackNumber } from '../../shared/film-still-pack'
 import { REF_APPROVE_LABEL_DE } from '../../shared/film-ref-approval'
 import { FilmRegiebuch } from './FilmRegiebuch'
+import { KONFIG_STAGE3D_ATTACH_LABEL } from '../../shared/film-konfig-stage3d'
+
+const FilmKonfigStage3d = lazy(() =>
+  import('./FilmKonfigStage3d').then((m) => ({ default: m.FilmKonfigStage3d })),
+)
 import type { StoryArtStyleId } from '../../shared/story-art-styles'
 
 const MODES: Array<{ id: KonfigWorkbenchMode; label: string }> = [
@@ -719,17 +724,25 @@ export function FilmKonfigWorkbench({
   }
 
   const onPasteFile = useCallback(
-    async (file: File) => {
+    async (file: File, labelDe?: string) => {
       const reader = new FileReader()
       const dataUrl = await new Promise<string>((resolve, reject) => {
         reader.onload = () => resolve(String(reader.result))
         reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'))
         reader.readAsDataURL(file)
       })
-      const { attachment } = await api.ai.filmKonfigAttach(dialogId, dataUrl, file.name)
+      const { attachment } = await api.ai.filmKonfigAttach(dialogId, dataUrl, labelDe?.trim() || file.name)
       setAttachments((prev) => [...prev, attachment])
     },
     [dialogId],
+  )
+
+  const onStage3dCapture = useCallback(
+    async (file: File) => {
+      await onPasteFile(file, KONFIG_STAGE3D_ATTACH_LABEL)
+      setStatus('3D-Skizze hängt am Prompt — Perspektive und Pult-Position bleiben so.')
+    },
+    [onPasteFile],
   )
 
   const panel = board.panels.find((p) => p.id === selectedPanelId)
@@ -1504,6 +1517,11 @@ export function FilmKonfigWorkbench({
                   </p>
                 ) : null}
               </section>
+            ) : null}
+            {mode === 'stills' ? (
+              <Suspense fallback={<p className="muted">3D-Raum wird geladen …</p>}>
+                <FilmKonfigStage3d disabled={locked} busy={busy !== ''} onCapture={onStage3dCapture} />
+              </Suspense>
             ) : null}
             <p className="muted film-konfig-attach-sum">
               {bundle?.attachmentsSummaryDe || attachmentSummaryDe(attachments) || 'Noch keine Anhänge.'}

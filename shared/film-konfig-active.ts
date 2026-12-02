@@ -370,6 +370,13 @@ export function konfigAttachUiLabel(attach: KonfigAttachment, index: number): st
 /** Englischer Satz pro Anhang — gleiche Reihenfolge wie Fotos beim Maler. */
 export function konfigAttachmentUseEn(attach: KonfigAttachment, imageIndex: number): string {
   const who = attach.slotName?.trim() || attach.labelDe.trim()
+  if (/\b3d[\s-]*(kamera|bühne|skizze|blockout)/i.test(attach.labelDe)) {
+    return (
+      `CAMERA BLOCKOUT (attached image ${imageIndex}): Match this exact camera angle and where the desk sits in the room. ` +
+      `Desk flush against the back wall unless this sketch shows otherwise. Paint the final story illustration on top — ` +
+      `do not move the desk to the center of the room and do not add a second desk.`
+    )
+  }
   if (attach.slot === 'person') {
     const name = who.replace(/^Anlage\s+/i, '').trim() || who
     return (
