@@ -122,6 +122,8 @@ Bauschritte:
 
 **In Arbeit:** nummerierte **Bild-Päckchen** (Sprecher / Text / Handlung / Regie, löschen, dazwischen einfügen) und **«wie in Bild n»** als FLUX-Foto. Noch nicht mergen, bis Jean-Marie «ok mergen» sagt.
 
+**Räumliche Konsistenz (Dez 2026):** Schreibtisch an der Wand + Kamera «über die Schulter» ist das aktuelle Sechs-Finger-Thema — nicht Anatomie. Gemini-Chat zeigt: KI «schiebt» Tisch oder verdoppelt ihn, weil nur Text + Referenzfotos, kein 3D. **Zebla heute:** Raumbild + Stammbild + Regie prüft Stellung/Proportion (Konfig). **Option Stadt:** kleine **3D-Bühne** (z. B. im Browser) nur für Kamera und Möbelposition → Tiefenbild an Maler — **nicht** volles Blender, **nicht** KI-generiertes 3D-Modell von Lena. Erst Park-Probe, wenn Konfig-Staging zuverlässig reicht oder Jean-Marie «ja, probieren» sagt.
+
 **Nächste Baustellen (noch nicht hier):**
 
 - Figur läuft / schiebt sich durchs Bild — **erst** wenn Board, Dialog und Stimmen stimmen
