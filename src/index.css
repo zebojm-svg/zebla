@@ -4029,8 +4029,9 @@ html[dir='rtl'] .slideshow-topbar {
 
 .film-konfig-stage3d-view canvas {
   display: block;
-  width: 100% !important;
-  height: 280px !important;
+  width: 100%;
+  height: auto;
+  max-height: 280px;
 }
 
 .film-konfig-archive-meta {

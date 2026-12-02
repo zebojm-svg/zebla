@@ -13,7 +13,7 @@ type Props = {
   busy?: boolean
 }
 
-function addRoom(scene: THREE.Scene, deskZ: number) {
+function addRoom(parent: THREE.Object3D, deskZ: number) {
   const wallMat = new THREE.MeshLambertMaterial({ color: 0xb8dcc8 })
   const floorMat = new THREE.MeshLambertMaterial({ color: 0xd9c4a0 })
   const woodMat = new THREE.MeshLambertMaterial({ color: 0xe8e4dc })
@@ -21,60 +21,57 @@ function addRoom(scene: THREE.Scene, deskZ: number) {
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(5, 4), floorMat)
   floor.rotation.x = -Math.PI / 2
-  scene.add(floor)
+  parent.add(floor)
 
   const back = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.6), wallMat)
   back.position.set(0, 1.3, -2)
-  scene.add(back)
+  parent.add(back)
 
   const left = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.6), wallMat)
   left.rotation.y = Math.PI / 2
   left.position.set(-2.5, 1.3, 0)
-  scene.add(left)
+  parent.add(left)
 
   const right = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.6), wallMat)
   right.rotation.y = -Math.PI / 2
   right.position.set(2.5, 1.3, 0)
-  scene.add(right)
+  parent.add(right)
 
   const desk = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.75), woodMat)
   desk.position.set(0, 0.76, deskZ)
-  scene.add(desk)
+  parent.add(desk)
 
   const chair = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.55), darkMat)
   chair.position.set(0, 0.45, deskZ + 0.42)
-  scene.add(chair)
+  parent.add(chair)
 
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.55, 4, 8), new THREE.MeshLambertMaterial({ color: 0x7eb8da }))
   body.position.set(0, 1.08, deskZ + 0.38)
-  scene.add(body)
+  parent.add(body)
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), new THREE.MeshLambertMaterial({ color: 0xf0d4b8 }))
   head.position.set(0, 1.48, deskZ + 0.3)
-  scene.add(head)
+  parent.add(head)
 
   const laptop = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.02, 0.24), new THREE.MeshLambertMaterial({ color: 0xaaaaaa }))
   laptop.position.set(0, 0.8, deskZ - 0.1)
   laptop.rotation.x = -0.15
-  scene.add(laptop)
+  parent.add(laptop)
 
   const screen = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.02), new THREE.MeshLambertMaterial({ color: 0x3a7bd5 }))
   screen.position.set(0, 0.92, deskZ - 0.18)
   screen.rotation.x = -0.35
-  scene.add(screen)
+  parent.add(screen)
 
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.6, 0.35), woodMat)
   shelf.position.set(2.0, 0.8, -1.2)
-  scene.add(shelf)
+  parent.add(shelf)
 }
 
-function clearScene(scene: THREE.Scene) {
-  const remove: THREE.Object3D[] = []
-  scene.traverse((obj) => {
-    if (obj !== scene) remove.push(obj)
-  })
+function clearMeshes(parent: THREE.Object3D) {
+  const remove = [...parent.children]
   for (const obj of remove) {
-    scene.remove(obj)
+    parent.remove(obj)
     if (obj instanceof THREE.Mesh) {
       obj.geometry.dispose()
       const mat = obj.material
@@ -84,15 +81,19 @@ function clearScene(scene: THREE.Scene) {
   }
 }
 
+const VIEW_H = 280
+
 export function FilmKonfigStage3d({ disabled, onCapture, busy }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
+  const roomRef = useRef<THREE.Group | null>(null)
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
   const frameRef = useRef<number>(0)
   const [preset, setPreset] = useState<KonfigStage3dPreset>('over-shoulder')
   const [deskAtWall, setDeskAtWall] = useState(true)
+  const [webglError, setWebglError] = useState('')
 
   const applyCamera = useCallback((p: KonfigStage3dPreset, wall: boolean) => {
     const cam = cameraRef.current
@@ -104,21 +105,44 @@ export function FilmKonfigStage3d({ disabled, onCapture, busy }: Props) {
     controls.update()
   }, [])
 
+  const rebuildRoom = useCallback(
+    (wall: boolean) => {
+      const room = roomRef.current
+      if (!room) return
+      clearMeshes(room)
+      addRoom(room, konfigStage3dDeskZ(wall))
+      applyCamera(preset, wall)
+    },
+    [applyCamera, preset],
+  )
+
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false })
+    } catch {
+      setWebglError('3D-Vorschau konnte hier nicht starten (WebGL).')
+      return
+    }
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0xf0f4f8)
-    const camera = new THREE.PerspectiveCamera(50, 16 / 10, 0.1, 30)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    const camera = new THREE.PerspectiveCamera(50, 4 / 3, 0.1, 30)
+    const w = Math.max(host.clientWidth, 320)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(host.clientWidth || 480, 280)
+    renderer.setSize(w, VIEW_H)
+    renderer.domElement.style.display = 'block'
     host.appendChild(renderer.domElement)
 
-    const light = new THREE.DirectionalLight(0xffffff, 1.1)
-    light.position.set(2, 4, 3)
-    scene.add(light)
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55))
+    const room = new THREE.Group()
+    scene.add(room)
+    roomRef.current = room
+
+    const key = new THREE.DirectionalLight(0xffffff, 1.15)
+    key.position.set(2, 4, 3)
+    scene.add(key)
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x889977, 0.65))
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
@@ -138,35 +162,37 @@ export function FilmKonfigStage3d({ disabled, onCapture, busy }: Props) {
     }
     tick()
 
-    const onResize = () => {
-      const w = host.clientWidth || 480
-      renderer.setSize(w, 280)
-      camera.aspect = w / 280
+    const fitSize = () => {
+      const width = Math.max(host.clientWidth, 320)
+      renderer.setSize(width, VIEW_H)
+      camera.aspect = width / VIEW_H
       camera.updateProjectionMatrix()
     }
-    window.addEventListener('resize', onResize)
+    const ro = new ResizeObserver(() => fitSize())
+    ro.observe(host)
+    fitSize()
 
     return () => {
       cancelAnimationFrame(frameRef.current)
-      window.removeEventListener('resize', onResize)
+      ro.disconnect()
       controls.dispose()
-      clearScene(scene)
+      clearMeshes(room)
       renderer.dispose()
-      host.removeChild(renderer.domElement)
+      if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement)
       sceneRef.current = null
+      roomRef.current = null
       cameraRef.current = null
       rendererRef.current = null
       controlsRef.current = null
     }
+    // Nur einmal mounten — Raum/Kamera aktualisiert der zweite Effekt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- WebGL-Kontext nicht bei Preset neu anlegen
   }, [])
 
   useEffect(() => {
-    const scene = sceneRef.current
-    if (!scene) return
-    clearScene(scene)
-    addRoom(scene, konfigStage3dDeskZ(deskAtWall))
-    applyCamera(preset, deskAtWall)
-  }, [deskAtWall, preset, applyCamera])
+    if (!roomRef.current) return
+    rebuildRoom(deskAtWall)
+  }, [deskAtWall, preset, rebuildRoom])
 
   const capture = () => {
     const renderer = rendererRef.current
@@ -209,8 +235,9 @@ export function FilmKonfigStage3d({ disabled, onCapture, busy }: Props) {
           <span>Schreibtisch an der hinteren Wand</span>
         </label>
       </div>
+      {webglError ? <p className="muted">{webglError}</p> : null}
       <div className="film-konfig-stage3d-view" ref={hostRef} />
-      <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={capture}>
+      <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy || Boolean(webglError)} onClick={capture}>
         Diese Ansicht als Skizze anhängen
       </button>
     </section>
