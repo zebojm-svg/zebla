@@ -356,6 +356,9 @@ if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('konfigPaintS
 if (!readFileSync('src/story/FilmKonfigStage3d.tsx', 'utf8').includes('FilmKonfigStage3d')) {
   fail('Konfig: 3D-Hilfsbühne für Kamera')
 }
+if (!readFileSync('src/story/FilmKonfigStage3d.tsx', 'utf8').includes('roomRef')) {
+  fail('Konfig: 3D-Raum ohne Licht zu löschen')
+}
 if (!readFileSync('shared/film-konfig-active.ts', 'utf8').includes('CAMERA BLOCKOUT')) {
   fail('Konfig: 3D-Skizze als Maler-Vorlage')
 }
