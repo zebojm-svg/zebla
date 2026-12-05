@@ -25,6 +25,7 @@ import {
   type PlannedBeautifyRef,
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
+import { placeTextOf, roomPlateFor, stagePlaceOf } from '../shared/film-stage-rooms.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
 import type { Dialog } from '../shared/types.js'
 
@@ -116,8 +117,9 @@ function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryb
     absent,
   )
   const objectNotes = omitAbsentPeople(panel.imageCue ?? '', absent)
+  const ownSentence = dialog.stageStyleSentence?.trim()
   return stageBeautifyPrompt({
-    styleSentence: getStoryStylePrompt(dialog.paintStyleId),
+    styleSentence: ownSentence || getStoryStylePrompt(dialog.paintStyleId),
     roomDescription: room,
     objectNotes,
     peopleNames: onStage.names,
@@ -226,9 +228,9 @@ export async function beautifyFilmStage(
   const stage = await renderStageMockup(panel)
   const refs = await loadPlannedRefs(
     planBeautifyRefs({
-      roomUrl: panel.background.imageUrl,
+      roomUrl: roomPlateFor(dialog.stageRooms, stagePlaceOf(placeTextOf(panel)).key)?.imageUrl,
       peopleUrls: onStage.urls,
-      styleUrl: undefined,
+      styleUrl: dialog.stageStyleImageUrl ?? undefined,
     }),
   )
   const parts = stageBeautifyParts({

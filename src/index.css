@@ -4762,6 +4762,73 @@ html[dir='rtl'] .slideshow-topbar {
   font-size: 0.88rem;
 }
 
+.film-stage-setup {
+  margin: 0.5rem 0 1.25rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.film-stage-setup h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.film-stage-style-label {
+  display: block;
+  margin-top: 0.75rem;
+}
+
+.film-stage-setup textarea {
+  display: block;
+  width: 100%;
+  min-height: 4.5rem;
+  margin-top: 0.35rem;
+}
+
+.film-stage-style-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.film-stage-style-file input {
+  display: none;
+}
+
+.film-stage-style-file img,
+.film-stage-room img,
+.film-stage-room-empty {
+  width: 168px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+}
+
+.film-stage-room-empty {
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.film-stage-rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.film-stage-room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
 .film-beautify {
   margin: 0.5rem 0.6rem 0.75rem;
 }

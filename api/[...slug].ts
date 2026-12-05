@@ -132,6 +132,7 @@ import { STILL_POSES, isStillPoseId } from '../shared/story-stills.js'
 import { sanitizeRegiebuchEdit } from '../shared/film-continuity.js'
 import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, regenerateFilmScenes, commentFilmPanel, cueFilmPanel, noteFilmScene, insertFilmPanel, insertFilmScene, removeFilmScene, removeFilmPanel, saveFilmPack, writeFilmSceneDialog, sketchFilmPanel, stillFilmPanel, prepareFilmReferences, redrawRoomPlate, redrawSpeakerPortrait, regiebuchFilm, judgeFilmPanel, planFilmPanel, planFilmPanelStillEdit, saveFilmPlan, saveFilmPanelLayout, rematchFilmLibrary, reviewFilmScene, approveFilmSceneRefs } from '../lib/film-storyboard.js'
 import { acceptFilmStageBeautify, beautifyFilmStage, discardFilmStageBeautify } from '../lib/film-stage-beautify.js'
+import { drawStageRoom, saveStageStyle } from '../lib/film-stage-rooms.js'
 import {
   konfigAdopt,
   konfigApplyLookDe,
@@ -2564,6 +2565,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await discardFilmStageBeautify(dialogId.trim(), user.uid, panelId.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-style' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, sentence, imageBase64 } = req.body as {
+        dialogId?: string
+        sentence?: string
+        imageBase64?: string
+      }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await saveStageStyle(dialogId.trim(), user.uid, profile, {
+        ...(typeof sentence === 'string' ? { sentence } : {}),
+        ...(typeof imageBase64 === 'string' && imageBase64.trim() ? { imageBase64: imageBase64.trim() } : {}),
+      })
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-room' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, placeKey } = req.body as { dialogId?: string; placeKey?: string }
+      if (!dialogId?.trim() || !placeKey?.trim()) {
+        res.status(400).json({ error: 'dialogId und placeKey fehlen.' })
+        return
+      }
+      const result = await drawStageRoom(dialogId.trim(), user.uid, placeKey.trim(), profile)
       res.json(result)
       return
     }

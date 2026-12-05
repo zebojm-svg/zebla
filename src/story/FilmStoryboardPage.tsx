@@ -23,6 +23,7 @@ import { filmKonfigModeActive, KONFIG_MODE_BANNER_DE } from '../../shared/film-k
 import { FilmScenePreviewPlayer } from './FilmScenePreview'
 import { FilmStillPicture } from './FilmStillArrange'
 import { FilmStageBeautify } from './FilmStageBeautify'
+import { FilmStageSetup } from './FilmStageSetup'
 import { useSceneStills } from './generateSceneStills'
 import type { Dialog } from '../types'
 import type { FilmPlan, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -500,6 +501,14 @@ export function FilmStoryboardPage() {
               {missing} Teil{missing === 1 ? '' : 'e'} fehlen.
             </p>
           ) : null}
+
+          <FilmStageSetup
+            dialog={dialog}
+            board={board}
+            disabled={locked}
+            onDialog={setDialog}
+            onBoard={apply}
+          />
 
           <FilmCastVoices
             dialog={dialog}
