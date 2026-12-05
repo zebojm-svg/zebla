@@ -274,6 +274,12 @@ export interface Dialog {
   catalogCast?: { personIds: string[]; placeIds: string[] } | null
   /** Zeichenstil für neue Dialogbilder und Szenen. */
   paintStyleId?: string | null
+  /** Satz, wie diese Geschichte gezeichnet wird. Gilt vor der Stil-Kachel. */
+  stageStyleSentence?: string | null
+  /** Beispielbild nur für die Zeichenart, nicht für den Ort. */
+  stageStyleImageUrl?: string | null
+  /** Leeres Bild je Ort. Hintergrund der Bühne. */
+  stageRooms?: { key: string; label: string; imageUrl: string }[] | null
   /** Bild 0: Cast-Referenz (intern, nicht in Diashow) – Standard für alle weiteren Bilder. */
   referenceImageUrl?: string
   referenceImagePrompt?: string

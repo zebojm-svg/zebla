@@ -55,6 +55,9 @@ interface DialogDoc {
   filmInventory?: Dialog['filmInventory']
   catalogCast?: Dialog['catalogCast']
   paintStyleId?: Dialog['paintStyleId']
+  stageStyleSentence?: Dialog['stageStyleSentence']
+  stageStyleImageUrl?: Dialog['stageStyleImageUrl']
+  stageRooms?: Dialog['stageRooms']
   createdAt: string
   updatedAt: string
 }
@@ -109,6 +112,9 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     filmInventory: data.filmInventory ?? null,
     catalogCast: data.catalogCast ?? null,
     paintStyleId: data.paintStyleId ?? null,
+    stageStyleSentence: data.stageStyleSentence ?? null,
+    stageStyleImageUrl: data.stageStyleImageUrl ?? null,
+    stageRooms: data.stageRooms ?? null,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   }
@@ -421,6 +427,9 @@ export async function updateDialog(
     filmInventory: Dialog['filmInventory']
     catalogCast: Dialog['catalogCast']
     paintStyleId: Dialog['paintStyleId']
+    stageStyleSentence: Dialog['stageStyleSentence']
+    stageStyleImageUrl: Dialog['stageStyleImageUrl']
+    stageRooms: Dialog['stageRooms']
   }>,
   profile?: UserProfile | null,
 ): Promise<Dialog | null> {
@@ -492,6 +501,9 @@ export async function updateDialog(
     filmInventory: pick(data.filmInventory, existing.filmInventory ?? undefined),
     catalogCast: pick(data.catalogCast, existing.catalogCast ?? undefined),
     paintStyleId: pick(data.paintStyleId, existing.paintStyleId ?? undefined),
+    stageStyleSentence: pick(data.stageStyleSentence, existing.stageStyleSentence ?? undefined),
+    stageStyleImageUrl: pick(data.stageStyleImageUrl, existing.stageStyleImageUrl ?? undefined),
+    stageRooms: pick(data.stageRooms, existing.stageRooms ?? undefined),
     createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),
   }
@@ -649,6 +661,11 @@ export async function cloneDialog(
       ? JSON.parse(JSON.stringify(source.catalogCast))
       : undefined,
     paintStyleId: source.paintStyleId,
+    stageStyleSentence: source.stageStyleSentence,
+    stageStyleImageUrl: source.stageStyleImageUrl,
+    stageRooms: source.stageRooms
+      ? JSON.parse(JSON.stringify(source.stageRooms))
+      : undefined,
     filmInventory: source.filmInventory
       ? JSON.parse(JSON.stringify(source.filmInventory))
       : undefined,

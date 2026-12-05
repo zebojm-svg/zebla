@@ -4,6 +4,7 @@ import { listStoryAssets, saveStoryAsset } from './story-library.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { isNarratorName, isStageSpeaker, type Dialog, type DialogLine, type FilmInventory } from '../shared/types.js'
 import { deriveFilmInventory } from '../shared/film-inventory.js'
+import { panelsWithRoomPlates } from '../shared/film-stage-rooms.js'
 import { filmKonfigModeActive, konfigBlockedPrepareDe } from '../shared/film-konfig.js'
 import { konfigRefsIncludeRoomPlate } from '../shared/film-konfig-active.js'
 import {
@@ -406,12 +407,16 @@ export async function planFilmStoryboard(
     : planBoardWithoutAi(dialog, library, { freshPlaces: true })
   const inventory = deriveFilmInventory(dialog)
   const withBook = carry?.byUser ? { ...board, continuity: carry } : board
+  const withRooms = {
+    ...withBook,
+    panels: panelsWithRoomPlates(withBook.panels, dialog.stageRooms),
+  }
 
   const updated = await updateDialog(
     dialogId,
     userId,
     {
-      filmStoryboard: normalizeFilmStoryboard(withBook),
+      filmStoryboard: normalizeFilmStoryboard(withRooms),
       filmInventory: inventory,
     },
     profile,

@@ -903,6 +903,20 @@ export const api = {
         FILM_STEP_CLIENT_TIMEOUT_MS,
         { signal },
       ),
+    filmStageStyle: (dialogId: string, input: { sentence?: string; imageBase64?: string }) =>
+      request<{ dialog: import('../types').Dialog }>('/film-stage-style', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, ...input }),
+      }),
+    filmStageRoom: (dialogId: string, placeKey: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>(
+        '/film-stage-room',
+        { method: 'POST', body: JSON.stringify({ dialogId, placeKey }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmStageBeautify: (dialogId: string, panelId: string) =>
       request<{
         dialog: import('../types').Dialog
