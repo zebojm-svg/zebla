@@ -1153,7 +1153,7 @@ if (!stillGenSrc.includes('markLaterPanelsStaleAfterCorrection')) {
 
 const painterSrc = readFileSync(new URL('../lib/film-stills.ts', import.meta.url), 'utf8')
 const planPainter = painterSrc.slice(painterSrc.indexOf('export async function paintRegiePlannedStill'))
-if (!planPainter.includes('regieAttachmentLegendEn') || !planPainter.includes('paintWithGemini')) {
+if (!planPainter.includes('regieAttachmentLegendEn') || !planPainter.includes('paintGeminiParts')) {
   fail('Mit Plan: genau die Vorlagen der Regie, mit ihren Sätzen')
 }
 if (/stillAttachmentInstruction|buildFilmStillPrompt|editImageWithKontext|cropWideStillToSpeaker/.test(planPainter)) {

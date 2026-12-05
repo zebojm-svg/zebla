@@ -4762,6 +4762,25 @@ html[dir='rtl'] .slideshow-topbar {
   font-size: 0.88rem;
 }
 
+.film-beautify {
+  margin: 0.5rem 0.6rem 0.75rem;
+}
+
+.film-beautify img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.film-beautify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 .film-still-flat img {
   display: block;
   width: 100%;

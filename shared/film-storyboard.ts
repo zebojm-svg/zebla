@@ -97,6 +97,10 @@ export interface FilmStoryboardPanel {
   sketchLibraryId?: string
   /** Fertiges Standbild dieser Zeile (kein bewegter Film). */
   stillUrl?: string
+  /** Schönes Bild aus «Bild verschönern», das Jean-Marie übernommen hat. */
+  stageBeautifyUrl?: string
+  /** Letzter Vorschlag. Wird erst mit Übernehmen zum Bild. */
+  stageBeautifyPendingUrl?: string
   stillStyleId?: string
   stillError?: string
   /** Was an diesem Bild korrigiert werden soll (nur dieses Bild neu). */
@@ -887,6 +891,8 @@ export function buildBoardFromDrafts(
       sketchUrl: prev?.sketchUrl,
       sketchLibraryId: prev?.sketchLibraryId,
       stillUrl: prev?.stillUrl,
+      stageBeautifyUrl: prev?.stageBeautifyUrl,
+      stageBeautifyPendingUrl: prev?.stageBeautifyPendingUrl,
       stillStyleId: prev?.stillStyleId,
       stillError: prev?.stillError,
       stillCorrection: prev?.stillCorrection,

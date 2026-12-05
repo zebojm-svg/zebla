@@ -125,12 +125,12 @@ async function generateStillPng(
     })
   }
   parts.push({ text: prompt })
-  return paintWithGemini(parts)
+  return paintGeminiParts(parts)
 }
 
 type ImagePart = { text?: string; inlineData?: { mimeType: string; data: string } }
 
-async function paintWithGemini(parts: ImagePart[]): Promise<Buffer> {
+export async function paintGeminiParts(parts: ImagePart[]): Promise<Buffer> {
   const apiKey = requireGeminiKey()
   await assertAiAllowed()
   let lastError = 'Standbild fehlgeschlagen.'
@@ -437,7 +437,7 @@ export async function paintRegiePlannedStill(opts: {
       roomPlateAttached: Boolean(opts.roomPlateUrl && refs.some((item) => item.ref.url === opts.roomPlateUrl)),
     }),
   })
-  const buffer = await paintWithGemini(parts)
+  const buffer = await paintGeminiParts(parts)
   const url = await uploadPng(buffer, `film-stills/${randomUUID()}.png`)
   const copyOf = await nearCopyOf(buffer, opts.compareUrls ?? [], refs)
   return copyOf ? { url, copyOf } : { url }

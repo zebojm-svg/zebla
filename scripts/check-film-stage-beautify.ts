@@ -1,0 +1,95 @@
+/**
+ * Regeln für «Bild verschönern», ohne Gemini aufzurufen.
+ * Aufruf: npx tsx scripts/check-film-stage-beautify.ts
+ */
+import { readFileSync } from 'node:fs'
+import sharp from 'sharp'
+import { compositeStagePng } from '../lib/film-stage-beautify.ts'
+import {
+  STAGE_BEAUTIFY_BRIEF,
+  STAGE_BEAUTIFY_LOOK_LINE,
+  STAGE_BEAUTIFY_ROOM_LINE,
+  STAGE_BEAUTIFY_STAGE_LINE,
+  STAGE_BEAUTIFY_STYLE_LINE,
+  omitAbsentPeople,
+  planBeautifyRefs,
+  stageBeautifyParts,
+  stageBeautifyPrompt,
+} from '../shared/film-stage-beautify.ts'
+
+function fail(msg: string): never {
+  console.error(`FAIL: ${msg}`)
+  process.exit(1)
+}
+
+if (
+  STAGE_BEAUTIFY_BRIEF !==
+  'Redraw this stage mock-up as a finished illustration. Keep EXACTLY: the same room, the same furniture in the same places, the same people in the same positions, poses, sizes, facing directions and facial expressions, the same objects. Do not add or remove any person or object. Make bodies, hands and furniture look natural. No text, no speech bubbles, no lettering or logos on clothes.'
+) {
+  fail('Grundauftrag weicht vom getesteten Satz ab')
+}
+
+const prompt = stageBeautifyPrompt({
+  styleSentence: 'watercolour and ink',
+  roomDescription: omitAbsentPeople('Wohnzimmer mit Mama und Lena', ['Mama']),
+  objectNotes: omitAbsentPeople('gedruckte Zeitung, Mama liest', ['Mama']),
+  peopleNames: ['Lena', 'Ramo', 'Lena'],
+})
+if (/mama/i.test(prompt)) fail('Personen ausserhalb der Bühne werden genannt')
+if (!prompt.includes('People in this picture, and nobody else: Lena, Ramo.')) {
+  fail('nur die Leute auf dieser Bühne')
+}
+if (!prompt.includes('Drawing style: watercolour and ink')) fail('Stilsatz')
+if (!prompt.includes('What the objects are: gedruckte Zeitung, liest')) fail('Dinge bleiben')
+
+const tooMany = planBeautifyRefs({
+  roomUrl: 'https://example.com/room.png',
+  peopleUrls: ['https://example.com/a.png', 'https://example.com/b.png', 'https://example.com/c.png'],
+  styleUrl: 'https://example.com/style.png',
+})
+if (tooMany.some((ref) => ref.kind === 'people')) fail('zu viele Figuren dürfen nicht als Extra-Bild mit')
+if (tooMany.map((ref) => ref.kind).join(',') !== 'room,style') fail('Reihenfolge Raum, dann Stil')
+if (tooMany.length + 1 > 4) fail('mehr als 4 Vorlagen')
+
+const two = planBeautifyRefs({
+  roomUrl: 'https://example.com/room.png',
+  peopleUrls: ['https://example.com/a.png', 'https://example.com/b.png'],
+})
+if (two.map((ref) => ref.kind).join(',') !== 'room,people,people') fail('zwei Figuren passen vor die Bühne')
+if (two[0]?.preface !== STAGE_BEAUTIFY_ROOM_LINE) fail('Raum-Satz')
+if (two[1]?.preface !== STAGE_BEAUTIFY_LOOK_LINE) fail('Figuren-Satz')
+
+const styleOnly = planBeautifyRefs({ peopleUrls: [], styleUrl: 'https://example.com/style.png' })
+if (styleOnly[0]?.preface !== STAGE_BEAUTIFY_STYLE_LINE) fail('Stil-Satz')
+
+const parts = stageBeautifyParts({
+  prompt,
+  refs: two.map((ref) => ({ preface: ref.preface, mimeType: 'image/png', data: 'aa' })),
+  stage: { mimeType: 'image/png', data: 'bb' },
+})
+if (parts.filter((part) => part.inlineData).length !== 4) fail('Raum, zwei Figuren und die Bühne sind genau 4 Bilder')
+const stageText = parts[parts.length - 2]?.text
+const stageImage = parts[parts.length - 1]?.inlineData?.data
+if (stageText !== STAGE_BEAUTIFY_STAGE_LINE || stageImage !== 'bb') fail('die Bühne ist das letzte Bild')
+if (parts[0]?.text !== prompt) fail('der Auftrag steht vor den Vorlagen')
+
+const page = readFileSync(new URL('../src/story/FilmStageBeautify.tsx', import.meta.url), 'utf8')
+for (const label of ['Bild verschönern', 'Übernehmen', 'Nochmals', 'Bühne behalten']) {
+  if (!page.includes(label)) fail(`Knopf fehlt: ${label}`)
+}
+if (page.includes('filmJudge') || page.includes('reviewScene')) fail('keine Prüfung des Ergebnisses')
+
+const lib = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
+if (lib.includes('judgeFilm') || lib.includes('regieCheck')) fail('der Server prüft das Bild nicht')
+
+const dot = await sharp({
+  create: { width: 8, height: 8, channels: 3, background: { r: 200, g: 40, b: 40 } },
+}).png().toBuffer()
+const out = await compositeStagePng([
+  { buffer: dot, x: -4, y: 12, width: 40, height: 80, z: 2, flip: true },
+  { buffer: dot, x: 0, y: 0, width: 960, height: 540, z: 0 },
+])
+const meta = await sharp(out).metadata()
+if (meta.width !== 960 || meta.height !== 540) fail('Bühne ist 960 mal 540')
+
+console.log('OK stage-beautify')
