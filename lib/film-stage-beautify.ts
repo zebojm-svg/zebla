@@ -1,0 +1,286 @@
+/**
+ * Bühne als PNG bauen, Gemini zeichnet sie neu, Übernehmen speichert das Bild.
+ * Keine Prüfung, kein zweites Malen von allein.
+ */
+
+import { randomUUID } from 'crypto'
+import sharp from 'sharp'
+import { fetchImageBuffer } from './film-image-parts.js'
+import { paintGeminiParts } from './film-stills.js'
+import { getDialog, updateDialog, type UserProfile } from './firestore.js'
+import { ARRANGE_CANVAS, arrangeLayersFromPanel } from '../shared/film-still-arrange.js'
+import {
+  isFilmStoryboard,
+  normalizeFilmStoryboard,
+  type FilmStoryboard,
+  type FilmStoryboardPanel,
+} from '../shared/film-storyboard.js'
+import {
+  omitAbsentPeople,
+  planBeautifyRefs,
+  stageBeautifyParts,
+  stageBeautifyPrompt,
+  stageLayoutKey,
+  uniqueNames,
+  type PlannedBeautifyRef,
+} from '../shared/film-stage-beautify.js'
+import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
+import { getStoryStylePrompt } from '../shared/story-art-styles.js'
+import type { Dialog } from '../shared/types.js'
+
+export type StagePiece = {
+  buffer: Buffer
+  x: number
+  y: number
+  width: number
+  height: number
+  flip?: boolean
+  z: number
+}
+
+export async function compositeStagePng(pieces: StagePiece[]): Promise<Buffer> {
+  const overlays: sharp.OverlayOptions[] = []
+  for (const piece of [...pieces].sort((a, b) => a.z - b.z)) {
+    const width = Math.max(1, Math.round(piece.width))
+    const height = Math.max(1, Math.round(piece.height))
+    let pipeline = sharp(piece.buffer).resize(width, height, { fit: 'fill' }).ensureAlpha()
+    if (piece.flip) pipeline = pipeline.flop()
+    overlays.push({
+      input: await pipeline.png().toBuffer(),
+      left: Math.round(piece.x),
+      top: Math.round(piece.y),
+    })
+  }
+  if (!overlays.length) throw new Error('Die Bühne ist leer.')
+  return sharp({
+    create: {
+      width: ARRANGE_CANVAS.width,
+      height: ARRANGE_CANVAS.height,
+      channels: 4,
+      background: { r: 236, g: 236, b: 236, alpha: 1 },
+    },
+  })
+    .composite(overlays)
+    .png()
+    .toBuffer()
+}
+
+async function renderStageMockup(panel: FilmStoryboardPanel): Promise<Buffer> {
+  const layers = arrangeLayersFromPanel(panel)
+  if (!layers.length) throw new Error('Die Bühne ist leer.')
+  const pieces: StagePiece[] = []
+  for (const layer of layers) {
+    const got = await fetchImageBuffer(layer.src, 15_000)
+    if (!got) continue
+    pieces.push({
+      buffer: got.buffer,
+      x: layer.x,
+      y: layer.y,
+      width: layer.width,
+      height: layer.height,
+      flip: layer.flip,
+      z: layer.zIndex,
+    })
+  }
+  if (!pieces.length) throw new Error('Die Bilder der Bühne konnten nicht geladen werden.')
+  return compositeStagePng(pieces)
+}
+
+function peopleOnThisStage(panel: FilmStoryboardPanel): { names: string[]; urls: string[] } {
+  const names: string[] = []
+  const urls: string[] = []
+  for (const pl of panel.placements) {
+    const url = pl.imageUrl?.trim()
+    if (!url) continue
+    names.push(pl.name)
+    urls.push(url)
+  }
+  return { names: uniqueNames(names), urls }
+}
+
+function absentPeople(dialog: Dialog, board: FilmStoryboard, onStage: string[]): string[] {
+  const here = new Set(onStage.map((name) => name.toLowerCase()))
+  const names: string[] = []
+  for (const person of dialog.filmInventory?.people ?? []) names.push(person.name)
+  for (const panel of board.panels) {
+    for (const pl of panel.placements) names.push(pl.name)
+  }
+  return uniqueNames(names).filter((name) => !here.has(name.toLowerCase()))
+}
+
+function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryboardPanel): string {
+  const onStage = peopleOnThisStage(panel)
+  const absent = absentPeople(dialog, board, onStage.names)
+  const room = omitAbsentPeople(
+    [panel.settingHint, panel.background.hint].filter((part) => part?.trim()).join('. '),
+    absent,
+  )
+  const objectNotes = omitAbsentPeople(panel.imageCue ?? '', absent)
+  return stageBeautifyPrompt({
+    styleSentence: getStoryStylePrompt(dialog.paintStyleId),
+    roomDescription: room,
+    objectNotes,
+    peopleNames: onStage.names,
+  })
+}
+
+async function loadPlannedRefs(
+  planned: PlannedBeautifyRef[],
+): Promise<Array<{ preface: string; mimeType: string; data: string }>> {
+  const loaded: Array<{ preface: string; mimeType: string; data: string }> = []
+  for (const ref of planned) {
+    const got = await fetchImageBuffer(ref.url, 15_000)
+    if (!got) continue
+    loaded.push({
+      preface: ref.preface,
+      mimeType: got.mimeType || 'image/png',
+      data: got.buffer.toString('base64'),
+    })
+  }
+  return loaded
+}
+
+async function uploadPng(buffer: Buffer, path: string): Promise<string> {
+  const { adminStorage } = await import('./firebase-admin.js')
+  const bucket = adminStorage().bucket()
+  const file = bucket.file(path)
+  await file.save(buffer, {
+    metadata: { contentType: 'image/png', cacheControl: 'public, max-age=86400' },
+  })
+  await file.makePublic()
+  return `https://storage.googleapis.com/${bucket.name}/${path}`
+}
+
+async function loadOwnedBoard(
+  dialogId: string,
+  userId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  return { dialog, board: normalizeFilmStoryboard(dialog.filmStoryboard) }
+}
+
+async function saveBoard(
+  dialogId: string,
+  userId: string,
+  board: FilmStoryboard,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    { filmStoryboard: normalizeFilmStoryboard(board) },
+    profile,
+  )
+  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Das Bild konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
+function withPanel(
+  board: FilmStoryboard,
+  panelId: string,
+  patch: Partial<FilmStoryboardPanel>,
+): FilmStoryboard {
+  if (!board.panels.some((panel) => panel.id === panelId)) throw new Error('Dieses Bild gibt es nicht.')
+  return {
+    ...board,
+    updatedAt: new Date().toISOString(),
+    panels: board.panels.map((panel) => {
+      if (panel.id !== panelId) return panel
+      const next: FilmStoryboardPanel = { ...panel, ...patch }
+      for (const key of Object.keys(patch) as (keyof FilmStoryboardPanel)[]) {
+        if (patch[key] === undefined) delete next[key]
+      }
+      return next
+    }),
+  }
+}
+
+/** Frisch lesen und nur dieses eine Bild anfassen, direkt vor dem Schreiben. */
+async function savePanelPatch(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile: UserProfile | null | undefined,
+  patch: (panel: FilmStoryboardPanel) => Partial<FilmStoryboardPanel>,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { board } = await loadOwnedBoard(dialogId, userId, profile)
+  const panel = board.panels.find((item) => item.id === panelId)
+  if (!panel) throw new Error('Dieses Bild gibt es nicht.')
+  return saveBoard(dialogId, userId, withPanel(board, panelId, patch(panel)), profile)
+}
+
+export async function beautifyFilmStage(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const panel = board.panels.find((item) => item.id === panelId)
+  if (!panel) throw new Error('Dieses Bild gibt es nicht.')
+  const onStage = peopleOnThisStage(panel)
+  const stage = await renderStageMockup(panel)
+  const refs = await loadPlannedRefs(
+    planBeautifyRefs({
+      roomUrl: panel.background.imageUrl,
+      peopleUrls: onStage.urls,
+      styleUrl: undefined,
+    }),
+  )
+  const parts = stageBeautifyParts({
+    prompt: promptForPanel(dialog, board, panel),
+    refs,
+    stage: { mimeType: 'image/png', data: stage.toString('base64') },
+  })
+  let painted: Buffer
+  try {
+    painted = await paintGeminiParts(parts)
+  } catch (err) {
+    throw new Error(stillEditImageErrorDe(err))
+  }
+  const previewUrl = await uploadPng(
+    painted,
+    `film-stills/${dialogId}/buehne-${panelId}-${randomUUID()}.png`,
+  )
+  const saved = await savePanelPatch(dialogId, userId, panelId, profile, () => ({
+    stageBeautifyPendingUrl: previewUrl,
+  }))
+  return { ...saved, previewUrl }
+}
+
+export async function acceptFilmStageBeautify(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  return savePanelPatch(dialogId, userId, panelId, profile, (panel) => {
+    const url = panel.stageBeautifyPendingUrl?.trim()
+    if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
+    return {
+      stageBeautifyUrl: url,
+      stageBeautifyPendingUrl: undefined,
+      stageBeautifyLayout: stageLayoutKey({
+        backgroundUrl: panel.background.imageUrl,
+        placements: panel.placements,
+      }),
+      stillUrl: url,
+      stillError: undefined,
+    }
+  })
+}
+
+export async function discardFilmStageBeautify(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  return savePanelPatch(dialogId, userId, panelId, profile, () => ({
+    stageBeautifyPendingUrl: undefined,
+  }))
+}

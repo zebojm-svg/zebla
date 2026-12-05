@@ -176,6 +176,11 @@ export function applyPanelLayout(
   }
 }
 
+/** Server-Lage nur übernehmen, wenn weder gezogen noch gespeichert wird. */
+export function arrangeShouldTakeServer(state: { dragging: boolean; saveOpen: boolean }): boolean {
+  return !state.dragging && !state.saveOpen
+}
+
 export function placementsToUpdates(panel: FilmStoryboardPanel): ArrangeLayerUpdate[] {
   return panel.placements.map((pl) => ({
     name: pl.name,

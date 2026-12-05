@@ -5,6 +5,7 @@ import {
   applyPanelLayout,
   ARRANGE_CANVAS,
   arrangeLayersFromPanel,
+  arrangeShouldTakeServer,
   movePlacementByPixels,
   panelCanArrange,
   panelShowsPaintedStill,
@@ -102,5 +103,9 @@ const next = applyPanelLayout(board, 'p1', [
 const julien = next.panels[0]?.placements.find((p) => p.name === 'Julien')
 if (julien?.x !== 72 || julien.scale !== 0.45) fail('Lage speichern')
 if (julien?.layoutLocked !== true) fail('layoutLocked nach Stellen')
+
+if (arrangeShouldTakeServer({ dragging: true, saveOpen: false })) fail('Beim Ziehen keine Server-Lage')
+if (arrangeShouldTakeServer({ dragging: false, saveOpen: true })) fail('Beim Speichern keine Server-Lage')
+if (!arrangeShouldTakeServer({ dragging: false, saveOpen: false })) fail('In Ruhe die Server-Lage nehmen')
 
 console.log('OK film-still-arrange')

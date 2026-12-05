@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import { api } from '../api/client'
+import { arrangeLayersFromPanel } from '../../shared/film-still-arrange'
+import { stageLayoutKey } from '../../shared/film-stage-beautify'
+import type { Dialog } from '../types'
+import type { FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
+
+type Props = {
+  dialogId: string
+  panel: FilmStoryboardPanel
+  disabled?: boolean
+  onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
+}
+
+export function FilmStageBeautify({ dialogId, panel, disabled, onUpdated }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const hasStage = arrangeLayersFromPanel(panel).length > 0
+  if (!hasStage) return null
+
+  const pending = panel.stageBeautifyPendingUrl?.trim() || ''
+  const accepted = panel.stageBeautifyUrl?.trim() || ''
+  const layoutNow = stageLayoutKey({
+    backgroundUrl: panel.background.imageUrl,
+    placements: panel.placements,
+  })
+  const stageMoved = Boolean(accepted && panel.stageBeautifyLayout && panel.stageBeautifyLayout !== layoutNow)
+
+  const run = async (task: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>) => {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await task()
+      onUpdated(result.dialog, result.board)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Verschönern ist fehlgeschlagen.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="film-beautify">
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={disabled || busy}
+        onClick={() => void run(() => api.ai.filmStageBeautify(dialogId, panel.id))}
+      >
+        {busy ? 'Verschönere …' : 'Bild verschönern'}
+      </button>
+      <p className="muted">Die Bühne bleibt. Erst «Übernehmen» ersetzt das Bild.</p>
+      {error ? <p className="alert alert-error">{error}</p> : null}
+      {pending ? (
+        <div className="film-beautify-proposal">
+          <p className="muted">Vorschlag</p>
+          <img src={pending} alt="Vorschlag zum Verschönern" />
+          <div className="film-beautify-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={disabled || busy}
+              onClick={() => void run(() => api.ai.filmStageBeautifyAccept(dialogId, panel.id))}
+            >
+              Übernehmen
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={disabled || busy}
+              onClick={() => void run(() => api.ai.filmStageBeautify(dialogId, panel.id))}
+            >
+              Nochmals
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={disabled || busy}
+              onClick={() => void run(() => api.ai.filmStageBeautifyDiscard(dialogId, panel.id))}
+            >
+              Bühne behalten
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {accepted ? (
+        <div className="film-beautify-accepted">
+          <p className="muted">Schönes Bild</p>
+          <img src={accepted} alt="Übernommenes Bild" />
+          {stageMoved ? <p className="muted">Bühne geändert – nochmals verschönern?</p> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
