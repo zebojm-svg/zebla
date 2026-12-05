@@ -36,7 +36,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 Nie ein ganzes Bild aus einem anderen Raum ohne den Stil-Satz (Test: Sofa und Wohnzimmer-Jungen in der Küche, Mama fehlte). Die Bühne zuletzt: «Stage mock-up to redraw (composition is fixed):».
 
-Kein automatisches Neumalen, keine KI-Prüfung. **Übernehmen** / **Nochmals** / **Bühne behalten**.
+Kein automatisches Neumalen, keine KI-Prüfung. **Übernehmen** / **Nochmals** / **Bühne behalten**. Ziehen springt nicht zurück, solange die Hand oder das Speichern noch läuft. Verschönern schreibt danach nur den Vorschlag dieses einen Bildes. Ändert sich die Bühne nach Übernehmen, steht darunter «Bühne geändert – nochmals verschönern?». Das schöne Bild bleibt, bis man neu verschönert.
 
 Das erste übernommene schöne Bild eines Raums = Raum-Stammbild. Ausschnitt einer Figur daraus = Figuren-Stammbild.
 

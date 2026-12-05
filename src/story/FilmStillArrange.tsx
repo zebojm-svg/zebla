@@ -6,6 +6,7 @@ import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../s
 import {
   ARRANGE_CANVAS,
   arrangeLayersFromPanel,
+  arrangeShouldTakeServer,
   layerIdToPlacement,
   movePlacementByPixels,
   placementsToUpdates,
@@ -62,9 +63,21 @@ export function FilmStillArrange({ dialogId, panel, interactive = true, onUpdate
   const [selected, setSelected] = useState<string | null>(null)
   const [local, setLocal] = useState(panel)
   const saveTimer = useRef<number | null>(null)
+  const saveInFlight = useRef(0)
+  const dragging = useRef(false)
+  const epoch = useRef(0)
+  const panelRef = useRef(panel)
+  panelRef.current = panel
+
+  const saveOpen = () => saveTimer.current !== null || saveInFlight.current > 0
+
+  const takeServerIfIdle = () => {
+    if (!arrangeShouldTakeServer({ dragging: dragging.current, saveOpen: saveOpen() })) return
+    setLocal(panelRef.current)
+  }
 
   useEffect(() => {
-    setLocal(panel)
+    takeServerIfIdle()
   }, [panel])
 
   const layers = useMemo(() => toCanvasLayers(local), [local])
@@ -85,13 +98,23 @@ export function FilmStillArrange({ dialogId, panel, interactive = true, onUpdate
 
   const persist = (next: FilmStoryboardPanel) => {
     if (!interactive || !onUpdated) return
+    epoch.current += 1
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = null
+      const mine = epoch.current
+      saveInFlight.current += 1
       void api.ai
         .filmPanelLayout(dialogId, next.id, placementsToUpdates(next))
-        .then(({ dialog, board }) => onUpdated(dialog, board))
+        .then(({ dialog, board }) => {
+          if (mine !== epoch.current) return
+          onUpdated(dialog, board)
+        })
         .catch(() => {
           /* Lage bleibt lokal */
+        })
+        .finally(() => {
+          saveInFlight.current -= 1
         })
     }, 700)
   }
@@ -109,7 +132,20 @@ export function FilmStillArrange({ dialogId, panel, interactive = true, onUpdate
   }
 
   return (
-    <div className={`film-arrange${interactive ? ' is-edit' : ''}`}>
+    <div
+      className={`film-arrange${interactive ? ' is-edit' : ''}`}
+      onPointerDown={() => {
+        dragging.current = true
+      }}
+      onPointerUp={() => {
+        dragging.current = false
+        takeServerIfIdle()
+      }}
+      onPointerCancel={() => {
+        dragging.current = false
+        takeServerIfIdle()
+      }}
+    >
       <CompositeCanvas
         width={ARRANGE_CANVAS.width}
         height={ARRANGE_CANVAS.height}

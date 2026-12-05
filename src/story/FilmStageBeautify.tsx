@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import { arrangeLayersFromPanel } from '../../shared/film-still-arrange'
+import { stageLayoutKey } from '../../shared/film-stage-beautify'
 import type { Dialog } from '../types'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 
@@ -19,6 +20,11 @@ export function FilmStageBeautify({ dialogId, panel, disabled, onUpdated }: Prop
 
   const pending = panel.stageBeautifyPendingUrl?.trim() || ''
   const accepted = panel.stageBeautifyUrl?.trim() || ''
+  const layoutNow = stageLayoutKey({
+    backgroundUrl: panel.background.imageUrl,
+    placements: panel.placements,
+  })
+  const stageMoved = Boolean(accepted && panel.stageBeautifyLayout && panel.stageBeautifyLayout !== layoutNow)
 
   const run = async (task: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>) => {
     setBusy(true)
@@ -81,6 +87,7 @@ export function FilmStageBeautify({ dialogId, panel, disabled, onUpdated }: Prop
         <div className="film-beautify-accepted">
           <p className="muted">Schönes Bild</p>
           <img src={accepted} alt="Übernommenes Bild" />
+          {stageMoved ? <p className="muted">Bühne geändert – nochmals verschönern?</p> : null}
         </div>
       ) : null}
     </div>

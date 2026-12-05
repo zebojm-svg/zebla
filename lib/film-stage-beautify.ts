@@ -20,6 +20,7 @@ import {
   planBeautifyRefs,
   stageBeautifyParts,
   stageBeautifyPrompt,
+  stageLayoutKey,
   uniqueNames,
   type PlannedBeautifyRef,
 } from '../shared/film-stage-beautify.js'
@@ -198,6 +199,20 @@ function withPanel(
   }
 }
 
+/** Frisch lesen und nur dieses eine Bild anfassen, direkt vor dem Schreiben. */
+async function savePanelPatch(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile: UserProfile | null | undefined,
+  patch: (panel: FilmStoryboardPanel) => Partial<FilmStoryboardPanel>,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { board } = await loadOwnedBoard(dialogId, userId, profile)
+  const panel = board.panels.find((item) => item.id === panelId)
+  if (!panel) throw new Error('Dieses Bild gibt es nicht.')
+  return saveBoard(dialogId, userId, withPanel(board, panelId, patch(panel)), profile)
+}
+
 export async function beautifyFilmStage(
   dialogId: string,
   userId: string,
@@ -231,12 +246,9 @@ export async function beautifyFilmStage(
     painted,
     `film-stills/${dialogId}/buehne-${panelId}-${randomUUID()}.png`,
   )
-  const saved = await saveBoard(
-    dialogId,
-    userId,
-    withPanel(board, panelId, { stageBeautifyPendingUrl: previewUrl }),
-    profile,
-  )
+  const saved = await savePanelPatch(dialogId, userId, panelId, profile, () => ({
+    stageBeautifyPendingUrl: previewUrl,
+  }))
   return { ...saved, previewUrl }
 }
 
@@ -246,21 +258,20 @@ export async function acceptFilmStageBeautify(
   panelId: string,
   profile?: UserProfile | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
-  const { board } = await loadOwnedBoard(dialogId, userId, profile)
-  const panel = board.panels.find((item) => item.id === panelId)
-  const url = panel?.stageBeautifyPendingUrl?.trim()
-  if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
-  return saveBoard(
-    dialogId,
-    userId,
-    withPanel(board, panelId, {
+  return savePanelPatch(dialogId, userId, panelId, profile, (panel) => {
+    const url = panel.stageBeautifyPendingUrl?.trim()
+    if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
+    return {
       stageBeautifyUrl: url,
       stageBeautifyPendingUrl: undefined,
+      stageBeautifyLayout: stageLayoutKey({
+        backgroundUrl: panel.background.imageUrl,
+        placements: panel.placements,
+      }),
       stillUrl: url,
       stillError: undefined,
-    }),
-    profile,
-  )
+    }
+  })
 }
 
 export async function discardFilmStageBeautify(
@@ -269,11 +280,7 @@ export async function discardFilmStageBeautify(
   panelId: string,
   profile?: UserProfile | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
-  const { board } = await loadOwnedBoard(dialogId, userId, profile)
-  return saveBoard(
-    dialogId,
-    userId,
-    withPanel(board, panelId, { stageBeautifyPendingUrl: undefined }),
-    profile,
-  )
+  return savePanelPatch(dialogId, userId, panelId, profile, () => ({
+    stageBeautifyPendingUrl: undefined,
+  }))
 }

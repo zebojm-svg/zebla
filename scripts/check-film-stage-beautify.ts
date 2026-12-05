@@ -15,6 +15,7 @@ import {
   planBeautifyRefs,
   stageBeautifyParts,
   stageBeautifyPrompt,
+  stageLayoutKey,
 } from '../shared/film-stage-beautify.ts'
 
 function fail(msg: string): never {
@@ -73,8 +74,27 @@ const stageImage = parts[parts.length - 1]?.inlineData?.data
 if (stageText !== STAGE_BEAUTIFY_STAGE_LINE || stageImage !== 'bb') fail('die Bühne ist das letzte Bild')
 if (parts[0]?.text !== prompt) fail('der Auftrag steht vor den Vorlagen')
 
+const same = { name: 'Lena', poseId: 'sit', x: 40, y: 80, scale: 1, flip: false, imageUrl: 'https://example.com/a.png' }
+const keyA = stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: [same] })
+const keyB = stageLayoutKey({
+  backgroundUrl: 'https://example.com/room.png',
+  placements: [{ ...same, x: 55 }],
+})
+if (keyA === keyB) fail('verschobene Figur muss als andere Bühne gelten')
+if (stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: [same] }) !== keyA) {
+  fail('dieselbe Lage bleibt dieselbe')
+}
+
+const beautifySrc = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
+const beautifyFn = beautifySrc.slice(beautifySrc.indexOf('export async function beautifyFilmStage'))
+if (beautifyFn.indexOf('paintGeminiParts') < 0 || beautifyFn.indexOf('savePanelPatch') < beautifyFn.indexOf('paintGeminiParts')) {
+  fail('nach dem Malen das Board frisch laden')
+}
+if (!beautifyFn.includes('stageBeautifyPendingUrl: previewUrl')) fail('gespeichert wird der Vorschlag dieses Bildes')
+if (!beautifySrc.includes('stageBeautifyLayout: stageLayoutKey')) fail('Übernehmen merkt sich die Lage')
+
 const page = readFileSync(new URL('../src/story/FilmStageBeautify.tsx', import.meta.url), 'utf8')
-for (const label of ['Bild verschönern', 'Übernehmen', 'Nochmals', 'Bühne behalten']) {
+for (const label of ['Bild verschönern', 'Übernehmen', 'Nochmals', 'Bühne behalten', 'Bühne geändert – nochmals verschönern?']) {
   if (!page.includes(label)) fail(`Knopf fehlt: ${label}`)
 }
 if (page.includes('filmJudge') || page.includes('reviewScene')) fail('keine Prüfung des Ergebnisses')

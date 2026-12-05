@@ -101,6 +101,8 @@ export interface FilmStoryboardPanel {
   stageBeautifyUrl?: string
   /** Letzter Vorschlag. Wird erst mit Übernehmen zum Bild. */
   stageBeautifyPendingUrl?: string
+  /** Lage der Bühne in dem Moment, als das schöne Bild übernommen wurde. */
+  stageBeautifyLayout?: string
   stillStyleId?: string
   stillError?: string
   /** Was an diesem Bild korrigiert werden soll (nur dieses Bild neu). */
@@ -893,6 +895,7 @@ export function buildBoardFromDrafts(
       stillUrl: prev?.stillUrl,
       stageBeautifyUrl: prev?.stageBeautifyUrl,
       stageBeautifyPendingUrl: prev?.stageBeautifyPendingUrl,
+      stageBeautifyLayout: prev?.stageBeautifyLayout,
       stillStyleId: prev?.stillStyleId,
       stillError: prev?.stillError,
       stillCorrection: prev?.stillCorrection,

@@ -68,6 +68,33 @@ export function planBeautifyRefs(input: {
   return out
 }
 
+/** Lage der Bühne, damit man sieht, ob sie nach dem Übernehmen noch dieselbe ist. */
+export function stageLayoutKey(input: {
+  backgroundUrl?: string
+  placements: Array<{
+    name: string
+    poseId: string
+    x: number
+    y?: number
+    scale: number
+    flip?: boolean
+    imageUrl?: string
+  }>
+}): string {
+  const figures = input.placements.map((pl) =>
+    [
+      pl.name.trim(),
+      pl.poseId,
+      Math.round(pl.x * 10) / 10,
+      Math.round((pl.y ?? 0) * 10) / 10,
+      Math.round(pl.scale * 100) / 100,
+      pl.flip ? 1 : 0,
+      pl.imageUrl?.trim() ?? '',
+    ].join(':'),
+  )
+  return [input.backgroundUrl?.trim() ?? '', ...figures].join('|')
+}
+
 export function uniqueNames(names: string[]): string[] {
   const out: string[] = []
   const seen = new Set<string>()
