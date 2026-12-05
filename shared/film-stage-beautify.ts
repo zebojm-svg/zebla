@@ -1,0 +1,148 @@
+/**
+ * «Bild verschönern»: die Bühne ist die Vorlage.
+ * Höchstens 4 Bilder. Reihenfolge: Raum, Figuren, Stil, Bühne zuletzt.
+ * Personen, die nicht auf dieser Bühne stehen, kommen nicht in den Text.
+ */
+
+export const STAGE_BEAUTIFY_MAX_IMAGES = 4
+
+export const STAGE_BEAUTIFY_BRIEF =
+  'Redraw this stage mock-up as a finished illustration. Keep EXACTLY: the same room, the same furniture in the same places, the same people in the same positions, poses, sizes, facing directions and facial expressions, the same objects. Do not add or remove any person or object. Make bodies, hands and furniture look natural. No text, no speech bubbles, no lettering or logos on clothes.'
+
+export const STAGE_BEAUTIFY_ROOM_LINE = 'Use exactly this room.'
+
+export const STAGE_BEAUTIFY_LOOK_LINE =
+  'ONLY the look of these people (faces, hair, skin, clothes). Ignore their background completely.'
+
+export const STAGE_BEAUTIFY_STYLE_LINE =
+  'Style reference ONLY: match exactly this drawing technique (outlines, washes, colours, level of detail). Do NOT copy its person, its place or its scene.'
+
+export const STAGE_BEAUTIFY_STAGE_LINE = 'Stage mock-up to redraw (composition is fixed):'
+
+export type BeautifyRefKind = 'room' | 'people' | 'style'
+
+export type PlannedBeautifyRef = {
+  kind: BeautifyRefKind
+  url: string
+  preface: string
+}
+
+const PREFACE: Record<BeautifyRefKind, string> = {
+  room: STAGE_BEAUTIFY_ROOM_LINE,
+  people: STAGE_BEAUTIFY_LOOK_LINE,
+  style: STAGE_BEAUTIFY_STYLE_LINE,
+}
+
+function cleanUrl(url: string | undefined): string {
+  return url?.trim() ?? ''
+}
+
+/** Raum, dann Figuren, dann Stil. Die Bühne kommt danach extra und zählt mit. */
+export function planBeautifyRefs(input: {
+  roomUrl?: string
+  peopleUrls: string[]
+  styleUrl?: string
+}): PlannedBeautifyRef[] {
+  const room = cleanUrl(input.roomUrl)
+  const style = cleanUrl(input.styleUrl)
+  const people: string[] = []
+  const seen = new Set<string>()
+  for (const raw of input.peopleUrls) {
+    const url = cleanUrl(raw)
+    if (!url || seen.has(url)) continue
+    seen.add(url)
+    people.push(url)
+  }
+
+  const slotsBeforeStage = STAGE_BEAUTIFY_MAX_IMAGES - 1
+  const reserved = (room ? 1 : 0) + (style ? 1 : 0)
+  const peopleSlots = slotsBeforeStage - reserved
+  const takePeople = people.length > 0 && people.length <= peopleSlots
+
+  const out: PlannedBeautifyRef[] = []
+  if (room) out.push({ kind: 'room', url: room, preface: PREFACE.room })
+  if (takePeople) {
+    for (const url of people) out.push({ kind: 'people', url, preface: PREFACE.people })
+  }
+  if (style) out.push({ kind: 'style', url: style, preface: PREFACE.style })
+  return out
+}
+
+export function uniqueNames(names: string[]): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const raw of names) {
+    const name = raw.trim()
+    const key = name.toLowerCase()
+    if (name.length < 2 || seen.has(key)) continue
+    seen.add(key)
+    out.push(name)
+  }
+  return out
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** Namen, die nicht auf dieser Bühne stehen, aus dem Text nehmen. */
+export function omitAbsentPeople(text: string, absent: string[]): string {
+  let out = text
+  const names = uniqueNames(absent).sort((a, b) => b.length - a.length)
+  for (const name of names) {
+    const re = new RegExp(`(?<![\\p{L}])${escapeRegExp(name)}(?![\\p{L}])`, 'giu')
+    out = out.replace(re, '')
+  }
+  return out
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.;:])/g, '$1')
+    .replace(/([,.;:])\s*([,.;:])/g, '$1')
+    .trim()
+}
+
+export function stageBeautifyPrompt(input: {
+  styleSentence?: string
+  roomDescription?: string
+  objectNotes?: string
+  peopleNames: string[]
+}): string {
+  const lines = [STAGE_BEAUTIFY_BRIEF]
+  const style = input.styleSentence?.trim() ?? ''
+  if (style) lines.push('', `Drawing style: ${style}`)
+  const room = input.roomDescription?.trim() ?? ''
+  if (room) lines.push('', `Room: ${room}`)
+  const objects = input.objectNotes?.trim() ?? ''
+  if (objects) lines.push('', `What the objects are: ${objects}`)
+  const people = uniqueNames(input.peopleNames)
+  if (people.length) {
+    lines.push('', `People in this picture, and nobody else: ${people.join(', ')}.`)
+  } else {
+    lines.push('', 'There are no people in this picture. Do not add any person.')
+  }
+  return lines.join('\n')
+}
+
+export type BeautifyImagePart = {
+  text?: string
+  inlineData?: { mimeType: string; data: string }
+}
+
+/** Zweck-Satz, dann das Bild. Die Bühne ist das letzte Bild. */
+export function stageBeautifyParts(input: {
+  prompt: string
+  refs: Array<{ preface: string; mimeType: string; data: string }>
+  stage: { mimeType: string; data: string }
+}): BeautifyImagePart[] {
+  const imageCount = input.refs.length + 1
+  if (imageCount > STAGE_BEAUTIFY_MAX_IMAGES) {
+    throw new Error('Höchstens 4 Vorlagen.')
+  }
+  const parts: BeautifyImagePart[] = [{ text: input.prompt }]
+  for (const ref of input.refs) {
+    parts.push({ text: ref.preface })
+    parts.push({ inlineData: { mimeType: ref.mimeType, data: ref.data } })
+  }
+  parts.push({ text: STAGE_BEAUTIFY_STAGE_LINE })
+  parts.push({ inlineData: { mimeType: input.stage.mimeType, data: input.stage.data } })
+  return parts
+}

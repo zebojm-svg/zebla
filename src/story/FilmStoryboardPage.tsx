@@ -22,6 +22,7 @@ import { FilmKonfigWorkbench } from './FilmKonfigWorkbench'
 import { filmKonfigModeActive, KONFIG_MODE_BANNER_DE } from '../../shared/film-konfig'
 import { FilmScenePreviewPlayer } from './FilmScenePreview'
 import { FilmStillPicture } from './FilmStillArrange'
+import { FilmStageBeautify } from './FilmStageBeautify'
 import { useSceneStills } from './generateSceneStills'
 import type { Dialog } from '../types'
 import type { FilmPlan, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -144,12 +145,20 @@ function PanelCard({
       <FilmBeatColumns
         packNumber={stillPackNumber(board, panel)}
         picture={
-          <FilmStillPicture
-            dialogId={dialog.id}
-            panel={panel}
-            interactive
-            onUpdated={onLayout}
-          />
+          <>
+            <FilmStillPicture
+              dialogId={dialog.id}
+              panel={panel}
+              interactive
+              onUpdated={onLayout}
+            />
+            <FilmStageBeautify
+              dialogId={dialog.id}
+              panel={panel}
+              disabled={busy}
+              onUpdated={onLayout}
+            />
+          </>
         }
         underPicture={
           <details className="film-experimental">

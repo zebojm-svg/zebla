@@ -903,6 +903,32 @@ export const api = {
         FILM_STEP_CLIENT_TIMEOUT_MS,
         { signal },
       ),
+    filmStageBeautify: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        previewUrl: string
+      }>(
+        '/film-stage-beautify',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageBeautifyAccept: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-beautify-accept', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId }),
+      }),
+    filmStageBeautifyDiscard: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-beautify-discard', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId }),
+      }),
     filmPanelLayout: (
       dialogId: string,
       panelId: string,

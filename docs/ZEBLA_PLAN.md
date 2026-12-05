@@ -20,7 +20,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Möbel in zwei Ebenen.** Beim Ablegen im Regal eine Schnittlinie auf Höhe der Tischkante oder Sitzfläche. Oberteil hinter der Figur, Unterteil (Kante, Beine) davor.
 
-**Reihenfolge (je ein PR, nach OK):** 1 Bühne ist das Bild, alter Weg unter «Experimentell». 2 «Bild verschönern» mit den Regeln unten. 3 Stil und leeres Raumbild je Ort. 4 Figurenbogen (einmal ca. 6 Posen, ausschneiden ins Regal). 5 Pose auf der Bühne. 6 Dinge. 7 Vorschlag pro Zeile. 8 Möbel in zwei Ebenen. 9 Stammbilder automatisch.
+**Reihenfolge (je ein PR, nach OK):** 1 Bühne ist das Bild, alter Weg unter «Experimentell» — live. 2 «Bild verschönern»: Vorschlag neben der Bühne, Übernehmen speichert ihn als Bild. Noch kein eigenes Stilbild und kein Figurenbogen. Mitgeschickt wird die Bühne, das Raumbild dieser Zeile und die Figuren auf dieser Bühne, wenn sie in die 4 Vorlagen passen. 3 Stil und leeres Raumbild je Ort. 4 Figurenbogen (einmal ca. 6 Posen, ausschneiden ins Regal). 5 Pose auf der Bühne. 6 Dinge. 7 Vorschlag pro Zeile. 8 Möbel in zwei Ebenen. 9 Stammbilder automatisch.
 
 **Figurenbogen, anders als 27. Nov.** Damals war der Ausschnitt das fertige Bild und wurde schlecht wiedererkannt. Diesmal ist der Ausschnitt nur die Vorlage auf der Bühne; das schöne Bild malt Gemini danach neu.
 
