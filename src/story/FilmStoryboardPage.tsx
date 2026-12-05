@@ -144,21 +144,16 @@ function PanelCard({
       <FilmBeatColumns
         packNumber={stillPackNumber(board, panel)}
         picture={
-          panel.stillUrl ? (
-            <FilmStillPicture
-              dialogId={dialog.id}
-              panel={panel}
-              interactive={false}
-              onUpdated={onLayout}
-            />
-          ) : (
-            <div className="film-panel-stage">
-              <p className="film-panel-empty">Noch kein Bild</p>
-            </div>
-          )
+          <FilmStillPicture
+            dialogId={dialog.id}
+            panel={panel}
+            interactive
+            onUpdated={onLayout}
+          />
         }
         underPicture={
-          <>
+          <details className="film-experimental">
+            <summary>Experimentell (alter Weg)</summary>
             <FilmRefApprovalToggle
               panel={panel}
               busy={busy}
@@ -173,7 +168,7 @@ function PanelCard({
               onCorrect={onCorrect}
               onSaveMark={onSaveStillMark}
             />
-          </>
+          </details>
         }
         lines={lines}
         silent={silent}
@@ -401,19 +396,10 @@ export function FilmStoryboardPage() {
   const planPictures = () => {
     if (board) {
       const ok = window.confirm(
-        'Alte Bilder und den Bildplan löschen und nur aus dem Dialog neu bauen? Pro Dialogzeile entsteht ein Bild — gleiche Bilder werden wiederverwendet, bis du etwas änderst. Danach wird die erste Szene gemalt.',
+        'Alte Bilder und den Bildplan löschen und nur aus dem Dialog neu bauen? Pro Dialogzeile entsteht ein leerer Bildplatz. Es wird nichts gemalt.',
       )
       if (!ok) return
-      void (async () => {
-        const result = await run(() => api.ai.filmStoryboardReset(id))
-        if (!result) return
-        const nextBoard = normalizeFilmStoryboard(result.board)
-        const first = nextBoard.scenes[0]
-        if (!first) return
-        const panels = nextBoard.panels.filter((p) => p.sceneId === first.id)
-        if (panels.length === 0) return
-        await stills.generate(first.id, panels, activeStyle, false)
-      })()
+      void run(() => api.ai.filmStoryboardReset(id))
       return
     }
     void run(() => api.ai.filmStoryboard(id, false))
@@ -423,9 +409,9 @@ export function FilmStoryboardPage() {
     <div className="page film-board-page">
       <FilmProjectNav dialogId={dialog.id} />
       <p className="muted">
-        Personen und Räume wählst du im{' '}
-        <Link to={`/library?dialog=${dialog.id}`}>Katalog</Link>
-        {' '}mit «Nehmen». Die Regie verwendet sie, wenn der Name gleich ist wie im Dialog.
+        Die Bühne ist das Bild: Raum und Figuren, ohne dass die KI malt. Personen und Räume liegen im{' '}
+        <Link to={`/library?dialog=${dialog.id}`}>Katalog</Link>.
+        Der alte Mal-Weg (Regie, Konfig, 3D) ist zugeklappt unter «Experimentell».
       </p>
       {board ? (
         <FilmStyleTabs
@@ -436,7 +422,7 @@ export function FilmStoryboardPage() {
       ) : null}
       <div className="page-header">
         <div>
-          <h1>Konfig</h1>
+          <h1>Bilder</h1>
         </div>
         <div className="header-actions">
           {board ? (
@@ -506,49 +492,11 @@ export function FilmStoryboardPage() {
             </p>
           ) : null}
 
-          {filmKonfigModeActive(board) ? (
-            <p className="alert alert-warn film-konfig-banner">{KONFIG_MODE_BANNER_DE}</p>
-          ) : null}
-
-          <FilmKonfigWorkbench
-            dialogId={dialog.id}
-            dialog={dialog}
-            board={board}
-            styleId={activeStyle}
-            disabled={locked}
-            onApplied={apply}
-          />
-
-          <details className="film-konfig-legacy">
-            <summary>Alter Weg — Szenen und Bilder auf einmal</summary>
-            <p className="alert alert-warn">
-              Hier kann die Regie noch still Stammbilder zeichnen oder ganze Szenen laufen. Lieber oben
-              planen und Senden drücken.
-            </p>
-
           <FilmCastVoices
             dialog={dialog}
             disabled={locked}
             onDialogUpdated={setDialog}
           />
-
-          <details className="film-board-tools">
-            <summary>Szenen anpassen</summary>
-            <p className="muted film-board-scene-hint">
-              Szenen kommen aus dem Text (Dialog daraus machen), nicht von hier. Hier nur Bilder
-              neu planen.
-            </p>
-            <div className="film-scene-toolbar">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={busy || picked.length === 0 || locked}
-                onClick={() => void run(() => api.ai.filmStoryboardRegenerate(id, picked))}
-              >
-                Gewählte Szene(n) anpassen
-              </button>
-            </div>
-          </details>
 
           {scenes.map((scene) => {
             const panels = panelsForDialogScene(board, dialog, scene.id)
@@ -599,6 +547,8 @@ export function FilmStoryboardPage() {
                 {panels.length === 0 ? (
                   <p className="muted">Noch keine Bilder für diese Szene. Oben «Bilder planen».</p>
                 ) : null}
+                <details className="film-experimental">
+                  <summary>Experimentell (alter Weg)</summary>
                 <FilmSceneGenerateBar
                     dialogId={dialog.id}
                     scene={scene}
@@ -651,6 +601,7 @@ export function FilmStoryboardPage() {
                     stopping={stills.stopping}
                     stoppedNote={stills.stopped[scene.id]}
                   />
+                </details>
                 <FilmScenePreviewPlayer
                   dialogId={dialog.id}
                   dialog={dialog}
@@ -757,6 +708,32 @@ export function FilmStoryboardPage() {
               </section>
             )
           })}
+          <details className="film-experimental">
+            <summary>Experimentell (alter Weg)</summary>
+            <p className="muted">
+              Regie, Konfig und 3D. Nicht der normale Weg. Die Bühne oben ist das Bild.
+            </p>
+            <div className="film-scene-toolbar">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy || picked.length === 0 || locked}
+                onClick={() => void run(() => api.ai.filmStoryboardRegenerate(id, picked))}
+              >
+                Gewählte Szene(n) anpassen
+              </button>
+            </div>
+            {filmKonfigModeActive(board) ? (
+              <p className="alert alert-warn film-konfig-banner">{KONFIG_MODE_BANNER_DE}</p>
+            ) : null}
+            <FilmKonfigWorkbench
+              dialogId={dialog.id}
+              dialog={dialog}
+              board={board}
+              styleId={activeStyle}
+              disabled={locked}
+              onApplied={apply}
+            />
           </details>
         </>
       ) : (

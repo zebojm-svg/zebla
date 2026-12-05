@@ -196,6 +196,10 @@ if (!printUi.includes('Ausführlich drucken') || !printUi.includes('compact')) {
 }
 const boardUi = readFileSync('src/story/FilmStoryboardPage.tsx', 'utf8')
 if (!boardUi.includes('FilmKonfigWorkbench')) fail('Konfig-Seite eingebunden')
+if (!boardUi.includes('Experimentell (alter Weg)')) fail('Alter Weg unter Experimentell')
+if (!readFileSync('src/story/FilmStillArrange.tsx', 'utf8').includes('Bühne — Raum und Figuren')) {
+  fail('Bühne ist das Bild, nicht das gemalte Foto')
+}
 const konfigUi = readFileSync('src/story/FilmKonfigWorkbench.tsx', 'utf8')
 if (!konfigUi.includes('Figuren planen')) fail('Konfig: Figuren planen')
 if (!readFileSync('lib/film-storyboard.ts', 'utf8').includes('filmKonfigModeActive')) {

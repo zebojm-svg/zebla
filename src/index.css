@@ -4079,9 +4079,10 @@ html[dir='rtl'] .slideshow-topbar {
   margin-top: 0.75rem;
 }
 
-.film-konfig-legacy {
-  margin-top: 2rem;
-  padding: 1rem;
+.film-konfig-legacy,
+.film-experimental {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
   border: 1px dashed var(--border);
   border-radius: var(--radius);
 }

@@ -20,17 +20,25 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Möbel in zwei Ebenen.** Beim Ablegen im Regal eine Schnittlinie auf Höhe der Tischkante oder Sitzfläche. Oberteil hinter der Figur, Unterteil (Kante, Beine) davor.
 
-**Knopf «Bild verschönern».** PNG der Bühne an Gemini (`gemini-3.1-flash-image`, Fallback 2.5). Auftrag: dasselbe Zimmer, dieselben Möbel, dieselben Leute an denselben Stellen, Posen, Grössen, Blickrichtungen, Mimik; nichts dazu, nichts weg; Körper, Hände, Möbel natürlich; kein Text, keine Sprechblasen. Dazu Stilsatz, Figuren (Name = Kleiderfarbe/Haare), Raum, was Dinge sind.
+**Reihenfolge (je ein PR, nach OK):** 1 Bühne ist das Bild, alter Weg unter «Experimentell». 2 «Bild verschönern» mit den Regeln unten. 3 Stil und leeres Raumbild je Ort. 4 Figurenbogen (einmal ca. 6 Posen, ausschneiden ins Regal). 5 Pose auf der Bühne. 6 Dinge. 7 Vorschlag pro Zeile. 8 Möbel in zwei Ebenen. 9 Stammbilder automatisch.
 
-**Vorlagen-Regel.** Jede Vorlage mit Zweck-Satz davor.
+**Figurenbogen, anders als 27. Nov.** Damals war der Ausschnitt das fertige Bild und wurde schlecht wiedererkannt. Diesmal ist der Ausschnitt nur die Vorlage auf der Bühne; das schöne Bild malt Gemini danach neu.
 
-- schönes Bild **desselben** Raums: «use exactly this room»
-- ausgeschnittene Figuren: «ONLY the look of these people, ignore background»
-- Stil aus einem **anderen** Raum nur mit: «match drawing style, do NOT copy its room»
+**Knopf «Bild verschönern»** (Gemini `gemini-3.1-flash-image`, Fallback 2.5). Grundauftrag, getestet: dasselbe Zimmer, dieselben Möbel, dieselben Leute an denselben Stellen, Posen, Grössen, Blick, Mimik; nichts dazu, nichts weg; Körper, Hände, Möbel natürlich; kein Text, keine Sprechblasen, keine Schrift oder Logos auf Kleidern. Dazu Stilsatz, Raumbeschreibung, was Dinge sind («printed paper brochure, not a laptop»).
 
-Nie ein ganzes Bild aus einem anderen Raum ohne diesen Satz (im Test landete das Sofa in der Küche). Das erste gutgeheissene schöne Bild eines Raums = Raum-Stammbild. Ausschnitt einer Figur daraus = Figuren-Stammbild. Wird Vorlage für spätere Bilder.
+**Nur Personen, die auf dieser Bühne stehen.** Andere Figuren der Geschichte nicht erwähnen — sonst malt die KI sie dazu (Test: Eltern, obwohl nur zwei Jungen auf dem Sofa sassen).
 
-Ergebnis neben der Bühne: **Übernehmen** / **Nochmals** / **Bühne behalten**. Nichts wird überschrieben ohne Klick.
+**Vorlagen, höchstens 4, Reihenfolge Raum, Figuren, Stil, Bühne zuletzt.** Jede mit Zweck-Satz:
+
+- derselbe Raum: «Use exactly this room.»
+- ausgeschnittene Figuren: «ONLY the look of these people (faces, hair, skin, clothes). Ignore their background completely.»
+- Stil oder anderer Raum: «Style reference ONLY: match exactly this drawing technique (outlines, washes, colours, level of detail). Do NOT copy its person, its place or its scene.»
+
+Nie ein ganzes Bild aus einem anderen Raum ohne den Stil-Satz (Test: Sofa und Wohnzimmer-Jungen in der Küche, Mama fehlte). Die Bühne zuletzt: «Stage mock-up to redraw (composition is fixed):».
+
+Kein automatisches Neumalen, keine KI-Prüfung. **Übernehmen** / **Nochmals** / **Bühne behalten**.
+
+Das erste übernommene schöne Bild eines Raums = Raum-Stammbild. Ausschnitt einer Figur daraus = Figuren-Stammbild.
 
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
 

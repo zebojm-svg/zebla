@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { CompositeCanvas, type LayerAnimation, type LayerImage } from './CompositeCanvas'
 import type { Dialog } from '../types'
@@ -9,8 +8,6 @@ import {
   arrangeLayersFromPanel,
   layerIdToPlacement,
   movePlacementByPixels,
-  panelCanArrange,
-  panelShowsPaintedStill,
   placementsToUpdates,
   scalePlacement,
 } from '../../shared/film-still-arrange'
@@ -32,53 +29,13 @@ export function FilmStillPicture({
   interactive = false,
   onUpdated,
 }: Props) {
-  const [arranging, setArranging] = useState(false)
-  const can = panelCanArrange(panel)
-  const showStill = panelShowsPaintedStill(panel, interactive && arranging)
+  const stageLayers = arrangeLayersFromPanel(panel)
+  const hasStage = stageLayers.some((layer) => layer.id === 'bg' || layer.id.startsWith('fig-'))
 
-  if (showStill) {
-    return (
-      <div className="film-still-flat">
-        <img src={panel.stillUrl ?? ''} alt={panel.caption} />
-        {interactive ? (
-          can ? (
-            <div className="film-still-actions">
-              <p className="muted film-arrange-hint">
-                Fertiges Bild. Figuren nur stellen, wenn etwas rutscht.
-              </p>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setArranging(true)}
-              >
-                Figuren stellen
-              </button>
-            </div>
-          ) : (
-            <p className="muted film-arrange-hint">
-              Figuren und Ort getrennt im{' '}
-              <Link to={`/library?dialog=${dialogId}`}>Welt-Regal</Link> — dann hier ziehen und
-              zoomen, ohne KI.
-            </p>
-          )
-        ) : null}
-      </div>
-    )
-  }
-  if (can && interactive) {
+  if (hasStage) {
     return (
       <div className="film-still-workshop">
-        {panel.stillUrl ? (
-          <div className="film-still-actions">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setArranging(false)}
-            >
-              Fertiges Bild zeigen
-            </button>
-          </div>
-        ) : null}
+        <p className="muted film-arrange-hint">Bühne — Raum und Figuren. Das ist das Bild.</p>
         <FilmStillArrange
           dialogId={dialogId}
           panel={panel}
@@ -88,7 +45,17 @@ export function FilmStillPicture({
       </div>
     )
   }
-  return <div className="film-still-placeholder">Noch kein Bild</div>
+  if (panel.stillUrl) {
+    return (
+      <div className="film-still-flat">
+        <p className="muted film-arrange-hint">
+          Früheres gemaltes Bild. Die Bühne (Raum und Figuren) ist hier noch leer.
+        </p>
+        <img src={panel.stillUrl} alt={panel.caption} />
+      </div>
+    )
+  }
+  return <div className="film-still-placeholder">Bühne leer</div>
 }
 
 export function FilmStillArrange({ dialogId, panel, interactive = true, onUpdated }: Props) {

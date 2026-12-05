@@ -8,7 +8,7 @@ type Step = 'dialog' | 'board' | 'play'
 
 const STEPS: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
   { id: 'dialog', title: 'Text', icon: 'text' },
-  { id: 'board', title: 'Konfig', icon: 'pictures' },
+  { id: 'board', title: 'Bilder', icon: 'pictures' },
   { id: 'play', title: 'Abspielen', icon: 'play' },
 ]
 
