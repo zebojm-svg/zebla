@@ -2414,6 +2414,7 @@ export async function saveFilmPanelLayout(
   updates: ArrangeLayerUpdate[],
   profile?: UserProfile | null,
   stageThings?: string,
+  stageSplitY?: number,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) {
@@ -2424,6 +2425,7 @@ export async function saveFilmPanelLayout(
     panelId,
     updates,
     stageThings,
+    stageSplitY,
   )
   const updated = await saveBoard(dialogId, userId, board, profile)
   return { dialog: updated, board }

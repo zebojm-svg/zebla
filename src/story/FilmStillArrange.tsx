@@ -153,7 +153,7 @@ export function FilmStillArrange({
       const mine = epoch.current
       saveInFlight.current += 1
       void api.ai
-        .filmPanelLayout(dialogId, next.id, placementsToUpdates(next), next.stageThings)
+        .filmPanelLayout(dialogId, next.id, placementsToUpdates(next), next.stageThings, next.stageSplitY)
         .then(({ dialog, board }) => {
           if (mine !== epoch.current) return
           onUpdated(dialog, board)
@@ -215,29 +215,60 @@ export function FilmStillArrange({
         takeServerIfIdle()
       }}
     >
-      <CompositeCanvas
-        width={ARRANGE_CANVAS.width}
-        height={ARRANGE_CANVAS.height}
-        className="film-arrange-canvas"
-        layers={layers}
-        animations={animations}
-        selectedLayerId={interactive ? selected : null}
-        onSelectLayer={interactive ? setSelected : undefined}
-        onDragLayer={
-          interactive
-            ? (layerId, dx, dy) => {
-                patchPlacement(layerId, (pl) => movePlacementByPixels(pl, dx, dy))
+      <div className="film-arrange-frame">
+        <CompositeCanvas
+          width={ARRANGE_CANVAS.width}
+          height={ARRANGE_CANVAS.height}
+          className="film-arrange-canvas"
+          layers={layers}
+          animations={animations}
+          selectedLayerId={interactive ? selected : null}
+          onSelectLayer={interactive ? setSelected : undefined}
+          onDragLayer={
+            interactive
+              ? (layerId, dx, dy) => {
+                  patchPlacement(layerId, (pl) => movePlacementByPixels(pl, dx, dy))
+                }
+              : undefined
+          }
+          onWheelLayer={
+            interactive
+              ? (layerId, deltaScale) => {
+                  patchPlacement(layerId, (pl) => scalePlacement(pl, 1 + deltaScale))
+                }
+              : undefined
+          }
+        />
+        {interactive && (local.stageSplitY ?? 0) > 8 ? (
+          <div
+            className="film-stage-edge"
+            style={{ top: `${local.stageSplitY}%` }}
+            title="Tischkante oder Sitzfläche ziehen"
+            onPointerDown={(event) => {
+              event.stopPropagation()
+              event.preventDefault()
+              dragging.current = true
+              const frame = event.currentTarget.parentElement
+              const move = (ev: PointerEvent) => {
+                if (!frame) return
+                const rect = frame.getBoundingClientRect()
+                const y = ((ev.clientY - rect.top) / rect.height) * 100
+                const stageSplitY = Math.round(Math.min(85, Math.max(15, y)))
+                const next: FilmStoryboardPanel = { ...local, stageSplitY }
+                setLocal(next)
+                persist(next)
               }
-            : undefined
-        }
-        onWheelLayer={
-          interactive
-            ? (layerId, deltaScale) => {
-                patchPlacement(layerId, (pl) => scalePlacement(pl, 1 + deltaScale))
+              const up = () => {
+                dragging.current = false
+                window.removeEventListener('pointermove', move)
+                window.removeEventListener('pointerup', up)
               }
-            : undefined
-        }
-      />
+              window.addEventListener('pointermove', move)
+              window.addEventListener('pointerup', up)
+            }}
+          />
+        ) : null}
+      </div>
       {interactive ? (
         <p className="muted film-arrange-hint">
           <strong>Figuren stellen:</strong> ziehen zum Verschieben, Mausrad zum
@@ -265,6 +296,21 @@ export function FilmStillArrange({
           >
             {suggestBusy ? '…' : 'Vorschlag'}
           </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              const stageSplitY = (local.stageSplitY ?? 0) > 8 ? 0 : 62
+              const next: FilmStoryboardPanel = { ...local, stageSplitY }
+              setLocal(next)
+              persist(next)
+            }}
+          >
+            {(local.stageSplitY ?? 0) > 8 ? 'Kante weg' : 'Kante'}
+          </button>
+          {(local.stageSplitY ?? 0) > 8 ? (
+            <p className="muted film-line-suggest-note">Die Linie auf die Tischkante oder die Sitzfläche ziehen.</p>
+          ) : null}
           {suggestError ? <p className="alert alert-error">{suggestError}</p> : null}
         </div>
       ) : null}

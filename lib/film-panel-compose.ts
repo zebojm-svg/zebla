@@ -8,6 +8,7 @@ import {
   ARRANGE_CANVAS,
   arrangeLayersFromPanel,
   panelCanArrange,
+  sourceCropPixels,
 } from '../shared/film-still-arrange.js'
 import type { FilmStoryboardPanel } from '../shared/film-storyboard.js'
 
@@ -46,7 +47,10 @@ export async function compositePanelStillPng(panel: FilmStoryboardPanel): Promis
   const overlays: sharp.OverlayOptions[] = []
 
   for (const layer of layers.filter((l) => l.id !== 'bg').sort((a, b) => a.zIndex - b.zIndex)) {
-    const raw = await fetchPng(layer.src)
+    let raw = await fetchPng(layer.src)
+    const meta = await sharp(raw).metadata()
+    const crop = sourceCropPixels(meta.width ?? 0, meta.height ?? 0, layer.sourceCrop)
+    if (crop) raw = await sharp(raw).extract(crop).png().toBuffer()
     const w = Math.max(8, Math.round(layer.width))
     const h = Math.max(8, Math.round(layer.height))
     let img = sharp(raw).resize(w, h, { fit: 'fill' }).ensureAlpha()

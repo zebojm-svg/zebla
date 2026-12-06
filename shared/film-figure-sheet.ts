@@ -147,70 +147,160 @@ function gapPixel(r: number, g: number, b: number, bg: { r: number; g: number; b
   return dr * dr + dg * dg + db * db <= 32 * 32
 }
 
-type GapBand = { lo: number; hi: number; mid: number }
+type FigureBlob = {
+  minX: number
+  minY: number
+  maxX: number
+  maxY: number
+  cx: number
+  cy: number
+}
 
-function gapBands(ratio: Float64Array): GapBand[] {
-  const bands: GapBand[] = []
-  let lo = -1
-  for (let i = 0; i <= ratio.length; i++) {
-    const open = i < ratio.length && (ratio[i] ?? 0) >= 0.72
-    if (open && lo < 0) lo = i
-    if (!open && lo >= 0) {
-      const hi = i - 1
-      bands.push({ lo, hi, mid: (lo + hi) / 2 })
-      lo = -1
-    }
+function foregroundMask(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  bg: { r: number; g: number; b: number },
+): Uint8Array {
+  const mask = new Uint8Array(width * height)
+  for (let i = 0; i < width * height; i++) {
+    const p = i * 4
+    if (!gapPixel(rgba[p] ?? 0, rgba[p + 1] ?? 0, rgba[p + 2] ?? 0, bg)) mask[i] = 1
   }
-  return bands
+  return mask
 }
 
-/** Schmale leere Streifen: Aussenrand oder Lücke zwischen den Zellen. Leere Zellen sind breiter und zählen nicht. */
-function narrowGaps(ratio: Float64Array): GapBand[] {
-  const limit = ratio.length * 0.12
-  return gapBands(ratio).filter((band) => {
-    const span = band.hi - band.lo + 1
-    return span >= 2 && span <= limit
-  })
-}
-
-function cutsAlong(ratio: Float64Array, parts: number): number[] | null {
-  const n = ratio.length
-  const gaps = narrowGaps(ratio)
-  let start = 0
-  let end = n
-  const left = gaps.find((band) => band.lo === 0)
-  const right = gaps.find((band) => band.hi === n - 1)
-  if (left) start = left.hi + 1
-  if (right && right.lo > start) end = right.lo
-  const inner = end - start
-  if (inner < parts * 8) return null
-  const cuts = [start]
-  for (let part = 1; part < parts; part++) {
-    const expected = start + (inner * part) / parts
-    const window = inner * 0.1
-    let best: GapBand | null = null
-    let bestDist = window
-    for (const band of gaps) {
-      if (band.mid <= start + 4 || band.mid >= end - 4) continue
-      const dist = Math.abs(band.mid - expected)
-      if (dist < bestDist) {
-        bestDist = dist
-        best = band
+/** Kleine graue Lücken in der Kleidung verbinden, die Lücke zur Nachbarfigur nicht. */
+function dilateMask(mask: Uint8Array, width: number, height: number, radius: number): Uint8Array {
+  const out = new Uint8Array(mask)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!mask[y * width + x]) continue
+      for (let dy = -radius; dy <= radius; dy++) {
+        const ny = y + dy
+        if (ny < 0 || ny >= height) continue
+        for (let dx = -radius; dx <= radius; dx++) {
+          const nx = x + dx
+          if (nx < 0 || nx >= width) continue
+          out[ny * width + nx] = 1
+        }
       }
     }
-    cuts.push(best ? Math.round(best.mid) : Math.round(expected))
   }
-  cuts.push(end)
-  for (let i = 1; i < cuts.length; i++) {
-    if (cuts[i]! - cuts[i - 1]! < 8) return null
+  return out
+}
+
+function figureBlobs(mask: Uint8Array, link: Uint8Array, width: number, height: number): FigureBlob[] {
+  const seen = new Uint8Array(width * height)
+  const blobs: FigureBlob[] = []
+  const minArea = Math.max(12, Math.floor(width * height * 0.004))
+  const queue = new Int32Array(width * height)
+  for (let start = 0; start < link.length; start++) {
+    if (!link[start] || seen[start]) continue
+    let head = 0
+    let tail = 0
+    queue[tail++] = start
+    seen[start] = 1
+    let minX = width
+    let minY = height
+    let maxX = -1
+    let maxY = -1
+    let area = 0
+    let sx = 0
+    let sy = 0
+    while (head < tail) {
+      const p = queue[head++] ?? 0
+      const x = p % width
+      const y = (p - x) / width
+      if (mask[p]) {
+        area += 1
+        sx += x
+        sy += y
+        if (x < minX) minX = x
+        if (y < minY) minY = y
+        if (x > maxX) maxX = x
+        if (y > maxY) maxY = y
+      }
+      if (x > 0 && link[p - 1] && !seen[p - 1]) {
+        seen[p - 1] = 1
+        queue[tail++] = p - 1
+      }
+      if (x + 1 < width && link[p + 1] && !seen[p + 1]) {
+        seen[p + 1] = 1
+        queue[tail++] = p + 1
+      }
+      if (y > 0 && link[p - width] && !seen[p - width]) {
+        seen[p - width] = 1
+        queue[tail++] = p - width
+      }
+      if (y + 1 < height && link[p + width] && !seen[p + width]) {
+        seen[p + width] = 1
+        queue[tail++] = p + width
+      }
+    }
+    if (area < minArea || maxX < minX) continue
+    blobs.push({ minX, minY, maxX, maxY, cx: sx / area, cy: sy / area })
   }
-  return cuts
+  return blobs
+}
+
+function rowSplit(blobs: FigureBlob[], height: number): number | null {
+  const sorted = [...blobs].sort((a, b) => a.cy - b.cy)
+  let bestGap = 0
+  let at = height / 2
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = sorted[i]!.cy - sorted[i - 1]!.cy
+    if (gap > bestGap) {
+      bestGap = gap
+      at = (sorted[i]!.cy + sorted[i - 1]!.cy) / 2
+    }
+  }
+  return bestGap >= height * 0.12 ? at : null
+}
+
+function groupByGap(blobs: FigureBlob[], minGap: number): FigureBlob[][] {
+  const sorted = [...blobs].sort((a, b) => a.minX - b.minX)
+  const groups: FigureBlob[][] = []
+  for (const blob of sorted) {
+    const prev = groups[groups.length - 1]
+    const last = prev?.[prev.length - 1]
+    if (!prev || !last || blob.minX - last.maxX > minGap) groups.push([blob])
+    else prev.push(blob)
+  }
+  return groups
+}
+
+function blobRect(group: FigureBlob[]): SheetRect {
+  const left = Math.min(...group.map((blob) => blob.minX))
+  const top = Math.min(...group.map((blob) => blob.minY))
+  const right = Math.max(...group.map((blob) => blob.maxX))
+  const bottom = Math.max(...group.map((blob) => blob.maxY))
+  return { left, top, width: right - left + 1, height: bottom - top + 1 }
+}
+
+function blankRect(mask: Uint8Array, width: number, height: number): SheetRect {
+  const size = 8
+  for (let y = 0; y + size <= height; y += size) {
+    for (let x = 0; x + size <= width; x += size) {
+      let clear = true
+      for (let dy = 0; dy < size && clear; dy++) {
+        for (let dx = 0; dx < size; dx++) {
+          if (mask[(y + dy) * width + (x + dx)]) {
+            clear = false
+            break
+          }
+        }
+      }
+      if (clear) return { left: x, top: y, width: size, height: size }
+    }
+  }
+  return { left: 0, top: 0, width: Math.min(8, width), height: Math.min(8, height) }
 }
 
 /**
- * Die Zellen sitzen oft nicht genau auf Vierteln: aussen ein Rand,
- * zwischen den Figuren eine Lücke. Der Schnitt folgt diesen Lücken.
- * Fehlt eine Lücke, bleibt das gleichmässige Raster.
+ * Jede Figur ist ihr eigener Ausschnitt, nicht ein Viertel des Blatts.
+ * Teile mit einer schmalen grauen Lücke dazwischen bleiben eine Figur.
+ * Leere Zellen bleiben leer.
  */
 export function detectSheetGrid(
   rgba: Uint8Array,
@@ -230,33 +320,66 @@ export function detectSheetGrid(
     sb += rgba[i + 2] ?? 0
   }
   const bg = { r: sr / corners.length, g: sg / corners.length, b: sb / corners.length }
-  const col = new Float64Array(width)
-  const row = new Float64Array(height)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4
-      if (!gapPixel(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0, bg)) continue
-      col[x] += 1
-      row[y] += 1
-    }
-  }
-  for (let x = 0; x < width; x++) col[x] /= height
-  for (let y = 0; y < height; y++) row[y] /= width
-  const xs = cutsAlong(col, cols)
-  const ys = cutsAlong(row, rows)
-  if (!xs || !ys) return sheetGridRects(width, height, cols, rows)
-  const rects: SheetRect[] = []
+  const mask = foregroundMask(rgba, width, height, bg)
+  const link = dilateMask(mask, width, height, 2)
+  const blobs = figureBlobs(mask, link, width, height)
+  if (!blobs.length) return sheetGridRects(width, height, cols, rows)
+  const split = rows > 1 ? rowSplit(blobs, height) : null
+  const minGap = Math.max(4, Math.round(width * 0.03))
+  const slots: Array<SheetRect | null> = new Array(cols * rows).fill(null)
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const left = xs[c]! + 1
-      const top = ys[r]! + 1
-      const right = xs[c + 1]! - 1
-      const bottom = ys[r + 1]! - 1
-      if (right - left < 8 || bottom - top < 8) return sheetGridRects(width, height, cols, rows)
-      rects.push({ left, top, width: right - left, height: bottom - top })
+    const inRow = blobs.filter((blob) => (split == null ? r === 0 : r === 0 ? blob.cy < split : blob.cy >= split))
+    if (!inRow.length) continue
+    let groups = groupByGap(inRow, minGap)
+    while (groups.length > cols) {
+      let join = 0
+      let smallest = Number.POSITIVE_INFINITY
+      for (let i = 0; i < groups.length - 1; i++) {
+        const left = groups[i]![groups[i]!.length - 1]!
+        const right = groups[i + 1]![0]!
+        const gap = right.minX - left.maxX
+        if (gap < smallest) {
+          smallest = gap
+          join = i
+        }
+      }
+      groups.splice(join, 2, [...groups[join]!, ...groups[join + 1]!])
     }
+    groups.forEach((group, col) => {
+      if (col < cols) slots[r * cols + col] = blobRect(group)
+    })
   }
-  return rects
+  const empty = blankRect(mask, width, height)
+  const filled = slots.map((rect) => rect ?? null)
+  return filled.map((rect, index) => {
+    if (!rect) return empty
+    const others = filled.filter((other, i) => other && i !== index) as SheetRect[]
+    return padAwayFromNeighbours(rect, width, height, 2, others)
+  })
+}
+
+function padAwayFromNeighbours(
+  rect: SheetRect,
+  width: number,
+  height: number,
+  pad: number,
+  others: SheetRect[],
+): SheetRect {
+  let left = Math.max(0, rect.left - pad)
+  let top = Math.max(0, rect.top - pad)
+  let right = Math.min(width - 1, rect.left + rect.width - 1 + pad)
+  let bottom = Math.min(height - 1, rect.top + rect.height - 1 + pad)
+  for (const other of others) {
+    const oRight = other.left + other.width - 1
+    const oBottom = other.top + other.height - 1
+    if (right < other.left || left > oRight || bottom < other.top || top > oBottom) continue
+    if (rect.left + rect.width <= other.left) right = Math.min(right, other.left - 1)
+    else if (oRight < rect.left) left = Math.max(left, oRight + 1)
+    if (rect.top + rect.height <= other.top) bottom = Math.min(bottom, other.top - 1)
+    else if (oBottom < rect.top) top = Math.max(top, oBottom + 1)
+  }
+  if (right <= left || bottom <= top) return rect
+  return { left, top, width: right - left + 1, height: bottom - top + 1 }
 }
 
 export function sameFigureName(a: string, b: string): boolean {

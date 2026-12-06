@@ -2510,7 +2510,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-panel-layout' && req.method === 'POST') {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
-      const { dialogId, panelId, placements, stageThings } = req.body as {
+      const { dialogId, panelId, placements, stageThings, stageSplitY } = req.body as {
         dialogId?: string
         panelId?: string
         placements?: Array<{
@@ -2523,6 +2523,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           action?: string
         }>
         stageThings?: string
+        stageSplitY?: number
       }
       if (!dialogId?.trim() || !panelId?.trim() || !Array.isArray(placements)) {
         res.status(400).json({ error: 'dialogId, panelId und placements fehlen.' })
@@ -2535,6 +2536,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         placements,
         profile,
         typeof stageThings === 'string' ? stageThings : undefined,
+        typeof stageSplitY === 'number' ? stageSplitY : undefined,
       )
       res.json(result)
       return

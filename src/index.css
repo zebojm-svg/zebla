@@ -4743,6 +4743,30 @@ html[dir='rtl'] .slideshow-topbar {
   width: 100%;
 }
 
+.film-arrange-frame {
+  position: relative;
+}
+
+.film-stage-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14px;
+  margin-top: -7px;
+  cursor: ns-resize;
+  z-index: 2;
+}
+
+.film-stage-edge::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 2px;
+  background: var(--accent);
+}
+
 .film-arrange-canvas {
   display: block;
   width: 100%;
@@ -4906,6 +4930,10 @@ html[dir='rtl'] .slideshow-topbar {
 
 .film-line-suggest p {
   margin: 0;
+}
+
+.film-line-suggest-note {
+  flex-basis: 100%;
 }
 
 .film-figure-lightbox img {

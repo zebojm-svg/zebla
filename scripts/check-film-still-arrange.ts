@@ -78,6 +78,14 @@ if (figW > ARRANGE_CANVAS.width * 0.22) fail('Figuren dürfen den Raum nicht üb
 
 const layers = arrangeLayersFromPanel(panel)
 if (layers[0]?.id !== 'bg') fail('Hintergrund zuerst')
+const edged = arrangeLayersFromPanel({ ...panel, stageSplitY: 62 })
+const front = edged.find((l) => l.id === 'bg-front')
+const fig = edged.find((l) => l.id.startsWith('fig-'))
+if (!front || !fig || front.zIndex <= fig.zIndex) fail('die Kante liegt vor der Figur')
+if ((front.sourceCrop?.top ?? 0) < 0.5) fail('unter der Kante liegt der vordere Teil')
+if (arrangeLayersFromPanel({ ...panel, stageSplitY: 0 }).some((l) => l.id === 'bg-front')) {
+  fail('ohne Kante bleibt der ganze Raum hinten')
+}
 if (layers.filter((l) => l.id.startsWith('fig-')).length !== 2) fail('Zwei Figuren-Lagen')
 if (!layers.some((l) => l.id.startsWith('fig-') && l.castShadow)) fail('Figuren brauchen Schatten')
 if (!layers.some((l) => l.id.startsWith('fig-') && l.eyeBlink)) fail('Figuren brauchen Augen-Blinzeln')
