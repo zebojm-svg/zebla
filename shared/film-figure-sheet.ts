@@ -138,6 +138,127 @@ export function sheetGridRects(
   return rects
 }
 
+/** Grauer Rand und weisse Lücken zählen als leer, nur für die Schnittlinien. */
+function gapPixel(r: number, g: number, b: number, bg: { r: number; g: number; b: number }): boolean {
+  if (r >= 245 && g >= 245 && b >= 245) return true
+  const dr = r - bg.r
+  const dg = g - bg.g
+  const db = b - bg.b
+  return dr * dr + dg * dg + db * db <= 32 * 32
+}
+
+type GapBand = { lo: number; hi: number; mid: number }
+
+function gapBands(ratio: Float64Array): GapBand[] {
+  const bands: GapBand[] = []
+  let lo = -1
+  for (let i = 0; i <= ratio.length; i++) {
+    const open = i < ratio.length && (ratio[i] ?? 0) >= 0.72
+    if (open && lo < 0) lo = i
+    if (!open && lo >= 0) {
+      const hi = i - 1
+      bands.push({ lo, hi, mid: (lo + hi) / 2 })
+      lo = -1
+    }
+  }
+  return bands
+}
+
+/** Schmale leere Streifen: Aussenrand oder Lücke zwischen den Zellen. Leere Zellen sind breiter und zählen nicht. */
+function narrowGaps(ratio: Float64Array): GapBand[] {
+  const limit = ratio.length * 0.12
+  return gapBands(ratio).filter((band) => {
+    const span = band.hi - band.lo + 1
+    return span >= 2 && span <= limit
+  })
+}
+
+function cutsAlong(ratio: Float64Array, parts: number): number[] | null {
+  const n = ratio.length
+  const gaps = narrowGaps(ratio)
+  let start = 0
+  let end = n
+  const left = gaps.find((band) => band.lo === 0)
+  const right = gaps.find((band) => band.hi === n - 1)
+  if (left) start = left.hi + 1
+  if (right && right.lo > start) end = right.lo
+  const inner = end - start
+  if (inner < parts * 8) return null
+  const cuts = [start]
+  for (let part = 1; part < parts; part++) {
+    const expected = start + (inner * part) / parts
+    const window = inner * 0.1
+    let best: GapBand | null = null
+    let bestDist = window
+    for (const band of gaps) {
+      if (band.mid <= start + 4 || band.mid >= end - 4) continue
+      const dist = Math.abs(band.mid - expected)
+      if (dist < bestDist) {
+        bestDist = dist
+        best = band
+      }
+    }
+    cuts.push(best ? Math.round(best.mid) : Math.round(expected))
+  }
+  cuts.push(end)
+  for (let i = 1; i < cuts.length; i++) {
+    if (cuts[i]! - cuts[i - 1]! < 8) return null
+  }
+  return cuts
+}
+
+/**
+ * Die Zellen sitzen oft nicht genau auf Vierteln: aussen ein Rand,
+ * zwischen den Figuren eine Lücke. Der Schnitt folgt diesen Lücken.
+ * Fehlt eine Lücke, bleibt das gleichmässige Raster.
+ */
+export function detectSheetGrid(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  cols = FIGURE_SHEET_COLS,
+  rows = FIGURE_SHEET_ROWS,
+): SheetRect[] {
+  if (width < cols * 8 || height < rows * 8) return sheetGridRects(width, height, cols, rows)
+  const corners = [0, (width - 1) * 4, (height - 1) * width * 4, ((height - 1) * width + (width - 1)) * 4]
+  let sr = 0
+  let sg = 0
+  let sb = 0
+  for (const i of corners) {
+    sr += rgba[i] ?? 0
+    sg += rgba[i + 1] ?? 0
+    sb += rgba[i + 2] ?? 0
+  }
+  const bg = { r: sr / corners.length, g: sg / corners.length, b: sb / corners.length }
+  const col = new Float64Array(width)
+  const row = new Float64Array(height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4
+      if (!gapPixel(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0, bg)) continue
+      col[x] += 1
+      row[y] += 1
+    }
+  }
+  for (let x = 0; x < width; x++) col[x] /= height
+  for (let y = 0; y < height; y++) row[y] /= width
+  const xs = cutsAlong(col, cols)
+  const ys = cutsAlong(row, rows)
+  if (!xs || !ys) return sheetGridRects(width, height, cols, rows)
+  const rects: SheetRect[] = []
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const left = xs[c]! + 1
+      const top = ys[r]! + 1
+      const right = xs[c + 1]! - 1
+      const bottom = ys[r + 1]! - 1
+      if (right - left < 8 || bottom - top < 8) return sheetGridRects(width, height, cols, rows)
+      rects.push({ left, top, width: right - left, height: bottom - top })
+    }
+  }
+  return rects
+}
+
 export function sameFigureName(a: string, b: string): boolean {
   return characterBaseName(a).trim().toLowerCase() === characterBaseName(b).trim().toLowerCase()
 }

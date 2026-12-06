@@ -11,11 +11,13 @@ import {
   STAGE_BEAUTIFY_ROOM_LINE,
   STAGE_BEAUTIFY_STAGE_LINE,
   STAGE_BEAUTIFY_STYLE_LINE,
+  objectNotesForPicture,
   omitAbsentPeople,
   planBeautifyRefs,
   stageBeautifyParts,
   stageBeautifyPrompt,
   stageLayoutKey,
+  thingsMentioned,
 } from '../shared/film-stage-beautify.ts'
 
 function fail(msg: string): never {
@@ -96,6 +98,21 @@ if (keyA === keyB) fail('verschobene Figur muss als andere Bühne gelten')
 if (stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: [same] }) !== keyA) {
   fail('dieselbe Lage bleibt dieselbe')
 }
+if (stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: [same], things: '  ' }) !== keyA) {
+  fail('leere Dinge ändern die Lage nicht')
+}
+if (stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: [same], things: 'Zeitung' }) === keyA) {
+  fail('eingetragene Dinge gehören zur Lage')
+}
+if (thingsMentioned(['Zeitung', 'Kanne'], 'Papa liest die Zeitung.') !== 'Zeitung') {
+  fail('nur der Gegenstand, der in der Zeile steht')
+}
+if (objectNotesForPicture({ typed: 'Gitarre', propNames: ['Zeitung'], lineText: 'Zeitung' }) !== 'Gitarre') {
+  fail('ein eingetragener Text gilt')
+}
+if (objectNotesForPicture({ propNames: ['Zeitung', 'Kanne'], lineText: 'die Zeitung' }) !== 'Zeitung') {
+  fail('ohne Eintrag gelten die genannten Gegenstände')
+}
 
 const beautifySrc = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
 const beautifyFn = beautifySrc.slice(beautifySrc.indexOf('export async function beautifyFilmStage'))
@@ -104,6 +121,7 @@ if (beautifyFn.indexOf('paintGeminiParts') < 0 || beautifyFn.indexOf('savePanelP
 }
 if (!beautifyFn.includes('stageBeautifyPendingUrl: previewUrl')) fail('gespeichert wird der Vorschlag dieses Bildes')
 if (!beautifySrc.includes('stageBeautifyLayout: stageLayoutKey')) fail('Übernehmen merkt sich die Lage')
+if (!beautifySrc.includes('objectNotesForPicture')) fail('Dinge kommen aus diesem Bild')
 
 const page = readFileSync(new URL('../src/story/FilmStageBeautify.tsx', import.meta.url), 'utf8')
 for (const label of ['Bild verschönern', 'Übernehmen', 'Nochmals', 'Bühne behalten', 'Bühne geändert – nochmals verschönern?']) {

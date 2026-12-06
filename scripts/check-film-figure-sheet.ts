@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import {
   FIGURE_SHEET_BRIEF,
   applySheetToPlacements,
+  detectSheetGrid,
   figureSheetPrompt,
   keyFlatCell,
   linesAboutPerson,
@@ -58,6 +59,51 @@ const rects = sheetGridRects(960, 540)
 if (rects.length !== 8) fail('acht Zellen')
 if (rects[0]?.width !== 240 || rects[0].height !== 270) fail('erste Zelle')
 if (rects[7]?.left !== 720 || rects[7].top !== 270) fail('letzte Zelle rechts unten')
+
+const sheetW = 160
+const sheetH = 80
+const sheet = new Uint8Array(sheetW * sheetH * 4)
+for (let i = 0; i < sheetW * sheetH; i++) {
+  sheet[i * 4] = 217
+  sheet[i * 4 + 1] = 217
+  sheet[i * 4 + 2] = 217
+  sheet[i * 4 + 3] = 255
+}
+const blob = (x0: number, x1: number, y0: number, y1: number, color: number) => {
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * sheetW + x) * 4
+      sheet[i] = color
+      sheet[i + 1] = 40
+      sheet[i + 2] = 40
+      sheet[i + 3] = 255
+    }
+  }
+}
+for (const [x0, x1, color] of [
+  [12, 44, 220],
+  [54, 74, 40],
+  [84, 104, 80],
+  [114, 147, 140],
+] as const) {
+  blob(x0, x1, 6, 36, color)
+  blob(x0, x1, 42, 74, color - 20)
+}
+const snapped = detectSheetGrid(sheet, sheetW, sheetH)
+const covers = (index: number, x: number) => {
+  const rect = snapped[index]
+  return Boolean(rect && x >= rect.left && x < rect.left + rect.width)
+}
+const quarters = sheetGridRects(sheetW, sheetH)
+const quarterHasBoth =
+  quarters[1] &&
+  40 >= quarters[1].left &&
+  40 < quarters[1].left + quarters[1].width &&
+  68 >= quarters[1].left &&
+  68 < quarters[1].left + quarters[1].width
+if (!quarterHasBoth) fail('das Beispiel muss am starren Raster scheitern')
+if (!covers(0, 35) || covers(0, 68)) fail('die erste Zelle darf die Nachbarfigur nicht enthalten')
+if (!covers(1, 68) || covers(1, 35)) fail('die zweite Figur bleibt in ihrer Zelle')
 
 const width = 20
 const height = 20
@@ -119,11 +165,13 @@ if (!page.includes('Posen aus der Geschichte') || !page.includes('Pose dazu')) f
 if (!page.includes('gross ansehen')) fail('gross ansehen fehlt')
 const arrange = readFileSync(new URL('../src/story/FilmStillArrange.tsx', import.meta.url), 'utf8')
 if (!arrange.includes('Was tut die Figur?')) fail('Handlung auf der Bühne fehlt')
+if (!arrange.includes('Dinge auf diesem Bild')) fail('Dinge auf diesem Bild fehlen')
 const api = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 const cutAt = api.indexOf("route === 'film-stage-figure-cut'")
 const nextRoute = api.indexOf('if (route ===', cutAt + 20)
 if (cutAt < 0 || api.slice(cutAt, nextRoute).includes('gateAi')) fail('neu schneiden verbraucht keine KI')
 if (!src.includes('export async function recutFigureSheet')) fail('neu schneiden fehlt')
+if (!src.includes('detectSheetGrid')) fail('der Schnitt folgt den Lücken')
 if (!src.includes('STAGE_BEAUTIFY_ONE_LOOK_LINE')) fail('eine Pose nur als Aussehen')
 const suggestAt = src.indexOf('export async function suggestFigurePoses')
 const suggestFn = src.slice(suggestAt, src.indexOf('async function cutWhole'))

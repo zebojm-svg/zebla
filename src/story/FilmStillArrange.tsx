@@ -4,6 +4,7 @@ import { CompositeCanvas, type LayerAnimation, type LayerImage } from './Composi
 import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
+import { objectNotesForPicture } from '../../shared/film-stage-beautify'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import {
   ARRANGE_CANVAS,
@@ -20,6 +21,7 @@ type Props = {
   panel: FilmStoryboardPanel
   interactive?: boolean
   figurePoses?: StageFigurePosePlan[] | null
+  propNames?: string[]
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -32,6 +34,7 @@ export function FilmStillPicture({
   panel,
   interactive = false,
   figurePoses,
+  propNames,
   onUpdated,
 }: Props) {
   const stageLayers = arrangeLayersFromPanel(panel)
@@ -46,6 +49,7 @@ export function FilmStillPicture({
           panel={panel}
           interactive={interactive}
           figurePoses={figurePoses}
+          propNames={propNames}
           onUpdated={onUpdated}
         />
       </div>
@@ -64,7 +68,14 @@ export function FilmStillPicture({
   return <div className="film-still-placeholder">Bühne leer</div>
 }
 
-export function FilmStillArrange({ dialogId, panel, interactive = true, figurePoses, onUpdated }: Props) {
+export function FilmStillArrange({
+  dialogId,
+  panel,
+  interactive = true,
+  figurePoses,
+  propNames,
+  onUpdated,
+}: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [local, setLocal] = useState(panel)
   const saveTimer = useRef<number | null>(null)
@@ -110,7 +121,7 @@ export function FilmStillArrange({ dialogId, panel, interactive = true, figurePo
       const mine = epoch.current
       saveInFlight.current += 1
       void api.ai
-        .filmPanelLayout(dialogId, next.id, placementsToUpdates(next))
+        .filmPanelLayout(dialogId, next.id, placementsToUpdates(next), next.stageThings)
         .then(({ dialog, board }) => {
           if (mine !== epoch.current) return
           onUpdated(dialog, board)
@@ -213,6 +224,22 @@ export function FilmStillArrange({ dialogId, panel, interactive = true, figurePo
               </label>
             )
           })}
+          <label>
+            Dinge auf diesem Bild
+            <input
+              value={objectNotesForPicture({
+                typed: local.stageThings,
+                propNames: propNames ?? [],
+                lineText: [local.caption, local.imageCue].filter(Boolean).join('. '),
+              })}
+              placeholder="Zeitung, Gitarre"
+              onChange={(event) => {
+                const next: FilmStoryboardPanel = { ...local, stageThings: event.target.value }
+                setLocal(next)
+                persist(next)
+              }}
+            />
+          </label>
         </div>
       ) : null}
     </div>

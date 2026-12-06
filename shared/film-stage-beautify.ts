@@ -84,6 +84,8 @@ export function stageLayoutKey(input: {
     imageUrl?: string
     action?: string
   }>
+  /** Nur wenn Jean-Marie die Dinge auf diesem Bild selbst eingetragen hat. */
+  things?: string
 }): string {
   const anyAction = input.placements.some((pl) => (pl.action ?? '').trim())
   const figures = input.placements.map((pl) => {
@@ -99,7 +101,37 @@ export function stageLayoutKey(input: {
     if (anyAction) parts.push((pl.action ?? '').trim())
     return parts.join(':')
   })
-  return [input.backgroundUrl?.trim() ?? '', ...figures].join('|')
+  const things = input.things?.trim() ?? ''
+  return [input.backgroundUrl?.trim() ?? '', ...figures, ...(things ? [`things:${things}`] : [])].join('|')
+}
+
+/** Gegenstände aus der Geschichte, deren Name in dieser Zeile steht. */
+export function thingsMentioned(propNames: string[], lineText: string): string {
+  const found: string[] = []
+  const seen = new Set<string>()
+  for (const raw of propNames) {
+    const name = raw.trim()
+    const key = name.toLowerCase()
+    if (name.length < 2 || seen.has(key)) continue
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, 'iu')
+    if (!re.test(lineText)) continue
+    seen.add(key)
+    found.push(name)
+  }
+  return found.join(', ')
+}
+
+/**
+ * Was auf diesem Bild liegt. Ein eingetragener Text gilt so.
+ * Sonst nur die genannten Gegenstände, nicht die ganze Handlung.
+ */
+export function objectNotesForPicture(input: {
+  typed?: string
+  propNames: string[]
+  lineText: string
+}): string {
+  if (typeof input.typed === 'string') return input.typed.trim()
+  return thingsMentioned(input.propNames, input.lineText)
 }
 
 export function uniqueNames(names: string[]): string[] {

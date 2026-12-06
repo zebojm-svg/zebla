@@ -2413,12 +2413,18 @@ export async function saveFilmPanelLayout(
   panelId: string,
   updates: ArrangeLayerUpdate[],
   profile?: UserProfile | null,
+  stageThings?: string,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) {
     throw new Error('Kein Storyboard.')
   }
-  const board = applyPanelLayout(normalizeFilmStoryboard(dialog.filmStoryboard), panelId, updates)
+  const board = applyPanelLayout(
+    normalizeFilmStoryboard(dialog.filmStoryboard),
+    panelId,
+    updates,
+    stageThings,
+  )
   const updated = await saveBoard(dialogId, userId, board, profile)
   return { dialog: updated, board }
 }

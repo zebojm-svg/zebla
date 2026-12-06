@@ -989,13 +989,19 @@ export const api = {
         flip?: boolean
         action?: string
       }>,
+      stageThings?: string,
     ) =>
       request<{
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
       }>('/film-panel-layout', {
         method: 'POST',
-        body: JSON.stringify({ dialogId, panelId, placements }),
+        body: JSON.stringify({
+          dialogId,
+          panelId,
+          placements,
+          ...(typeof stageThings === 'string' ? { stageThings } : {}),
+        }),
       }),
     filmLibraryRematch: (dialogId: string) =>
       request<{

@@ -158,6 +158,7 @@ function PanelCard({
                   poses: sheet.poses.map((pose) => ({ id: pose.id, text: pose.text || pose.label })),
                 })),
               ]}
+              propNames={(dialog.filmInventory?.props ?? []).map((prop) => prop.nameDe)}
               onUpdated={onLayout}
             />
             <FilmStageBeautify

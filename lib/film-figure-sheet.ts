@@ -23,11 +23,11 @@ import {
   keyFlatCell,
   linesAboutPerson,
   normalizePoseLines,
+  detectSheetGrid,
   onePoseId,
   onePosePrompt,
   poseCutSpec,
   sameFigureName,
-  sheetGridRects,
   type StageFigurePose,
   type StageFigurePosePlan,
   type StageFigureSheet,
@@ -47,23 +47,32 @@ export function storyFigureNames(dialog: Dialog, board: FilmStoryboard): string[
   return uniqueNames(names).filter((name) => !isStageSpeaker(name) && !isNarratorName(name))
 }
 
+function cropRaw(data: Buffer, width: number, rect: { left: number; top: number; width: number; height: number }): Buffer {
+  const out = Buffer.alloc(rect.width * rect.height * 4)
+  for (let y = 0; y < rect.height; y++) {
+    const src = ((rect.top + y) * width + rect.left) * 4
+    data.copy(out, y * rect.width * 4, src, src + rect.width * 4)
+  }
+  return out
+}
+
 async function sliceSheet(png: Buffer): Promise<Array<Buffer | null>> {
-  const meta = await sharp(png).metadata()
-  const width = meta.width ?? 0
-  const height = meta.height ?? 0
+  const raw = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const width = raw.info.width
+  const height = raw.info.height
   if (width < 32 || height < 32) throw new Error('Das Figurenblatt ist zu klein.')
-  const rects = sheetGridRects(width, height)
+  const rects = detectSheetGrid(raw.data, width, height)
   const cells: Array<Buffer | null> = []
   for (const rect of rects) {
-    const raw = await sharp(png).extract(rect).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-    const keyed = keyFlatCell(raw.data, raw.info.width, raw.info.height)
+    const cell = cropRaw(raw.data, width, rect)
+    const keyed = keyFlatCell(cell, rect.width, rect.height)
     if (keyed.empty || keyed.crop.width < 8 || keyed.crop.height < 8) {
       cells.push(null)
       continue
     }
     cells.push(
       await sharp(Buffer.from(keyed.rgba), {
-        raw: { width: raw.info.width, height: raw.info.height, channels: 4 },
+        raw: { width: rect.width, height: rect.height, channels: 4 },
       })
         .extract(keyed.crop)
         .png()
