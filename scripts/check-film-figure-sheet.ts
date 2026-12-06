@@ -56,6 +56,13 @@ if (keyed.empty) fail('die Figur im Grau muss bleiben')
 if (keyed.crop.width < 8 || keyed.crop.height < 8) fail('Zuschnitt um die Figur')
 const corner = keyed.rgba[3]
 if (corner !== 0) fail('der graue Grund wird durchsichtig')
+const hole = (10 * width + 10) * 4
+rgba[hole] = 217
+rgba[hole + 1] = 217
+rgba[hole + 2] = 217
+const kept = keyFlatCell(rgba, width, height)
+if (kept.rgba[hole + 3] !== 255) fail('Grau in der Figur muss bleiben')
+if (kept.rgba[3] !== 0) fail('der Rand bleibt durchsichtig')
 
 const placed = applySheetToPlacements(
   [
@@ -76,10 +83,17 @@ if (!src.includes('STAGE_BEAUTIFY_STYLE_LINE') || !src.includes('STAGE_BEAUTIFY_
   fail('Beispiel nur als Stil, Aussehen nur als Aussehen')
 }
 const drawAt = src.indexOf('export async function drawFigureSheet')
-if (src.indexOf('paintGeminiParts', drawAt) > src.indexOf('updateDialog', drawAt)) {
+const drawFn = src.slice(drawAt, src.indexOf('export async function recutFigureSheet'))
+if (!drawFn.includes('paintGeminiParts') || drawFn.indexOf('paintGeminiParts') > drawFn.indexOf('commitSheet')) {
   fail('erst zeichnen, dann speichern')
 }
 const page = readFileSync(new URL('../src/story/FilmStageSetup.tsx', import.meta.url), 'utf8')
-if (!page.includes('Figurenbogen zeichnen')) fail('Knopf fehlt')
+if (!page.includes('Figurenbogen zeichnen') || !page.includes('Ausschnitte neu schneiden')) fail('Knopf fehlt')
+if (!page.includes('gross ansehen')) fail('gross ansehen fehlt')
+const api = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
+const cutAt = api.indexOf("route === 'film-stage-figure-cut'")
+const nextRoute = api.indexOf('if (route ===', cutAt + 20)
+if (cutAt < 0 || api.slice(cutAt, nextRoute).includes('gateAi')) fail('neu schneiden verbraucht keine KI')
+if (!src.includes('export async function recutFigureSheet')) fail('neu schneiden fehlt')
 
 console.log('OK figure-sheet')

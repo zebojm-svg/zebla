@@ -917,6 +917,11 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, name }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmStageFigureCut: (dialogId: string, name: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-figure-cut', { method: 'POST', body: JSON.stringify({ dialogId, name }) }),
     filmStageRoom: (dialogId: string, placeKey: string) =>
       request<{
         dialog: import('../types').Dialog

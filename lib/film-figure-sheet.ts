@@ -77,6 +77,79 @@ function upsertSheet(sheets: StageFigureSheet[] | null | undefined, sheet: Stage
   return next
 }
 
+async function posesFromCells(
+  userId: string,
+  dialogId: string,
+  canonical: string,
+  cells: Array<Buffer | null>,
+  prompt: string,
+): Promise<StageFigurePose[]> {
+  const poses: StageFigurePose[] = []
+  for (let i = 0; i < FIGURE_SHEET_POSES.length; i++) {
+    const pose = FIGURE_SHEET_POSES[i]
+    const cell = cells[i]
+    if (!pose || !cell) continue
+    const imageUrl = await uploadDialogImage(
+      `data:image/png;base64,${cell.toString('base64')}`,
+      dialogId,
+      `bogen-${canonical}-${pose.id}`,
+    )
+    const asset = await saveStoryAsset(userId, {
+      type: 'character',
+      name: canonical,
+      description: `${canonical}, ${pose.label}. Aus dem Figurenbogen, Vorlage für die Bühne.`,
+      imageUrl,
+      tags: ['figurenbogen', `bogen-${pose.id}`, ...(pose.stagePoseId ? [pose.stagePoseId] : [])],
+      legPoseId: pose.legPoseId,
+      armPoseId: pose.armPoseId,
+      headAngleId: 'front',
+      faceExpressionId: pose.face === 'surprised' ? 'surprised' : 'normal',
+      prompt: `${prompt}\nCell: ${pose.label}`,
+    })
+    poses.push({ id: pose.id, label: pose.label, imageUrl, assetId: asset.id })
+  }
+  return poses
+}
+
+async function commitSheet(
+  dialogId: string,
+  userId: string,
+  profile: UserProfile | null | undefined,
+  canonical: string,
+  sheetUrl: string,
+  poses: StageFigurePose[],
+  previous: Dialog,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const stand = poses.find((pose) => pose.id === 'steht')
+  const sit = poses.find((pose) => pose.id === 'sitzt')
+  const sheets = upsertSheet(previous.stageFigures, { name: canonical, sheetUrl, poses })
+  const fresh = await getDialog(dialogId, userId, profile)
+  if (!fresh || !isFilmStoryboard(fresh.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const freshBoard = normalizeFilmStoryboard(fresh.filmStoryboard)
+  const next: FilmStoryboard = {
+    ...freshBoard,
+    panels: freshBoard.panels.map((panel) => ({
+      ...panel,
+      placements: applySheetToPlacements(
+        panel.placements,
+        canonical,
+        stand ? { imageUrl: stand.imageUrl, assetId: stand.assetId } : undefined,
+        sit ? { imageUrl: sit.imageUrl, assetId: sit.assetId } : undefined,
+      ),
+    })),
+  }
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    { stageFigures: sheets, filmStoryboard: normalizeFilmStoryboard(next) },
+    profile,
+  )
+  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Der Figurenbogen konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
 export async function drawFigureSheet(
   dialogId: string,
   userId: string,
@@ -132,58 +205,32 @@ export async function drawFigureSheet(
     `bogen-${canonical}`,
   )
   const cells = await sliceSheet(painted)
-  const poses: StageFigurePose[] = []
-  for (let i = 0; i < FIGURE_SHEET_POSES.length; i++) {
-    const pose = FIGURE_SHEET_POSES[i]
-    const cell = cells[i]
-    if (!pose || !cell) continue
-    const imageUrl = await uploadDialogImage(
-      `data:image/png;base64,${cell.toString('base64')}`,
-      dialogId,
-      `bogen-${canonical}-${pose.id}`,
-    )
-    const asset = await saveStoryAsset(userId, {
-      type: 'character',
-      name: canonical,
-      description: `${canonical}, ${pose.label}. Aus dem Figurenbogen, Vorlage für die Bühne.`,
-      imageUrl,
-      tags: ['figurenbogen', `bogen-${pose.id}`, ...(pose.stagePoseId ? [pose.stagePoseId] : [])],
-      legPoseId: pose.legPoseId,
-      armPoseId: pose.armPoseId,
-      headAngleId: 'front',
-      faceExpressionId: pose.face === 'surprised' ? 'surprised' : 'normal',
-      prompt: `${prompt}\nCell: ${pose.label}`,
-    })
-    poses.push({ id: pose.id, label: pose.label, imageUrl, assetId: asset.id })
-  }
+  const poses = await posesFromCells(userId, dialogId, canonical, cells, prompt)
   if (!poses.length) throw new Error('Die Posen liessen sich nicht ausschneiden. Nochmals versuchen.')
+  return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, dialog)
+}
 
-  const stand = poses.find((pose) => pose.id === 'steht')
-  const sit = poses.find((pose) => pose.id === 'sitzt')
-  const sheets = upsertSheet(dialog.stageFigures, { name: canonical, sheetUrl, poses })
-  const fresh = await getDialog(dialogId, userId, profile)
-  if (!fresh || !isFilmStoryboard(fresh.filmStoryboard)) throw new Error('Kein Storyboard.')
-  const freshBoard = normalizeFilmStoryboard(fresh.filmStoryboard)
-  const next: FilmStoryboard = {
-    ...freshBoard,
-    panels: freshBoard.panels.map((panel) => ({
-      ...panel,
-      placements: applySheetToPlacements(
-        panel.placements,
-        canonical,
-        stand ? { imageUrl: stand.imageUrl, assetId: stand.assetId } : undefined,
-        sit ? { imageUrl: sit.imageUrl, assetId: sit.assetId } : undefined,
-      ),
-    })),
-  }
-  const updated = await updateDialog(
-    dialogId,
-    userId,
-    { stageFigures: sheets, filmStoryboard: normalizeFilmStoryboard(next) },
-    profile,
-  )
-  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
-    throw new Error('Der Figurenbogen konnte nicht gespeichert werden.')
-  }
-  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+/** Dasselbe Blatt noch einmal schneiden. Zeichnet nicht neu. */
+export async function recutFigureSheet(
+  dialogId: string,
+  userId: string,
+  personName: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const name = personName.trim()
+  if (!name) throw new Error('Der Name fehlt.')
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const known = storyFigureNames(dialog, normalizeFilmStoryboard(dialog.filmStoryboard))
+  const canonical = known.find((item) => sameFigureName(item, name))
+  if (!canonical) throw new Error(`«${name}» steht nicht in dieser Geschichte.`)
+  const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, canonical))
+  const sheetUrl = sheet?.sheetUrl?.trim()
+  if (!sheetUrl) throw new Error('Zuerst den Figurenbogen zeichnen.')
+  const image = await fetchImageBuffer(sheetUrl, 20_000)
+  if (!image) throw new Error('Das Figurenblatt konnte nicht geladen werden.')
+  const cells = await sliceSheet(image.buffer)
+  const poses = await posesFromCells(userId, dialogId, canonical, cells, 'Figurenbogen neu ausgeschnitten.')
+  if (!poses.length) throw new Error('Die Posen liessen sich nicht ausschneiden. Nochmals versuchen.')
+  return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, dialog)
 }
