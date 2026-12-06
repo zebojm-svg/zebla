@@ -9,6 +9,7 @@ import {
   STAGE_BEAUTIFY_BRIEF,
   STAGE_BEAUTIFY_LOOK_LINE,
   STAGE_BEAUTIFY_ROOM_LINE,
+  STAGE_BEAUTIFY_STAMM_LINE,
   STAGE_BEAUTIFY_STAGE_LINE,
   STAGE_BEAUTIFY_STYLE_LINE,
   objectNotesForPicture,
@@ -73,6 +74,16 @@ const two = planBeautifyRefs({
 if (two.map((ref) => ref.kind).join(',') !== 'room,people,people') fail('zwei Figuren passen vor die Bühne')
 if (two[0]?.preface !== STAGE_BEAUTIFY_ROOM_LINE) fail('Raum-Satz')
 if (two[1]?.preface !== STAGE_BEAUTIFY_LOOK_LINE) fail('Figuren-Satz')
+
+const stammRef = planBeautifyRefs({
+  roomUrl: 'https://example.com/schoen.png',
+  roomIsStamm: true,
+  peopleUrls: [],
+})
+if (stammRef[0]?.preface !== STAGE_BEAUTIFY_STAMM_LINE || stammRef[0]?.url !== 'https://example.com/schoen.png') {
+  fail('das Stammbild gibt den Raum vor und kopiert keine Person')
+}
+if (stammRef[0]?.preface === STAGE_BEAUTIFY_ROOM_LINE) fail('das Stammbild ist nicht das leere Zimmer')
 
 const styleOnly = planBeautifyRefs({ peopleUrls: [], styleUrl: 'https://example.com/style.png' })
 if (styleOnly[0]?.preface !== STAGE_BEAUTIFY_STYLE_LINE) fail('Stil-Satz')

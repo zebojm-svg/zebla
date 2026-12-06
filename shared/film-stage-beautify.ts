@@ -14,6 +14,9 @@ export const STAGE_BEAUTIFY_ONE_LOOK_LINE =
 
 export const STAGE_BEAUTIFY_ROOM_LINE = 'Use exactly this room.'
 
+export const STAGE_BEAUTIFY_STAMM_LINE =
+  'Use exactly this room and its furniture. Do not copy any person from this photo.'
+
 export const STAGE_BEAUTIFY_LOOK_LINE =
   'ONLY the look of these people (faces, hair, skin, clothes). Ignore their background completely.'
 
@@ -43,6 +46,8 @@ function cleanUrl(url: string | undefined): string {
 /** Raum, dann Figuren, dann Stil. Die Bühne kommt danach extra und zählt mit. */
 export function planBeautifyRefs(input: {
   roomUrl?: string
+  /** Das erste schöne Bild dieses Orts. Personen darauf nicht mitkopieren. */
+  roomIsStamm?: boolean
   peopleUrls: string[]
   styleUrl?: string
 }): PlannedBeautifyRef[] {
@@ -63,7 +68,13 @@ export function planBeautifyRefs(input: {
   const takePeople = people.length > 0 && people.length <= peopleSlots
 
   const out: PlannedBeautifyRef[] = []
-  if (room) out.push({ kind: 'room', url: room, preface: PREFACE.room })
+  if (room) {
+    out.push({
+      kind: 'room',
+      url: room,
+      preface: input.roomIsStamm ? STAGE_BEAUTIFY_STAMM_LINE : PREFACE.room,
+    })
+  }
   if (takePeople) {
     for (const url of people) out.push({ kind: 'people', url, preface: PREFACE.people })
   }

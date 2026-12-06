@@ -27,7 +27,7 @@ import {
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
-import { placeTextOf, roomPlateFor, stagePlaceOf } from '../shared/film-stage-rooms.js'
+import { placeTextOf, rememberRoomStamm, roomPlateFor, roomStammUrl, stagePlaceOf } from '../shared/film-stage-rooms.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
 import type { Dialog } from '../shared/types.js'
 
@@ -265,9 +265,12 @@ export async function beautifyFilmStage(
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
   const onStage = peopleOnThisStage(panel)
   const stage = await renderStageMockup(panel)
+  const placeKey = stagePlaceOf(placeTextOf(panel)).key
+  const stamm = roomStammUrl(dialog.stageRooms, placeKey)
   const refs = await loadPlannedRefs(
     planBeautifyRefs({
-      roomUrl: roomPlateFor(dialog.stageRooms, stagePlaceOf(placeTextOf(panel)).key)?.imageUrl,
+      roomUrl: stamm || roomPlateFor(dialog.stageRooms, placeKey)?.imageUrl,
+      roomIsStamm: Boolean(stamm),
       peopleUrls: onStage.urls,
       styleUrl: dialog.stageStyleImageUrl ?? undefined,
     }),
@@ -299,22 +302,37 @@ export async function acceptFilmStageBeautify(
   panelId: string,
   profile?: UserProfile | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
-  return savePanelPatch(dialogId, userId, panelId, profile, (panel) => {
-    const url = panel.stageBeautifyPendingUrl?.trim()
-    if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
-    return {
-      stageBeautifyUrl: url,
-      stageBeautifyPendingUrl: undefined,
-      stageBeautifyLayout: stageLayoutKey({
-        backgroundUrl: panel.background.imageUrl,
-        placements: panel.placements,
-        things: panel.stageThings,
-        splitY: panel.stageSplitY,
-      }),
-      stillUrl: url,
-      stillError: undefined,
-    }
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const panel = board.panels.find((item) => item.id === panelId)
+  if (!panel) throw new Error('Dieses Bild gibt es nicht.')
+  const url = panel.stageBeautifyPendingUrl?.trim()
+  if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
+  const place = stagePlaceOf(placeTextOf(panel))
+  const next = withPanel(board, panelId, {
+    stageBeautifyUrl: url,
+    stageBeautifyPendingUrl: undefined,
+    stageBeautifyLayout: stageLayoutKey({
+      backgroundUrl: panel.background.imageUrl,
+      placements: panel.placements,
+      things: panel.stageThings,
+      splitY: panel.stageSplitY,
+    }),
+    stillUrl: url,
+    stillError: undefined,
   })
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    {
+      filmStoryboard: normalizeFilmStoryboard(next),
+      stageRooms: rememberRoomStamm(dialog.stageRooms, place, url),
+    },
+    profile,
+  )
+  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Das Bild konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
 }
 
 export async function discardFilmStageBeautify(

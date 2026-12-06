@@ -170,6 +170,7 @@ function PanelCard({
             <FilmStageBeautify
               dialogId={dialog.id}
               panel={panel}
+              stageRooms={dialog.stageRooms}
               disabled={busy}
               onUpdated={onLayout}
             />
