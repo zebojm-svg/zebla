@@ -9,6 +9,8 @@ export type StageRoomPlate = {
   key: string
   label: string
   imageUrl: string
+  /** Erstes übernommenes schönes Bild dieses Orts. Der leere Raum bleibt der Hintergrund. */
+  stammUrl?: string
 }
 
 export type StagePlace = {
@@ -92,9 +94,48 @@ export function roomPlateFor(
 }
 
 export function upsertRoomPlate(rooms: StageRoomPlate[] | null | undefined, plate: StageRoomPlate): StageRoomPlate[] {
+  const prev = (rooms ?? []).find((room) => room.key === plate.key)
   const next = (rooms ?? []).filter((room) => room.key !== plate.key)
-  next.push({ key: plate.key, label: plate.label, imageUrl: plate.imageUrl.trim() })
+  const stammUrl = plate.stammUrl?.trim() || prev?.stammUrl?.trim() || ''
+  next.push({
+    key: plate.key,
+    label: plate.label,
+    imageUrl: plate.imageUrl.trim(),
+    ...(stammUrl ? { stammUrl } : {}),
+  })
   return next
+}
+
+/** Das erste schöne Bild bleibt. Ein späteres Übernehmen ersetzt es nicht. */
+export function rememberRoomStamm(
+  rooms: StageRoomPlate[] | null | undefined,
+  place: { key: string; label: string },
+  stammUrl: string,
+): StageRoomPlate[] {
+  const url = stammUrl.trim()
+  const list = rooms ?? []
+  if (!url) return list
+  const existing = list.find((room) => room.key === place.key)
+  if (existing?.stammUrl?.trim()) return list
+  const next = list.filter((room) => room.key !== place.key)
+  next.push({
+    key: place.key,
+    label: existing?.label || place.label,
+    imageUrl: existing?.imageUrl ?? '',
+    stammUrl: url,
+  })
+  return next
+}
+
+export function roomStammUrl(rooms: StageRoomPlate[] | null | undefined, key: string): string {
+  return (rooms ?? []).find((room) => room.key === key)?.stammUrl?.trim() ?? ''
+}
+
+export function stageRoomFor(
+  rooms: StageRoomPlate[] | null | undefined,
+  key: string,
+): StageRoomPlate | undefined {
+  return (rooms ?? []).find((room) => room.key === key)
 }
 
 type PanelWithPlace = {

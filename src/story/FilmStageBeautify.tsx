@@ -2,17 +2,19 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import { arrangeLayersFromPanel } from '../../shared/film-still-arrange'
 import { stageLayoutKey } from '../../shared/film-stage-beautify'
+import { placeTextOf, roomStammUrl, stagePlaceOf } from '../../shared/film-stage-rooms'
 import type { Dialog } from '../types'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 
 type Props = {
   dialogId: string
   panel: FilmStoryboardPanel
+  stageRooms?: Dialog['stageRooms']
   disabled?: boolean
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
-export function FilmStageBeautify({ dialogId, panel, disabled, onUpdated }: Props) {
+export function FilmStageBeautify({ dialogId, panel, stageRooms, disabled, onUpdated }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const hasStage = arrangeLayersFromPanel(panel).length > 0
@@ -27,6 +29,8 @@ export function FilmStageBeautify({ dialogId, panel, disabled, onUpdated }: Prop
     splitY: panel.stageSplitY,
   })
   const stageMoved = Boolean(accepted && panel.stageBeautifyLayout && panel.stageBeautifyLayout !== layoutNow)
+  const stamm = roomStammUrl(stageRooms, stagePlaceOf(placeTextOf(panel)).key)
+  const isStamm = Boolean(accepted && stamm && accepted === stamm)
 
   const run = async (task: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>) => {
     setBusy(true)
@@ -52,6 +56,12 @@ export function FilmStageBeautify({ dialogId, panel, disabled, onUpdated }: Prop
         {busy ? 'Verschönere …' : 'Bild verschönern'}
       </button>
       <p className="muted">Die Bühne bleibt. Erst «Übernehmen» ersetzt das Bild.</p>
+      {!stamm && pending ? (
+        <p className="muted">Übernehmen merkt dieses Bild als Stammbild des Orts.</p>
+      ) : null}
+      {isStamm ? (
+        <p className="muted">Stammbild dieses Orts. Die nächsten Bilder nehmen Möbel und Farben davon.</p>
+      ) : null}
       {error ? <p className="alert alert-error">{error}</p> : null}
       {pending ? (
         <div className="film-beautify-proposal">

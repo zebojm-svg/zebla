@@ -280,7 +280,7 @@ export interface Dialog {
   /** Beispielbild nur für die Zeichenart, nicht für den Ort. */
   stageStyleImageUrl?: string | null
   /** Leeres Bild je Ort. Hintergrund der Bühne. */
-  stageRooms?: { key: string; label: string; imageUrl: string }[] | null
+  stageRooms?: { key: string; label: string; imageUrl: string; stammUrl?: string }[] | null
   /** Figurenbogen je Person: ein Blatt und die ausgeschnittenen Posen. */
   stageFigures?: StageFigureSheet[] | null
   /** Posen, die diese Geschichte für die Figur braucht. Stehen und Sitzen sind immer dabei. */

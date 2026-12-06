@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { uniqueNames } from '../../shared/film-stage-beautify'
-import { roomPlateFor, stagePlacesFromPanels } from '../../shared/film-stage-rooms'
+import { stagePlacesFromPanels, stageRoomFor } from '../../shared/film-stage-rooms'
 import {
   basePoseLines,
   normalizePoseLines,
@@ -205,7 +205,8 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       <h2>Stil und Orte</h2>
       <p className="muted">
         Ein Satz und ein Beispielbild gelten für die ganze Geschichte. Jeder Ort wird einmal leer gezeichnet,
-        ohne Hauptfiguren. Das ist der Hintergrund der Bühne.
+        ohne Hauptfiguren. Das ist der Hintergrund der Bühne. Das erste übernommene schöne Bild eines Orts
+        ist das Stammbild. Die nächsten Bilder nehmen Möbel und Farben davon.
       </p>
       <label className="film-stage-style-label">
         Stilsatz
@@ -238,11 +239,26 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       {error ? <p className="alert alert-error">{error}</p> : null}
       <div className="film-stage-rooms">
         {places.map((place) => {
-          const plate = roomPlateFor(dialog.stageRooms, place.key)
+          const room = stageRoomFor(dialog.stageRooms, place.key)
+          const plateUrl = room?.imageUrl.trim()
+          const stammUrl = room?.stammUrl?.trim()
           const drawing = busy === place.key
           return (
             <div key={place.key} className="film-stage-room">
-              {plate ? <img src={plate.imageUrl} alt="" /> : <div className="film-stage-room-empty">Noch leer</div>}
+              {plateUrl ? <img src={plateUrl} alt="" /> : <div className="film-stage-room-empty">Noch leer</div>}
+              {stammUrl ? (
+                <div>
+                  <button
+                    type="button"
+                    className="film-figure-zoom"
+                    title={`${place.label}, Stammbild gross ansehen`}
+                    onClick={() => setZoom({ url: stammUrl, title: `${place.label}, Stammbild` })}
+                  >
+                    <img src={stammUrl} alt={`${place.label}, Stammbild`} />
+                  </button>
+                  <p className="muted">Stammbild</p>
+                </div>
+              ) : null}
               <div>
                 <strong>{place.label}</strong>
                 <div>
@@ -252,7 +268,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     disabled={disabled || busy !== ''}
                     onClick={() => drawPlace(place.key)}
                   >
-                    {drawing ? 'Zeichne …' : plate ? 'Ort nochmals zeichnen' : 'Ort leer zeichnen'}
+                    {drawing ? 'Zeichne …' : plateUrl ? 'Ort nochmals zeichnen' : 'Ort leer zeichnen'}
                   </button>
                 </div>
               </div>

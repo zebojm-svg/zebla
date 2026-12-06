@@ -7,8 +7,11 @@ import {
   emptyRoomPrompt,
   EMPTY_ROOM_BRIEF,
   panelsWithRoomPlates,
+  rememberRoomStamm,
+  roomStammUrl,
   stagePlaceOf,
   stagePlacesFromPanels,
+  upsertRoomPlate,
 } from '../shared/film-stage-rooms.ts'
 import type { FilmStoryboardPanel } from '../shared/film-storyboard.ts'
 
@@ -74,6 +77,24 @@ if (painted[0]?.background.imageUrl !== 'https://example.com/kueche.png') fail('
 if (painted[1]?.background.imageUrl) fail('Wohnzimmer bleibt ohne dieses Bild')
 if (painted[0]?.placements.length !== 0) fail('Figuren bleiben unangetastet')
 
+const withStamm = rememberRoomStamm(
+  [{ key: 'kitchen', label: 'Küche', imageUrl: 'https://example.com/leer.png' }],
+  { key: 'kitchen', label: 'Küche' },
+  'https://example.com/schoen.png',
+)
+if (roomStammUrl(withStamm, 'kitchen') !== 'https://example.com/schoen.png') fail('das erste schöne Bild ist das Stammbild')
+if (withStamm.find((room) => room.key === 'kitchen')?.imageUrl !== 'https://example.com/leer.png') {
+  fail('der leere Raum bleibt der Hintergrund')
+}
+const kept = rememberRoomStamm(withStamm, { key: 'kitchen', label: 'Küche' }, 'https://example.com/spaeter.png')
+if (roomStammUrl(kept, 'kitchen') !== 'https://example.com/schoen.png') fail('ein späteres Bild ersetzt das Stammbild nicht')
+const livingStamm = rememberRoomStamm(kept, { key: 'living', label: 'Wohnzimmer' }, 'https://example.com/wohn.png')
+if (roomStammUrl(livingStamm, 'living') !== 'https://example.com/wohn.png') fail('jeder Ort hat sein eigenes Stammbild')
+const redrawn = upsertRoomPlate(withStamm, { key: 'kitchen', label: 'Küche', imageUrl: 'https://example.com/neu.png' })
+if (roomStammUrl(redrawn, 'kitchen') !== 'https://example.com/schoen.png') fail('neu zeichnen lässt das Stammbild stehen')
+const stage = panelsWithRoomPlates([panel('a', 'Küche mit Herd')], redrawn)
+if (stage[0]?.background.imageUrl !== 'https://example.com/neu.png') fail('die Bühne nimmt das leere Bild, nicht das Stammbild')
+
 const src = readFileSync(new URL('../lib/film-stage-rooms.ts', import.meta.url), 'utf8')
 if (src.includes('judge') || src.includes('regieCheck')) fail('der Ort wird nicht geprüft')
 if (!src.includes('STAGE_BEAUTIFY_STYLE_LINE')) fail('Beispielbild nur als Zeichenart')
@@ -91,5 +112,9 @@ const beautify = readFileSync(new URL('../lib/film-stage-beautify.ts', import.me
 if (!beautify.includes('roomPlateFor') || !beautify.includes('stageStyleImageUrl')) {
   fail('Verschönern nimmt das leere Raumbild und das Beispiel')
 }
+if (!beautify.includes('roomStammUrl') || !beautify.includes('rememberRoomStamm')) {
+  fail('Übernehmen merkt das Stammbild, Verschönern nimmt es mit')
+}
+if (!page.includes('Stammbild')) fail('das Stammbild ist zu sehen')
 
 console.log('OK stage-rooms')
