@@ -24,10 +24,12 @@ function fail(msg: string): never {
 }
 
 if (
-  STAGE_BEAUTIFY_BRIEF !==
-  'Redraw this stage mock-up as a finished illustration. Keep EXACTLY: the same room, the same furniture in the same places, the same people in the same positions, poses, sizes, facing directions and facial expressions, the same objects. Do not add or remove any person or object. Make bodies, hands and furniture look natural. No text, no speech bubbles, no lettering or logos on clothes.'
+  !STAGE_BEAUTIFY_BRIEF.includes(
+    "Keep EXACTLY each person's position, size and facing direction. Arms, hands and posture may follow the action described for that person.",
+  ) ||
+  !STAGE_BEAUTIFY_BRIEF.includes('Keep each facial expression exactly as on the stage.')
 ) {
-  fail('Grundauftrag weicht vom getesteten Satz ab')
+  fail('Grundauftrag: Platz bleibt, Arme dürfen der Handlung folgen, Mimik bleibt')
 }
 
 const prompt = stageBeautifyPrompt({
@@ -42,6 +44,16 @@ if (!prompt.includes('People in this picture, and nobody else: Lena, Ramo.')) {
 }
 if (!prompt.includes('Drawing style: watercolour and ink')) fail('Stilsatz')
 if (!prompt.includes('What the objects are: gedruckte Zeitung, liest')) fail('Dinge bleiben')
+const withAct = stageBeautifyPrompt({
+  peopleNames: ['Lena'],
+  actions: [
+    { name: 'Lena', action: 'liest die Zeitung' },
+    { name: 'Mama', action: 'kocht' },
+  ],
+})
+if (!withAct.includes('Lena: liest die Zeitung') || /Mama|kocht/.test(withAct)) {
+  fail('Handlung nur für Leute auf dieser Bühne')
+}
 
 const tooMany = planBeautifyRefs({
   roomUrl: 'https://example.com/room.png',

@@ -39,6 +39,7 @@ const IMAGE_GEN_PATHS = new Set([
   '/film-stage-beautify',
   '/film-stage-room',
   '/film-stage-figure',
+  '/film-stage-figure-pose',
   '/film-konfig-paint',
   '/film-konfig-review',
 ])
@@ -54,7 +55,7 @@ export function isImageGenPath(path: string): boolean {
   return IMAGE_GEN_PATHS.has(apiPathOnly(path))
 }
 
-const TEXT_AI_PATHS = new Set(['/translate', '/birkenbihl', '/split'])
+const TEXT_AI_PATHS = new Set(['/translate', '/birkenbihl', '/split', '/film-stage-poses'])
 
 export function isTextAiPath(path: string): boolean {
   return TEXT_AI_PATHS.has(apiPathOnly(path))

@@ -65,6 +65,8 @@ export interface FilmPlacement {
   layoutLocked?: boolean
   /** KI hat x/y/scale sinnvoll gelegt (sitzen im Möbel). */
   layoutByAi?: boolean
+  /** Was die Figur auf diesem Bild tut. Leer = der Vorschlag aus der Pose. */
+  action?: string
 }
 
 export interface FilmBackground {

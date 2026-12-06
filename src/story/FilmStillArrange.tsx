@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { CompositeCanvas, type LayerAnimation, type LayerImage } from './CompositeCanvas'
 import type { Dialog } from '../types'
+import { isNarratorName, isStageSpeaker } from '../../shared/types'
+import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import {
   ARRANGE_CANVAS,
@@ -17,6 +19,7 @@ type Props = {
   dialogId: string
   panel: FilmStoryboardPanel
   interactive?: boolean
+  figurePoses?: StageFigurePosePlan[] | null
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -28,6 +31,7 @@ export function FilmStillPicture({
   dialogId,
   panel,
   interactive = false,
+  figurePoses,
   onUpdated,
 }: Props) {
   const stageLayers = arrangeLayersFromPanel(panel)
@@ -41,6 +45,7 @@ export function FilmStillPicture({
           dialogId={dialogId}
           panel={panel}
           interactive={interactive}
+          figurePoses={figurePoses}
           onUpdated={onUpdated}
         />
       </div>
@@ -59,7 +64,7 @@ export function FilmStillPicture({
   return <div className="film-still-placeholder">Bühne leer</div>
 }
 
-export function FilmStillArrange({ dialogId, panel, interactive = true, onUpdated }: Props) {
+export function FilmStillArrange({ dialogId, panel, interactive = true, figurePoses, onUpdated }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [local, setLocal] = useState(panel)
   const saveTimer = useRef<number | null>(null)
@@ -175,6 +180,40 @@ export function FilmStillArrange({ dialogId, panel, interactive = true, onUpdate
           Verkleinern/Vergrößern — ohne KI. Z.B. neben die Rolltreppe. Schatten sitzt unter den
           Füßen.
         </p>
+      ) : null}
+      {interactive ? (
+        <div className="film-figure-do">
+          {local.placements.map((pl, index) => {
+            if (isStageSpeaker(pl.name) || isNarratorName(pl.name)) return null
+            const texts = (figurePoses ?? [])
+              .filter((item) => sameFigureName(item.name, pl.name))
+              .flatMap((item) => item.poses.map((pose) => pose.text))
+            const shown = shownPlacementAction({
+              action: pl.action,
+              poseId: pl.poseId,
+              poseHint: pl.poseHint,
+              poseTexts: texts,
+              lineText: [local.caption, local.imageCue].filter(Boolean).join('. '),
+            })
+            return (
+              <label key={`${index}-${pl.name}`}>
+                {pl.name}: Was tut die Figur?
+                <input
+                  value={shown}
+                  onChange={(event) => {
+                    const action = event.target.value
+                    const next: FilmStoryboardPanel = {
+                      ...local,
+                      placements: local.placements.map((item, i) => (i === index ? { ...item, action } : item)),
+                    }
+                    setLocal(next)
+                    persist(next)
+                  }}
+                />
+              </label>
+            )
+          })}
+        </div>
       ) : null}
     </div>
   )

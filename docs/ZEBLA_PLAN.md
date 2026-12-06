@@ -14,17 +14,19 @@ Nur **eigene Figuren**, keine Petit-Nicolas-Kopien in der App. Petit Nicolas dar
 
 Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder nicht zuverlässig. **Test Dez 2026:** Bühne aus Bausteinen, dann verschönert die KI dieses eine Bild. Aufbau, Personen, Mimik bleiben.
 
+**Bühne = wer, wo, wie gross. Text = was die Figur tut.**
+
 **Ziel:** An einem Abend eine fertige Bildergeschichte zu einer Dis-donc-Lektion (2 Orte, 3–4 Figuren, ca. 15 Bilder) und der Klasse vorspielen.
 
 **Bühne (Hauptweg, ohne KI pro Bild).** Jedes Bild = Raum-Hintergrund + Figuren (Pose, Gesicht, Grösse, spiegeln, verschieben) + Dinge. Lage pro Bild gespeichert. Vorhanden nutzen: CompositeCanvas, Freisteller, ziehen/zoomen, Schatten, Blinzeln, Welt-Regal. Auto-Vorschlag pro Zeile (Ort, Sprechende, Pose) mit einfachen Regeln, keine KI-Prüfung. Jean-Marie korrigiert von Hand.
 
 **Möbel in zwei Ebenen.** Beim Ablegen im Regal eine Schnittlinie auf Höhe der Tischkante oder Sitzfläche. Oberteil hinter der Figur, Unterteil (Kante, Beine) davor.
 
-**Reihenfolge (je ein PR, nach OK):** 1 Bühne ist das Bild — live. 2 «Bild verschönern» — live. 3 Stil und Orte — live. 4 Figurenbogen — live. Jede Figur einmal, sieben Posen auf einem grauen Blatt (steht, sitzt, zeigt, hält etwas, froh, staunt, verlegen). Zebla schneidet die Zellen aus und legt sie ins Regal. Stehen und Sitzen ersetzen die Figur auf der Bühne. Die Ausschnitte sind die Vorlage, nicht das fertige Bild. Der graue Grund wird nur vom Rand her entfernt, damit die Kleidung bleibt. Ein Klick zeigt Blatt und Posen gross. Dasselbe Blatt lässt sich neu schneiden, ohne neu zu zeichnen. 5 Pose auf der Bühne. 6 Dinge. 7 Vorschlag pro Zeile. 8 Möbel in zwei Ebenen. 9 Stammbilder automatisch.
+**Reihenfolge (je ein PR, nach OK):** 1 Bühne ist das Bild — live. 2 «Bild verschönern» — live. 3 Stil und Orte — live. 4 Figurenbogen — live. Jede Figur einmal auf einem grauen Blatt. Zebla schneidet die Zellen aus und legt sie ins Regal. Stehen und Sitzen ersetzen die Figur auf der Bühne. Die Ausschnitte sind die Vorlage, nicht das fertige Bild. Der graue Grund wird nur vom Rand her entfernt, damit die Kleidung bleibt. Ein Klick zeigt Blatt und Posen gross. Dasselbe Blatt lässt sich neu schneiden, ohne neu zu zeichnen. 5 Posen aus der Geschichte — live. «Posen aus der Geschichte» liest die Zeilen dieser Figur und schlägt höchstens sechs Posen vor, Stehen und Sitzen immer dabei. Die Liste ist sichtbar und änderbar, bevor der Bogen gezeichnet wird. Eine Text-Antwort, keine Prüfung. «Pose dazu» zeichnet nur diese eine Pose, das Blatt nur als Aussehen, und legt sie ins Regal. Auf der Bühne ein Feld «Was tut die Figur?», vorbelegt aus der Pose. Beim Verschönern dürfen Arme und Haltung dieser Handlung folgen. Platz, Grösse, Blickrichtung und Mimik bleiben wie auf der Bühne. 6 Dinge. 7 Vorschlag pro Zeile. 8 Möbel in zwei Ebenen. 9 Stammbilder automatisch.
 
 **Figurenbogen, anders als 27. Nov.** Damals war der Ausschnitt das fertige Bild und wurde schlecht wiedererkannt. Diesmal ist der Ausschnitt nur die Vorlage auf der Bühne; das schöne Bild malt Gemini danach neu.
 
-**Knopf «Bild verschönern»** (Gemini `gemini-3.1-flash-image`, Fallback 2.5). Grundauftrag, getestet: dasselbe Zimmer, dieselben Möbel, dieselben Leute an denselben Stellen, Posen, Grössen, Blick, Mimik; nichts dazu, nichts weg; Körper, Hände, Möbel natürlich; kein Text, keine Sprechblasen, keine Schrift oder Logos auf Kleidern. Dazu Stilsatz, Raumbeschreibung, was Dinge sind («printed paper brochure, not a laptop»).
+**Knopf «Bild verschönern»** (Gemini `gemini-3.1-flash-image`, Fallback 2.5). Grundauftrag: dasselbe Zimmer, dieselben Möbel, dieselben Leute, nichts dazu, nichts weg. Platz, Grösse, Blickrichtung und Mimik bleiben wie auf der Bühne. Arme, Hände und Haltung dürfen der Handlung folgen («Was tut die Figur?»). Kein Text, keine Sprechblasen, keine Schrift oder Logos auf Kleidern. Dazu Stilsatz, Raumbeschreibung, was Dinge sind («printed paper brochure, not a laptop»).
 
 **Nur Personen, die auf dieser Bühne stehen.** Andere Figuren der Geschichte nicht erwähnen — sonst malt die KI sie dazu (Test: Eltern, obwohl nur zwei Jungen auf dem Sofa sassen).
 

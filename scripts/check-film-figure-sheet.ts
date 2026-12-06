@@ -5,11 +5,14 @@
 import { readFileSync } from 'node:fs'
 import {
   FIGURE_SHEET_BRIEF,
-  FIGURE_SHEET_POSES,
   applySheetToPlacements,
   figureSheetPrompt,
   keyFlatCell,
+  linesAboutPerson,
+  normalizePoseLines,
+  onePosePrompt,
   sheetGridRects,
+  shownPlacementAction,
 } from '../shared/film-figure-sheet.ts'
 
 function fail(msg: string): never {
@@ -17,15 +20,38 @@ function fail(msg: string): never {
   process.exit(1)
 }
 
-if (FIGURE_SHEET_POSES.map((pose) => pose.id).join(',') !== 'steht,sitzt,zeigt,haelt,froh,staunt,verlegen') {
-  fail('die sieben Posen')
+const planned = normalizePoseLines(['sitzt', 'steht', 'sitzt am Tisch, liest Zeitung', 'rennt zur Tür', 'winkt', 'ruft', 'noch eine'])
+if (planned.map((pose) => pose.text).join('|') !== 'steht|sitzt|sitzt am Tisch, liest Zeitung|rennt zur Tür|winkt|ruft') {
+  fail('stehen und sitzen bleiben, höchstens sechs')
 }
-if (!FIGURE_SHEET_BRIEF.includes('Cell 8 completely empty') || !FIGURE_SHEET_BRIEF.includes('No floor')) {
-  fail('grauer Grund, letzte Zelle leer')
+if (!FIGURE_SHEET_BRIEF.includes('No floor') || !FIGURE_SHEET_BRIEF.includes('Do not add any other person')) {
+  fail('grauer Grund, nur eine Person')
 }
-const prompt = figureSheetPrompt({ name: 'Lena', styleSentence: 'Aquarell mit Tusche' })
-if (!prompt.includes('Lena') || !prompt.includes('Aquarell mit Tusche') || /Mama|Ramo/.test(prompt)) {
-  fail('nur diese eine Person')
+const prompt = figureSheetPrompt({
+  name: 'Lena',
+  styleSentence: 'Aquarell mit Tusche',
+  poses: ['liest die Zeitung'],
+})
+if (!prompt.includes('Lena') || !prompt.includes('Aquarell mit Tusche') || !prompt.includes('liest die Zeitung')) {
+  fail('die Pose aus der Geschichte')
+}
+if (!prompt.includes('Cell 8 completely empty grey.') || /Mama|Ramo/.test(prompt)) fail('nur diese eine Person')
+const one = onePosePrompt({ name: 'Papa', action: 'rennt zur Tür' })
+if (!one.includes('rennt zur Tür') || !one.includes('Papa') || /Mama/.test(one)) fail('nur diese eine Pose')
+const heard = linesAboutPerson('Papa', [
+  { speaker: 'Papa', text: 'Ich lese die Zeitung.' },
+  { speaker: 'Lena', text: 'Papa, komm.' },
+  { speaker: 'Lena', text: 'Wo ist das Heft?' },
+])
+if (heard.length !== 2 || !heard[0]?.includes('Zeitung')) fail('nur Zeilen dieser Figur')
+if (
+  shownPlacementAction({
+    poseId: 'sitting',
+    poseTexts: ['steht', 'sitzt', 'sitzt am Tisch, liest Zeitung'],
+    lineText: 'Papa liest die Zeitung',
+  }) !== 'sitzt am Tisch, liest Zeitung'
+) {
+  fail('die Handlung kommt aus der passenden Pose')
 }
 
 const rects = sheetGridRects(960, 540)
@@ -89,11 +115,20 @@ if (!drawFn.includes('paintGeminiParts') || drawFn.indexOf('paintGeminiParts') >
 }
 const page = readFileSync(new URL('../src/story/FilmStageSetup.tsx', import.meta.url), 'utf8')
 if (!page.includes('Figurenbogen zeichnen') || !page.includes('Ausschnitte neu schneiden')) fail('Knopf fehlt')
+if (!page.includes('Posen aus der Geschichte') || !page.includes('Pose dazu')) fail('Posen-Knopf fehlt')
 if (!page.includes('gross ansehen')) fail('gross ansehen fehlt')
+const arrange = readFileSync(new URL('../src/story/FilmStillArrange.tsx', import.meta.url), 'utf8')
+if (!arrange.includes('Was tut die Figur?')) fail('Handlung auf der Bühne fehlt')
 const api = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 const cutAt = api.indexOf("route === 'film-stage-figure-cut'")
 const nextRoute = api.indexOf('if (route ===', cutAt + 20)
 if (cutAt < 0 || api.slice(cutAt, nextRoute).includes('gateAi')) fail('neu schneiden verbraucht keine KI')
 if (!src.includes('export async function recutFigureSheet')) fail('neu schneiden fehlt')
+if (!src.includes('STAGE_BEAUTIFY_ONE_LOOK_LINE')) fail('eine Pose nur als Aussehen')
+const suggestAt = src.indexOf('export async function suggestFigurePoses')
+const suggestFn = src.slice(suggestAt, src.indexOf('async function cutWhole'))
+if (suggestFn.includes('paintGeminiParts') || suggestFn.split('chatJson').length !== 2) {
+  fail('Posen vorschlagen ist eine Text-Antwort, keine Prüfung')
+}
 
 console.log('OK figure-sheet')

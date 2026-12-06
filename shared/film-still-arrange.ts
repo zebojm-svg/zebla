@@ -47,6 +47,7 @@ export type ArrangeLayerUpdate = {
   y: number
   scale: number
   flip?: boolean
+  action?: string
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -168,6 +169,7 @@ export function applyPanelLayout(
             y: clamp(hit.y, 18, 98),
             scale: clamp(hit.scale, 0.28, 1.8),
             flip: hit.flip ?? pl.flip,
+            ...(hit.action !== undefined ? { action: hit.action } : {}),
             layoutLocked: true,
           }
         }),
@@ -189,5 +191,6 @@ export function placementsToUpdates(panel: FilmStoryboardPanel): ArrangeLayerUpd
     y: typeof pl.y === 'number' ? pl.y : defaultPlacementY(pl.depth),
     scale: pl.scale,
     flip: pl.flip,
+    ...(typeof pl.action === 'string' ? { action: pl.action } : {}),
   }))
 }

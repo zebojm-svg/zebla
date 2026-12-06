@@ -9,23 +9,28 @@ import { characterBaseName } from './character-parts.js'
 export const FIGURE_SHEET_COLS = 4
 export const FIGURE_SHEET_ROWS = 2
 
+export const FIGURE_POSE_MAX = 6
+
 export const FIGURE_SHEET_BRIEF =
   'Draw ONE character sheet of a single person. Same face, same hair, same skin and the same clothes in every cell. ' +
   'Layout: exactly 4 columns and 2 rows of equal cells. Flat solid light grey background RGB 217,217,217 in every empty area. ' +
   'No floor, no shadow, no furniture, no frame, no text, no labels, no numbers. ' +
-  'Each figure is full body, centered in its cell, not touching the cell edges. Do not add any other person. ' +
-  'Cell 1 standing, facing the camera, arms down. ' +
-  'Cell 2 sitting on an invisible stool, full body, both shoes visible. ' +
-  'Cell 3 standing, one arm pointing. ' +
-  'Cell 4 standing, both hands holding one plain small object. ' +
-  'Cell 5 standing, happy face. ' +
-  'Cell 6 standing, surprised face. ' +
-  'Cell 7 standing, shy face. ' +
-  'Cell 8 completely empty grey.'
+  'Each figure is full body, centered in its cell, not touching the cell edges. Do not add any other person.'
+
+export type StagePoseLine = {
+  id: string
+  text: string
+}
+
+export type StageFigurePosePlan = {
+  name: string
+  poses: StagePoseLine[]
+}
 
 export type StageFigurePose = {
   id: string
   label: string
+  text?: string
   imageUrl: string
   assetId: string
 }
@@ -46,15 +51,73 @@ export type FigureSheetPose = {
   face: 'normal' | 'happy' | 'surprised' | 'shy'
 }
 
-export const FIGURE_SHEET_POSES: FigureSheetPose[] = [
-  { id: 'steht', label: 'Steht', stagePoseId: 'standing-front', legPoseId: 'standing', armPoseId: 'relaxed', face: 'normal' },
-  { id: 'sitzt', label: 'Sitzt', stagePoseId: 'sitting', legPoseId: 'sitting-forward', armPoseId: 'relaxed', face: 'normal' },
-  { id: 'zeigt', label: 'Zeigt', legPoseId: 'standing', armPoseId: 'talking', face: 'normal' },
-  { id: 'haelt', label: 'Hält etwas', legPoseId: 'standing', armPoseId: 'relaxed', face: 'normal' },
-  { id: 'froh', label: 'Froh', legPoseId: 'standing', armPoseId: 'relaxed', face: 'happy' },
-  { id: 'staunt', label: 'Staunt', legPoseId: 'standing', armPoseId: 'relaxed', face: 'surprised' },
-  { id: 'verlegen', label: 'Verlegen', legPoseId: 'standing', armPoseId: 'relaxed', face: 'shy' },
-]
+export function basePoseLines(): StagePoseLine[] {
+  return [
+    { id: 'steht', text: 'steht' },
+    { id: 'sitzt', text: 'sitzt' },
+  ]
+}
+
+export function poseCutSpec(line: StagePoseLine): FigureSheetPose {
+  if (line.id === 'steht') {
+    return { id: 'steht', label: 'Steht', stagePoseId: 'standing-front', legPoseId: 'standing', armPoseId: 'relaxed', face: 'normal' }
+  }
+  if (line.id === 'sitzt') {
+    return { id: 'sitzt', label: 'Sitzt', stagePoseId: 'sitting', legPoseId: 'sitting-forward', armPoseId: 'relaxed', face: 'normal' }
+  }
+  const sitting = /sitz/i.test(line.text)
+  return {
+    id: line.id,
+    label: line.text,
+    legPoseId: sitting ? 'sitting-forward' : 'standing',
+    armPoseId: 'relaxed',
+    face: 'normal',
+  }
+}
+
+function cleanPoseText(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, 80)
+}
+
+function poseIdFor(text: string, used: Set<string>): string {
+  const slug = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24)
+  let id = slug ? `p-${slug}` : 'p'
+  let n = 2
+  while (used.has(id) || id === 'steht' || id === 'sitzt') {
+    id = `${slug || 'p'}-${n}`
+    n += 1
+  }
+  used.add(id)
+  return id
+}
+
+/** Stehen und Sitzen bleiben. Höchstens sechs Posen. */
+export function normalizePoseLines(
+  raw: Array<{ id?: string; text?: string } | string> | null | undefined,
+): StagePoseLine[] {
+  const used = new Set(['steht', 'sitzt'])
+  const extras: StagePoseLine[] = []
+  const seenText = new Set(['steht', 'sitzt'])
+  for (const item of raw ?? []) {
+    const text = cleanPoseText(typeof item === 'string' ? item : item.text || '')
+    const key = text.toLowerCase()
+    if (!text || seenText.has(key) || key === 'steht' || key === 'sitzt') continue
+    seenText.add(key)
+    const given = typeof item === 'string' ? '' : (item.id || '').trim()
+    const id =
+      given && given !== 'steht' && given !== 'sitzt' && !used.has(given) ? given.slice(0, 40) : poseIdFor(text, used)
+    used.add(id)
+    extras.push({ id, text })
+    if (extras.length >= FIGURE_POSE_MAX - 2) break
+  }
+  return [...basePoseLines(), ...extras]
+}
 
 export type SheetRect = { left: number; top: number; width: number; height: number }
 
@@ -79,11 +142,114 @@ export function sameFigureName(a: string, b: string): boolean {
   return characterBaseName(a).trim().toLowerCase() === characterBaseName(b).trim().toLowerCase()
 }
 
-export function figureSheetPrompt(input: { name: string; styleSentence?: string }): string {
-  const lines = [FIGURE_SHEET_BRIEF, '', `The only person is ${input.name.trim()}.`]
+function cellInstruction(line: StagePoseLine): string {
+  if (line.id === 'steht') return 'standing, facing the camera, arms down'
+  if (line.id === 'sitzt') return 'sitting on an invisible stool, full body, both shoes visible'
+  return `full body, doing this and nothing else: ${line.text}`
+}
+
+export function figureSheetPrompt(input: {
+  name: string
+  styleSentence?: string
+  poses?: Array<{ id?: string; text?: string } | string> | null
+}): string {
+  const poses = normalizePoseLines(input.poses ?? basePoseLines())
+  const cells = poses.map((pose, index) => `Cell ${index + 1}: ${cellInstruction(pose)}.`)
+  for (let n = poses.length + 1; n <= FIGURE_SHEET_COLS * FIGURE_SHEET_ROWS; n++) {
+    cells.push(`Cell ${n} completely empty grey.`)
+  }
+  const lines = [FIGURE_SHEET_BRIEF, '', ...cells, '', `The only person is ${input.name.trim()}.`]
   const style = input.styleSentence?.trim()
   if (style) lines.push('', `Drawing style: ${style}`)
   return lines.join('\n')
+}
+
+export function onePosePrompt(input: { name: string; action: string; styleSentence?: string }): string {
+  const lines = [
+    'Draw ONE full-body picture of a single person.',
+    'Flat solid light grey background RGB 217,217,217. No floor, no shadow, no furniture, no frame, no text, no labels.',
+    'The person is centered, not touching the edges. Do not add any other person.',
+    `The only person is ${input.name.trim()}.`,
+    `The person does this and nothing else: ${input.action.trim()}.`,
+  ]
+  const style = input.styleSentence?.trim()
+  if (style) lines.push(`Drawing style: ${style}`)
+  return lines.join('\n')
+}
+
+export function onePoseId(text: string): string {
+  const slug = cleanPoseText(text)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24)
+  return slug ? `x-${slug}` : `x-${Date.now().toString(36)}`
+}
+
+function poseWords(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word.length >= 4),
+  )
+}
+
+/** Vorbelegen aus der Pose, die zur Zeile passt. Sonst stehen oder sitzen. */
+export function shownPlacementAction(input: {
+  action?: string
+  poseId?: string
+  poseHint?: string
+  poseTexts: string[]
+  lineText: string
+}): string {
+  if (typeof input.action === 'string') return input.action.trim()
+  const lineWords = poseWords(input.lineText)
+  let best = ''
+  let bestScore = 0
+  for (const raw of input.poseTexts) {
+    const text = raw.trim()
+    if (!text || /^(steht|sitzt)$/i.test(text)) continue
+    const score = [...poseWords(text)].filter((word) => lineWords.has(word)).length
+    if (score > bestScore) {
+      best = text
+      bestScore = score
+    }
+  }
+  if (bestScore > 0) return best
+  return placementUsesSitting(input.poseId, input.poseHint) ? 'sitzt' : 'steht'
+}
+
+export function linesAboutPerson(
+  name: string,
+  rows: Array<{ speaker?: string; text?: string }>,
+): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const row of rows) {
+    const speaker = (row.speaker ?? '').trim()
+    const text = (row.text ?? '').replace(/\s+/g, ' ').trim()
+    if (!text) continue
+    const aboutSpeaker = speaker ? sameFigureName(speaker, name) : false
+    const aboutText = mentionsPerson(text, name) || mentionsPerson(speaker, name)
+    if (!aboutSpeaker && !aboutText) continue
+    const bit = (aboutSpeaker ? text : `${speaker ? `${speaker}: ` : ''}${text}`).slice(0, 180)
+    const key = bit.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(bit)
+    if (out.length >= 12) break
+  }
+  return out
+}
+
+function mentionsPerson(text: string, name: string): boolean {
+  const base = characterBaseName(name).trim()
+  if (base.length < 2 || !text.trim()) return false
+  const re = new RegExp(`(?<![\\p{L}])${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu')
+  return re.test(text)
 }
 
 function dist2(r: number, g: number, b: number, br: number, bg: number, bb: number): number {

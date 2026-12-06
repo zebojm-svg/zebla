@@ -4862,6 +4862,34 @@ html[dir='rtl'] .slideshow-topbar {
   gap: 0.5rem;
 }
 
+.film-pose-list,
+.film-pose-add,
+.film-figure-do {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.35rem 0;
+}
+
+.film-pose-add {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.film-pose-list input,
+.film-pose-add input,
+.film-figure-do input {
+  width: min(100%, 22rem);
+}
+
+.film-figure-do label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.9rem;
+}
+
 .film-figure-lightbox img {
   background: var(--code-bg);
 }

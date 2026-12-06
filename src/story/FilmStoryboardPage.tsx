@@ -151,6 +151,13 @@ function PanelCard({
               dialogId={dialog.id}
               panel={panel}
               interactive
+              figurePoses={[
+                ...(dialog.stageFigurePoses ?? []),
+                ...(dialog.stageFigures ?? []).map((sheet) => ({
+                  name: sheet.name,
+                  poses: sheet.poses.map((pose) => ({ id: pose.id, text: pose.text || pose.label })),
+                })),
+              ]}
               onUpdated={onLayout}
             />
             <FilmStageBeautify

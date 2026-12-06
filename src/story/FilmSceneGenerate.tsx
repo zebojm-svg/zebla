@@ -1373,7 +1373,18 @@ export function FilmStillStrip({
               packNumber={packNumber}
               picture={
                 panel.stillUrl || panel.background.imageUrl ? (
-                  <FilmStillPicture dialogId={dialogId} panel={panel} onUpdated={onLayout} />
+                  <FilmStillPicture
+                    dialogId={dialogId}
+                    panel={panel}
+                    figurePoses={[
+                      ...(dialog?.stageFigurePoses ?? []),
+                      ...(dialog?.stageFigures ?? []).map((sheet) => ({
+                        name: sheet.name,
+                        poses: sheet.poses.map((pose) => ({ id: pose.id, text: pose.text || pose.label })),
+                      })),
+                    ]}
+                    onUpdated={onLayout}
+                  />
                 ) : (
                   <div className="film-still-placeholder">
                     {panelBusy ? 'Erzeuge Bild …' : 'Noch kein Bild'}
