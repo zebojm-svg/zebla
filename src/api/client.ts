@@ -908,6 +908,15 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, ...input }),
       }),
+    filmStageFigure: (dialogId: string, name: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>(
+        '/film-stage-figure',
+        { method: 'POST', body: JSON.stringify({ dialogId, name }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmStageRoom: (dialogId: string, placeKey: string) =>
       request<{
         dialog: import('../types').Dialog

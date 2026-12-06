@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { uniqueNames } from '../../shared/film-stage-beautify'
 import { roomPlateFor, stagePlacesFromPanels } from '../../shared/film-stage-rooms'
+import { sameFigureName } from '../../shared/film-figure-sheet'
 import type { Dialog } from '../types'
+import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
 
 type Props = {
@@ -45,6 +48,10 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const places = stagePlacesFromPanels(board.panels)
+  const figures = uniqueNames([
+    ...(dialog.filmInventory?.people ?? []).map((person) => person.name),
+    ...board.panels.flatMap((panel) => panel.placements.map((pl) => pl.name)),
+  ]).filter((name) => !isStageSpeaker(name) && !isNarratorName(name))
 
   useEffect(() => {
     setSentence(dialog.stageStyleSentence ?? '')
@@ -80,6 +87,16 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .filmStageRoom(dialog.id, placeKey)
       .then(({ dialog: saved, board: next }) => onBoard(saved, next))
       .catch((err) => setError(err instanceof Error ? err.message : 'Der Ort konnte nicht gezeichnet werden.'))
+      .finally(() => setBusy(''))
+  }
+
+  const drawFigure = (name: string) => {
+    setBusy(`figur:${name}`)
+    setError('')
+    void api.ai
+      .filmStageFigure(dialog.id, name)
+      .then(({ dialog: saved, board: next }) => onBoard(saved, next))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Der Figurenbogen konnte nicht gezeichnet werden.'))
       .finally(() => setBusy(''))
   }
 
@@ -136,6 +153,42 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     onClick={() => drawPlace(place.key)}
                   >
                     {drawing ? 'Zeichne …' : plate ? 'Ort nochmals zeichnen' : 'Ort leer zeichnen'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <h2>Figuren</h2>
+      <p className="muted">
+        Jede Figur einmal, in mehreren Posen auf einem Blatt, vor grauem Grund. Zebla schneidet sie aus
+        und legt sie ins Regal. Stehen und Sitzen kommen auf die Bühne. Das schöne Bild malt erst «Verschönern».
+      </p>
+      <div className="film-stage-rooms">
+        {figures.map((name) => {
+          const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
+          const drawing = busy === `figur:${name}`
+          return (
+            <div key={name} className="film-stage-room">
+              {sheet ? <img src={sheet.sheetUrl} alt="" /> : <div className="film-stage-room-empty">Noch kein Bogen</div>}
+              <div>
+                <strong>{name}</strong>
+                {sheet?.poses.length ? (
+                  <div className="film-figure-poses">
+                    {sheet.poses.map((pose) => (
+                      <img key={pose.id} src={pose.imageUrl} alt={pose.label} title={pose.label} />
+                    ))}
+                  </div>
+                ) : null}
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={disabled || busy !== ''}
+                    onClick={() => drawFigure(name)}
+                  >
+                    {drawing ? 'Zeichne …' : sheet ? 'Figurenbogen nochmals' : 'Figurenbogen zeichnen'}
                   </button>
                 </div>
               </div>
