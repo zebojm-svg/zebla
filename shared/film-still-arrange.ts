@@ -151,6 +151,7 @@ export function applyPanelLayout(
   board: FilmStoryboard,
   panelId: string,
   updates: ArrangeLayerUpdate[],
+  stageThings?: string,
 ): FilmStoryboard {
   return {
     ...board,
@@ -160,6 +161,7 @@ export function applyPanelLayout(
       const byKey = new Map(updates.map((u) => [`${u.name}::${u.poseId}`, u]))
       return {
         ...panel,
+        ...(stageThings !== undefined ? { stageThings } : {}),
         placements: panel.placements.map((pl) => {
           const hit = byKey.get(`${pl.name}::${pl.poseId}`)
           if (!hit) return pl

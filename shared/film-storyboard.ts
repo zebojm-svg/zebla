@@ -105,6 +105,8 @@ export interface FilmStoryboardPanel {
   stageBeautifyPendingUrl?: string
   /** Lage der Bühne in dem Moment, als das schöne Bild übernommen wurde. */
   stageBeautifyLayout?: string
+  /** Dinge auf diesem Bild. Leer heisst: keine. Fehlt das Feld, gelten die genannten Gegenstände. */
+  stageThings?: string
   stillStyleId?: string
   stillError?: string
   /** Was an diesem Bild korrigiert werden soll (nur dieses Bild neu). */
@@ -898,6 +900,7 @@ export function buildBoardFromDrafts(
       stageBeautifyUrl: prev?.stageBeautifyUrl,
       stageBeautifyPendingUrl: prev?.stageBeautifyPendingUrl,
       stageBeautifyLayout: prev?.stageBeautifyLayout,
+      stageThings: prev?.stageThings,
       stillStyleId: prev?.stillStyleId,
       stillError: prev?.stillError,
       stillCorrection: prev?.stillCorrection,

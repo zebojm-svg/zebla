@@ -16,6 +16,7 @@ import {
   type FilmStoryboardPanel,
 } from '../shared/film-storyboard.js'
 import {
+  objectNotesForPicture,
   omitAbsentPeople,
   planBeautifyRefs,
   stageBeautifyParts,
@@ -117,9 +118,16 @@ function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryb
     [panel.settingHint, panel.background.hint].filter((part) => part?.trim()).join('. '),
     absent,
   )
-  const objectNotes = omitAbsentPeople(panel.imageCue ?? '', absent)
-  const ownSentence = dialog.stageStyleSentence?.trim()
   const lineText = [panel.caption, panel.imageCue].filter((part) => part?.trim()).join('. ')
+  const objectNotes = omitAbsentPeople(
+    objectNotesForPicture({
+      typed: panel.stageThings,
+      propNames: (dialog.filmInventory?.props ?? []).map((prop) => prop.nameDe),
+      lineText,
+    }),
+    absent,
+  )
+  const ownSentence = dialog.stageStyleSentence?.trim()
   const actions = panel.placements
     .filter((pl) => pl.imageUrl?.trim())
     .map((pl) => ({
@@ -296,6 +304,7 @@ export async function acceptFilmStageBeautify(
       stageBeautifyLayout: stageLayoutKey({
         backgroundUrl: panel.background.imageUrl,
         placements: panel.placements,
+        things: panel.stageThings,
       }),
       stillUrl: url,
       stillError: undefined,
