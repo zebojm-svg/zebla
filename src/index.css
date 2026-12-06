@@ -4844,6 +4844,28 @@ html[dir='rtl'] .slideshow-topbar {
   border-radius: var(--radius-sm);
 }
 
+.film-figure-zoom {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.film-figure-zoom:hover img {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.film-figure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.film-figure-lightbox img {
+  background: var(--code-bg);
+}
+
 .film-beautify {
   margin: 0.5rem 0.6rem 0.75rem;
 }

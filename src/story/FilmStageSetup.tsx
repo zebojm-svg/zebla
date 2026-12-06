@@ -47,6 +47,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   const [sentence, setSentence] = useState(dialog.stageStyleSentence ?? '')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [zoom, setZoom] = useState<{ url: string; title: string } | null>(null)
   const places = stagePlacesFromPanels(board.panels)
   const figures = uniqueNames([
     ...(dialog.filmInventory?.people ?? []).map((person) => person.name),
@@ -56,6 +57,15 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   useEffect(() => {
     setSentence(dialog.stageStyleSentence ?? '')
   }, [dialog.id, dialog.stageStyleSentence])
+
+  useEffect(() => {
+    if (!zoom) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setZoom(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [zoom])
 
   const saveSentence = () => {
     const next = sentence.trim()
@@ -97,6 +107,16 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .filmStageFigure(dialog.id, name)
       .then(({ dialog: saved, board: next }) => onBoard(saved, next))
       .catch((err) => setError(err instanceof Error ? err.message : 'Der Figurenbogen konnte nicht gezeichnet werden.'))
+      .finally(() => setBusy(''))
+  }
+
+  const recutFigure = (name: string) => {
+    setBusy(`schnitt:${name}`)
+    setError('')
+    void api.ai
+      .filmStageFigureCut(dialog.id, name)
+      .then(({ dialog: saved, board: next }) => onBoard(saved, next))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Ausschnitte konnten nicht neu geschnitten werden.'))
       .finally(() => setBusy(''))
   }
 
@@ -163,7 +183,8 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       <h2>Figuren</h2>
       <p className="muted">
         Jede Figur einmal, in mehreren Posen auf einem Blatt, vor grauem Grund. Zebla schneidet sie aus
-        und legt sie ins Regal. Stehen und Sitzen kommen auf die Bühne. Das schöne Bild malt erst «Verschönern».
+        und legt sie ins Regal. Stehen und Sitzen kommen auf die Bühne. Ein Klick zeigt das Bild gross.
+        Das schöne Bild malt erst «Verschönern».
       </p>
       <div className="film-stage-rooms">
         {figures.map((name) => {
@@ -171,17 +192,36 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
           const drawing = busy === `figur:${name}`
           return (
             <div key={name} className="film-stage-room">
-              {sheet ? <img src={sheet.sheetUrl} alt="" /> : <div className="film-stage-room-empty">Noch kein Bogen</div>}
+              {sheet ? (
+                <button
+                  type="button"
+                  className="film-figure-zoom"
+                  title={`${name}, ganzes Blatt gross ansehen`}
+                  onClick={() => setZoom({ url: sheet.sheetUrl, title: `${name}, ganzes Blatt` })}
+                >
+                  <img src={sheet.sheetUrl} alt="" />
+                </button>
+              ) : (
+                <div className="film-stage-room-empty">Noch kein Bogen</div>
+              )}
               <div>
                 <strong>{name}</strong>
                 {sheet?.poses.length ? (
                   <div className="film-figure-poses">
                     {sheet.poses.map((pose) => (
-                      <img key={pose.id} src={pose.imageUrl} alt={pose.label} title={pose.label} />
+                      <button
+                        key={pose.id}
+                        type="button"
+                        className="film-figure-zoom"
+                        title={`${pose.label} gross ansehen`}
+                        onClick={() => setZoom({ url: pose.imageUrl, title: `${name}, ${pose.label}` })}
+                      >
+                        <img src={pose.imageUrl} alt={pose.label} />
+                      </button>
                     ))}
                   </div>
                 ) : null}
-                <div>
+                <div className="film-figure-actions">
                   <button
                     type="button"
                     className="btn btn-secondary"
@@ -190,12 +230,43 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                   >
                     {drawing ? 'Zeichne …' : sheet ? 'Figurenbogen nochmals' : 'Figurenbogen zeichnen'}
                   </button>
+                  {sheet ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={disabled || busy !== ''}
+                      onClick={() => recutFigure(name)}
+                    >
+                      {busy === `schnitt:${name}` ? 'Schneide …' : 'Ausschnitte neu schneiden'}
+                    </button>
+                  ) : null}
                 </div>
               </div>
             </div>
           )
         })}
       </div>
+      {zoom ? (
+        <div className="modal-backdrop" role="presentation" onClick={() => setZoom(null)}>
+          <h2 id="film-figure-zoom-title" className="visually-hidden">
+            {zoom.title}
+          </h2>
+          <figure
+            className="modal film-konfig-ref-lightbox film-figure-lightbox"
+            role="dialog"
+            aria-labelledby="film-figure-zoom-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <img src={zoom.url} alt={zoom.title} />
+            <figcaption className="muted">{zoom.title}</figcaption>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setZoom(null)}>
+                Schliessen
+              </button>
+            </div>
+          </figure>
+        </div>
+      ) : null}
     </section>
   )
 }

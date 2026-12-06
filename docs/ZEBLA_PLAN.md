@@ -20,7 +20,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Möbel in zwei Ebenen.** Beim Ablegen im Regal eine Schnittlinie auf Höhe der Tischkante oder Sitzfläche. Oberteil hinter der Figur, Unterteil (Kante, Beine) davor.
 
-**Reihenfolge (je ein PR, nach OK):** 1 Bühne ist das Bild — live. 2 «Bild verschönern» — live. 3 Stil und Orte — live. 4 Figurenbogen — live. Jede Figur einmal, sieben Posen auf einem grauen Blatt (steht, sitzt, zeigt, hält etwas, froh, staunt, verlegen). Zebla schneidet die Zellen aus und legt sie ins Regal. Stehen und Sitzen ersetzen die Figur auf der Bühne. Die Ausschnitte sind die Vorlage, nicht das fertige Bild. 5 Pose auf der Bühne. 6 Dinge. 7 Vorschlag pro Zeile. 8 Möbel in zwei Ebenen. 9 Stammbilder automatisch.
+**Reihenfolge (je ein PR, nach OK):** 1 Bühne ist das Bild — live. 2 «Bild verschönern» — live. 3 Stil und Orte — live. 4 Figurenbogen — live. Jede Figur einmal, sieben Posen auf einem grauen Blatt (steht, sitzt, zeigt, hält etwas, froh, staunt, verlegen). Zebla schneidet die Zellen aus und legt sie ins Regal. Stehen und Sitzen ersetzen die Figur auf der Bühne. Die Ausschnitte sind die Vorlage, nicht das fertige Bild. Der graue Grund wird nur vom Rand her entfernt, damit die Kleidung bleibt. Ein Klick zeigt Blatt und Posen gross. Dasselbe Blatt lässt sich neu schneiden, ohne neu zu zeichnen. 5 Pose auf der Bühne. 6 Dinge. 7 Vorschlag pro Zeile. 8 Möbel in zwei Ebenen. 9 Stammbilder automatisch.
 
 **Figurenbogen, anders als 27. Nov.** Damals war der Ausschnitt das fertige Bild und wurde schlecht wiedererkannt. Diesmal ist der Ausschnitt nur die Vorlage auf der Bühne; das schöne Bild malt Gemini danach neu.
 

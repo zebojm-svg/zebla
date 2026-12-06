@@ -93,7 +93,10 @@ function dist2(r: number, g: number, b: number, br: number, bg: number, bb: numb
   return dr * dr + dg * dg + db * db
 }
 
-/** Einfarbigen Grund durchsichtig machen und auf die Figur zuschneiden. */
+/**
+ * Einfarbigen Grund durchsichtig machen und auf die Figur zuschneiden.
+ * Nur Flächen, die vom Rand her erreichbar sind. Grau in der Kleidung bleibt.
+ */
 export function keyFlatCell(
   rgba: Uint8Array,
   width: number,
@@ -101,12 +104,7 @@ export function keyFlatCell(
 ): { rgba: Uint8Array; empty: boolean; crop: SheetRect } {
   const out = new Uint8Array(rgba)
   const at = (x: number, y: number) => (y * width + x) * 4
-  const corners = [
-    at(0, 0),
-    at(width - 1, 0),
-    at(0, height - 1),
-    at(Math.max(0, width - 1), Math.max(0, height - 1)),
-  ]
+  const corners = [at(0, 0), at(width - 1, 0), at(0, height - 1), at(width - 1, height - 1)]
   let br = 0
   let bg = 0
   let bb = 0
@@ -118,7 +116,37 @@ export function keyFlatCell(
   br = Math.round(br / corners.length)
   bg = Math.round(bg / corners.length)
   bb = Math.round(bb / corners.length)
-  const limit = 45 * 45
+  const limit = 28 * 28
+  const count = width * height
+  const seen = new Uint8Array(count)
+  const queue = new Int32Array(count)
+  let head = 0
+  let tail = 0
+  const push = (x: number, y: number) => {
+    const p = y * width + x
+    if (seen[p]) return
+    const i = p * 4
+    if (dist2(out[i] ?? 0, out[i + 1] ?? 0, out[i + 2] ?? 0, br, bg, bb) > limit) return
+    seen[p] = 1
+    queue[tail++] = p
+  }
+  for (let x = 0; x < width; x++) {
+    push(x, 0)
+    if (height > 1) push(x, height - 1)
+  }
+  for (let y = 1; y < height - 1; y++) {
+    push(0, y)
+    if (width > 1) push(width - 1, y)
+  }
+  while (head < tail) {
+    const p = queue[head++] ?? 0
+    const x = p % width
+    const y = (p - x) / width
+    if (x > 0) push(x - 1, y)
+    if (x + 1 < width) push(x + 1, y)
+    if (y > 0) push(x, y - 1)
+    if (y + 1 < height) push(x, y + 1)
+  }
   let minX = width
   let minY = height
   let maxX = -1
@@ -127,7 +155,7 @@ export function keyFlatCell(
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = at(x, y)
-      if (dist2(out[i] ?? 0, out[i + 1] ?? 0, out[i + 2] ?? 0, br, bg, bb) <= limit) {
+      if (seen[y * width + x]) {
         out[i + 3] = 0
         continue
       }
