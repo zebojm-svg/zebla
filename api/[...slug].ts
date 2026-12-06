@@ -131,7 +131,13 @@ import { currentStillsStatus } from '../lib/story-stills-gen.js'
 import { STILL_POSES, isStillPoseId } from '../shared/story-stills.js'
 import { sanitizeRegiebuchEdit } from '../shared/film-continuity.js'
 import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, regenerateFilmScenes, commentFilmPanel, cueFilmPanel, noteFilmScene, insertFilmPanel, insertFilmScene, removeFilmScene, removeFilmPanel, saveFilmPack, writeFilmSceneDialog, sketchFilmPanel, stillFilmPanel, prepareFilmReferences, redrawRoomPlate, redrawSpeakerPortrait, regiebuchFilm, judgeFilmPanel, planFilmPanel, planFilmPanelStillEdit, saveFilmPlan, saveFilmPanelLayout, rematchFilmLibrary, reviewFilmScene, approveFilmSceneRefs } from '../lib/film-storyboard.js'
-import { acceptFilmStageBeautify, beautifyFilmStage, discardFilmStageBeautify } from '../lib/film-stage-beautify.js'
+import {
+  acceptFilmStageBeautify,
+  beautifyFilmStage,
+  clearFilmStageStamm,
+  discardFilmStageBeautify,
+  takeFilmStageStamm,
+} from '../lib/film-stage-beautify.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { drawStageRoom, saveStageStyle } from '../lib/film-stage-rooms.js'
 import {
@@ -2588,6 +2594,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await acceptFilmStageBeautify(dialogId.trim(), user.uid, panelId.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-stamm' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
+      if (!dialogId?.trim() || !panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId und panelId fehlen.' })
+        return
+      }
+      const result = await takeFilmStageStamm(dialogId.trim(), user.uid, panelId.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-stamm-clear' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, placeKey } = req.body as { dialogId?: string; placeKey?: string }
+      if (!dialogId?.trim() || !placeKey?.trim()) {
+        res.status(400).json({ error: 'dialogId und placeKey fehlen.' })
+        return
+      }
+      const result = await clearFilmStageStamm(dialogId.trim(), user.uid, placeKey.trim(), profile)
       res.json(result)
       return
     }

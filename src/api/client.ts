@@ -977,6 +977,22 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, panelId }),
       }),
+    filmStageStamm: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-stamm', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId }),
+      }),
+    filmStageStammClear: (dialogId: string, placeKey: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-stamm-clear', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, placeKey }),
+      }),
     filmStageSuggest: (dialogId: string, panelId?: string, dropName?: string) =>
       request<{
         dialog: import('../types').Dialog

@@ -100,6 +100,14 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, disabled, onUpd
           <p className="muted">Schönes Bild</p>
           <img src={accepted} alt="Übernommenes Bild" />
           {stageMoved ? <p className="muted">Bühne geändert – nochmals verschönern?</p> : null}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={disabled || busy || isStamm}
+            onClick={() => void run(() => api.ai.filmStageStamm(dialogId, panel.id))}
+          >
+            Als Stammbild nehmen
+          </button>
         </div>
       ) : null}
     </div>

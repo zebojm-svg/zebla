@@ -113,6 +113,16 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .finally(() => setBusy(''))
   }
 
+  const clearStamm = (placeKey: string) => {
+    setBusy(`stamm:${placeKey}`)
+    setError('')
+    void api.ai
+      .filmStageStammClear(dialog.id, placeKey)
+      .then(({ dialog: saved }) => onDialog(saved))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Das Stammbild konnte nicht entfernt werden.'))
+      .finally(() => setBusy(''))
+  }
+
   const drawPlace = (placeKey: string) => {
     setBusy(placeKey)
     setError('')
@@ -257,6 +267,14 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     <img src={stammUrl} alt={`${place.label}, Stammbild`} />
                   </button>
                   <p className="muted">Stammbild</p>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={disabled || busy !== ''}
+                    onClick={() => clearStamm(place.key)}
+                  >
+                    {busy === `stamm:${place.key}` ? 'Entferne …' : 'Stammbild entfernen'}
+                  </button>
                 </div>
               ) : null}
               <div>
