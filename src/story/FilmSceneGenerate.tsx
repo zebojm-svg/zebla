@@ -39,6 +39,7 @@ import {
 } from '../../shared/film-stills'
 import { placesMissingRoomPlate } from '../../shared/film-room-plate'
 import { sceneBatchRepaintIds, sceneReviewSummaryDe } from '../../shared/film-scene-review'
+import { stageCastNames, stageLineInput } from '../../shared/film-stage-suggest'
 import { FilmStillPicture } from './FilmStillArrange'
 import { FilmDetails } from './FilmDetails'
 import {
@@ -1384,6 +1385,11 @@ export function FilmStillStrip({
                       })),
                     ]}
                     propNames={(dialog?.filmInventory?.props ?? []).map((prop) => prop.nameDe)}
+                    {...(dialog ? stageLineInput(dialog, panels, panel) : { lineText: panel.caption, speaker: '' })}
+                    cast={stageCastNames([
+                      ...(dialog?.filmInventory?.people ?? []).map((person) => person.name),
+                      ...(board?.panels ?? panels).flatMap((item) => item.placements.map((pl) => pl.name)),
+                    ])}
                     onUpdated={onLayout}
                   />
                 ) : (

@@ -4890,6 +4890,24 @@ html[dir='rtl'] .slideshow-topbar {
   font-size: 0.9rem;
 }
 
+.film-figure-do label span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.film-line-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.35rem 0;
+}
+
+.film-line-suggest p {
+  margin: 0;
+}
+
 .film-figure-lightbox img {
   background: var(--code-bg);
 }

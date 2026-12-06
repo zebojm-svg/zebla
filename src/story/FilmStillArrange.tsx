@@ -5,6 +5,8 @@ import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
+import { placeTextOf, stagePlaceOf } from '../../shared/film-stage-rooms'
+import { stageSuggestionDe, suggestPeopleForLine } from '../../shared/film-stage-suggest'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import {
   ARRANGE_CANVAS,
@@ -22,6 +24,9 @@ type Props = {
   interactive?: boolean
   figurePoses?: StageFigurePosePlan[] | null
   propNames?: string[]
+  lineText?: string
+  speaker?: string
+  cast?: string[]
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -35,6 +40,9 @@ export function FilmStillPicture({
   interactive = false,
   figurePoses,
   propNames,
+  lineText,
+  speaker,
+  cast,
   onUpdated,
 }: Props) {
   const stageLayers = arrangeLayersFromPanel(panel)
@@ -50,22 +58,41 @@ export function FilmStillPicture({
           interactive={interactive}
           figurePoses={figurePoses}
           propNames={propNames}
+          lineText={lineText}
+          speaker={speaker}
+          cast={cast}
           onUpdated={onUpdated}
         />
       </div>
     )
   }
-  if (panel.stillUrl) {
-    return (
-      <div className="film-still-flat">
-        <p className="muted film-arrange-hint">
-          Früheres gemaltes Bild. Die Bühne (Raum und Figuren) ist hier noch leer.
-        </p>
-        <img src={panel.stillUrl} alt={panel.caption} />
-      </div>
-    )
-  }
-  return <div className="film-still-placeholder">Bühne leer</div>
+  return (
+    <div>
+      {panel.stillUrl ? (
+        <div className="film-still-flat">
+          <p className="muted film-arrange-hint">
+            Früheres gemaltes Bild. Die Bühne (Raum und Figuren) ist hier noch leer.
+          </p>
+          <img src={panel.stillUrl} alt={panel.caption} />
+        </div>
+      ) : !interactive ? (
+        <div className="film-still-placeholder">Bühne leer</div>
+      ) : null}
+      {interactive ? (
+        <FilmStillArrange
+          dialogId={dialogId}
+          panel={panel}
+          interactive
+          figurePoses={figurePoses}
+          propNames={propNames}
+          lineText={lineText}
+          speaker={speaker}
+          cast={cast}
+          onUpdated={onUpdated}
+        />
+      ) : null}
+    </div>
+  )
 }
 
 export function FilmStillArrange({
@@ -74,10 +101,15 @@ export function FilmStillArrange({
   interactive = true,
   figurePoses,
   propNames,
+  lineText,
+  speaker,
+  cast,
   onUpdated,
 }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [local, setLocal] = useState(panel)
+  const [suggestBusy, setSuggestBusy] = useState(false)
+  const [suggestError, setSuggestError] = useState('')
   const saveTimer = useRef<number | null>(null)
   const saveInFlight = useRef(0)
   const dragging = useRef(false)
@@ -133,6 +165,27 @@ export function FilmStillArrange({
           saveInFlight.current -= 1
         })
     }, 700)
+  }
+
+  const takeSuggested = async (dropName?: string) => {
+    if (!interactive || !onUpdated) return
+    if (saveTimer.current) {
+      window.clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+    epoch.current += 1
+    setSuggestBusy(true)
+    setSuggestError('')
+    try {
+      const result = await api.ai.filmStageSuggest(dialogId, local.id, dropName)
+      const next = result.board.panels.find((item) => item.id === local.id)
+      if (next) setLocal(next)
+      onUpdated(result.dialog, result.board)
+    } catch (err) {
+      setSuggestError(err instanceof Error ? err.message : 'Der Vorschlag konnte nicht gesetzt werden.')
+    } finally {
+      setSuggestBusy(false)
+    }
   }
 
   const patchPlacement = (layerId: string, fn: (pl: FilmPlacement) => FilmPlacement) => {
@@ -193,6 +246,29 @@ export function FilmStillArrange({
         </p>
       ) : null}
       {interactive ? (
+        <div className="film-line-suggest">
+          <p className="muted">
+            Vorschlag: {stageSuggestionDe(
+              stagePlaceOf(placeTextOf(local)).label,
+              suggestPeopleForLine({
+                lineText: lineText || [local.caption, local.imageCue].filter(Boolean).join('. '),
+                speaker,
+                cast: cast ?? [],
+              }),
+            )}
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={suggestBusy}
+            onClick={() => void takeSuggested()}
+          >
+            {suggestBusy ? '…' : 'Vorschlag'}
+          </button>
+          {suggestError ? <p className="alert alert-error">{suggestError}</p> : null}
+        </div>
+      ) : null}
+      {interactive ? (
         <div className="film-figure-do">
           {local.placements.map((pl, index) => {
             if (isStageSpeaker(pl.name) || isNarratorName(pl.name)) return null
@@ -208,7 +284,17 @@ export function FilmStillArrange({
             })
             return (
               <label key={`${index}-${pl.name}`}>
-                {pl.name}: Was tut die Figur?
+                <span>
+                  {pl.name}: Was tut die Figur?
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={suggestBusy}
+                    onClick={() => void takeSuggested(pl.name)}
+                  >
+                    weg
+                  </button>
+                </span>
                 <input
                   value={shown}
                   onChange={(event) => {

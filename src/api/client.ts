@@ -977,6 +977,18 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, panelId }),
       }),
+    filmStageSuggest: (dialogId: string, panelId?: string, dropName?: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-suggest', {
+        method: 'POST',
+        body: JSON.stringify({
+          dialogId,
+          ...(panelId ? { panelId } : {}),
+          ...(dropName ? { dropName } : {}),
+        }),
+      }),
     filmPanelLayout: (
       dialogId: string,
       panelId: string,
