@@ -180,6 +180,16 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .finally(() => setBusy(''))
   }
 
+  const suggestAll = () => {
+    setBusy('vorschlag')
+    setError('')
+    void api.ai
+      .filmStageSuggest(dialog.id)
+      .then(({ dialog: next, board: nextBoard }) => onBoard(next, nextBoard))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Der Vorschlag konnte nicht gesetzt werden.'))
+      .finally(() => setBusy(''))
+  }
+
   const recutFigure = (name: string) => {
     setBusy(`schnitt:${name}`)
     setError('')
@@ -250,6 +260,19 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
           )
         })}
       </div>
+      <h2>Vorschlag pro Zeile</h2>
+      <p className="muted">
+        Stellt auf jedes Bild den Ort, wer in der Zeile vorkommt, und Stehen oder Sitzen.
+        Ohne KI. Bilder, die du schon gezogen hast, bleiben. Am einzelnen Bild holst du den Vorschlag nochmals.
+      </p>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={disabled || busy !== ''}
+        onClick={suggestAll}
+      >
+        {busy === 'vorschlag' ? 'Stelle …' : 'Vorschlag für alle Zeilen'}
+      </button>
       <h2>Figuren</h2>
       <p className="muted">
         Zuerst «Posen aus der Geschichte». Stehen und Sitzen sind immer dabei, höchstens sechs.

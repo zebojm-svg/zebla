@@ -48,6 +48,7 @@ import {
   type StoryArtStyleId,
 } from '../../shared/story-art-styles'
 import { estimatePrintPagesDe } from '../../shared/film-print'
+import { stageCastNames, stageLineInput } from '../../shared/film-stage-suggest'
 import { FilmDetails } from './FilmDetails'
 
 function matchClass(kind: string) {
@@ -159,6 +160,11 @@ function PanelCard({
                 })),
               ]}
               propNames={(dialog.filmInventory?.props ?? []).map((prop) => prop.nameDe)}
+              {...stageLineInput(dialog, scenePanels, panel)}
+              cast={stageCastNames([
+                ...(dialog.filmInventory?.people ?? []).map((person) => person.name),
+                ...board.panels.flatMap((item) => item.placements.map((pl) => pl.name)),
+              ])}
               onUpdated={onLayout}
             />
             <FilmStageBeautify

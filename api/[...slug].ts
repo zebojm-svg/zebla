@@ -132,6 +132,7 @@ import { STILL_POSES, isStillPoseId } from '../shared/story-stills.js'
 import { sanitizeRegiebuchEdit } from '../shared/film-continuity.js'
 import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, regenerateFilmScenes, commentFilmPanel, cueFilmPanel, noteFilmScene, insertFilmPanel, insertFilmScene, removeFilmScene, removeFilmPanel, saveFilmPack, writeFilmSceneDialog, sketchFilmPanel, stillFilmPanel, prepareFilmReferences, redrawRoomPlate, redrawSpeakerPortrait, regiebuchFilm, judgeFilmPanel, planFilmPanel, planFilmPanelStillEdit, saveFilmPlan, saveFilmPanelLayout, rematchFilmLibrary, reviewFilmScene, approveFilmSceneRefs } from '../lib/film-storyboard.js'
 import { acceptFilmStageBeautify, beautifyFilmStage, discardFilmStageBeautify } from '../lib/film-stage-beautify.js'
+import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { drawStageRoom, saveStageStyle } from '../lib/film-stage-rooms.js'
 import {
   drawFigureSheet,
@@ -2534,6 +2535,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         placements,
         profile,
         typeof stageThings === 'string' ? stageThings : undefined,
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-suggest' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, dropName } = req.body as {
+        dialogId?: string
+        panelId?: string
+        dropName?: string
+      }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await suggestFilmStage(
+        dialogId.trim(),
+        user.uid,
+        profile,
+        panelId?.trim() || undefined,
+        dropName?.trim() || undefined,
       )
       res.json(result)
       return
