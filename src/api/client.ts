@@ -1002,6 +1002,7 @@ export const api = {
         action?: string
       }>,
       stageThings?: string,
+      stageSplitY?: number,
     ) =>
       request<{
         dialog: import('../types').Dialog
@@ -1013,6 +1014,7 @@ export const api = {
           panelId,
           placements,
           ...(typeof stageThings === 'string' ? { stageThings } : {}),
+          ...(typeof stageSplitY === 'number' ? { stageSplitY } : {}),
         }),
       }),
     filmLibraryRematch: (dialogId: string) =>

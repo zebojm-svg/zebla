@@ -102,7 +102,13 @@ if (stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: 
   fail('leere Dinge ändern die Lage nicht')
 }
 if (stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: [same], things: 'Zeitung' }) === keyA) {
-  fail('eingetragene Dinge gehören zur Lage')
+  fail('eingetragene Dinge ändern die Lage')
+}
+if (stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: [same], splitY: 0 }) !== keyA) {
+  fail('ohne Kante bleibt die alte Lage')
+}
+if (stageLayoutKey({ backgroundUrl: 'https://example.com/room.png', placements: [same], splitY: 62 }) === keyA) {
+  fail('eine gesetzte Kante ändert die Lage')
 }
 if (thingsMentioned(['Zeitung', 'Kanne'], 'Papa liest die Zeitung.') !== 'Zeitung') {
   fail('nur der Gegenstand, der in der Zeile steht')

@@ -104,6 +104,37 @@ const quarterHasBoth =
 if (!quarterHasBoth) fail('das Beispiel muss am starren Raster scheitern')
 if (!covers(0, 35) || covers(0, 68)) fail('die erste Zelle darf die Nachbarfigur nicht enthalten')
 if (!covers(1, 68) || covers(1, 35)) fail('die zweite Figur bleibt in ihrer Zelle')
+if (snapped[0] && snapped[0].top + snapped[0].height > 40) fail('die obere Figur bleibt in der oberen Reihe')
+
+const torn = new Uint8Array(sheetW * sheetH * 4)
+for (let i = 0; i < sheetW * sheetH; i++) {
+  torn[i * 4] = 217
+  torn[i * 4 + 1] = 217
+  torn[i * 4 + 2] = 217
+  torn[i * 4 + 3] = 255
+}
+const paint = (buf: Uint8Array, x0: number, x1: number, y0: number, y1: number) => {
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * sheetW + x) * 4
+      buf[i] = 200
+      buf[i + 1] = 30
+      buf[i + 2] = 30
+      buf[i + 3] = 255
+    }
+  }
+}
+paint(torn, 20, 40, 8, 70)
+paint(torn, 43, 60, 8, 70)
+paint(torn, 90, 120, 8, 70)
+const tornGrid = detectSheetGrid(torn, sheetW, sheetH)
+const tornCovers = (index: number, x: number) => {
+  const rect = tornGrid[index]
+  return Boolean(rect && x >= rect.left && x < rect.left + rect.width)
+}
+if (!tornCovers(0, 25) || !tornCovers(0, 50) || tornCovers(0, 100)) {
+  fail('eine Figur mit grauer Lücke bleibt ein Ausschnitt')
+}
 
 const width = 20
 const height = 20
@@ -171,7 +202,7 @@ const cutAt = api.indexOf("route === 'film-stage-figure-cut'")
 const nextRoute = api.indexOf('if (route ===', cutAt + 20)
 if (cutAt < 0 || api.slice(cutAt, nextRoute).includes('gateAi')) fail('neu schneiden verbraucht keine KI')
 if (!src.includes('export async function recutFigureSheet')) fail('neu schneiden fehlt')
-if (!src.includes('detectSheetGrid')) fail('der Schnitt folgt den Lücken')
+if (!src.includes('detectSheetGrid')) fail('der Schnitt folgt der Figur')
 if (!src.includes('STAGE_BEAUTIFY_ONE_LOOK_LINE')) fail('eine Pose nur als Aussehen')
 const suggestAt = src.indexOf('export async function suggestFigurePoses')
 const suggestFn = src.slice(suggestAt, src.indexOf('async function cutWhole'))

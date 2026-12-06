@@ -8,7 +8,7 @@ import sharp from 'sharp'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
-import { ARRANGE_CANVAS, arrangeLayersFromPanel } from '../shared/film-still-arrange.js'
+import { ARRANGE_CANVAS, arrangeLayersFromPanel, sourceCropPixels } from '../shared/film-still-arrange.js'
 import {
   isFilmStoryboard,
   normalizeFilmStoryboard,
@@ -75,8 +75,12 @@ async function renderStageMockup(panel: FilmStoryboardPanel): Promise<Buffer> {
   for (const layer of layers) {
     const got = await fetchImageBuffer(layer.src, 15_000)
     if (!got) continue
+    let buffer = got.buffer
+    const meta = await sharp(buffer).metadata()
+    const crop = sourceCropPixels(meta.width ?? 0, meta.height ?? 0, layer.sourceCrop)
+    if (crop) buffer = await sharp(buffer).extract(crop).png().toBuffer()
     pieces.push({
-      buffer: got.buffer,
+      buffer,
       x: layer.x,
       y: layer.y,
       width: layer.width,
@@ -305,6 +309,7 @@ export async function acceptFilmStageBeautify(
         backgroundUrl: panel.background.imageUrl,
         placements: panel.placements,
         things: panel.stageThings,
+        splitY: panel.stageSplitY,
       }),
       stillUrl: url,
       stillError: undefined,

@@ -23,6 +23,8 @@ export type ArrangeDrawLayer = {
   keyOutWhite?: boolean
   castShadow?: boolean
   eyeBlink?: boolean
+  /** Ausschnitt der Quelle, 0–1. Die untere Kante des Raums liegt vor der Figur. */
+  sourceCrop?: { top?: number; bottom?: number; left?: number; right?: number }
 }
 
 export function panelCanArrange(panel: FilmStoryboardPanel): boolean {
@@ -88,6 +90,22 @@ export function placementToLayer(
   }
 }
 
+export function sourceCropPixels(
+  width: number,
+  height: number,
+  crop?: { top?: number; bottom?: number; left?: number; right?: number },
+): { left: number; top: number; width: number; height: number } | null {
+  if (!crop || width < 2 || height < 2) return null
+  const left = Math.min(width - 1, Math.max(0, Math.round((crop.left ?? 0) * width)))
+  const top = Math.min(height - 1, Math.max(0, Math.round((crop.top ?? 0) * height)))
+  const right = Math.max(0, Math.round((crop.right ?? 0) * width))
+  const bottom = Math.max(0, Math.round((crop.bottom ?? 0) * height))
+  const cropW = Math.min(width - left, Math.max(1, width - left - right))
+  const cropH = Math.min(height - top, Math.max(1, height - top - bottom))
+  if (left === 0 && top === 0 && cropW === width && cropH === height) return null
+  return { left, top, width: cropW, height: cropH }
+}
+
 export function arrangeLayersFromPanel(
   panel: FilmStoryboardPanel,
   canvasW = ARRANGE_CANVAS.width,
@@ -106,6 +124,21 @@ export function arrangeLayersFromPanel(
       zIndex: 0,
       draggable: false,
     })
+    const split = panel.stageSplitY
+    if (typeof split === 'number' && split > 8 && split < 92) {
+      const top = split / 100
+      layers.push({
+        id: 'bg-front',
+        src: bg,
+        x: 0,
+        y: Math.round(canvasH * top),
+        width: canvasW,
+        height: Math.max(1, canvasH - Math.round(canvasH * top)),
+        zIndex: 60,
+        draggable: false,
+        sourceCrop: { top },
+      })
+    }
   }
   panel.placements.forEach((pl, i) => {
     const layer = placementToLayer(pl, i, canvasW, canvasH)
@@ -152,6 +185,7 @@ export function applyPanelLayout(
   panelId: string,
   updates: ArrangeLayerUpdate[],
   stageThings?: string,
+  stageSplitY?: number,
 ): FilmStoryboard {
   return {
     ...board,
@@ -162,6 +196,7 @@ export function applyPanelLayout(
       return {
         ...panel,
         ...(stageThings !== undefined ? { stageThings } : {}),
+        ...(stageSplitY !== undefined ? { stageSplitY } : {}),
         placements: panel.placements.map((pl) => {
           const hit = byKey.get(`${pl.name}::${pl.poseId}`)
           if (!hit) return pl

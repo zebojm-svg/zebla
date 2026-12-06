@@ -107,6 +107,8 @@ export interface FilmStoryboardPanel {
   stageBeautifyLayout?: string
   /** Dinge auf diesem Bild. Leer heisst: keine. Fehlt das Feld, gelten die genannten Gegenstände. */
   stageThings?: string
+  /** Kante in Prozent von oben. Darüber hinter der Figur, darunter davor. 0 = keine Kante. */
+  stageSplitY?: number
   stillStyleId?: string
   stillError?: string
   /** Was an diesem Bild korrigiert werden soll (nur dieses Bild neu). */
@@ -901,6 +903,7 @@ export function buildBoardFromDrafts(
       stageBeautifyPendingUrl: prev?.stageBeautifyPendingUrl,
       stageBeautifyLayout: prev?.stageBeautifyLayout,
       stageThings: prev?.stageThings,
+      stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,
       stillError: prev?.stillError,
       stillCorrection: prev?.stillCorrection,

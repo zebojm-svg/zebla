@@ -24,6 +24,7 @@ export function FilmStageBeautify({ dialogId, panel, disabled, onUpdated }: Prop
     backgroundUrl: panel.background.imageUrl,
     placements: panel.placements,
     things: panel.stageThings,
+    splitY: panel.stageSplitY,
   })
   const stageMoved = Boolean(accepted && panel.stageBeautifyLayout && panel.stageBeautifyLayout !== layoutNow)
 

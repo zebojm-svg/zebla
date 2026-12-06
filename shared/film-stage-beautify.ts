@@ -86,6 +86,8 @@ export function stageLayoutKey(input: {
   }>
   /** Nur wenn Jean-Marie die Dinge auf diesem Bild selbst eingetragen hat. */
   things?: string
+  /** Kante in Prozent von oben. 0 ändert die alte Lage nicht. */
+  splitY?: number
 }): string {
   const anyAction = input.placements.some((pl) => (pl.action ?? '').trim())
   const figures = input.placements.map((pl) => {
@@ -102,7 +104,9 @@ export function stageLayoutKey(input: {
     return parts.join(':')
   })
   const things = input.things?.trim() ?? ''
-  return [input.backgroundUrl?.trim() ?? '', ...figures, ...(things ? [`things:${things}`] : [])].join('|')
+  const split = input.splitY
+  const edge = typeof split === 'number' && split > 8 && split < 92 ? `kante:${Math.round(split)}` : ''
+  return [input.backgroundUrl?.trim() ?? '', ...figures, ...(things ? [`things:${things}`] : []), ...(edge ? [edge] : [])].join('|')
 }
 
 /** Gegenstände aus der Geschichte, deren Name in dieser Zeile steht. */
