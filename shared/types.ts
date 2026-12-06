@@ -1,3 +1,4 @@
+import type { StageFigureSheet } from './film-figure-sheet.js'
 import type { FilmPlan, FilmStoryboard } from './film-storyboard.js'
 
 export type DialogLength = 'short' | 'medium' | 'long'
@@ -280,6 +281,8 @@ export interface Dialog {
   stageStyleImageUrl?: string | null
   /** Leeres Bild je Ort. Hintergrund der Bühne. */
   stageRooms?: { key: string; label: string; imageUrl: string }[] | null
+  /** Figurenbogen je Person: ein Blatt und die ausgeschnittenen Posen. */
+  stageFigures?: StageFigureSheet[] | null
   /** Bild 0: Cast-Referenz (intern, nicht in Diashow) – Standard für alle weiteren Bilder. */
   referenceImageUrl?: string
   referenceImagePrompt?: string
