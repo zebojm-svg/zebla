@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { uniqueNames } from '../../shared/film-stage-beautify'
 import { roomPlateFor, stagePlacesFromPanels } from '../../shared/film-stage-rooms'
-import { sameFigureName } from '../../shared/film-figure-sheet'
+import {
+  basePoseLines,
+  normalizePoseLines,
+  sameFigureName,
+  type StagePoseLine,
+} from '../../shared/film-figure-sheet'
 import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -48,6 +53,8 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [zoom, setZoom] = useState<{ url: string; title: string } | null>(null)
+  const [poseDrafts, setPoseDrafts] = useState<Record<string, StagePoseLine[]>>({})
+  const [extraPose, setExtraPose] = useState<Record<string, string>>({})
   const places = stagePlacesFromPanels(board.panels)
   const figures = uniqueNames([
     ...(dialog.filmInventory?.people ?? []).map((person) => person.name),
@@ -57,6 +64,22 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   useEffect(() => {
     setSentence(dialog.stageStyleSentence ?? '')
   }, [dialog.id, dialog.stageStyleSentence])
+
+  useEffect(() => {
+    setPoseDrafts((prev) => {
+      const next = { ...prev }
+      let changed = false
+      for (const name of Object.keys(next)) {
+        const saved = (dialog.stageFigurePoses ?? []).find((item) => sameFigureName(item.name, name))
+        const server = saved?.poses ?? basePoseLines()
+        if (JSON.stringify(server) === JSON.stringify(next[name])) {
+          delete next[name]
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [dialog.stageFigurePoses])
 
   useEffect(() => {
     if (!zoom) return
@@ -100,13 +123,60 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .finally(() => setBusy(''))
   }
 
+  const linesFor = (name: string): StagePoseLine[] => {
+    if (poseDrafts[name]) return poseDrafts[name]
+    const saved = (dialog.stageFigurePoses ?? []).find((item) => sameFigureName(item.name, name))
+    return saved?.poses?.length ? saved.poses : basePoseLines()
+  }
+
+  const saveLines = (name: string, poses: StagePoseLine[]) => {
+    const next = normalizePoseLines(poses)
+    setPoseDrafts((prev) => ({ ...prev, [name]: next }))
+    void api.ai
+      .filmStagePosesSave(dialog.id, name, next)
+      .then(({ dialog: saved }) => onDialog(saved))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Posen konnten nicht gespeichert werden.'))
+  }
+
+  const suggestPoses = (name: string) => {
+    setBusy(`posen:${name}`)
+    setError('')
+    void api.ai
+      .filmStagePoses(dialog.id, name)
+      .then(({ dialog: saved }) => {
+        setPoseDrafts((prev) => {
+          const next = { ...prev }
+          delete next[name]
+          return next
+        })
+        onDialog(saved)
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Posen konnten nicht gelesen werden.'))
+      .finally(() => setBusy(''))
+  }
+
   const drawFigure = (name: string) => {
     setBusy(`figur:${name}`)
     setError('')
     void api.ai
-      .filmStageFigure(dialog.id, name)
+      .filmStageFigure(dialog.id, name, linesFor(name))
       .then(({ dialog: saved, board: next }) => onBoard(saved, next))
       .catch((err) => setError(err instanceof Error ? err.message : 'Der Figurenbogen konnte nicht gezeichnet werden.'))
+      .finally(() => setBusy(''))
+  }
+
+  const addOnePose = (name: string) => {
+    const text = (extraPose[name] ?? '').trim()
+    if (!text) return
+    setBusy(`eine:${name}`)
+    setError('')
+    void api.ai
+      .filmStageFigurePose(dialog.id, name, text)
+      .then(({ dialog: saved, board: next }) => {
+        setExtraPose((prev) => ({ ...prev, [name]: '' }))
+        onBoard(saved, next)
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Pose konnte nicht gezeichnet werden.'))
       .finally(() => setBusy(''))
   }
 
@@ -182,14 +252,14 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       </div>
       <h2>Figuren</h2>
       <p className="muted">
-        Jede Figur einmal, in mehreren Posen auf einem Blatt, vor grauem Grund. Zebla schneidet sie aus
-        und legt sie ins Regal. Stehen und Sitzen kommen auf die Bühne. Ein Klick zeigt das Bild gross.
-        Das schöne Bild malt erst «Verschönern».
+        Zuerst «Posen aus der Geschichte». Stehen und Sitzen sind immer dabei, höchstens sechs.
+        Die Liste kannst du ändern, danach zeichnet der Bogen. «Pose dazu» zeichnet nur diese eine.
       </p>
       <div className="film-stage-rooms">
         {figures.map((name) => {
           const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
           const drawing = busy === `figur:${name}`
+          const poses = linesFor(name)
           return (
             <div key={name} className="film-stage-room">
               {sheet ? (
@@ -213,15 +283,48 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                         key={pose.id}
                         type="button"
                         className="film-figure-zoom"
-                        title={`${pose.label} gross ansehen`}
-                        onClick={() => setZoom({ url: pose.imageUrl, title: `${name}, ${pose.label}` })}
+                        title={`${pose.text || pose.label} gross ansehen`}
+                        onClick={() => setZoom({ url: pose.imageUrl, title: `${name}, ${pose.text || pose.label}` })}
                       >
-                        <img src={pose.imageUrl} alt={pose.label} />
+                        <img src={pose.imageUrl} alt={pose.text || pose.label} />
                       </button>
                     ))}
                   </div>
                 ) : null}
+                <div className="film-pose-list">
+                  {poses.map((pose) => (
+                    <input
+                      key={pose.id}
+                      value={pose.text}
+                      readOnly={pose.id === 'steht' || pose.id === 'sitzt'}
+                      disabled={disabled || busy !== ''}
+                      aria-label={pose.id === 'steht' || pose.id === 'sitzt' ? pose.text : `Pose von ${name}`}
+                      onChange={(event) => {
+                        const text = event.target.value
+                        setPoseDrafts((prev) => ({
+                          ...prev,
+                          [name]: poses.map((item) => (item.id === pose.id ? { ...item, text } : item)),
+                        }))
+                      }}
+                      onBlur={(event) => {
+                        const text = event.target.value
+                        saveLines(
+                          name,
+                          poses.map((item) => (item.id === pose.id ? { ...item, text } : item)),
+                        )
+                      }}
+                    />
+                  ))}
+                </div>
                 <div className="film-figure-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={disabled || busy !== ''}
+                    onClick={() => suggestPoses(name)}
+                  >
+                    {busy === `posen:${name}` ? 'Lese …' : 'Posen aus der Geschichte'}
+                  </button>
                   <button
                     type="button"
                     className="btn btn-secondary"
@@ -240,6 +343,26 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                       {busy === `schnitt:${name}` ? 'Schneide …' : 'Ausschnitte neu schneiden'}
                     </button>
                   ) : null}
+                </div>
+                <div className="film-pose-add">
+                  <input
+                    value={extraPose[name] ?? ''}
+                    disabled={disabled || busy !== ''}
+                    placeholder="Zum Beispiel: rennt zur Tür"
+                    aria-label={`Pose dazu für ${name}`}
+                    onChange={(event) => setExtraPose((prev) => ({ ...prev, [name]: event.target.value }))}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') addOnePose(name)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={disabled || busy !== '' || !(extraPose[name] ?? '').trim() || !sheet}
+                    onClick={() => addOnePose(name)}
+                  >
+                    {busy === `eine:${name}` ? 'Zeichne …' : 'Pose dazu'}
+                  </button>
                 </div>
               </div>
             </div>

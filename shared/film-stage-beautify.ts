@@ -7,7 +7,10 @@
 export const STAGE_BEAUTIFY_MAX_IMAGES = 4
 
 export const STAGE_BEAUTIFY_BRIEF =
-  'Redraw this stage mock-up as a finished illustration. Keep EXACTLY: the same room, the same furniture in the same places, the same people in the same positions, poses, sizes, facing directions and facial expressions, the same objects. Do not add or remove any person or object. Make bodies, hands and furniture look natural. No text, no speech bubbles, no lettering or logos on clothes.'
+  'Redraw this stage mock-up as a finished illustration. Keep EXACTLY: the same room, the same furniture in the same places, the same people, the same objects. Keep EXACTLY each person\'s position, size and facing direction. Arms, hands and posture may follow the action described for that person. Keep each facial expression exactly as on the stage. Do not add or remove any person or object. Make bodies, hands and furniture look natural. No text, no speech bubbles, no lettering or logos on clothes.'
+
+export const STAGE_BEAUTIFY_ONE_LOOK_LINE =
+  'ONLY the look of this person (face, hair, skin, clothes). Ignore their background completely.'
 
 export const STAGE_BEAUTIFY_ROOM_LINE = 'Use exactly this room.'
 
@@ -79,10 +82,12 @@ export function stageLayoutKey(input: {
     scale: number
     flip?: boolean
     imageUrl?: string
+    action?: string
   }>
 }): string {
-  const figures = input.placements.map((pl) =>
-    [
+  const anyAction = input.placements.some((pl) => (pl.action ?? '').trim())
+  const figures = input.placements.map((pl) => {
+    const parts = [
       pl.name.trim(),
       pl.poseId,
       Math.round(pl.x * 10) / 10,
@@ -90,8 +95,10 @@ export function stageLayoutKey(input: {
       Math.round(pl.scale * 100) / 100,
       pl.flip ? 1 : 0,
       pl.imageUrl?.trim() ?? '',
-    ].join(':'),
-  )
+    ]
+    if (anyAction) parts.push((pl.action ?? '').trim())
+    return parts.join(':')
+  })
   return [input.backgroundUrl?.trim() ?? '', ...figures].join('|')
 }
 
@@ -132,6 +139,7 @@ export function stageBeautifyPrompt(input: {
   roomDescription?: string
   objectNotes?: string
   peopleNames: string[]
+  actions?: Array<{ name: string; action: string }>
 }): string {
   const lines = [STAGE_BEAUTIFY_BRIEF]
   const style = input.styleSentence?.trim() ?? ''
@@ -145,6 +153,14 @@ export function stageBeautifyPrompt(input: {
     lines.push('', `People in this picture, and nobody else: ${people.join(', ')}.`)
   } else {
     lines.push('', 'There are no people in this picture. Do not add any person.')
+  }
+  const allowed = new Set(people.map((name) => name.toLowerCase()))
+  const actions = (input.actions ?? []).filter(
+    (item) => item.action.trim() && allowed.has(item.name.trim().toLowerCase()),
+  )
+  if (actions.length) {
+    lines.push('', 'What each person does:')
+    for (const item of actions) lines.push(`${item.name.trim()}: ${item.action.trim()}`)
   }
   return lines.join('\n')
 }

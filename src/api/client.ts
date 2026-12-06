@@ -908,13 +908,33 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, ...input }),
       }),
-    filmStageFigure: (dialogId: string, name: string) =>
+    filmStageFigure: (dialogId: string, name: string, poses?: Array<{ id?: string; text?: string }>) =>
       request<{
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
       }>(
         '/film-stage-figure',
+        { method: 'POST', body: JSON.stringify({ dialogId, name, poses }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStagePoses: (dialogId: string, name: string) =>
+      request<{ dialog: import('../types').Dialog }>(
+        '/film-stage-poses',
         { method: 'POST', body: JSON.stringify({ dialogId, name }) },
+        TEXT_AI_TIMEOUT_MS,
+      ),
+    filmStagePosesSave: (dialogId: string, name: string, poses: Array<{ id?: string; text?: string }>) =>
+      request<{ dialog: import('../types').Dialog }>('/film-stage-poses-save', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, name, poses }),
+      }),
+    filmStageFigurePose: (dialogId: string, name: string, text: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>(
+        '/film-stage-figure-pose',
+        { method: 'POST', body: JSON.stringify({ dialogId, name, text }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
     filmStageFigureCut: (dialogId: string, name: string) =>
@@ -967,6 +987,7 @@ export const api = {
         y: number
         scale: number
         flip?: boolean
+        action?: string
       }>,
     ) =>
       request<{

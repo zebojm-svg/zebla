@@ -4,22 +4,34 @@
  */
 
 import sharp from 'sharp'
+import { chatJson } from './ai.js'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { uploadDialogImage } from './image-storage.js'
 import { saveStoryAsset } from './story-library.js'
-import { STAGE_BEAUTIFY_LOOK_LINE, STAGE_BEAUTIFY_STYLE_LINE } from '../shared/film-stage-beautify.js'
+import {
+  STAGE_BEAUTIFY_LOOK_LINE,
+  STAGE_BEAUTIFY_ONE_LOOK_LINE,
+  STAGE_BEAUTIFY_STYLE_LINE,
+} from '../shared/film-stage-beautify.js'
 import { omitAbsentPeople, uniqueNames } from '../shared/film-stage-beautify.js'
 import {
-  FIGURE_SHEET_POSES,
   applySheetToPlacements,
+  basePoseLines,
   figureSheetPrompt,
   keyFlatCell,
+  linesAboutPerson,
+  normalizePoseLines,
+  onePoseId,
+  onePosePrompt,
+  poseCutSpec,
   sameFigureName,
   sheetGridRects,
   type StageFigurePose,
+  type StageFigurePosePlan,
   type StageFigureSheet,
+  type StagePoseLine,
 } from '../shared/film-figure-sheet.js'
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
@@ -82,13 +94,15 @@ async function posesFromCells(
   dialogId: string,
   canonical: string,
   cells: Array<Buffer | null>,
+  lines: StagePoseLine[],
   prompt: string,
 ): Promise<StageFigurePose[]> {
   const poses: StageFigurePose[] = []
-  for (let i = 0; i < FIGURE_SHEET_POSES.length; i++) {
-    const pose = FIGURE_SHEET_POSES[i]
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const pose = line ? poseCutSpec(line) : undefined
     const cell = cells[i]
-    if (!pose || !cell) continue
+    if (!pose || !line || !cell) continue
     const imageUrl = await uploadDialogImage(
       `data:image/png;base64,${cell.toString('base64')}`,
       dialogId,
@@ -104,11 +118,43 @@ async function posesFromCells(
       armPoseId: pose.armPoseId,
       headAngleId: 'front',
       faceExpressionId: pose.face === 'surprised' ? 'surprised' : 'normal',
-      prompt: `${prompt}\nCell: ${pose.label}`,
+      prompt: `${prompt}\nCell: ${line.text}`,
     })
-    poses.push({ id: pose.id, label: pose.label, imageUrl, assetId: asset.id })
+    poses.push({ id: pose.id, label: pose.label, text: line.text, imageUrl, assetId: asset.id })
   }
   return poses
+}
+
+function mergeSheetPoses(
+  existing: StageFigurePose[] | undefined,
+  incoming: StageFigurePose[],
+  mode: 'sheet' | 'one',
+): StageFigurePose[] {
+  if (mode === 'one') {
+    const seen = new Set<string>()
+    const out: StageFigurePose[] = []
+    for (const old of existing ?? []) {
+      out.push(incoming.find((pose) => pose.id === old.id) ?? old)
+      seen.add(old.id)
+    }
+    for (const pose of incoming) {
+      if (!seen.has(pose.id)) out.push(pose)
+    }
+    return out
+  }
+  const extras = (existing ?? []).filter(
+    (pose) => pose.id.startsWith('x-') && !incoming.some((item) => item.id === pose.id),
+  )
+  return [...incoming, ...extras]
+}
+
+function upsertPlan(
+  plans: StageFigurePosePlan[] | null | undefined,
+  plan: StageFigurePosePlan,
+): StageFigurePosePlan[] {
+  const next = (plans ?? []).filter((item) => !sameFigureName(item.name, plan.name))
+  next.push(plan)
+  return next
 }
 
 async function commitSheet(
@@ -118,14 +164,20 @@ async function commitSheet(
   canonical: string,
   sheetUrl: string,
   poses: StageFigurePose[],
-  previous: Dialog,
+  mode: 'sheet' | 'one',
+  posePlan?: StagePoseLine[],
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
-  const stand = poses.find((pose) => pose.id === 'steht')
-  const sit = poses.find((pose) => pose.id === 'sitzt')
-  const sheets = upsertSheet(previous.stageFigures, { name: canonical, sheetUrl, poses })
-  const fresh = await getDialog(dialogId, userId, profile)
-  if (!fresh || !isFilmStoryboard(fresh.filmStoryboard)) throw new Error('Kein Storyboard.')
-  const freshBoard = normalizeFilmStoryboard(fresh.filmStoryboard)
+  const freshStart = await getDialog(dialogId, userId, profile)
+  if (!freshStart || !isFilmStoryboard(freshStart.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const existing = (freshStart.stageFigures ?? []).find((item) => sameFigureName(item.name, canonical))
+  const merged = mergeSheetPoses(existing?.poses, poses, mode)
+  const stand = merged.find((pose) => pose.id === 'steht')
+  const sit = merged.find((pose) => pose.id === 'sitzt')
+  const sheets = upsertSheet(freshStart.stageFigures, { name: canonical, sheetUrl, poses: merged })
+  const plans = posePlan
+    ? upsertPlan(freshStart.stageFigurePoses, { name: canonical, poses: posePlan })
+    : undefined
+  const freshBoard = normalizeFilmStoryboard(freshStart.filmStoryboard)
   const next: FilmStoryboard = {
     ...freshBoard,
     panels: freshBoard.panels.map((panel) => ({
@@ -141,7 +193,11 @@ async function commitSheet(
   const updated = await updateDialog(
     dialogId,
     userId,
-    { stageFigures: sheets, filmStoryboard: normalizeFilmStoryboard(next) },
+    {
+      stageFigures: sheets,
+      ...(plans ? { stageFigurePoses: plans } : {}),
+      filmStoryboard: normalizeFilmStoryboard(next),
+    },
     profile,
   )
   if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
@@ -155,6 +211,7 @@ export async function drawFigureSheet(
   userId: string,
   personName: string,
   profile?: UserProfile | null,
+  poseLines?: Array<{ id?: string; text?: string } | string> | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const name = personName.trim()
   if (!name) throw new Error('Der Name fehlt.')
@@ -170,7 +227,16 @@ export async function drawFigureSheet(
     dialog.stageStyleSentence?.trim() || getStoryStylePrompt(dialog.paintStyleId),
     others,
   )
-  const prompt = figureSheetPrompt({ name: canonical, styleSentence })
+  const planned = normalizePoseLines(
+    poseLines ??
+      dialog.stageFigurePoses?.find((item) => sameFigureName(item.name, canonical))?.poses ??
+      basePoseLines(),
+  )
+  const prompt = figureSheetPrompt({
+    name: canonical,
+    styleSentence,
+    poses: planned.map((pose) => ({ ...pose, text: omitAbsentPeople(pose.text, others) || pose.text })),
+  })
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
   const styleUrl = dialog.stageStyleImageUrl?.trim()
   if (styleUrl) {
@@ -205,9 +271,9 @@ export async function drawFigureSheet(
     `bogen-${canonical}`,
   )
   const cells = await sliceSheet(painted)
-  const poses = await posesFromCells(userId, dialogId, canonical, cells, prompt)
+  const poses = await posesFromCells(userId, dialogId, canonical, cells, planned, prompt)
   if (!poses.length) throw new Error('Die Posen liessen sich nicht ausschneiden. Nochmals versuchen.')
-  return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, dialog)
+  return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, 'sheet', planned)
 }
 
 /** Dasselbe Blatt noch einmal schneiden. Zeichnet nicht neu. */
@@ -230,7 +296,187 @@ export async function recutFigureSheet(
   const image = await fetchImageBuffer(sheetUrl, 20_000)
   if (!image) throw new Error('Das Figurenblatt konnte nicht geladen werden.')
   const cells = await sliceSheet(image.buffer)
-  const poses = await posesFromCells(userId, dialogId, canonical, cells, 'Figurenbogen neu ausgeschnitten.')
+  const lines = (sheet.poses ?? [])
+    .filter((pose) => !pose.id.startsWith('x-'))
+    .map((pose) => ({ id: pose.id, text: pose.text || pose.label }))
+  const poses = await posesFromCells(
+    userId,
+    dialogId,
+    canonical,
+    cells,
+    lines,
+    'Figurenbogen neu ausgeschnitten.',
+  )
   if (!poses.length) throw new Error('Die Posen liessen sich nicht ausschneiden. Nochmals versuchen.')
-  return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, dialog)
+  return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, 'sheet')
+}
+
+function poseRows(dialog: Dialog, board: FilmStoryboard, name: string): Array<{ speaker?: string; text?: string }> {
+  const rows: Array<{ speaker?: string; text?: string }> = []
+  for (const section of dialog.sections ?? []) {
+    for (const line of section.lines ?? []) {
+      rows.push({ speaker: line.speaker, text: (line.nativeText || line.text || '').trim() })
+    }
+  }
+  for (const panel of board.panels) {
+    if (!panel.placements.some((pl) => sameFigureName(pl.name, name))) continue
+    const text = [panel.caption, panel.imageCue].filter((part) => part?.trim()).join('. ')
+    if (text.trim()) rows.push({ speaker: name, text })
+  }
+  return rows
+}
+
+export async function saveFigurePoseLines(
+  dialogId: string,
+  userId: string,
+  personName: string,
+  poseLines: Array<{ id?: string; text?: string } | string> | null | undefined,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog }> {
+  const name = personName.trim()
+  if (!name) throw new Error('Der Name fehlt.')
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const canonical = storyFigureNames(dialog, normalizeFilmStoryboard(dialog.filmStoryboard)).find((item) =>
+    sameFigureName(item, name),
+  )
+  if (!canonical) throw new Error(`«${name}» steht nicht in dieser Geschichte.`)
+  const poses = normalizePoseLines(poseLines)
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    { stageFigurePoses: upsertPlan(dialog.stageFigurePoses, { name: canonical, poses }) },
+    profile,
+  )
+  if (!updated) throw new Error('Die Posen konnten nicht gespeichert werden.')
+  return { dialog: updated }
+}
+
+export async function suggestFigurePoses(
+  dialogId: string,
+  userId: string,
+  personName: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog }> {
+  const name = personName.trim()
+  if (!name) throw new Error('Der Name fehlt.')
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const canonical = storyFigureNames(dialog, board).find((item) => sameFigureName(item, name))
+  if (!canonical) throw new Error(`«${name}» steht nicht in dieser Geschichte.`)
+  const bits = linesAboutPerson(canonical, poseRows(dialog, board, canonical))
+  if (!bits.length) return saveFigurePoseLines(dialogId, userId, canonical, basePoseLines(), profile)
+  let suggested: string[] = []
+  try {
+    const raw = await chatJson<{ poses?: unknown }>(
+      'Du wählst Posen für eine Figur in einer Bildergeschichte. Antworte nur als JSON: {"poses":["kurze Pose"]}. Höchstens 4 Posen. Stehen und Sitzen nicht wiederholen. Jede Pose ein kurzer deutscher Satz, was die Figur in diesen Zeilen tut. Keine andere Person dazuerfinden. Keine Erklärung.',
+      `Figur: ${canonical}\nZeilen:\n${bits.map((bit) => `- ${bit}`).join('\n')}`,
+      { temperature: 0.2 },
+    )
+    suggested = Array.isArray(raw.poses) ? raw.poses.filter((item): item is string => typeof item === 'string') : []
+  } catch (err) {
+    throw new Error(err instanceof Error ? err.message : 'Die Posen liessen sich nicht lesen.')
+  }
+  return saveFigurePoseLines(dialogId, userId, canonical, suggested, profile)
+}
+
+async function cutWhole(png: Buffer): Promise<Buffer> {
+  const raw = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const keyed = keyFlatCell(raw.data, raw.info.width, raw.info.height)
+  if (keyed.empty || keyed.crop.width < 8 || keyed.crop.height < 8) {
+    throw new Error('Die Pose liess sich nicht ausschneiden. Nochmals versuchen.')
+  }
+  return sharp(Buffer.from(keyed.rgba), {
+    raw: { width: raw.info.width, height: raw.info.height, channels: 4 },
+  })
+    .extract(keyed.crop)
+    .png()
+    .toBuffer()
+}
+
+/** Eine einzelne Pose, das Blatt nur als Aussehen. */
+export async function drawOneFigurePose(
+  dialogId: string,
+  userId: string,
+  personName: string,
+  actionText: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const name = personName.trim()
+  const action = actionText.replace(/\s+/g, ' ').trim().slice(0, 80)
+  if (!name) throw new Error('Der Name fehlt.')
+  if (!action) throw new Error('Die Pose fehlt.')
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const known = storyFigureNames(dialog, board)
+  const canonical = known.find((item) => sameFigureName(item, name))
+  if (!canonical) throw new Error(`«${name}» steht nicht in dieser Geschichte.`)
+  const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, canonical))
+  const sheetUrl = sheet?.sheetUrl?.trim()
+  if (!sheetUrl) throw new Error('Zuerst den Figurenbogen zeichnen.')
+  const others = known.filter((item) => !sameFigureName(item, canonical))
+  const styleSentence = omitAbsentPeople(
+    dialog.stageStyleSentence?.trim() || getStoryStylePrompt(dialog.paintStyleId),
+    others,
+  )
+  const prompt = onePosePrompt({
+    name: canonical,
+    action: omitAbsentPeople(action, others) || action,
+    styleSentence,
+  })
+  const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
+  const styleUrl = dialog.stageStyleImageUrl?.trim()
+  if (styleUrl) {
+    const image = await fetchImageBuffer(styleUrl, 15_000)
+    if (image) {
+      parts.push({ text: STAGE_BEAUTIFY_STYLE_LINE })
+      parts.push({ inlineData: { mimeType: image.mimeType || 'image/png', data: image.buffer.toString('base64') } })
+    }
+  }
+  const sheetImage = await fetchImageBuffer(sheetUrl, 20_000)
+  if (!sheetImage) throw new Error('Das Figurenblatt konnte nicht geladen werden.')
+  parts.push({ text: STAGE_BEAUTIFY_ONE_LOOK_LINE })
+  parts.push({
+    inlineData: { mimeType: sheetImage.mimeType || 'image/png', data: sheetImage.buffer.toString('base64') },
+  })
+  let painted: Buffer
+  try {
+    painted = await paintGeminiParts(parts)
+  } catch (err) {
+    throw new Error(stillEditImageErrorDe(err))
+  }
+  const cut = await cutWhole(painted)
+  const line: StagePoseLine = { id: onePoseId(action), text: action }
+  const imageUrl = await uploadDialogImage(
+    `data:image/png;base64,${cut.toString('base64')}`,
+    dialogId,
+    `bogen-${canonical}-${line.id}`,
+  )
+  const spec = poseCutSpec(line)
+  const asset = await saveStoryAsset(userId, {
+    type: 'character',
+    name: canonical,
+    description: `${canonical}, ${action}. Einzelne Pose, Vorlage für die Bühne.`,
+    imageUrl,
+    tags: ['figurenbogen', `bogen-${line.id}`],
+    legPoseId: spec.legPoseId,
+    armPoseId: spec.armPoseId,
+    headAngleId: 'front',
+    faceExpressionId: 'normal',
+    prompt,
+  })
+  const pose: StageFigurePose = {
+    id: line.id,
+    label: action,
+    text: action,
+    imageUrl,
+    assetId: asset.id,
+  }
+  const plan = normalizePoseLines([
+    ...(dialog.stageFigurePoses?.find((item) => sameFigureName(item.name, canonical))?.poses ?? basePoseLines()),
+    line,
+  ])
+  return commitSheet(dialogId, userId, profile, canonical, sheetUrl, [pose], 'one', plan)
 }

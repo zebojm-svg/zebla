@@ -25,6 +25,7 @@ import {
   type PlannedBeautifyRef,
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
+import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
 import { placeTextOf, roomPlateFor, stagePlaceOf } from '../shared/film-stage-rooms.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
 import type { Dialog } from '../shared/types.js'
@@ -118,12 +119,38 @@ function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryb
   )
   const objectNotes = omitAbsentPeople(panel.imageCue ?? '', absent)
   const ownSentence = dialog.stageStyleSentence?.trim()
+  const lineText = [panel.caption, panel.imageCue].filter((part) => part?.trim()).join('. ')
+  const actions = panel.placements
+    .filter((pl) => pl.imageUrl?.trim())
+    .map((pl) => ({
+      name: pl.name,
+      action: omitAbsentPeople(
+        shownPlacementAction({
+          action: pl.action,
+          poseId: pl.poseId,
+          poseHint: pl.poseHint,
+          poseTexts: poseTextsFor(dialog, pl.name),
+          lineText,
+        }),
+        absent,
+      ),
+    }))
   return stageBeautifyPrompt({
     styleSentence: ownSentence || getStoryStylePrompt(dialog.paintStyleId),
     roomDescription: room,
     objectNotes,
     peopleNames: onStage.names,
+    actions,
   })
+}
+
+function poseTextsFor(dialog: Dialog, name: string): string[] {
+  const plan = (dialog.stageFigurePoses ?? []).find((item) => sameFigureName(item.name, name))
+  const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
+  return [
+    ...(plan?.poses ?? []).map((pose) => pose.text),
+    ...(sheet?.poses ?? []).map((pose) => pose.text || pose.label),
+  ]
 }
 
 async function loadPlannedRefs(
