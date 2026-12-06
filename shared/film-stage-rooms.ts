@@ -127,6 +127,35 @@ export function rememberRoomStamm(
   return next
 }
 
+/** «Als Stammbild nehmen»: dieses übernommene Bild wird das Stammbild, auch wenn schon eines da ist. */
+export function replaceRoomStamm(
+  rooms: StageRoomPlate[] | null | undefined,
+  place: { key: string; label: string },
+  stammUrl: string,
+): StageRoomPlate[] {
+  const url = stammUrl.trim()
+  const list = rooms ?? []
+  if (!url) return list
+  const existing = list.find((room) => room.key === place.key)
+  const next = list.filter((room) => room.key !== place.key)
+  next.push({
+    key: place.key,
+    label: existing?.label || place.label,
+    imageUrl: existing?.imageUrl ?? '',
+    stammUrl: url,
+  })
+  return next
+}
+
+/** «Stammbild entfernen». Der leere Raum bleibt der Hintergrund. */
+export function clearRoomStamm(rooms: StageRoomPlate[] | null | undefined, key: string): StageRoomPlate[] {
+  return (rooms ?? []).flatMap((room) => {
+    if (room.key !== key || !room.stammUrl?.trim()) return [room]
+    if (!room.imageUrl.trim()) return []
+    return [{ key: room.key, label: room.label, imageUrl: room.imageUrl }]
+  })
+}
+
 export function roomStammUrl(rooms: StageRoomPlate[] | null | undefined, key: string): string {
   return (rooms ?? []).find((room) => room.key === key)?.stammUrl?.trim() ?? ''
 }

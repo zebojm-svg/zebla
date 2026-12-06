@@ -27,7 +27,15 @@ import {
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
-import { placeTextOf, rememberRoomStamm, roomPlateFor, roomStammUrl, stagePlaceOf } from '../shared/film-stage-rooms.js'
+import {
+  clearRoomStamm,
+  placeTextOf,
+  rememberRoomStamm,
+  replaceRoomStamm,
+  roomPlateFor,
+  roomStammUrl,
+  stagePlaceOf,
+} from '../shared/film-stage-rooms.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
 import type { Dialog } from '../shared/types.js'
 
@@ -333,6 +341,44 @@ export async function acceptFilmStageBeautify(
     throw new Error('Das Bild konnte nicht gespeichert werden.')
   }
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
+async function saveStageRooms(
+  dialogId: string,
+  userId: string,
+  stageRooms: Dialog['stageRooms'],
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const updated = await updateDialog(dialogId, userId, { stageRooms }, profile)
+  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Das Stammbild konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
+export async function takeFilmStageStamm(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const panel = board.panels.find((item) => item.id === panelId)
+  if (!panel) throw new Error('Dieses Bild gibt es nicht.')
+  const url = panel.stageBeautifyUrl?.trim()
+  if (!url) throw new Error('Dieses Bild ist noch nicht übernommen.')
+  const place = stagePlaceOf(placeTextOf(panel))
+  return saveStageRooms(dialogId, userId, replaceRoomStamm(dialog.stageRooms, place, url), profile)
+}
+
+export async function clearFilmStageStamm(
+  dialogId: string,
+  userId: string,
+  placeKey: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog } = await loadOwnedBoard(dialogId, userId, profile)
+  return saveStageRooms(dialogId, userId, clearRoomStamm(dialog.stageRooms, placeKey), profile)
 }
 
 export async function discardFilmStageBeautify(

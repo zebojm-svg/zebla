@@ -7,7 +7,9 @@ import {
   emptyRoomPrompt,
   EMPTY_ROOM_BRIEF,
   panelsWithRoomPlates,
+  clearRoomStamm,
   rememberRoomStamm,
+  replaceRoomStamm,
   roomStammUrl,
   stagePlaceOf,
   stagePlacesFromPanels,
@@ -88,6 +90,16 @@ if (withStamm.find((room) => room.key === 'kitchen')?.imageUrl !== 'https://exam
 }
 const kept = rememberRoomStamm(withStamm, { key: 'kitchen', label: 'Küche' }, 'https://example.com/spaeter.png')
 if (roomStammUrl(kept, 'kitchen') !== 'https://example.com/schoen.png') fail('ein späteres Bild ersetzt das Stammbild nicht')
+const replaced = replaceRoomStamm(kept, { key: 'kitchen', label: 'Küche' }, 'https://example.com/spaeter.png')
+if (roomStammUrl(replaced, 'kitchen') !== 'https://example.com/spaeter.png') fail('Als Stammbild nehmen ersetzt das Stammbild')
+if (replaced.find((room) => room.key === 'kitchen')?.imageUrl !== 'https://example.com/leer.png') {
+  fail('ersetzen lässt den leeren Raum stehen')
+}
+const cleared = clearRoomStamm(replaced, 'kitchen')
+if (roomStammUrl(cleared, 'kitchen')) fail('Stammbild entfernen nimmt es weg')
+if (cleared.find((room) => room.key === 'kitchen')?.imageUrl !== 'https://example.com/leer.png') {
+  fail('entfernen lässt den leeren Raum stehen')
+}
 const livingStamm = rememberRoomStamm(kept, { key: 'living', label: 'Wohnzimmer' }, 'https://example.com/wohn.png')
 if (roomStammUrl(livingStamm, 'living') !== 'https://example.com/wohn.png') fail('jeder Ort hat sein eigenes Stammbild')
 const redrawn = upsertRoomPlate(withStamm, { key: 'kitchen', label: 'Küche', imageUrl: 'https://example.com/neu.png' })
@@ -116,5 +128,14 @@ if (!beautify.includes('roomStammUrl') || !beautify.includes('rememberRoomStamm'
   fail('Übernehmen merkt das Stammbild, Verschönern nimmt es mit')
 }
 if (!page.includes('Stammbild')) fail('das Stammbild ist zu sehen')
+if (!page.includes('Stammbild entfernen')) fail('Stammbild entfernen fehlt')
+const picture = readFileSync(new URL('../src/story/FilmStageBeautify.tsx', import.meta.url), 'utf8')
+if (!picture.includes('Als Stammbild nehmen')) fail('Als Stammbild nehmen fehlt')
+const api = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
+const stammRoute = api.slice(api.indexOf("route === 'film-stage-stamm'"), api.indexOf("route === 'film-stage-style'"))
+if (!stammRoute.includes('takeFilmStageStamm') || !stammRoute.includes('clearFilmStageStamm')) {
+  fail('Stammbild nehmen und entfernen fehlen')
+}
+if (stammRoute.includes('gateAi')) fail('Stammbild nehmen verbraucht keine KI-Punkte')
 
 console.log('OK stage-rooms')
