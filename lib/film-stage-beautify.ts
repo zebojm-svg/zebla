@@ -27,14 +27,13 @@ import {
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
+import { resolveStagePlace, stageCatalog } from '../shared/film-stage-places.js'
 import {
   clearRoomStamm,
-  placeTextOf,
   rememberRoomStamm,
   replaceRoomStamm,
   roomPlateFor,
   roomStammUrl,
-  stagePlaceOf,
 } from '../shared/film-stage-rooms.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
 import type { Dialog } from '../shared/types.js'
@@ -273,7 +272,7 @@ export async function beautifyFilmStage(
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
   const onStage = peopleOnThisStage(panel)
   const stage = await renderStageMockup(panel)
-  const placeKey = stagePlaceOf(placeTextOf(panel)).key
+  const placeKey = resolveStagePlace(panel, stageCatalog(dialog)).key
   const stamm = roomStammUrl(dialog.stageRooms, placeKey)
   const refs = await loadPlannedRefs(
     planBeautifyRefs({
@@ -315,7 +314,7 @@ export async function acceptFilmStageBeautify(
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
   const url = panel.stageBeautifyPendingUrl?.trim()
   if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
-  const place = stagePlaceOf(placeTextOf(panel))
+  const place = resolveStagePlace(panel, stageCatalog(dialog))
   const next = withPanel(board, panelId, {
     stageBeautifyUrl: url,
     stageBeautifyPendingUrl: undefined,
@@ -367,7 +366,7 @@ export async function takeFilmStageStamm(
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
   const url = panel.stageBeautifyUrl?.trim()
   if (!url) throw new Error('Dieses Bild ist noch nicht übernommen.')
-  const place = stagePlaceOf(placeTextOf(panel))
+  const place = resolveStagePlace(panel, stageCatalog(dialog))
   return saveStageRooms(dialogId, userId, replaceRoomStamm(dialog.stageRooms, place, url), profile)
 }
 

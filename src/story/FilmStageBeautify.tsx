@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import { arrangeLayersFromPanel } from '../../shared/film-still-arrange'
 import { stageLayoutKey } from '../../shared/film-stage-beautify'
-import { placeTextOf, roomStammUrl, stagePlaceOf } from '../../shared/film-stage-rooms'
+import { resolveStagePlace, type StagePlaceRef } from '../../shared/film-stage-places'
+import { roomStammUrl } from '../../shared/film-stage-rooms'
 import type { Dialog } from '../types'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 
@@ -10,11 +11,12 @@ type Props = {
   dialogId: string
   panel: FilmStoryboardPanel
   stageRooms?: Dialog['stageRooms']
+  places?: StagePlaceRef[]
   disabled?: boolean
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
-export function FilmStageBeautify({ dialogId, panel, stageRooms, disabled, onUpdated }: Props) {
+export function FilmStageBeautify({ dialogId, panel, stageRooms, places, disabled, onUpdated }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const hasStage = arrangeLayersFromPanel(panel).length > 0
@@ -29,7 +31,7 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, disabled, onUpd
     splitY: panel.stageSplitY,
   })
   const stageMoved = Boolean(accepted && panel.stageBeautifyLayout && panel.stageBeautifyLayout !== layoutNow)
-  const stamm = roomStammUrl(stageRooms, stagePlaceOf(placeTextOf(panel)).key)
+  const stamm = roomStammUrl(stageRooms, resolveStagePlace(panel, places ?? []).key)
   const isStamm = Boolean(accepted && stamm && accepted === stamm)
 
   const run = async (task: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>) => {

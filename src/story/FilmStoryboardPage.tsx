@@ -21,6 +21,7 @@ import { FilmCastVoices } from './FilmCastVoices'
 import { FilmKonfigWorkbench } from './FilmKonfigWorkbench'
 import { filmKonfigModeActive, KONFIG_MODE_BANNER_DE } from '../../shared/film-konfig'
 import { FilmScenePreviewPlayer } from './FilmScenePreview'
+import { stageCatalog } from '../../shared/film-stage-places'
 import { FilmStillPicture } from './FilmStillArrange'
 import { FilmStageBeautify } from './FilmStageBeautify'
 import { FilmStageSetup } from './FilmStageSetup'
@@ -165,12 +166,14 @@ function PanelCard({
                 ...(dialog.filmInventory?.people ?? []).map((person) => person.name),
                 ...board.panels.flatMap((item) => item.placements.map((pl) => pl.name)),
               ])}
+              places={stageCatalog(dialog)}
               onUpdated={onLayout}
             />
             <FilmStageBeautify
               dialogId={dialog.id}
               panel={panel}
               stageRooms={dialog.stageRooms}
+              places={stageCatalog(dialog)}
               disabled={busy}
               onUpdated={onLayout}
             />

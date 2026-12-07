@@ -23,13 +23,20 @@ function fail(msg: string): never {
 }
 
 if (!EMPTY_ROOM_BRIEF.includes('No people')) fail('leerer Raum ohne Personen')
+if (!EMPTY_ROOM_BRIEF.includes('outdoor place') || !EMPTY_ROOM_BRIEF.includes('benches')) {
+  fail('leerer Ort gilt auch draussen')
+}
 
 const kitchenA = stagePlaceOf('Küche mit Herd und Teekessel')
 const kitchenB = stagePlaceOf('Küche, Wasser in den Kessel')
-if (kitchenA.key !== kitchenB.key || kitchenA.label !== 'Küche') fail('dieselbe Küche ist ein Ort')
+if (kitchenA.key === kitchenB.key) fail('zwei Sätze sind nicht automatisch dieselbe Küche')
 
 const living = stagePlaceOf('Wohnzimmer: Kissen am Boden')
-if (living.key === kitchenA.key || living.label !== 'Wohnzimmer') fail('Wohnzimmer bleibt ein eigener Ort')
+if (living.key === kitchenA.key || living.label !== 'Wohnzimmer: Kissen am Boden') {
+  fail('der Wortlaut bleibt der Ortsname')
+}
+const park = stagePlaceOf('Park mit Holzbank')
+if (park.key === living.key || park.label !== 'Park mit Holzbank') fail('der Park bleibt der Park')
 
 const school = stagePlaceOf('Klassenzimmer mit Tafel')
 const yard = stagePlaceOf('Turnhalle mit Sprossenwand')
@@ -54,13 +61,13 @@ function panel(id: string, hint: string): FilmStoryboardPanel {
 }
 
 const groups = stagePlacesFromPanels([
-  panel('a', 'Küche mit Herd'),
-  panel('b', 'Wohnzimmer mit Sofa'),
-  panel('c', 'Küche, der Kessel'),
+  panel('a', 'Park mit Holzbank'),
+  panel('b', 'Ramos Küche'),
+  panel('c', 'Park mit Holzbank'),
 ])
-if (groups.length !== 2) fail('drei Zeilen, zwei Orte')
-const kueche = groups.find((place) => place.label === 'Küche')
-if (!kueche || kueche.panelIds.join(',') !== 'a,c') fail('beide Küchen-Bilder gehören zusammen')
+if (groups.length !== 2) fail('gleicher Name ist ein Ort, ein anderer Name bleibt getrennt')
+const parkGroup = groups.find((place) => place.label === 'Park mit Holzbank')
+if (!parkGroup || parkGroup.panelIds.join(',') !== 'a,c') fail('dieselbe Bank bleibt ein Ort')
 
 const prompt = emptyRoomPrompt({
   styleSentence: 'Aquarell mit Tusche',
@@ -71,12 +78,13 @@ if (!prompt.includes('Aquarell mit Tusche') || !prompt.includes('No people') || 
   fail('Auftrag: Stil, leerer Raum, keine Personennamen')
 }
 
+const parkKey = stagePlaceOf('Park mit Holzbank').key
 const painted = panelsWithRoomPlates(
-  [panel('a', 'Küche mit Herd'), panel('b', 'Wohnzimmer mit Sofa')],
-  [{ key: 'kitchen', label: 'Küche', imageUrl: 'https://example.com/kueche.png' }],
+  [panel('a', 'Park mit Holzbank'), panel('b', 'Ramos Küche')],
+  [{ key: parkKey, label: 'Park mit Holzbank', imageUrl: 'https://example.com/park.png' }],
 )
-if (painted[0]?.background.imageUrl !== 'https://example.com/kueche.png') fail('Küche bekommt das leere Bild')
-if (painted[1]?.background.imageUrl) fail('Wohnzimmer bleibt ohne dieses Bild')
+if (painted[0]?.background.imageUrl !== 'https://example.com/park.png') fail('der Park bekommt das leere Bild')
+if (painted[1]?.background.imageUrl) fail('die Küche bleibt ohne dieses Bild')
 if (painted[0]?.placements.length !== 0) fail('Figuren bleiben unangetastet')
 
 const withStamm = rememberRoomStamm(
@@ -104,7 +112,7 @@ const livingStamm = rememberRoomStamm(kept, { key: 'living', label: 'Wohnzimmer'
 if (roomStammUrl(livingStamm, 'living') !== 'https://example.com/wohn.png') fail('jeder Ort hat sein eigenes Stammbild')
 const redrawn = upsertRoomPlate(withStamm, { key: 'kitchen', label: 'Küche', imageUrl: 'https://example.com/neu.png' })
 if (roomStammUrl(redrawn, 'kitchen') !== 'https://example.com/schoen.png') fail('neu zeichnen lässt das Stammbild stehen')
-const stage = panelsWithRoomPlates([panel('a', 'Küche mit Herd')], redrawn)
+const stage = panelsWithRoomPlates([{ ...panel('a', 'Küche mit Herd'), stagePlaceKey: 'kitchen' }], redrawn)
 if (stage[0]?.background.imageUrl !== 'https://example.com/neu.png') fail('die Bühne nimmt das leere Bild, nicht das Stammbild')
 
 const src = readFileSync(new URL('../lib/film-stage-rooms.ts', import.meta.url), 'utf8')

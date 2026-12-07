@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { uniqueNames } from '../../shared/film-stage-beautify'
-import { stagePlacesFromPanels, stageRoomFor } from '../../shared/film-stage-rooms'
+import { newPlaceKey, stageCatalog, type StagePlaceRef } from '../../shared/film-stage-places'
+import { stageRoomFor } from '../../shared/film-stage-rooms'
 import {
   basePoseLines,
   normalizePoseLines,
@@ -55,7 +56,11 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   const [zoom, setZoom] = useState<{ url: string; title: string } | null>(null)
   const [poseDrafts, setPoseDrafts] = useState<Record<string, StagePoseLine[]>>({})
   const [extraPose, setExtraPose] = useState<Record<string, string>>({})
-  const places = stagePlacesFromPanels(board.panels)
+  const [placeNames, setPlaceNames] = useState<Record<string, string>>({})
+  const [addedPlace, setAddedPlace] = useState('')
+  const [proposal, setProposal] = useState<Array<{ name: string; sectionIds: string[] }> | null>(null)
+  const places = stageCatalog(dialog)
+  const sectionTitle = (id: string) => dialog.sections.find((section) => section.id === id)?.title || id
   const figures = uniqueNames([
     ...(dialog.filmInventory?.people ?? []).map((person) => person.name),
     ...board.panels.flatMap((panel) => panel.placements.map((pl) => pl.name)),
@@ -190,6 +195,66 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .finally(() => setBusy(''))
   }
 
+  const savePlaces = (next: StagePlaceRef[], merge?: { from: string; into: string }) => {
+    setBusy(merge ? 'ort-legen' : 'ort-liste')
+    setError('')
+    void api.ai
+      .filmStagePlacesSave(dialog.id, next, merge)
+      .then(({ dialog: saved, board: nextBoard }) => {
+        setPlaceNames({})
+        onBoard(saved, nextBoard)
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Orte konnten nicht gespeichert werden.'))
+      .finally(() => setBusy(''))
+  }
+
+  const renamePlace = (place: StagePlaceRef) => {
+    const label = (placeNames[place.key] ?? place.label).trim()
+    if (!label || label === place.label) return
+    savePlaces(places.map((item) => (item.key === place.key ? { ...item, label } : item)))
+  }
+
+  const mergePlace = (from: string, into: string) => {
+    if (!into || into === from) return
+    savePlaces(
+      places.filter((item) => item.key !== from),
+      { from, into },
+    )
+  }
+
+  const addPlace = () => {
+    const label = addedPlace.trim()
+    if (!label) return
+    const key = newPlaceKey(label, places.map((item) => item.key))
+    setAddedPlace('')
+    savePlaces([...places, { key, label }])
+  }
+
+  const askPlaces = () => {
+    setBusy('orte')
+    setError('')
+    void api.ai
+      .filmStagePlacesSuggest(dialog.id)
+      .then(({ proposal: next }) => setProposal(next))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Orte konnten nicht gelesen werden.'))
+      .finally(() => setBusy(''))
+  }
+
+  const takeProposal = () => {
+    if (!proposal?.length) return
+    setBusy('orte-an')
+    setError('')
+    void api.ai
+      .filmStagePlacesApply(dialog.id, proposal)
+      .then(({ dialog: saved, board: nextBoard }) => {
+        setProposal(null)
+        setPlaceNames({})
+        onBoard(saved, nextBoard)
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Orte konnten nicht übernommen werden.'))
+      .finally(() => setBusy(''))
+  }
+
   const suggestAll = () => {
     setBusy('vorschlag')
     setError('')
@@ -214,9 +279,9 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
     <section className="film-stage-setup">
       <h2>Stil und Orte</h2>
       <p className="muted">
-        Ein Satz und ein Beispielbild gelten für die ganze Geschichte. Jeder Ort wird einmal leer gezeichnet,
-        ohne Hauptfiguren. Das ist der Hintergrund der Bühne. Das erste übernommene schöne Bild eines Orts
-        ist das Stammbild. Die nächsten Bilder nehmen Möbel und Farben davon.
+        Ein Satz und ein Beispielbild gelten für die ganze Geschichte. Die Orte kommen aus der Geschichte.
+        Jeder Ort wird einmal leer gezeichnet, drinnen oder draussen, ohne Personen. Das ist der Hintergrund
+        der Bühne. Das erste übernommene schöne Bild eines Orts ist das Stammbild.
       </p>
       <label className="film-stage-style-label">
         Stilsatz
@@ -247,6 +312,149 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
         ) : null}
       </div>
       {error ? <p className="alert alert-error">{error}</p> : null}
+      <h2>Orte</h2>
+      <p className="muted">
+        Ein Abschnitt ist ein Ort. Der Name kommt aus dem Titel oder dem Erzählersatz. Du kannst ihn ändern,
+        Orte zusammenlegen oder einen neuen dazufügen.
+      </p>
+      <div className="film-stage-rooms">
+        {places.map((place) => (
+          <div key={place.key} className="film-place-row">
+            <input
+              value={placeNames[place.key] ?? place.label}
+              disabled={disabled || busy !== ''}
+              aria-label={`Ort ${place.label}`}
+              onChange={(event) => setPlaceNames((prev) => ({ ...prev, [place.key]: event.target.value }))}
+              onBlur={() => renamePlace(place)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              }}
+            />
+            {places.length > 1 ? (
+              <select
+                value=""
+                disabled={disabled || busy !== ''}
+                aria-label={`${place.label} zusammenlegen`}
+                onChange={(event) => {
+                  mergePlace(place.key, event.target.value)
+                  event.target.value = ''
+                }}
+              >
+                <option value="">zusammenlegen mit …</option>
+                {places
+                  .filter((item) => item.key !== place.key)
+                  .map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.label}
+                    </option>
+                  ))}
+              </select>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <div className="film-place-row">
+        <input
+          value={addedPlace}
+          disabled={disabled || busy !== ''}
+          placeholder="Neuer Ort"
+          aria-label="Neuer Ort"
+          onChange={(event) => setAddedPlace(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') addPlace()
+          }}
+        />
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          disabled={disabled || busy !== '' || !addedPlace.trim()}
+          onClick={addPlace}
+        >
+          {busy === 'ort-liste' ? 'Speichere …' : 'Ort dazu'}
+        </button>
+      </div>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={disabled || busy !== ''}
+        onClick={askPlaces}
+      >
+        {busy === 'orte' ? 'Lese die Geschichte …' : 'Orte neu aus der Geschichte vorschlagen'}
+      </button>
+      {proposal ? (
+        <div className="film-place-proposal">
+          <p>
+            Vorschlag. Die Bilder behalten ihren Ort, bis du übernimmst.
+          </p>
+          {proposal.map((item, index) => (
+            <div key={item.sectionIds.join('-') || String(index)} className="film-place-row">
+              <input
+                value={item.name}
+                disabled={disabled || busy !== ''}
+                aria-label={`Vorschlag ${index + 1}`}
+                onChange={(event) => {
+                  const name = event.target.value
+                  setProposal((prev) =>
+                    prev?.map((row, rowIndex) => (rowIndex === index ? { ...row, name } : row)) ?? null,
+                  )
+                }}
+              />
+              <p className="muted">{item.sectionIds.map((id) => sectionTitle(id)).join(', ')}</p>
+              {proposal.length > 1 ? (
+                <select
+                  value=""
+                  disabled={disabled || busy !== ''}
+                  aria-label={`${item.name} zusammenlegen`}
+                  onChange={(event) => {
+                    const into = Number(event.target.value)
+                    if (!Number.isInteger(into) || into === index) return
+                    setProposal((prev) => {
+                      if (!prev) return prev
+                      const target = prev[into]
+                      const source = prev[index]
+                      if (!target || !source) return prev
+                      return prev
+                        .map((row, rowIndex) =>
+                          rowIndex === into
+                            ? { ...row, sectionIds: [...row.sectionIds, ...source.sectionIds] }
+                            : row,
+                        )
+                        .filter((_, rowIndex) => rowIndex !== index)
+                    })
+                  }}
+                >
+                  <option value="">zusammenlegen mit …</option>
+                  {proposal.map((row, rowIndex) =>
+                    rowIndex === index ? null : (
+                      <option key={row.sectionIds.join('-')} value={rowIndex}>
+                        {row.name}
+                      </option>
+                    ),
+                  )}
+                </select>
+              ) : null}
+            </div>
+          ))}
+          <div className="film-place-row">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={disabled || busy !== ''}
+              onClick={takeProposal}
+            >
+              {busy === 'orte-an' ? 'Übernehme …' : 'Übernehmen'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={busy !== ''}
+              onClick={() => setProposal(null)}
+            >
+              Abbrechen
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="film-stage-rooms">
         {places.map((place) => {
           const room = stageRoomFor(dialog.stageRooms, place.key)

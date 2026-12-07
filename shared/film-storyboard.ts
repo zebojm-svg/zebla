@@ -89,6 +89,8 @@ export interface FilmStoryboardPanel {
   soundCue: string
   speechCue: string
   settingHint: string
+  /** Ort auf der Bühne. Frei gewählt, nicht aus einer festen Liste. */
+  stagePlaceKey?: string
   expressionHint?: string
   placements: FilmPlacement[]
   background: FilmBackground

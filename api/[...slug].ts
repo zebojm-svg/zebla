@@ -139,6 +139,12 @@ import {
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
+import {
+  applyStagePlaces,
+  saveStagePlaceList,
+  setStagePanelPlace,
+  suggestStagePlaces,
+} from '../lib/film-stage-places.js'
 import { drawStageRoom, saveStageStyle } from '../lib/film-stage-rooms.js'
 import {
   drawFigureSheet,
@@ -2543,6 +2549,90 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         profile,
         typeof stageThings === 'string' ? stageThings : undefined,
         typeof stageSplitY === 'number' ? stageSplitY : undefined,
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-places-suggest' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await suggestStagePlaces(dialogId.trim(), user.uid, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-places-apply' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, places } = req.body as {
+        dialogId?: string
+        places?: Array<{ name?: string; sectionIds?: string[] }>
+      }
+      if (!dialogId?.trim() || !Array.isArray(places)) {
+        res.status(400).json({ error: 'dialogId und places fehlen.' })
+        return
+      }
+      const result = await applyStagePlaces(dialogId.trim(), user.uid, places, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-places-save' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, places, mergeFrom, mergeInto } = req.body as {
+        dialogId?: string
+        places?: Array<{ key?: string; label?: string }>
+        mergeFrom?: string
+        mergeInto?: string
+      }
+      if (!dialogId?.trim() || !Array.isArray(places)) {
+        res.status(400).json({ error: 'dialogId und places fehlen.' })
+        return
+      }
+      const merge =
+        mergeFrom?.trim() && mergeInto?.trim()
+          ? { from: mergeFrom.trim(), into: mergeInto.trim() }
+          : undefined
+      const result = await saveStagePlaceList(
+        dialogId.trim(),
+        user.uid,
+        places.flatMap((place) =>
+          place.key?.trim() && place.label?.trim() ? [{ key: place.key.trim(), label: place.label.trim() }] : [],
+        ),
+        profile,
+        merge,
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-place' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, placeKey, label } = req.body as {
+        dialogId?: string
+        panelId?: string
+        placeKey?: string
+        label?: string
+      }
+      if (!dialogId?.trim() || !panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId und panelId fehlen.' })
+        return
+      }
+      const result = await setStagePanelPlace(
+        dialogId.trim(),
+        user.uid,
+        panelId.trim(),
+        { placeKey, label },
+        profile,
       )
       res.json(result)
       return

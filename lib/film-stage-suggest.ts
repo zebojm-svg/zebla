@@ -4,7 +4,8 @@
 
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { sameFigureName } from '../shared/film-figure-sheet.js'
-import { placeTextOf, roomPlateFor, stagePlaceOf } from '../shared/film-stage-rooms.js'
+import { resolveStagePlace, stageCatalog } from '../shared/film-stage-places.js'
+import { roomPlateFor } from '../shared/film-stage-rooms.js'
 import {
   applyStageSuggestion,
   panelShouldTakeSuggestion,
@@ -61,7 +62,7 @@ export async function suggestFilmStage(
     if (!panelShouldTakeSuggestion(panel, Boolean(panelId))) return panel
     const { lineText, speaker } = stageLineInput(dialog, board.panels, panel)
     const people = suggestPeopleForLine({ lineText, speaker, cast })
-    const place = stagePlaceOf(placeTextOf(panel))
+    const place = resolveStagePlace(panel, stageCatalog(dialog))
     const room = roomPlateFor(dialog.stageRooms, place.key)
     return applyStageSuggestion(panel, {
       people,

@@ -14,10 +14,11 @@ import {
   normalizeFilmStoryboard,
   type FilmStoryboard,
 } from '../shared/film-storyboard.js'
+import { lineStoryText } from '../shared/film-dialog-native.js'
+import { stageCatalog, resolveStagePlace } from '../shared/film-stage-places.js'
 import {
   emptyRoomPrompt,
   panelsWithRoomPlates,
-  stagePlacesFromPanels,
   upsertRoomPlate,
 } from '../shared/film-stage-rooms.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
@@ -65,8 +66,18 @@ export async function drawStageRoom(
   profile?: UserProfile | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const { dialog, board } = await loadBoard(dialogId, userId, profile)
-  const place = stagePlacesFromPanels(board.panels).find((item) => item.key === placeKey)
+  const catalog = stageCatalog(dialog)
+  const place = catalog.find((item) => item.key === placeKey)
   if (!place) throw new Error('Diesen Ort gibt es in der Geschichte nicht.')
+  const section = place.key.startsWith('sec:')
+    ? dialog.sections.find((item) => item.id === place.key.slice(4))
+    : undefined
+  const fromSection = section?.lines.map((line) => lineStoryText(line)).filter(Boolean).join(' ') ?? ''
+  const fromPanels = board.panels
+    .filter((panel) => resolveStagePlace(panel, catalog).key === place.key)
+    .map((panel) => panel.settingHint || panel.background.hint)
+    .filter(Boolean)
+    .join(' ')
   const names = uniqueNames([
     ...(dialog.filmInventory?.people ?? []).map((person) => person.name),
     ...board.panels.flatMap((panel) => panel.placements.map((pl) => pl.name)),
@@ -75,7 +86,7 @@ export async function drawStageRoom(
   const prompt = emptyRoomPrompt({
     styleSentence,
     label: place.label,
-    description: omitAbsentPeople(place.description, names),
+    description: omitAbsentPeople((fromSection || fromPanels || place.label).slice(0, 400), names),
   })
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
   const styleUrl = dialog.stageStyleImageUrl?.trim()
@@ -97,7 +108,7 @@ export async function drawStageRoom(
   const imageUrl = await uploadDialogImage(
     `data:image/png;base64,${painted.toString('base64')}`,
     dialogId,
-    `raum-${place.key}`,
+    `raum-${place.key.replace(/[^a-zA-Z0-9-]+/g, '-')}`,
   )
   const rooms = upsertRoomPlate(dialog.stageRooms, {
     key: place.key,
@@ -105,12 +116,13 @@ export async function drawStageRoom(
     imageUrl,
   })
   const fresh = await loadBoard(dialogId, userId, profile)
-  if (!stagePlacesFromPanels(fresh.board.panels).some((item) => item.key === place.key)) {
+  const freshCatalog = stageCatalog(fresh.dialog)
+  if (!freshCatalog.some((item) => item.key === place.key)) {
     throw new Error('Diesen Ort gibt es nicht mehr.')
   }
   const next: FilmStoryboard = {
     ...fresh.board,
-    panels: panelsWithRoomPlates(fresh.board.panels, rooms),
+    panels: panelsWithRoomPlates(fresh.board.panels, rooms, freshCatalog),
   }
   const updated = await updateDialog(
     dialogId,
