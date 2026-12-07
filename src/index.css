@@ -349,6 +349,79 @@ textarea { resize: vertical; min-height: 120px; }
   cursor: not-allowed;
 }
 
+.film-step-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-bottom: 0.35rem;
+}
+
+@media (min-width: 800px) {
+  .film-step-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.film-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-height: 6.4rem;
+  padding: 0.85rem 0.9rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-h);
+  text-decoration: none;
+}
+
+.film-step:hover {
+  border-color: var(--accent);
+}
+
+.film-step.is-active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.film-step-kicker {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.film-step-status {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.film-step-badge {
+  margin-top: auto;
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--code-bg);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.film-step.is-active .film-step-badge {
+  background: var(--surface);
+}
+
+.film-step-catalog {
+  display: inline-block;
+  margin: 0.15rem 0 0.85rem;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.film-step-catalog.is-active {
+  color: var(--text-h);
+  font-weight: 700;
+}
+
 .film-project-title {
   flex: 1 1 14rem;
   margin-bottom: 0;

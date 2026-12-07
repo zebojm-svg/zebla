@@ -204,6 +204,9 @@ if (!navUi.includes('+ Sprachfassung – kommt bald') || !navUi.includes('film-l
 if (!navUi.includes('className="film-lang-add" disabled')) {
   fail('die nächste Sprachfassung ist noch nicht klickbar')
 }
+if (!navUi.includes('film-step-grid') || !navUi.includes('alle Sprachen') || !navUi.includes('pro Sprache')) {
+  fail('vier grosse Knöpfe mit Schild')
+}
 if (!readFileSync('src/story/FilmStillArrange.tsx', 'utf8').includes('Bühne — Raum und Figuren')) {
   fail('Bühne ist das Bild, nicht das gemalte Foto')
 }

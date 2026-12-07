@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { displayFilmTitle, EMPTY_FILM_TITLE, resolvedFilmTitle } from '../../shared/film-draft'
+import { filmStepStatus } from '../../shared/film-step-status'
 import { languageName } from '../../shared/types'
-import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 
-type Step = 'dialog' | 'board' | 'play'
+type Step = 'dialog' | 'board' | 'sound' | 'play'
 
 function editionLabel(source: string, target: string): string {
   const from = languageName((source || 'de').slice(0, 2))
@@ -14,10 +14,11 @@ function editionLabel(source: string, target: string): string {
   return `${from} → ${to}`
 }
 
-const STEPS: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
-  { id: 'dialog', title: 'Text', icon: 'text' },
-  { id: 'board', title: 'Bilder', icon: 'pictures' },
-  { id: 'play', title: 'Abspielen', icon: 'play' },
+const STEPS: Array<{ id: Step; num: string; title: string; badge: string }> = [
+  { id: 'dialog', num: '1', title: 'Text', badge: 'pro Sprache' },
+  { id: 'board', num: '2', title: 'Bilder', badge: 'alle Sprachen' },
+  { id: 'sound', num: '3', title: 'Ton', badge: 'pro Sprache' },
+  { id: 'play', num: '4', title: 'Abspielen', badge: 'pro Sprache' },
 ]
 
 export type FilmSaveStatus = 'idle' | 'saving' | 'saved' | 'error'
@@ -63,6 +64,7 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
   const [busyDelete, setBusyDelete] = useState(false)
   const [titleReady, setTitleReady] = useState(controlled)
   const [edition, setEdition] = useState<{ source: string; target: string } | null>(null)
+  const [stepStatus, setStepStatus] = useState<ReturnType<typeof filmStepStatus> | null>(null)
   const loadedTitleRef = useRef(title ?? '')
 
   useEffect(() => {
@@ -70,12 +72,13 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
   }, [title])
 
   useEffect(() => {
-    if (!dialogId || compact) {
+    if (!dialogId) {
       setEdition(null)
+      setStepStatus(null)
       return
     }
     let cancelled = false
-    if (!controlled) setTitleReady(false)
+    if (!controlled && !compact) setTitleReady(false)
     api.dialogs
       .get(dialogId)
       .then(({ dialog }) => {
@@ -84,7 +87,8 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
           source: dialog.sourceLanguage || 'de',
           target: dialog.targetLanguage || '',
         })
-        if (controlled) return
+        setStepStatus(filmStepStatus(dialog))
+        if (controlled || compact) return
         setLocalTitle(dialog.title === EMPTY_FILM_TITLE ? '' : dialog.title)
         loadedTitleRef.current = dialog.title
         setTitleReady(true)
@@ -92,7 +96,8 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
       .catch(() => {
         if (cancelled) return
         setEdition(null)
-        if (!controlled) setTitleReady(true)
+        setStepStatus(null)
+        if (!controlled && !compact) setTitleReady(true)
       })
     return () => {
       cancelled = true
@@ -120,13 +125,17 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
   const status = saveStatus ?? navSave
 
   const worldActive = path.startsWith('/library') || path.startsWith('/story')
+  const onBoard = path.endsWith('/board') || path.endsWith('/export')
+  const onVoices = onBoard && location.hash === '#stimmen'
   const active: Step | null = worldActive
     ? null
     : path.includes('/slideshow')
       ? 'play'
-      : path.endsWith('/board') || path.endsWith('/export')
-        ? 'board'
-        : 'dialog'
+      : onVoices
+        ? 'sound'
+        : onBoard
+          ? 'board'
+          : 'dialog'
 
   const href = (id: Step) => {
     if (!dialogId) return '/create'
@@ -135,7 +144,16 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
       return `/dialog/${dialogId}`
     }
     if (id === 'board') return `/dialog/${dialogId}/board`
+    if (id === 'sound') return `/dialog/${dialogId}/board#stimmen`
     return `/dialog/${dialogId}/slideshow`
+  }
+
+  const statusOf = (id: Step) => {
+    if (!stepStatus) return '…'
+    if (id === 'dialog') return stepStatus.lines
+    if (id === 'board') return stepStatus.pictures
+    if (id === 'sound') return stepStatus.voices
+    return stepStatus.play
   }
 
   const onTitleInput = (value: string) => {
@@ -200,35 +218,32 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
           ) : null}
         </div>
       ) : null}
-      <nav className="story-workflow film-project-nav is-pictogram" aria-label="Geschichte">
+      <nav className="film-step-grid" aria-label="Geschichte">
         {STEPS.map((step) => {
           const isActive = active === step.id
           return (
             <Link
               key={step.id}
               to={href(step.id)}
-              className={`story-workflow-step${isActive ? ' is-active' : ''}`}
-              title={step.title}
+              className={`film-step${isActive ? ' is-active' : ''}`}
               aria-current={isActive ? 'page' : undefined}
             >
-              <StoryPictogram name={step.icon} />
-              <span className="story-workflow-caption">{step.title}</span>
+              <span className="film-step-kicker">
+                {step.num} {step.title}
+              </span>
+              <span className="film-step-status">{statusOf(step.id)}</span>
+              <span className="film-step-badge">{step.badge}</span>
             </Link>
           )
         })}
-        <Link
-          to={dialogId ? `/library?dialog=${dialogId}` : '/library'}
-          className={`story-workflow-step film-nav-library${worldActive ? ' is-active' : ''}`}
-          title="Bibliothek: Bilder speichern und holen"
-          aria-current={worldActive ? 'page' : undefined}
-        >
-          <StoryPictogram name="world" />
-          <span className="story-workflow-caption">
-            <span className="film-nav-library-short">Katalog</span>
-            <span className="film-nav-library-long">Bibliothek: Bilder speichern &amp; holen</span>
-          </span>
-        </Link>
       </nav>
+      <Link
+        to={dialogId ? `/library?dialog=${dialogId}` : '/library'}
+        className={`film-step-catalog${worldActive ? ' is-active' : ''}`}
+        aria-current={worldActive ? 'page' : undefined}
+      >
+        Katalog
+      </Link>
     </div>
   )
 }
