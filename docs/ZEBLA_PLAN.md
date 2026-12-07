@@ -56,7 +56,7 @@ Heute hat ein Dialog genau eine Ausgangs- und eine Zielsprache. Das bleibt bis B
 
 **A — Seite neu ordnen.** Nur Bedienung. Je ein PR, nach OK, in zwei Minuten sichtbar. «Experimentell (alter Weg)» bleibt zugeklappt und ist keiner der vier Schritte. Katalog bleibt ein kleiner Link.
 
-1. Oben unter dem Titel ein Chip mit der einen Sprache. Daneben ausgegraut «+ Sprachfassung – kommt bald». Der Chip tut nichts. Dieser Schritt, noch nicht live.
+1. Oben unter dem Titel ein Chip mit der einen Sprache — live. Daneben ausgegraut «+ Sprachfassung – kommt bald». Der Chip tut nichts.
 2. Vier grosse Knöpfe: 1 Text · 2 Bilder · 3 Ton · 4 Abspielen. Auf jedem ein Stand in Worten («12 Zeilen», «9 von 15 verschönert», «Stimmen gewählt»). Schild «alle Sprachen» bei Bilder, «pro Sprache» bei Text, Ton und Abspielen.
 3. Ton zeigt die Stimmen, die heute auf der Bilder-Seite stehen. Auf den Bildern stehen sie nicht mehr oben.
 4. Text als Tabelle: Bild-Vorschau · Wer · Zielsprache · Birkenbihl · Deutsch. Speichern bleibt wie heute.
