@@ -48,6 +48,32 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 Bildproblem zuerst: «Lässt sich das auf der Bühne lösen?» Wenn ja, Bedienung — nicht die KI. Ein Schritt = ein PR. Vor jedem Deploy `npx tsx scripts/check-api-boot.ts`.
 
+## Neue Ordnung (ab 7. Dez 2026)
+
+**Geschichte** = Bilder (Bühne pro Bild), Figuren, Orte, Stil, Stammbilder. Gilt für alle Sprachen.
+**Sprachfassung** = Ausgangssprache + Zielsprache, pro Zeile der Wortlaut (Zielsprache, Birkenbihl, Deutsch, Umschrift), dazu Stimmen und Ton. Die Zeile gehört zur Geschichte und zeigt auf ihr Bild. Der Wortlaut gehört zur Fassung.
+Heute hat ein Dialog genau eine Ausgangs- und eine Zielsprache. Das bleibt bis B. Nichts davon umbauen, nichts löschen.
+
+**A — Seite neu ordnen.** Nur Bedienung. Je ein PR, nach OK, in zwei Minuten sichtbar. «Experimentell (alter Weg)» bleibt zugeklappt und ist keiner der vier Schritte. Katalog bleibt ein kleiner Link.
+
+1. Oben unter dem Titel ein Chip mit der einen Sprache — live. Daneben ausgegraut «+ Sprachfassung – kommt bald». Der Chip tut nichts.
+2. Vier grosse Knöpfe: 1 Text · 2 Bilder · 3 Ton · 4 Abspielen. Auf jedem ein Stand in Worten («12 Zeilen», «9 von 15 verschönert», «Stimmen gewählt»). Schild «alle Sprachen» bei Bilder, «pro Sprache» bei Text, Ton und Abspielen.
+3. Ton zeigt die Stimmen, die heute auf der Bilder-Seite stehen. Auf den Bildern stehen sie nicht mehr oben.
+4. Text als Tabelle: Bild-Vorschau · Wer · Zielsprache · Birkenbihl · Deutsch. Speichern bleibt wie heute.
+5. Bilder als Raster grosser Karten (16:9, «Bild 3 · Küche», Sprecher + Satz, Schild «Verschönert» / «Nur Bühne» / «Bühne geändert»). Die bisherige Liste bleibt vorerst darunter.
+6. Klick auf eine Karte öffnet den Bild-Arbeitsplatz: alles, was heute pro Bild da ist (Bühne, Figuren, Pose, Handlung, Dinge, Kante, Verschönern, Übernehmen, Stammbild). Pfeile ← →, «Zurück zur Übersicht».
+7. Rechts «Gilt für alle Bilder»: ein Knopf «Stil, Orte und Figuren bearbeiten» öffnet das bisherige Stil und Orte plus Figuren. «Als Nächstes» ist das erste Bild ohne Verschönern.
+8. Rechtsklick auf die Karte: Öffnen, Verschönern, Löschen. Duplizieren und Verschieben bleiben weg: jedes Bild zeigt auf eine Textzeile. Eine Kopie bräuchte eine neue Zeile mit denselben Worten. Verschieben müsste dieselbe Zeile in der Szene mitziehen. Sonst laufen Bilder und Text auseinander.
+9. Rechtsklick auf Figur oder Ding auf der Bühne: Pose, Gesicht, Spiegeln, Nach vorne, Nach hinten, Entfernen. Die alten Knöpfe bleiben.
+10. Tasten auf der Bühne: Strg+Z und Strg+Y (20 Schritte, nur die Lage), Entf löscht die Auswahl, Pfeile schieben fein, Doppelklick öffnet. Mausrad ändert die Grösse nur bei einer angeklickten Figur. Ohne Auswahl scrollt die Seite normal. Strg+Mausrad zoomt die ganze Ansicht. Leertaste+Ziehen schiebt die Ansicht.
+
+**Später, nicht bauen:**
+
+- **B Sprachfassungen.** Geschichte und Fassungen getrennt speichern. Alte Dialoge werden eine Geschichte mit einer Fassung. Geteilte Links und Schülerzugang dürfen nicht brechen. Vor dem Bauen: erklären, wie es heute liegt, und einen Vorschlag machen.
+- **C Stil wechseln.** Neuer Stil heisst nochmals verschönern, die Bühne bleibt. Zuerst ein Probebild, dann «alle Bilder in diesem Stil». Stammbilder und Figurenbögen pro Stil getrennt.
+- **D Abspielen.** Schalter Untertitel, Birkenbihl, Umschrift, Mitmarkieren aus der Diashow wiederverwenden. Neu: Tempo 0.75 / 1 / 1.25, Zeile oder Abschnitt in Schleife, ganzer Dialog zum Mitlesen, Text als PDF oder Text herunterladen. Tasten: Leertaste, ← →, L für Schleife.
+- **E Veröffentlichen.** In der Bibliothek Zielsprache und Ausgangssprache getrennt filtern. Ordner nach Lehrmittel und Lektion (zum Beispiel Dis donc 4, Unité 3).
+
 ## So ist die Stadt gebaut
 
 1. **Geschichte = Ordner.** Dialog, Skript (Film-Prompt), Storyboard, Film und Diashow liegen zusammen. Neue Geschichte legt den Ordner selbst an.
@@ -107,7 +133,7 @@ Katalog (Figuren, Räume, Geräusche) bleibt das Regal für die Bühne. Blinzeln
 - **Stammbilder:** Regie vergleicht Katalog-Stammbild mit Regiebuch; bei Abweichung «Stammbild neu zeichnen» im Regiebuch. An den Maler geht nur ein geprüftes Stammbild. **Höchstens zwei automatische Neuzeichnungen** je Person und Lauf — danach hält «Szene erzeugen» an mit deutscher Meldung (Regiebuch oder Katalog). Vorbereitung zeigt «Stammbild …», nicht «Bild 0». «Anhalten» bricht auch die laufende Anfrage ab; Schritte über 120 s sagen Zeitlimit.
 - **Druckansicht (kompakt, live auf main):** Adresse `…/dialog/<Geschichte>/board/druck` (alte `…/druck` leitet um). Auf Bilder oben «Druckansicht», je Szene mit Seitenschätzung und denselben Knöpfen «Alle Details aufklappen / zuklappen». Standard ist kompakt: kleine Bilder (~300 px), knappe Schrift, oft zwei Spalten; Regie-Verlauf je Versuch eine Zeile. «Ausführlich drucken» nur mit Haken (volle Prompts). **Stammbild:** im Regiebuch «Stammbild passt nicht — neu zeichnen», wenn Kleidung nicht zum Buch passt. **Handlung / Regie / Ton** unter jedem Bild: kleine Felder, wachsen mit dem Text (nicht mehr die hohe Standard-Box).
 
-**In Arbeit:** Bühne + «Bild verschönern». Schritte erst nach OK. Alter Mal-Weg eingefroren.
+**In Arbeit:** Neue Ordnung, Teil A (Seite neu ordnen). Schritte 1–10 oben, je ein PR, nach OK. B–E später. Alter Mal-Weg eingefroren.
 
 **Nächste Baustellen (noch nicht hier):**
 
