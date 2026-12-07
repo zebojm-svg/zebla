@@ -42,6 +42,8 @@ Kein automatisches Neumalen, keine KI-Prüfung. **Übernehmen** / **Nochmals** /
 
 Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbild nehmen» am übernommenen Bild ersetzt es. «Stammbild entfernen» unter Stil und Orte nimmt es weg. Die nächsten Bilder dieses Orts nehmen Möbel und Farben davon. Personen auf dem Stammbild werden nicht mitkopiert. Der leere Raum bleibt der Hintergrund der Bühne. Ein Ausschnitt der Figur aus diesem Bild wartet, bis Jean-Marie nach dem Test sagt, ob er nötig ist. Die Einzelbilder auf dem Figurenbogen bleiben liegen.
 
+**Orte aus der Geschichte.** Jeder Abschnitt ist ein Ort. Der Name kommt aus dem Titel oder dem Erzählersatz. «Orte neu aus der Geschichte vorschlagen» liest die Geschichte einmal. Nichts wechselt, bis Jean-Marie übernimmt. Er kann umbenennen, zusammenlegen und Orte dazufügen. Auf jedem Bild die Auswahl «Ort»; der Hintergrund wechselt mit. Der leere Ort gilt drinnen und draussen, ohne Personen. Küche, Wohnzimmer, Tür, Salam und Kissen gelten nur noch im alten Weg unter «Experimentell». Live.
+
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
 
 **Eingefroren (nicht löschen, nicht weiterbauen):** Regie-Agent, Regiebuch-Planung, Bildprüfung, Konfig-Regieseite, 3D-Bühne, FLUX-Nahaufnahmen. In der Oberfläche unter **«Experimentell (alter Weg)»**.

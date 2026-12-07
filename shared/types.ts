@@ -281,6 +281,8 @@ export interface Dialog {
   stageStyleImageUrl?: string | null
   /** Leeres Bild je Ort. Hintergrund der Bühne. */
   stageRooms?: { key: string; label: string; imageUrl: string; stammUrl?: string }[] | null
+  /** Orte dieser Geschichte. Frei benannt. Leer heisst: ein Ort je Abschnitt. */
+  stagePlaces?: { key: string; label: string }[] | null
   /** Figurenbogen je Person: ein Blatt und die ausgeschnittenen Posen. */
   stageFigures?: StageFigureSheet[] | null
   /** Posen, die diese Geschichte für die Figur braucht. Stehen und Sitzen sind immer dabei. */

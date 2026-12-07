@@ -58,6 +58,7 @@ interface DialogDoc {
   stageStyleSentence?: Dialog['stageStyleSentence']
   stageStyleImageUrl?: Dialog['stageStyleImageUrl']
   stageRooms?: Dialog['stageRooms']
+  stagePlaces?: Dialog['stagePlaces']
   stageFigures?: Dialog['stageFigures']
   stageFigurePoses?: Dialog['stageFigurePoses']
   createdAt: string
@@ -117,6 +118,7 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     stageStyleSentence: data.stageStyleSentence ?? null,
     stageStyleImageUrl: data.stageStyleImageUrl ?? null,
     stageRooms: data.stageRooms ?? null,
+    stagePlaces: data.stagePlaces ?? null,
     stageFigures: data.stageFigures ?? null,
     stageFigurePoses: data.stageFigurePoses ?? null,
     createdAt: data.createdAt,
@@ -434,6 +436,7 @@ export async function updateDialog(
     stageStyleSentence: Dialog['stageStyleSentence']
     stageStyleImageUrl: Dialog['stageStyleImageUrl']
     stageRooms: Dialog['stageRooms']
+    stagePlaces: Dialog['stagePlaces']
     stageFigures: Dialog['stageFigures']
     stageFigurePoses: Dialog['stageFigurePoses']
   }>,
@@ -510,6 +513,7 @@ export async function updateDialog(
     stageStyleSentence: pick(data.stageStyleSentence, existing.stageStyleSentence ?? undefined),
     stageStyleImageUrl: pick(data.stageStyleImageUrl, existing.stageStyleImageUrl ?? undefined),
     stageRooms: pick(data.stageRooms, existing.stageRooms ?? undefined),
+    stagePlaces: pick(data.stagePlaces, existing.stagePlaces ?? undefined),
     stageFigures: pick(data.stageFigures, existing.stageFigures ?? undefined),
     stageFigurePoses: pick(data.stageFigurePoses, existing.stageFigurePoses ?? undefined),
     createdAt: existing.createdAt,
@@ -673,6 +677,9 @@ export async function cloneDialog(
     stageStyleImageUrl: source.stageStyleImageUrl,
     stageRooms: source.stageRooms
       ? JSON.parse(JSON.stringify(source.stageRooms))
+      : undefined,
+    stagePlaces: source.stagePlaces
+      ? JSON.parse(JSON.stringify(source.stagePlaces))
       : undefined,
     stageFigures: source.stageFigures
       ? JSON.parse(JSON.stringify(source.stageFigures))

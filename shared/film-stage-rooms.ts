@@ -3,7 +3,14 @@
  * Das leere Bild ist der Hintergrund der Bühne. Keine Personen darin.
  */
 
-import { inferFilmPlaceKey, placeLabelDe } from './film-place.js'
+import {
+  placeTextOf,
+  resolveStagePlace,
+  stagePlaceOf,
+  type StagePlaceRef,
+} from './film-stage-places.js'
+
+export { placeTextOf, stagePlaceOf }
 
 export type StageRoomPlate = {
   key: string
@@ -21,38 +28,7 @@ export type StagePlace = {
 }
 
 export const EMPTY_ROOM_BRIEF =
-  'Draw one empty room as a finished illustration. No people, no faces, no bodies, no characters. Furniture and small details of this one place only. Do not add a second room. No text, no speech bubbles, no logos.'
-
-const HINT_MAX = 80
-
-function hintSlug(hint: string): string {
-  return (
-    hint
-      .toLowerCase()
-      .replace(/ä/g, 'ae')
-      .replace(/ö/g, 'oe')
-      .replace(/ü/g, 'ue')
-      .replace(/ß/g, 'ss')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'ort'
-  )
-}
-
-export function placeTextOf(panel: { settingHint?: string; background?: { hint?: string } }): string {
-  return (panel.settingHint || panel.background?.hint || '').trim()
-}
-
-/** Gleicher Ort bleibt zusammen (Küche mit Küche). Ein freier Satz bleibt sein eigener Ort. */
-export function stagePlaceOf(text: string): { key: string; label: string } {
-  const hint = text.trim()
-  const inferred = inferFilmPlaceKey(hint)
-  if (hint && inferred !== 'other') {
-    return { key: inferred, label: placeLabelDe(inferred) }
-  }
-  const short = hint.replace(/\s+/g, ' ').slice(0, HINT_MAX)
-  return { key: `hint:${hintSlug(short)}`, label: short || 'Ort' }
-}
+  'Draw one empty place as a finished illustration — a room or an outdoor place. No people, no faces, no bodies, no characters. Indoors: furniture and small details of this one place only. Outdoors: landscape, benches, trees and the ground, not indoor furniture. Do not add a second place. No text, no speech bubbles, no logos.'
 
 export function stagePlacesFromPanels(
   panels: Array<{ id: string; settingHint?: string; background?: { hint?: string } }>,
@@ -169,18 +145,43 @@ export function stageRoomFor(
 
 type PanelWithPlace = {
   id: string
+  stagePlaceKey?: string
   settingHint?: string
   background: { hint: string; imageUrl?: string; match: 'reuse' | 'transform' | 'missing'; matchNoteDe: string; libraryAssetId?: string }
+}
+
+/** Dieser Ort, und sein leeres Bild als Hintergrund. Figuren bleiben. */
+export function panelWithPlace<T extends PanelWithPlace>(
+  panel: T,
+  place: StagePlaceRef,
+  rooms: StageRoomPlate[] | null | undefined,
+): T {
+  const url = roomPlateFor(rooms, place.key)?.imageUrl.trim() ?? ''
+  const rest = { ...panel.background }
+  delete rest.imageUrl
+  delete rest.libraryAssetId
+  return {
+    ...panel,
+    stagePlaceKey: place.key,
+    settingHint: place.label,
+    background: url
+      ? { ...rest, hint: place.label, imageUrl: url, match: 'reuse', matchNoteDe: 'Leeres Bild dieses Ortes.' }
+      : { ...rest, hint: place.label, match: 'missing', matchNoteDe: 'Noch kein leeres Bild für diesen Ort.' },
+  }
 }
 
 /** Hintergrund nur bei den Bildern dieses Ortes. Der Rest des Bildes bleibt. */
 export function panelsWithRoomPlates<T extends PanelWithPlace>(
   panels: T[],
   rooms: StageRoomPlate[] | null | undefined,
+  places?: StagePlaceRef[],
 ): T[] {
   if (!rooms?.length) return panels
   return panels.map((panel) => {
-    const plate = roomPlateFor(rooms, stagePlaceOf(placeTextOf(panel)).key)
+    const key = places?.length
+      ? resolveStagePlace(panel, places).key
+      : panel.stagePlaceKey?.trim() || stagePlaceOf(placeTextOf(panel)).key
+    const plate = roomPlateFor(rooms, key)
     const url = plate?.imageUrl.trim()
     if (!url || panel.background.imageUrl === url) return panel
     return {

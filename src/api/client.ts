@@ -993,6 +993,44 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, placeKey }),
       }),
+    filmStagePlacesSuggest: (dialogId: string) =>
+      request<{ proposal: Array<{ name: string; sectionIds: string[] }> }>(
+        '/film-stage-places-suggest',
+        { method: 'POST', body: JSON.stringify({ dialogId }) },
+        TEXT_AI_TIMEOUT_MS,
+      ),
+    filmStagePlacesApply: (dialogId: string, places: Array<{ name: string; sectionIds: string[] }>) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-places-apply', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, places }),
+      }),
+    filmStagePlacesSave: (
+      dialogId: string,
+      places: Array<{ key: string; label: string }>,
+      merge?: { from: string; into: string },
+    ) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-places-save', {
+        method: 'POST',
+        body: JSON.stringify({
+          dialogId,
+          places,
+          ...(merge ? { mergeFrom: merge.from, mergeInto: merge.into } : {}),
+        }),
+      }),
+    filmStagePlace: (dialogId: string, panelId: string, input: { placeKey?: string; label?: string }) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-place', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId, ...input }),
+      }),
     filmStageSuggest: (dialogId: string, panelId?: string, dropName?: string) =>
       request<{
         dialog: import('../types').Dialog

@@ -4876,6 +4876,39 @@ html[dir='rtl'] .slideshow-topbar {
   font-size: 0.85rem;
 }
 
+.film-place-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.35rem 0;
+}
+
+.film-place-row input,
+.film-place-row select {
+  font: inherit;
+  color: var(--text-h);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.5rem;
+}
+
+.film-place-row label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.film-place-proposal {
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
 .film-stage-rooms {
   display: flex;
   flex-direction: column;

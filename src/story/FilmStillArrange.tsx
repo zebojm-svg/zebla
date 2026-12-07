@@ -5,7 +5,7 @@ import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
-import { placeTextOf, stagePlaceOf } from '../../shared/film-stage-rooms'
+import { resolveStagePlace, type StagePlaceRef } from '../../shared/film-stage-places'
 import { stageSuggestionDe, suggestPeopleForLine } from '../../shared/film-stage-suggest'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import {
@@ -27,6 +27,7 @@ type Props = {
   lineText?: string
   speaker?: string
   cast?: string[]
+  places?: StagePlaceRef[]
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -43,6 +44,7 @@ export function FilmStillPicture({
   lineText,
   speaker,
   cast,
+  places,
   onUpdated,
 }: Props) {
   const stageLayers = arrangeLayersFromPanel(panel)
@@ -61,6 +63,7 @@ export function FilmStillPicture({
           lineText={lineText}
           speaker={speaker}
           cast={cast}
+          places={places}
           onUpdated={onUpdated}
         />
       </div>
@@ -88,6 +91,7 @@ export function FilmStillPicture({
           lineText={lineText}
           speaker={speaker}
           cast={cast}
+          places={places}
           onUpdated={onUpdated}
         />
       ) : null}
@@ -104,12 +108,15 @@ export function FilmStillArrange({
   lineText,
   speaker,
   cast,
+  places,
   onUpdated,
 }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [local, setLocal] = useState(panel)
   const [suggestBusy, setSuggestBusy] = useState(false)
   const [suggestError, setSuggestError] = useState('')
+  const [addingPlace, setAddingPlace] = useState(false)
+  const [newPlace, setNewPlace] = useState('')
   const saveTimer = useRef<number | null>(null)
   const saveInFlight = useRef(0)
   const dragging = useRef(false)
@@ -165,6 +172,30 @@ export function FilmStillArrange({
           saveInFlight.current -= 1
         })
     }, 700)
+  }
+
+  const choosePlace = async (input: { placeKey?: string; label?: string }) => {
+    if (!interactive || !onUpdated) return
+    if (input.label !== undefined && !input.label.trim()) return
+    if (saveTimer.current) {
+      window.clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+    epoch.current += 1
+    setSuggestBusy(true)
+    setSuggestError('')
+    try {
+      const result = await api.ai.filmStagePlace(dialogId, local.id, input)
+      const next = result.board.panels.find((item) => item.id === local.id)
+      if (next) setLocal(next)
+      setAddingPlace(false)
+      setNewPlace('')
+      onUpdated(result.dialog, result.board)
+    } catch (err) {
+      setSuggestError(err instanceof Error ? err.message : 'Der Ort konnte nicht gewechselt werden.')
+    } finally {
+      setSuggestBusy(false)
+    }
   }
 
   const takeSuggested = async (dropName?: string) => {
@@ -276,11 +307,66 @@ export function FilmStillArrange({
           Füßen.
         </p>
       ) : null}
+      {interactive && places?.length ? (
+        <div className="film-place-row">
+          <label>
+            Ort
+            <select
+              value={
+                places.some((place) => place.key === resolveStagePlace(local, places).key)
+                  ? resolveStagePlace(local, places).key
+                  : ''
+              }
+              disabled={suggestBusy}
+              aria-label="Ort"
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === '__neu') {
+                  setAddingPlace(true)
+                  return
+                }
+                if (value) void choosePlace({ placeKey: value })
+              }}
+            >
+              {places.some((place) => place.key === resolveStagePlace(local, places).key) ? null : (
+                <option value="">{resolveStagePlace(local, places).label}</option>
+              )}
+              {places.map((place) => (
+                <option key={place.key} value={place.key}>
+                  {place.label}
+                </option>
+              ))}
+              <option value="__neu">neuer Ort…</option>
+            </select>
+          </label>
+          {addingPlace ? (
+            <>
+              <input
+                value={newPlace}
+                placeholder="Name des Orts"
+                aria-label="Neuer Ort"
+                onChange={(event) => setNewPlace(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void choosePlace({ label: newPlace })
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={suggestBusy || !newPlace.trim()}
+                onClick={() => void choosePlace({ label: newPlace })}
+              >
+                Fertig
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       {interactive ? (
         <div className="film-line-suggest">
           <p className="muted">
             Vorschlag: {stageSuggestionDe(
-              stagePlaceOf(placeTextOf(local)).label,
+              resolveStagePlace(local, places ?? []).label,
               suggestPeopleForLine({
                 lineText: lineText || [local.caption, local.imageCue].filter(Boolean).join('. '),
                 speaker,

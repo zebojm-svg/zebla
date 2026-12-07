@@ -55,7 +55,13 @@ export function isImageGenPath(path: string): boolean {
   return IMAGE_GEN_PATHS.has(apiPathOnly(path))
 }
 
-const TEXT_AI_PATHS = new Set(['/translate', '/birkenbihl', '/split', '/film-stage-poses'])
+const TEXT_AI_PATHS = new Set([
+  '/translate',
+  '/birkenbihl',
+  '/split',
+  '/film-stage-poses',
+  '/film-stage-places-suggest',
+])
 
 export function isTextAiPath(path: string): boolean {
   return TEXT_AI_PATHS.has(apiPathOnly(path))
