@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { figureImageIsSheet } from '../../shared/film-figure-sheet'
 import { keyOutLightBackground } from './image-key-out'
 
 export interface LayerImage {
@@ -65,6 +66,8 @@ type Props = {
   onRotateLayer?: (layerId: string, deltaRotation: number) => void
   /** Shift+Ziehen: Breite (dx) und Höhe (dy) zerren */
   onStretchLayer?: (layerId: string, dScaleX: number, dScaleY: number) => void
+  /** Ein breites Blatt wurde als Figur abgelehnt. */
+  onSheetFigure?: () => void
 }
 
 interface AnimState {
@@ -157,6 +160,7 @@ export function CompositeCanvas({
   onWheelLayer,
   onRotateLayer,
   onStretchLayer,
+  onSheetFigure,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dragRef = useRef<{
@@ -172,6 +176,8 @@ export function CompositeCanvas({
   })
   const lastTimeRef = useRef<number>(0)
   const renderRef = useRef<(timestamp: number) => void>(() => {})
+  const onSheetFigureRef = useRef(onSheetFigure)
+  onSheetFigureRef.current = onSheetFigure
 
   // Load images
   useEffect(() => {
@@ -192,6 +198,17 @@ export function CompositeCanvas({
               img.crossOrigin = 'anonymous'
             }
             img.onload = () => {
+              if (
+                l.draggable &&
+                figureImageIsSheet(img.naturalWidth, img.naturalHeight)
+              ) {
+                onSheetFigureRef.current?.()
+                const blank = document.createElement('canvas')
+                blank.width = 1
+                blank.height = 1
+                resolve([cacheKey, blank])
+                return
+              }
               if (l.keyOutWhite && img.naturalWidth > 0) {
                 try {
                   resolve([

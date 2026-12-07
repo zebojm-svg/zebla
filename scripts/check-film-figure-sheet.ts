@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs'
 import {
   FIGURE_SHEET_BRIEF,
   applySheetToPlacements,
+  cutIsWholeSheet,
   detectSheetGrid,
+  figureImageIsSheet,
   figureSheetPrompt,
   keyFlatCell,
   linesAboutPerson,
@@ -179,6 +181,18 @@ const placed = applySheetToPlacements(
 )
 if (placed[0]?.imageUrl !== 'steht.png' || placed[1]?.imageUrl !== 'sitzt.png') fail('Stehen und Sitzen landen auf der Bühne')
 if (placed[2]?.imageUrl !== 'ramo') fail('eine andere Figur bleibt')
+const sheetKept = applySheetToPlacements(
+  [{ name: 'Lena', poseId: 'standing-front', poseHint: '', imageUrl: 'alt', libraryAssetId: 'alt' }],
+  'Lena',
+  { imageUrl: 'https://example.com/bogen.png', assetId: 'blatt' },
+  undefined,
+  'https://example.com/bogen.png',
+)
+if (sheetKept[0]?.imageUrl !== 'alt') fail('das ganze Blatt ersetzt die Figur nicht')
+if (!cutIsWholeSheet({ width: 900, height: 500 }, 1000, 600)) fail('das ganze Blatt ist keine Pose')
+if (cutIsWholeSheet({ width: 220, height: 280 }, 1000, 600)) fail('eine Zelle bleibt eine Pose')
+if (!figureImageIsSheet(960, 540)) fail('ein breites Blatt ist keine Figur')
+if (figureImageIsSheet(280, 520)) fail('eine stehende Figur bleibt')
 
 const src = readFileSync(new URL('../lib/film-figure-sheet.ts', import.meta.url), 'utf8')
 if (src.includes('judge') || src.includes('from-still')) fail('keine Prüfung, kein Ausschnitt aus einem Gruppenbild')

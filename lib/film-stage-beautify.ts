@@ -35,6 +35,7 @@ import {
   roomPlateFor,
   roomStammUrl,
 } from '../shared/film-stage-rooms.js'
+import { withoutStockPlaceHint } from '../shared/film-place.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
 import type { Dialog } from '../shared/types.js'
 
@@ -122,19 +123,32 @@ function absentPeople(dialog: Dialog, board: FilmStoryboard, onStage: string[]):
   return uniqueNames(names).filter((name) => !here.has(name.toLowerCase()))
 }
 
+function storyLineOf(dialog: Dialog, panel: FilmStoryboardPanel): string {
+  const id = panel.lineIds?.[0]
+  if (!id) return ''
+  for (const section of dialog.sections ?? []) {
+    const line = section.lines.find((item) => item.id === id)
+    if (line) return (line.nativeText || line.text || '').trim()
+  }
+  return ''
+}
+
 function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryboardPanel): string {
   const onStage = peopleOnThisStage(panel)
   const absent = absentPeople(dialog, board, onStage.names)
   const room = omitAbsentPeople(
-    [panel.settingHint, panel.background.hint].filter((part) => part?.trim()).join('. '),
+    withoutStockPlaceHint(
+      [panel.settingHint, panel.background.hint].filter((part) => part?.trim()).join('. '),
+    ),
     absent,
   )
   const lineText = [panel.caption, panel.imageCue].filter((part) => part?.trim()).join('. ')
+  const storyLine = storyLineOf(dialog, panel) || lineText
   const objectNotes = omitAbsentPeople(
     objectNotesForPicture({
       typed: panel.stageThings,
       propNames: (dialog.filmInventory?.props ?? []).map((prop) => prop.nameDe),
-      lineText,
+      lineText: storyLine,
     }),
     absent,
   )

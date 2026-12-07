@@ -3,14 +3,16 @@
  * Aufruf: npx tsx scripts/check-film-stage-places.ts
  */
 import { readFileSync } from 'node:fs'
+import { isStockPlaceHint, settingHintForPlace } from '../shared/film-place.ts'
 import {
   normalizeProposal,
   placeNameFromSection,
   placesFromSections,
+  resolveStagePlace,
   stageCatalog,
   stagePlaceOf,
 } from '../shared/film-stage-places.ts'
-import { panelWithPlace } from '../shared/film-stage-rooms.ts'
+import { emptyRoomPrompt, panelWithPlace } from '../shared/film-stage-rooms.ts'
 import type { DialogSection } from '../shared/types.ts'
 
 function fail(msg: string): never {
@@ -90,6 +92,39 @@ if (stagePlaceOf('Salam, Khan.').key === 'living' || stagePlaceOf('Salam, Khan.'
   fail('Salam ist auf der Bühne kein Wohnzimmer')
 }
 
+const stockKeys = ['kitchen', 'living', 'door', 'street', 'other'] as const
+for (const key of stockKeys) {
+  const hint = settingHintForPlace(key)
+  if (!isStockPlaceHint(hint) || !isStockPlaceHint(hint.slice(0, 80))) {
+    fail(`der Platzhalter ${key} muss als kein Ort gelten`)
+  }
+  if (stagePlaceOf(hint).label !== 'Ort' || stagePlaceOf(hint).key !== 'ort:leer') {
+    fail(`der Platzhalter ${key} darf kein Ortsname sein`)
+  }
+}
+if (isStockPlaceHint('Park mit Holzbank') || isStockPlaceHint('Küche mit Herd und Teekessel')) {
+  fail('ein kurzer echter Ort bleibt ein Ort')
+}
+const parkPlaces = placesFromSections(sections)
+const onPark = resolveStagePlace(
+  { settingHint: settingHintForPlace('other'), sectionId: 'park' },
+  parkPlaces,
+)
+if (onPark.key !== 'sec:park' || onPark.label !== 'Im Park') {
+  fail('Bild 1 mit dem alten Satz nimmt den Park des Abschnitts')
+}
+const painted = emptyRoomPrompt({
+  label: onPark.label,
+  description: settingHintForPlace('other'),
+})
+if (/derselbe Ort|Wohnzimmer|Küche/.test(painted)) fail('der Platzhalter geht nicht an die Bild-KI')
+if (!painted.includes('Im Park')) fail('der Park bleibt im Auftrag')
+const replaced = normalizeProposal([{ name: settingHintForPlace('other'), sectionIds: ['park'] }], sections)
+if (replaced.some((item) => isStockPlaceHint(item.name))) fail('der Vorschlag behält den Platzhalter nicht')
+if (replaced.find((item) => item.sectionIds.includes('park'))?.name !== 'Im Park') {
+  fail('ein abgelehnter Platzhalter wird der Ort des Abschnitts')
+}
+
 const oldPlace = readFileSync(new URL('../shared/film-place.ts', import.meta.url), 'utf8')
 if (!oldPlace.includes('salam')) fail('der alte Weg behält die Wortliste')
 const oldPlan = readFileSync(new URL('../lib/film-storyboard.ts', import.meta.url), 'utf8')
@@ -112,6 +147,12 @@ if (!page.includes('Orte neu aus der Geschichte vorschlagen') || !page.includes(
 }
 const card = readFileSync(new URL('../src/story/FilmStillArrange.tsx', import.meta.url), 'utf8')
 if (!card.includes('neuer Ort…') || !card.includes('aria-label="Ort"')) fail('auf dem Bild fehlt die Auswahl Ort')
+if (card.includes('Zeitung, Gitarre')) fail('Zeitung und Gitarre sind kein Inhalt')
+if (!card.includes('Figur sitzt dahinter') || !card.includes('onContextMenu')) {
+  fail('Vorschlag und Kante liegen im Rechtsklick')
+}
+if (/className="btn[^"]*"[\s\S]{0,120}>\s*Vorschlag/.test(card)) fail('Vorschlag ist kein Knopf mehr')
+if (/className="btn[^"]*"[\s\S]{0,120}>\s*Kante/.test(card)) fail('Kante ist kein Knopf mehr')
 
 const api = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 const suggestRoute = api.slice(

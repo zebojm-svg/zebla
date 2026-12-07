@@ -120,6 +120,9 @@ export function stageLayoutKey(input: {
   return [input.backgroundUrl?.trim() ?? '', ...figures, ...(things ? [`things:${things}`] : []), ...(edge ? [edge] : [])].join('|')
 }
 
+/** Der alte Beispieltext im Feld. Er ist kein Gegenstand der Geschichte. */
+const THINGS_EXAMPLE = 'zeitung, gitarre'
+
 /** Gegenstände aus der Geschichte, deren Name in dieser Zeile steht. */
 export function thingsMentioned(propNames: string[], lineText: string): string {
   const found: string[] = []
@@ -145,7 +148,9 @@ export function objectNotesForPicture(input: {
   propNames: string[]
   lineText: string
 }): string {
-  if (typeof input.typed === 'string') return input.typed.trim()
+  if (typeof input.typed === 'string' && input.typed.trim().toLowerCase() !== THINGS_EXAMPLE) {
+    return input.typed.trim()
+  }
   return thingsMentioned(input.propNames, input.lineText)
 }
 

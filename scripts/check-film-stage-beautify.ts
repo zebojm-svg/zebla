@@ -130,6 +130,16 @@ if (objectNotesForPicture({ typed: 'Gitarre', propNames: ['Zeitung'], lineText: 
 if (objectNotesForPicture({ propNames: ['Zeitung', 'Kanne'], lineText: 'die Zeitung' }) !== 'Zeitung') {
   fail('ohne Eintrag gelten die genannten Gegenstände')
 }
+const parkLine = 'An einem ruhigen Nachmittag im Park treffen sich Ramo und Schöme auf einer Holzbank.'
+if (objectNotesForPicture({ propNames: ['Zeitung', 'Gitarre'], lineText: parkLine }) !== '') {
+  fail('die Parkzeile hat keine Zeitung und keine Gitarre')
+}
+if (
+  objectNotesForPicture({ typed: 'Zeitung, Gitarre', propNames: ['Zeitung', 'Gitarre'], lineText: parkLine }) !==
+  ''
+) {
+  fail('der Beispieltext ist kein Gegenstand')
+}
 
 const beautifySrc = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
 const beautifyFn = beautifySrc.slice(beautifySrc.indexOf('export async function beautifyFilmStage'))

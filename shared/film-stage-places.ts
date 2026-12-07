@@ -4,6 +4,7 @@
  */
 
 import { lineStoryText } from './film-dialog-native.js'
+import { isStockPlaceHint } from './film-place.js'
 import { inferDialogLineKind, type Dialog, type DialogSection } from './types.js'
 
 export type StagePlaceRef = { key: string; label: string }
@@ -36,11 +37,24 @@ export function placeTextOf(panel: { settingHint?: string; background?: { hint?:
   return (panel.settingHint || panel.background?.hint || '').trim()
 }
 
-/** Gleicher Wortlaut bleibt ein Ort. Ein anderer Satz bleibt ein anderer Ort. */
+/** Gleicher Wortlaut bleibt ein Ort. Ein Platzhalter-Satz ist kein Ort. */
 export function stagePlaceOf(text: string): StagePlaceRef {
+  if (!text.trim() || isStockPlaceHint(text)) return { key: 'ort:leer', label: 'Ort' }
   const label = clipPlaceLabel(text)
-  if (!text.trim()) return { key: 'ort:leer', label: 'Ort' }
+  if (isStockPlaceHint(label)) return { key: 'ort:leer', label: 'Ort' }
   return { key: `ort:${placeSlug(label)}`, label }
+}
+
+function placeLabelReadable(place: StagePlaceRef, sections: DialogSection[]): string {
+  if (!isStockPlaceHint(place.label)) return place.label
+  if (place.key.startsWith('sec:')) {
+    const section = sections.find((item) => item.id === place.key.slice(4))
+    if (section) {
+      const label = placeNameFromSection(section)
+      if (!isStockPlaceHint(label)) return label
+    }
+  }
+  return 'Ort'
 }
 
 /** Titel, wenn er einen Ort nennt. Sonst der Erzählersatz. */
@@ -81,29 +95,47 @@ export function normalizePlaceList(
   return out.slice(0, 40)
 }
 
-/** Gespeicherte Orte, sonst ein Ort je Abschnitt. */
+/** Gespeicherte Orte, sonst ein Ort je Abschnitt. Platzhalter werden zum Abschnitt. */
 export function stageCatalog(
   dialog: Pick<Dialog, 'stagePlaces' | 'sections'>,
 ): StagePlaceRef[] {
+  const sections = dialog.sections ?? []
   const saved = normalizePlaceList(dialog.stagePlaces)
-  if (saved.length) return saved
-  return placesFromSections(dialog.sections ?? [])
+  const list = saved.length ? saved : placesFromSections(sections)
+  return list.map((place) => ({ ...place, label: placeLabelReadable(place, sections) }))
 }
 
 export function resolveStagePlace(
-  panel: { stagePlaceKey?: string; settingHint?: string; background?: { hint?: string } },
+  panel: {
+    stagePlaceKey?: string
+    settingHint?: string
+    background?: { hint?: string }
+    sectionId?: string
+  },
   places: StagePlaceRef[],
 ): StagePlaceRef {
+  const sectionPlace = panel.sectionId
+    ? places.find((place) => place.key === `sec:${panel.sectionId}`)
+    : undefined
+  const fromSection =
+    sectionPlace && !isStockPlaceHint(sectionPlace.label) ? sectionPlace : undefined
   const key = panel.stagePlaceKey?.trim()
   if (key) {
     const found = places.find((place) => place.key === key)
-    if (found) return found
-    return { key, label: clipPlaceLabel(placeTextOf(panel) || 'Ort') }
+    if (found && !isStockPlaceHint(found.label)) return found
+    const label = clipPlaceLabel(placeTextOf(panel) || 'Ort')
+    if (!isStockPlaceHint(label) && label !== 'Ort') return { key, label }
+    if (fromSection) return fromSection
+    return { key, label: 'Ort' }
   }
   const text = placeTextOf(panel)
-  const byLabel = places.find((place) => place.label === text)
-  if (byLabel) return byLabel
-  return stagePlaceOf(text)
+  if (!isStockPlaceHint(text)) {
+    const byLabel = places.find((place) => place.label === text)
+    if (byLabel) return byLabel
+    if (text.trim()) return stagePlaceOf(text)
+  }
+  if (fromSection) return fromSection
+  return { key: 'ort:leer', label: 'Ort' }
 }
 
 /** Vorschlag prüfen. Jeder Abschnitt bleibt drin. Nichts wird gespeichert. */
@@ -115,7 +147,8 @@ export function normalizeProposal(
   const used = new Set<string>()
   const out: PlaceProposal[] = []
   for (const item of raw ?? []) {
-    const name = typeof item?.name === 'string' ? clipPlaceLabel(item.name) : ''
+    const rawName = typeof item?.name === 'string' ? clipPlaceLabel(item.name) : ''
+    const name = rawName && !isStockPlaceHint(rawName) ? rawName : ''
     const ids = Array.isArray(item?.sectionIds)
       ? item.sectionIds.filter(
           (id): id is string => typeof id === 'string' && known.has(id) && !used.has(id),

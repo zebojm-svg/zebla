@@ -5,6 +5,7 @@ import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
+import { isStockPlaceHint } from '../../shared/film-place'
 import { resolveStagePlace, type StagePlaceRef } from '../../shared/film-stage-places'
 import { stageSuggestionDe, suggestPeopleForLine } from '../../shared/film-stage-suggest'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -117,6 +118,8 @@ export function FilmStillArrange({
   const [suggestError, setSuggestError] = useState('')
   const [addingPlace, setAddingPlace] = useState(false)
   const [newPlace, setNewPlace] = useState('')
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
+  const [sheetNote, setSheetNote] = useState('')
   const saveTimer = useRef<number | null>(null)
   const saveInFlight = useRef(0)
   const dragging = useRef(false)
@@ -234,6 +237,13 @@ export function FilmStillArrange({
   return (
     <div
       className={`film-arrange${interactive ? ' is-edit' : ''}`}
+      onContextMenu={(event) => {
+        if (!interactive) return
+        const target = event.target
+        if (target instanceof Element && target.closest('input, textarea, select, .film-stage-menu')) return
+        event.preventDefault()
+        setMenuAt({ x: event.clientX, y: event.clientY })
+      }}
       onPointerDown={() => {
         dragging.current = true
       }}
@@ -268,6 +278,11 @@ export function FilmStillArrange({
                   patchPlacement(layerId, (pl) => scalePlacement(pl, 1 + deltaScale))
                 }
               : undefined
+          }
+          onSheetFigure={() =>
+            setSheetNote(
+              'Das ist der ganze Figurenbogen, keine einzelne Pose. Bitte den Bogen neu schneiden.',
+            )
           }
         />
         {interactive && (local.stageSplitY ?? 0) > 8 ? (
@@ -328,7 +343,8 @@ export function FilmStillArrange({
                 if (value) void choosePlace({ placeKey: value })
               }}
             >
-              {places.some((place) => place.key === resolveStagePlace(local, places).key) ? null : (
+              {places.some((place) => place.key === resolveStagePlace(local, places).key) ||
+              isStockPlaceHint(resolveStagePlace(local, places).label) ? null : (
                 <option value="">{resolveStagePlace(local, places).label}</option>
               )}
               {places.map((place) => (
@@ -374,30 +390,11 @@ export function FilmStillArrange({
               }),
             )}
           </p>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={suggestBusy}
-            onClick={() => void takeSuggested()}
-          >
-            {suggestBusy ? '…' : 'Vorschlag'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              const stageSplitY = (local.stageSplitY ?? 0) > 8 ? 0 : 62
-              const next: FilmStoryboardPanel = { ...local, stageSplitY }
-              setLocal(next)
-              persist(next)
-            }}
-          >
-            {(local.stageSplitY ?? 0) > 8 ? 'Kante weg' : 'Kante'}
-          </button>
           {(local.stageSplitY ?? 0) > 8 ? (
             <p className="muted film-line-suggest-note">Die Linie auf die Tischkante oder die Sitzfläche ziehen.</p>
           ) : null}
           {suggestError ? <p className="alert alert-error">{suggestError}</p> : null}
+          {sheetNote ? <p className="alert alert-error">{sheetNote}</p> : null}
         </div>
       ) : null}
       {interactive ? (
@@ -448,9 +445,8 @@ export function FilmStillArrange({
               value={objectNotesForPicture({
                 typed: local.stageThings,
                 propNames: propNames ?? [],
-                lineText: [local.caption, local.imageCue].filter(Boolean).join('. '),
+                lineText: lineText || local.caption || '',
               })}
-              placeholder="Zeitung, Gitarre"
               onChange={(event) => {
                 const next: FilmStoryboardPanel = { ...local, stageThings: event.target.value }
                 setLocal(next)
@@ -459,6 +455,42 @@ export function FilmStillArrange({
             />
           </label>
         </div>
+      ) : null}
+      {menuAt ? (
+        <>
+          <button
+            type="button"
+            className="film-stage-menu-back"
+            aria-label="Menü schliessen"
+            onClick={() => setMenuAt(null)}
+          />
+          <div className="film-stage-menu" style={{ left: menuAt.x, top: menuAt.y }} role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              disabled={suggestBusy}
+              onClick={() => {
+                setMenuAt(null)
+                void takeSuggested()
+              }}
+            >
+              Vorschlag
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const stageSplitY = (local.stageSplitY ?? 0) > 8 ? 0 : 62
+                const next: FilmStoryboardPanel = { ...local, stageSplitY }
+                setLocal(next)
+                persist(next)
+                setMenuAt(null)
+              }}
+            >
+              {(local.stageSplitY ?? 0) > 8 ? 'Kante weg' : 'Figur sitzt dahinter'}
+            </button>
+          </div>
+        </>
       ) : null}
     </div>
   )
