@@ -78,6 +78,36 @@ export function settingHintForPlace(key: FilmPlaceKey): string {
   return PLACE_HINT_DE[key]
 }
 
+/**
+ * Die alten Platzhalter («ein Raum, derselbe Ort…» und die anderen Sätze)
+ * sind kein Ortsname. Ein kurzer echter Satz, der nur ähnlich anfängt, bleibt.
+ */
+export function isStockPlaceHint(text: string): boolean {
+  const t = (text || '').replace(/\s+/g, ' ').trim().toLowerCase()
+  if (t.length < 48) return false
+  return (Object.values(PLACE_HINT_DE) as string[]).some((hint) => {
+    const h = hint.toLowerCase()
+    if (t === h) return true
+    return t.length >= 60 && (h.startsWith(t) || t.startsWith(h.slice(0, 60)))
+  })
+}
+
+/** Platzhalter raus, bevor ein Satz an die Bild-KI geht oder als Name erscheint. */
+export function withoutStockPlaceHint(text: string): string {
+  let out = (text || '').replace(/\s+/g, ' ').trim()
+  if (!out) return ''
+  for (const hint of Object.values(PLACE_HINT_DE) as string[]) {
+    if (out.toLowerCase().includes(hint.toLowerCase())) {
+      out = out.replace(new RegExp(hint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ')
+    }
+    const clipped = hint.slice(0, 80).trim()
+    if (clipped.length >= 60 && out.toLowerCase().includes(clipped.toLowerCase())) {
+      out = out.replace(new RegExp(clipped.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ')
+    }
+  }
+  return out.replace(/\s+/g, ' ').replace(/\s+([,.;:])/g, '$1').trim()
+}
+
 /** Kurzer Ort für die Bild-KI — niemals der ganze Film-Prompt. */
 export function inferSettingHintDe(text: string, fallback?: string): string {
   const key = inferFilmPlaceKey(text)

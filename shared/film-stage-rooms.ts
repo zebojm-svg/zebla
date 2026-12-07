@@ -3,6 +3,7 @@
  * Das leere Bild ist der Hintergrund der Bühne. Keine Personen darin.
  */
 
+import { isStockPlaceHint, withoutStockPlaceHint } from './film-place.js'
 import {
   placeTextOf,
   resolveStagePlace,
@@ -42,13 +43,13 @@ export function stagePlacesFromPanels(
       groups.set(place.key, {
         key: place.key,
         label: place.label,
-        description: text,
+        description: withoutStockPlaceHint(text),
         panelIds: [panel.id],
       })
       continue
     }
     existing.panelIds.push(panel.id)
-    if (!existing.description && text) existing.description = text
+    if (!existing.description && text) existing.description = withoutStockPlaceHint(text)
   }
   return [...groups.values()]
 }
@@ -57,7 +58,9 @@ export function emptyRoomPrompt(input: { styleSentence?: string; label: string; 
   const lines = [EMPTY_ROOM_BRIEF]
   const style = input.styleSentence?.trim() ?? ''
   if (style) lines.push('', `Drawing style: ${style}`)
-  const place = [input.label.trim(), input.description?.trim() ?? ''].filter(Boolean).join('. ')
+  const label = withoutStockPlaceHint(input.label)
+  const description = withoutStockPlaceHint(input.description ?? '')
+  const place = [label, description].filter((part) => part && !isStockPlaceHint(part)).join('. ')
   if (place) lines.push('', `Place: ${place}`)
   return lines.join('\n')
 }

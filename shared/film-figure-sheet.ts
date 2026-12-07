@@ -11,6 +11,26 @@ export const FIGURE_SHEET_ROWS = 2
 
 export const FIGURE_POSE_MAX = 6
 
+export const SHEET_CUT_FAILED_DE =
+  'Die Posen liessen sich nicht ausschneiden. Das ganze Blatt wird nicht als Figur genommen. Die bisherige Figur bleibt.'
+
+/** Ein Ausschnitt, der fast das ganze Blatt deckt, ist keine einzelne Pose. */
+export function cutIsWholeSheet(
+  rect: { width: number; height: number },
+  sheetWidth: number,
+  sheetHeight: number,
+): boolean {
+  if (sheetWidth < 8 || sheetHeight < 8 || rect.width < 1 || rect.height < 1) return false
+  const wide = rect.width > sheetWidth * 0.48
+  const area = rect.width * rect.height > sheetWidth * sheetHeight * 0.34
+  return wide || area
+}
+
+/** Ein Bild breiter als hoch ist der Bogen, nicht eine Figur. */
+export function figureImageIsSheet(width: number, height: number): boolean {
+  return width >= 80 && height >= 32 && width > height * 1.35
+}
+
 export const FIGURE_SHEET_BRIEF =
   'Draw ONE character sheet of a single person. Same face, same hair, same skin and the same clothes in every cell. ' +
   'Layout: exactly 4 columns and 2 rows of equal cells. Flat solid light grey background RGB 217,217,217 in every empty area. ' +
@@ -605,11 +625,13 @@ export function applySheetToPlacements<
   person: string,
   stand?: { imageUrl: string; assetId: string },
   sit?: { imageUrl: string; assetId: string },
+  sheetUrl?: string,
 ): T[] {
+  const sheet = sheetUrl?.trim() ?? ''
   return placements.map((pl) => {
     if (!sameFigureName(pl.name, person)) return pl
     const chosen = placementUsesSitting(pl.poseId, pl.poseHint) ? sit ?? stand : stand
-    if (!chosen?.imageUrl) return pl
+    if (!chosen?.imageUrl || (sheet && chosen.imageUrl.trim() === sheet)) return pl
     if (pl.imageUrl === chosen.imageUrl && pl.libraryAssetId === chosen.assetId) return pl
     return { ...pl, imageUrl: chosen.imageUrl, libraryAssetId: chosen.assetId, match: 'reuse' as const, matchNoteDe: 'Figurenbogen.' }
   })

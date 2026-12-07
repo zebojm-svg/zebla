@@ -19,8 +19,10 @@ import { omitAbsentPeople, uniqueNames } from '../shared/film-stage-beautify.js'
 import {
   applySheetToPlacements,
   basePoseLines,
+  cutIsWholeSheet,
   figureSheetPrompt,
   keyFlatCell,
+  SHEET_CUT_FAILED_DE,
   linesAboutPerson,
   normalizePoseLines,
   detectSheetGrid,
@@ -64,6 +66,10 @@ async function sliceSheet(png: Buffer): Promise<Array<Buffer | null>> {
   const rects = detectSheetGrid(raw.data, width, height)
   const cells: Array<Buffer | null> = []
   for (const rect of rects) {
+    if (cutIsWholeSheet(rect, width, height)) {
+      cells.push(null)
+      continue
+    }
     const cell = cropRaw(raw.data, width, rect)
     const keyed = keyFlatCell(cell, rect.width, rect.height)
     if (keyed.empty || keyed.crop.width < 8 || keyed.crop.height < 8) {
@@ -178,8 +184,10 @@ async function commitSheet(
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const freshStart = await getDialog(dialogId, userId, profile)
   if (!freshStart || !isFilmStoryboard(freshStart.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const usable = poses.filter((pose) => pose.imageUrl.trim() && pose.imageUrl.trim() !== sheetUrl.trim())
+  if (!usable.length) throw new Error(SHEET_CUT_FAILED_DE)
   const existing = (freshStart.stageFigures ?? []).find((item) => sameFigureName(item.name, canonical))
-  const merged = mergeSheetPoses(existing?.poses, poses, mode)
+  const merged = mergeSheetPoses(existing?.poses, usable, mode)
   const stand = merged.find((pose) => pose.id === 'steht')
   const sit = merged.find((pose) => pose.id === 'sitzt')
   const sheets = upsertSheet(freshStart.stageFigures, { name: canonical, sheetUrl, poses: merged })
@@ -194,8 +202,13 @@ async function commitSheet(
       placements: applySheetToPlacements(
         panel.placements,
         canonical,
-        stand ? { imageUrl: stand.imageUrl, assetId: stand.assetId } : undefined,
-        sit ? { imageUrl: sit.imageUrl, assetId: sit.assetId } : undefined,
+        stand && stand.imageUrl.trim() !== sheetUrl.trim()
+          ? { imageUrl: stand.imageUrl, assetId: stand.assetId }
+          : undefined,
+        sit && sit.imageUrl.trim() !== sheetUrl.trim()
+          ? { imageUrl: sit.imageUrl, assetId: sit.assetId }
+          : undefined,
+        sheetUrl,
       ),
     })),
   }
@@ -281,7 +294,7 @@ export async function drawFigureSheet(
   )
   const cells = await sliceSheet(painted)
   const poses = await posesFromCells(userId, dialogId, canonical, cells, planned, prompt)
-  if (!poses.length) throw new Error('Die Posen liessen sich nicht ausschneiden. Nochmals versuchen.')
+  if (!poses.length) throw new Error(SHEET_CUT_FAILED_DE)
   return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, 'sheet', planned)
 }
 
@@ -316,7 +329,7 @@ export async function recutFigureSheet(
     lines,
     'Figurenbogen neu ausgeschnitten.',
   )
-  if (!poses.length) throw new Error('Die Posen liessen sich nicht ausschneiden. Nochmals versuchen.')
+  if (!poses.length) throw new Error(SHEET_CUT_FAILED_DE)
   return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, 'sheet')
 }
 

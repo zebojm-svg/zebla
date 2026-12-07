@@ -44,6 +44,8 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Orte aus der Geschichte.** Jeder Abschnitt ist ein Ort. Der Name kommt aus dem Titel oder dem Erzählersatz. «Orte neu aus der Geschichte vorschlagen» liest die Geschichte einmal. Nichts wechselt, bis Jean-Marie übernimmt. Er kann umbenennen, zusammenlegen und Orte dazufügen. Auf jedem Bild die Auswahl «Ort»; der Hintergrund wechselt mit. Der leere Ort gilt drinnen und draussen, ohne Personen. Küche, Wohnzimmer, Tür, Salam und Kissen gelten nur noch im alten Weg unter «Experimentell». Live.
 
+**Park-Test, Bild 1.** Die alten Platzhalter-Sätze (Küche, Wohnzimmer, Tür, Draussen, «ein Raum, derselbe Ort…») sind kein Ortsname. Sie erscheinen nicht in der Auswahl und gehen nicht an die Bild-KI. «Orte neu aus der Geschichte vorschlagen» ersetzt sie durch den Ort des Abschnitts. Ein Figurenbogen mit allen Posen nebeneinander ist nie eine Figur. Scheitert das Ausschneiden, bleibt die bisherige Figur und es kommt eine Meldung. Dinge kommen nur aus dieser Zeile, sonst bleibt das Feld leer. Rechtsklick auf der Bühne: «Vorschlag» und «Figur sitzt dahinter».
+
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
 
 **Eingefroren (nicht löschen, nicht weiterbauen):** Regie-Agent, Regiebuch-Planung, Bildprüfung, Konfig-Regieseite, 3D-Bühne, FLUX-Nahaufnahmen. In der Oberfläche unter **«Experimentell (alter Weg)»**.
@@ -66,7 +68,7 @@ Heute hat ein Dialog genau eine Ausgangs- und eine Zielsprache. Das bleibt bis B
 6. Klick auf eine Karte öffnet den Bild-Arbeitsplatz: alles, was heute pro Bild da ist (Bühne, Figuren, Pose, Handlung, Dinge, Kante, Verschönern, Übernehmen, Stammbild). Pfeile ← →, «Zurück zur Übersicht».
 7. Rechts «Gilt für alle Bilder»: ein Knopf «Stil, Orte und Figuren bearbeiten» öffnet das bisherige Stil und Orte plus Figuren. «Als Nächstes» ist das erste Bild ohne Verschönern.
 8. Rechtsklick auf die Karte: Öffnen, Verschönern, Löschen. Duplizieren und Verschieben bleiben weg: jedes Bild zeigt auf eine Textzeile. Eine Kopie bräuchte eine neue Zeile mit denselben Worten. Verschieben müsste dieselbe Zeile in der Szene mitziehen. Sonst laufen Bilder und Text auseinander.
-9. Rechtsklick auf Figur oder Ding auf der Bühne: Pose, Gesicht, Spiegeln, Nach vorne, Nach hinten, Entfernen. Die alten Knöpfe bleiben.
+9. Rechtsklick auf Figur oder Ding auf der Bühne: Pose, Gesicht, Spiegeln, Nach vorne, Nach hinten, Entfernen. «Vorschlag» und «Figur sitzt dahinter» liegen schon im Rechtsklick. Der Rest wartet.
 10. Tasten auf der Bühne: Strg+Z und Strg+Y (20 Schritte, nur die Lage), Entf löscht die Auswahl, Pfeile schieben fein, Doppelklick öffnet. Mausrad ändert die Grösse nur bei einer angeklickten Figur. Ohne Auswahl scrollt die Seite normal. Strg+Mausrad zoomt die ganze Ansicht. Leertaste+Ziehen schiebt die Ansicht.
 
 **Später, nicht bauen:**

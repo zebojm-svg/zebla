@@ -27,12 +27,18 @@ function castOf(dialog: Dialog, board: FilmStoryboard): string[] {
 
 function cutsFor(dialog: Dialog, name: string) {
   const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
+  const sheetUrl = sheet?.sheetUrl?.trim() ?? ''
+  const poseCut = (pose: { imageUrl?: string; assetId: string } | undefined) => {
+    const imageUrl = pose?.imageUrl?.trim() ?? ''
+    if (!pose || !imageUrl || imageUrl === sheetUrl) return undefined
+    return { imageUrl, assetId: pose.assetId }
+  }
   const steht = sheet?.poses.find((pose) => pose.id === 'steht')
   const sitzt = sheet?.poses.find((pose) => pose.id === 'sitzt')
   return {
     name,
-    steht: steht?.imageUrl ? { imageUrl: steht.imageUrl, assetId: steht.assetId } : undefined,
-    sitzt: sitzt?.imageUrl ? { imageUrl: sitzt.imageUrl, assetId: sitzt.assetId } : undefined,
+    steht: poseCut(steht),
+    sitzt: poseCut(sitzt),
   }
 }
 

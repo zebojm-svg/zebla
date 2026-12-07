@@ -15,6 +15,7 @@ import {
   type FilmStoryboard,
 } from '../shared/film-storyboard.js'
 import { lineStoryText } from '../shared/film-dialog-native.js'
+import { withoutStockPlaceHint } from '../shared/film-place.js'
 import { stageCatalog, resolveStagePlace } from '../shared/film-stage-places.js'
 import {
   emptyRoomPrompt,
@@ -75,7 +76,7 @@ export async function drawStageRoom(
   const fromSection = section?.lines.map((line) => lineStoryText(line)).filter(Boolean).join(' ') ?? ''
   const fromPanels = board.panels
     .filter((panel) => resolveStagePlace(panel, catalog).key === place.key)
-    .map((panel) => panel.settingHint || panel.background.hint)
+    .map((panel) => withoutStockPlaceHint(panel.settingHint || panel.background.hint || ''))
     .filter(Boolean)
     .join(' ')
   const names = uniqueNames([
@@ -86,7 +87,10 @@ export async function drawStageRoom(
   const prompt = emptyRoomPrompt({
     styleSentence,
     label: place.label,
-    description: omitAbsentPeople((fromSection || fromPanels || place.label).slice(0, 400), names),
+    description: omitAbsentPeople(
+      withoutStockPlaceHint((fromSection || fromPanels || place.label).slice(0, 400)),
+      names,
+    ),
   })
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
   const styleUrl = dialog.stageStyleImageUrl?.trim()
