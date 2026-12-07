@@ -2,9 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { displayFilmTitle, EMPTY_FILM_TITLE, resolvedFilmTitle } from '../../shared/film-draft'
+import { languageName } from '../../shared/types'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 
 type Step = 'dialog' | 'board' | 'play'
+
+function editionLabel(source: string, target: string): string {
+  const from = languageName((source || 'de').slice(0, 2))
+  const to = target ? languageName(target.slice(0, 2)) : ''
+  if (!to || to === from) return from
+  return `${from} → ${to}`
+}
 
 const STEPS: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
   { id: 'dialog', title: 'Text', icon: 'text' },
@@ -54,6 +62,7 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
   const [navSave, setNavSave] = useState<FilmSaveStatus>('idle')
   const [busyDelete, setBusyDelete] = useState(false)
   const [titleReady, setTitleReady] = useState(controlled)
+  const [edition, setEdition] = useState<{ source: string; target: string } | null>(null)
   const loadedTitleRef = useRef(title ?? '')
 
   useEffect(() => {
@@ -61,24 +70,34 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
   }, [title])
 
   useEffect(() => {
-    if (!dialogId || controlled) return
+    if (!dialogId || compact) {
+      setEdition(null)
+      return
+    }
     let cancelled = false
-    setTitleReady(false)
+    if (!controlled) setTitleReady(false)
     api.dialogs
       .get(dialogId)
       .then(({ dialog }) => {
         if (cancelled) return
+        setEdition({
+          source: dialog.sourceLanguage || 'de',
+          target: dialog.targetLanguage || '',
+        })
+        if (controlled) return
         setLocalTitle(dialog.title === EMPTY_FILM_TITLE ? '' : dialog.title)
         loadedTitleRef.current = dialog.title
         setTitleReady(true)
       })
       .catch(() => {
-        if (!cancelled) setTitleReady(true)
+        if (cancelled) return
+        setEdition(null)
+        if (!controlled) setTitleReady(true)
       })
     return () => {
       cancelled = true
     }
-  }, [dialogId, controlled])
+  }, [dialogId, controlled, compact])
 
   useEffect(() => {
     if (!dialogId || controlled || !titleReady) return
@@ -148,27 +167,37 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
     <div className="film-project-shell">
       {dialogId && !compact ? (
         <div className="film-project-bar">
-          <label className="film-project-title">
-            <span className="film-project-title-label">Titel</span>
-            <input
-              className="film-title-input"
-              value={shownTitle}
-              placeholder={EMPTY_FILM_TITLE}
-              aria-label="Filmtitel"
-              onChange={(e) => onTitleInput(e.target.value)}
-            />
-          </label>
-          <FilmSaveStatusText status={status} />
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-danger"
-            disabled={busyDelete}
-            onClick={() => void handleDelete()}
-            title="Löschen"
-            aria-label="Geschichte löschen"
-          >
-            {busyDelete ? '…' : '×'}
-          </button>
+          <div className="film-project-title-row">
+            <label className="film-project-title">
+              <span className="film-project-title-label">Titel</span>
+              <input
+                className="film-title-input"
+                value={shownTitle}
+                placeholder={EMPTY_FILM_TITLE}
+                aria-label="Filmtitel"
+                onChange={(e) => onTitleInput(e.target.value)}
+              />
+            </label>
+            <FilmSaveStatusText status={status} />
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-danger"
+              disabled={busyDelete}
+              onClick={() => void handleDelete()}
+              title="Löschen"
+              aria-label="Geschichte löschen"
+            >
+              {busyDelete ? '…' : '×'}
+            </button>
+          </div>
+          {edition ? (
+            <div className="film-lang-row">
+              <span className="film-lang-chip">{editionLabel(edition.source, edition.target)}</span>
+              <button type="button" className="film-lang-add" disabled>
+                + Sprachfassung – kommt bald
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
       <nav className="story-workflow film-project-nav is-pictogram" aria-label="Geschichte">

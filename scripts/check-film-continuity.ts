@@ -197,6 +197,13 @@ if (!printUi.includes('Ausführlich drucken') || !printUi.includes('compact')) {
 const boardUi = readFileSync('src/story/FilmStoryboardPage.tsx', 'utf8')
 if (!boardUi.includes('FilmKonfigWorkbench')) fail('Konfig-Seite eingebunden')
 if (!boardUi.includes('Experimentell (alter Weg)')) fail('Alter Weg unter Experimentell')
+const navUi = readFileSync('src/story/FilmProjectNav.tsx', 'utf8')
+if (!navUi.includes('+ Sprachfassung – kommt bald') || !navUi.includes('film-lang-chip')) {
+  fail('unter dem Titel die eine Sprache, die nächste Fassung kommt später')
+}
+if (!navUi.includes('className="film-lang-add" disabled')) {
+  fail('die nächste Sprachfassung ist noch nicht klickbar')
+}
 if (!readFileSync('src/story/FilmStillArrange.tsx', 'utf8').includes('Bühne — Raum und Figuren')) {
   fail('Bühne ist das Bild, nicht das gemalte Foto')
 }

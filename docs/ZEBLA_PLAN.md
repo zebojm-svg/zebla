@@ -56,16 +56,16 @@ Heute hat ein Dialog genau eine Ausgangs- und eine Zielsprache. Das bleibt bis B
 
 **A — Seite neu ordnen.** Nur Bedienung. Je ein PR, nach OK, in zwei Minuten sichtbar. «Experimentell (alter Weg)» bleibt zugeklappt und ist keiner der vier Schritte. Katalog bleibt ein kleiner Link.
 
-1. Oben unter dem Titel ein Chip mit der einen Sprache. Daneben ausgegraut «+ Sprachfassung – kommt bald». Der Chip tut nichts.
+1. Oben unter dem Titel ein Chip mit der einen Sprache. Daneben ausgegraut «+ Sprachfassung – kommt bald». Der Chip tut nichts. Dieser Schritt, noch nicht live.
 2. Vier grosse Knöpfe: 1 Text · 2 Bilder · 3 Ton · 4 Abspielen. Auf jedem ein Stand in Worten («12 Zeilen», «9 von 15 verschönert», «Stimmen gewählt»). Schild «alle Sprachen» bei Bilder, «pro Sprache» bei Text, Ton und Abspielen.
 3. Ton zeigt die Stimmen, die heute auf der Bilder-Seite stehen. Auf den Bildern stehen sie nicht mehr oben.
 4. Text als Tabelle: Bild-Vorschau · Wer · Zielsprache · Birkenbihl · Deutsch. Speichern bleibt wie heute.
 5. Bilder als Raster grosser Karten (16:9, «Bild 3 · Küche», Sprecher + Satz, Schild «Verschönert» / «Nur Bühne» / «Bühne geändert»). Die bisherige Liste bleibt vorerst darunter.
 6. Klick auf eine Karte öffnet den Bild-Arbeitsplatz: alles, was heute pro Bild da ist (Bühne, Figuren, Pose, Handlung, Dinge, Kante, Verschönern, Übernehmen, Stammbild). Pfeile ← →, «Zurück zur Übersicht».
 7. Rechts «Gilt für alle Bilder»: ein Knopf «Stil, Orte und Figuren bearbeiten» öffnet das bisherige Stil und Orte plus Figuren. «Als Nächstes» ist das erste Bild ohne Verschönern.
-8. Rechtsklick auf die Karte: Öffnen, Verschönern, Duplizieren, Löschen, Verschieben. Duplizieren kopiert die Bühne, ohne neu zu malen.
+8. Rechtsklick auf die Karte: Öffnen, Verschönern, Löschen. Duplizieren und Verschieben bleiben weg: jedes Bild zeigt auf eine Textzeile. Eine Kopie bräuchte eine neue Zeile mit denselben Worten. Verschieben müsste dieselbe Zeile in der Szene mitziehen. Sonst laufen Bilder und Text auseinander.
 9. Rechtsklick auf Figur oder Ding auf der Bühne: Pose, Gesicht, Spiegeln, Nach vorne, Nach hinten, Entfernen. Die alten Knöpfe bleiben.
-10. Tasten auf der Bühne: Strg+Z und Strg+Y (20 Schritte, nur die Lage), Entf löscht die Auswahl, Pfeile schieben fein, Doppelklick öffnet. Das Mausrad verkleinert die gewählte Figur schon. Die Ansicht zoomen (Strg+Mausrad) und mit Leertaste+Ziehen schieben ist neu.
+10. Tasten auf der Bühne: Strg+Z und Strg+Y (20 Schritte, nur die Lage), Entf löscht die Auswahl, Pfeile schieben fein, Doppelklick öffnet. Mausrad ändert die Grösse nur bei einer angeklickten Figur. Ohne Auswahl scrollt die Seite normal. Strg+Mausrad zoomt die ganze Ansicht. Leertaste+Ziehen schiebt die Ansicht.
 
 **Später, nicht bauen:**
 
