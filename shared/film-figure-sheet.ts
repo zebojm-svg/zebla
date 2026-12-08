@@ -503,6 +503,208 @@ export function detectFigureRects(rgba: Uint8Array, width: number, height: numbe
     .map((item) => item.rect)
 }
 
+const CELL_INK = 48 * 48
+
+function pixelIsBackdrop(r: number, g: number, b: number, bg: { r: number; g: number; b: number }): boolean {
+  if (isSheetBackdrop(r, g, b)) return true
+  return dist2(r, g, b, bg.r, bg.g, bg.b) <= CELL_INK
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.floor(sorted.length / 2)] ?? 0
+}
+
+function cellBackdrop(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  rect: SheetRect,
+): { r: number; g: number; b: number } {
+  const points = [
+    [rect.left, rect.top],
+    [rect.left + rect.width - 1, rect.top],
+    [rect.left, rect.top + rect.height - 1],
+    [rect.left + rect.width - 1, rect.top + rect.height - 1],
+  ]
+  const rs: number[] = []
+  const gs: number[] = []
+  const bs: number[] = []
+  for (const [x, y] of points) {
+    const cx = Math.min(width - 1, Math.max(0, x))
+    const cy = Math.min(height - 1, Math.max(0, y))
+    const i = (cy * width + cx) * 4
+    rs.push(rgba[i] ?? 0)
+    gs.push(rgba[i + 1] ?? 0)
+    bs.push(rgba[i + 2] ?? 0)
+  }
+  return { r: median(rs), g: median(gs), b: median(bs) }
+}
+
+/** Die Figur in der Zelle, mit ein wenig Grund darum. Mehrere Figuren: keine. */
+function contentInCell(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  cell: SheetRect,
+): SheetRect | null {
+  const bg = cellBackdrop(rgba, width, height, cell)
+  let minX = cell.left + cell.width
+  let minY = cell.top + cell.height
+  let maxX = cell.left - 1
+  let maxY = cell.top - 1
+  let ink = 0
+  const x1 = Math.min(width, cell.left + cell.width)
+  const y1 = Math.min(height, cell.top + cell.height)
+  for (let y = cell.top; y < y1; y++) {
+    for (let x = cell.left; x < x1; x++) {
+      const i = (y * width + x) * 4
+      if (pixelIsBackdrop(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0, bg)) continue
+      ink++
+      if (x < minX) minX = x
+      if (y < minY) minY = y
+      if (x > maxX) maxX = x
+      if (y > maxY) maxY = y
+    }
+  }
+  const area = Math.max(1, (x1 - cell.left) * (y1 - cell.top))
+  if (ink < area * 0.02 || maxX < minX || maxY < minY) return null
+  const pad = 3
+  const left = Math.max(cell.left, minX - pad)
+  const top = Math.max(cell.top, minY - pad)
+  const right = Math.min(x1, maxX + 1 + pad)
+  const bottom = Math.min(y1, maxY + 1 + pad)
+  const found = { left, top, width: right - left, height: bottom - top }
+  if (cutIsWholeSheet(found, width, height)) return null
+  return found
+}
+
+/** Anteil der Linie ohne Lücke. Hoch, wenn sie mitten durch eine Figur geht. */
+function gutterCut(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  bg: { r: number; g: number; b: number },
+): number {
+  const xa = Math.max(0, x0)
+  const ya = Math.max(0, y0)
+  const xb = Math.min(width, x1)
+  const yb = Math.min(height, y1)
+  const backdrop = (x: number, y: number) => {
+    const i = (y * width + x) * 4
+    return pixelIsBackdrop(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0, bg)
+  }
+  const across = xb - xa >= yb - ya
+  let solid = 0
+  let n = 0
+  if (across) {
+    for (let x = xa; x < xb; x++) {
+      n++
+      let gap = false
+      for (let y = ya; y < yb; y++) if (backdrop(x, y)) gap = true
+      if (!gap) solid++
+    }
+  } else {
+    for (let y = ya; y < yb; y++) {
+      n++
+      let gap = false
+      for (let x = xa; x < xb; x++) if (backdrop(x, y)) gap = true
+      if (!gap) solid++
+    }
+  }
+  return n > 0 ? solid / n : 0
+}
+
+function poseLayouts(expected: number): Array<{ cols: number; rows: number }> {
+  const layouts: Array<{ cols: number; rows: number }> = []
+  const add = (cols: number, rows: number) => {
+    if (cols < 1 || rows < 1 || cols * rows < expected) return
+    if (layouts.some((item) => item.cols === cols && item.rows === rows)) return
+    layouts.push({ cols, rows })
+  }
+  add(FIGURE_SHEET_COLS, FIGURE_SHEET_ROWS)
+  if (expected === 6) add(3, 2)
+  if (expected > 1 && expected <= 8) add(Math.ceil(expected / 2), 2)
+  if (expected <= 6) add(expected, 1)
+  return layouts
+}
+
+/**
+ * So viele Ausschnitte wie Posen.
+ * Zuerst jede Figur einzeln. Geht die Zählung nicht auf, das Raster
+ * (vier mal zwei, bei sechs Posen auch drei mal zwei).
+ * Eine Linie durch eine Figur gilt nicht. Das ganze Blatt auch nicht.
+ */
+export function rectsForPoseCount(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  expected: number,
+): SheetRect[] {
+  if (expected < 1 || width < 16 || height < 16) return []
+  const free = detectFigureRects(rgba, width, height)
+  if (free.length === expected && free.every((rect) => !cutIsWholeSheet(rect, width, height))) return free
+  let best: SheetRect[] | null = null
+  let bestScore = Infinity
+  for (const layout of poseLayouts(expected)) {
+    const cells = sheetGridRects(width, height, layout.cols, layout.rows)
+    const found = cells.map((cell) => contentInCell(rgba, width, height, cell))
+    if (!found.slice(0, expected).every((rect) => rect)) continue
+    let worstAcross = 0
+    let worstDown = 0
+    let score = 0
+    for (let index = 0; index < expected; index++) {
+      const cell = cells[index]
+      const bg = cellBackdrop(rgba, width, height, cell)
+      const col = index % layout.cols
+      const row = Math.floor(index / layout.cols)
+      if (col + 1 < layout.cols && index + 1 < expected) {
+        const next = cells[index + 1]
+        const ratio = gutterCut(
+          rgba,
+          width,
+          height,
+          cell.left + cell.width - 2,
+          cell.top,
+          next.left + 2,
+          cell.top + cell.height,
+          bg,
+        )
+        score += ratio
+        if (ratio > worstAcross) worstAcross = ratio
+      }
+      const below = (row + 1) * layout.cols + col
+      if (row + 1 < layout.rows && below < expected && below < cells.length) {
+        const next = cells[below]
+        const ratio = gutterCut(
+          rgba,
+          width,
+          height,
+          cell.left,
+          cell.top + cell.height - 2,
+          cell.left + cell.width,
+          next.top + 2,
+          bg,
+        )
+        score += ratio
+        if (ratio > worstDown) worstDown = ratio
+      }
+    }
+    if (worstAcross > 0.45 || worstDown > 0.72) continue
+    const rects = found.slice(0, expected).filter((rect): rect is SheetRect => rect != null)
+    if (rects.length !== expected || rects.some((rect) => cutIsWholeSheet(rect, width, height))) continue
+    if (score < bestScore) {
+      bestScore = score
+      best = rects
+    }
+  }
+  return best ?? []
+}
+
 export function sameFigureName(a: string, b: string): boolean {
   return characterBaseName(a).trim().toLowerCase() === characterBaseName(b).trim().toLowerCase()
 }

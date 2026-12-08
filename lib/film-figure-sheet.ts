@@ -20,7 +20,6 @@ import {
   applySheetToPlacements,
   basePoseLines,
   cutIsWholeSheet,
-  detectFigureRects,
   figureSheetPrompt,
   keyFlatCell,
   SHEET_CUT_FAILED_DE,
@@ -28,6 +27,7 @@ import {
   linesAboutPerson,
   normalizePoseLines,
   onePoseId,
+  rectsForPoseCount,
   onePosePrompt,
   poseCutSpec,
   sameFigureName,
@@ -64,8 +64,8 @@ async function sliceSheet(png: Buffer, expected: number): Promise<Array<Buffer |
   const width = raw.info.width
   const height = raw.info.height
   if (width < 32 || height < 32) throw new Error('Das Figurenblatt ist zu klein.')
-  const rects = detectFigureRects(raw.data, width, height)
-  if (expected < 1 || rects.length !== expected) return Array.from({ length: Math.max(expected, 1) }, () => null)
+  const rects = rectsForPoseCount(raw.data, width, height, expected)
+  if (rects.length !== expected) return Array.from({ length: Math.max(expected, 1) }, () => null)
   const cells: Array<Buffer | null> = []
   for (const rect of rects) {
     if (cutIsWholeSheet(rect, width, height)) {

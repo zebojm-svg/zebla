@@ -9,6 +9,7 @@ import {
   cutIsWholeSheet,
   detectFigureRects,
   detectSheetGrid,
+  rectsForPoseCount,
   figureImageIsSheet,
   poseImageIsWholeSheet,
   figureSheetPrompt,
@@ -232,6 +233,110 @@ const owns = (index: number, x: number, y: number) => {
 if (!owns(0, 28, 30) || owns(0, 90, 30)) fail('der erste Ausschnitt ist nur die erste Pose')
 if (!owns(5, 88, 90) || owns(5, 28, 30)) fail('die sechste Pose bleibt ihr eigener Ausschnitt')
 if (six.some((rect) => cutIsWholeSheet(rect, greyW, greyH))) fail('kein Ausschnitt darf mehrere Posen enthalten')
+if (rectsForPoseCount(grey, greyW, greyH, 6).length !== 6) fail('der helle Bogen bleibt bei sechs Ausschnitten')
+
+const paintPoses = (width: number, height: number, paper: number, cols: number, count: number) => {
+  const data = new Uint8Array(width * height * 4)
+  for (let i = 0; i < width * height; i++) {
+    data[i * 4] = paper
+    data[i * 4 + 1] = paper
+    data[i * 4 + 2] = Math.min(255, paper + 6)
+    data[i * 4 + 3] = 255
+  }
+  const cellW = Math.floor(width / cols)
+  const cellH = Math.floor(height / 2)
+  for (let n = 0; n < count; n++) {
+    const col = n % cols
+    const row = Math.floor(n / cols)
+    const x0 = col * cellW + Math.floor(cellW * 0.22)
+    const y0 = row * cellH + Math.floor(cellH * 0.16)
+    const fw = Math.floor(cellW * 0.5)
+    const fh = Math.floor(cellH * 0.68)
+    for (let y = y0; y < y0 + fh; y++) {
+      for (let x = x0; x < x0 + fw; x++) {
+        const i = (y * width + x) * 4
+        data[i] = 36 + n * 18
+        data[i + 1] = 28
+        data[i + 2] = 48
+      }
+    }
+  }
+  return data
+}
+const darkW = 240
+const darkH = 120
+const dark = paintPoses(darkW, darkH, 120, 4, 6)
+if (detectFigureRects(dark, darkW, darkH).length === 6) fail('der dunkle Grund zählt nicht von selbst sechs Posen')
+const darkCuts = rectsForPoseCount(dark, darkW, darkH, 6)
+if (darkCuts.length !== 6) fail(`dunkler Grund: sechs Posen, es sind ${darkCuts.length}`)
+if (darkCuts.some((rect) => cutIsWholeSheet(rect, darkW, darkH))) fail('dunkler Grund: kein Ausschnitt ist das Blatt')
+const posePixel = (rect: { left: number; top: number; width: number; height: number } | undefined, x: number, y: number) =>
+  Boolean(rect && x >= rect.left && x < rect.left + rect.width && y >= rect.top && y < rect.top + rect.height)
+if (!posePixel(darkCuts[0], 28, 30) || posePixel(darkCuts[0], 90, 30)) fail('die erste Pose bleibt allein')
+if (!posePixel(darkCuts[5], 88, 90) || posePixel(darkCuts[5], 28, 30)) fail('die sechste Pose bleibt allein')
+const first = darkCuts[0]
+if (first) {
+  const crop = new Uint8Array(first.width * first.height * 4)
+  for (let y = 0; y < first.height; y++) {
+    const src = ((first.top + y) * darkW + first.left) * 4
+    crop.set(dark.subarray(src, src + first.width * 4), y * first.width * 4)
+  }
+  if (keyFlatCell(crop, first.width, first.height).empty) fail('die Pose bleibt nach dem Freistellen')
+}
+const three = paintPoses(180, 120, 120, 3, 6)
+const threeCuts = rectsForPoseCount(three, 180, 120, 6)
+if (threeCuts.length !== 6) fail(`drei Spalten: sechs Posen, es sind ${threeCuts.length}`)
+if (!posePixel(threeCuts[0], 28, 30) || posePixel(threeCuts[0], 88, 30)) fail('drei Spalten schneiden nicht durch die Figur')
+if (!posePixel(threeCuts[1], 88, 30)) fail('die zweite Spalte behält ihre Pose')
+const shaded = paintPoses(darkW, darkH, 120, 4, 6)
+for (let n = 0; n < 6; n++) {
+  const col = n % 4
+  const row = Math.floor(n / 4)
+  const x0 = col * 60 + 13
+  const y0 = row * 60 + 49
+  for (let y = y0; y < y0 + 16 && y < darkH; y++) {
+    for (let x = x0; x < x0 + 30 && x < darkW; x++) {
+      const i = (y * darkW + x) * 4
+      shaded[i] = 70
+      shaded[i + 1] = 70
+      shaded[i + 2] = 76
+    }
+  }
+}
+const shadedCuts = rectsForPoseCount(shaded, darkW, darkH, 6)
+if (shadedCuts.length !== 6) fail(`Schatten unter den Füssen: sechs Posen, es sind ${shadedCuts.length}`)
+if (!posePixel(shadedCuts[0], 28, 30) || posePixel(shadedCuts[0], 90, 30)) fail('der Schatten klebt die Posen nicht zusammen')
+const closeW = 240
+const closeH = 120
+const close = new Uint8Array(closeW * closeH * 4)
+for (let y = 0; y < closeH; y++) {
+  for (let x = 0; x < closeW; x++) {
+    const edge = x < 2 || y < 2 || x >= closeW - 2 || y >= closeH - 2
+    const i = (y * closeW + x) * 4
+    const tone = edge ? 255 : 210
+    close[i] = tone
+    close[i + 1] = tone
+    close[i + 2] = tone
+    close[i + 3] = 255
+  }
+}
+for (let n = 0; n < 6; n++) {
+  const col = n % 4
+  const row = n < 4 ? 0 : 1
+  for (let y = row * 60 + 6; y < row * 60 + 54; y++) {
+    for (let x = col * 60 + 2; x < col * 60 + 59; x++) {
+      const i = (y * closeW + x) * 4
+      close[i] = 40 + n * 25
+      close[i + 1] = 32
+      close[i + 2] = 48
+    }
+  }
+}
+if (detectFigureRects(close, closeW, closeH).length === 6) fail('aneinander stehende Posen zählen nicht von selbst sechs')
+const closeCuts = rectsForPoseCount(close, closeW, closeH, 6)
+if (closeCuts.length !== 6) fail(`enge Posen: sechs Ausschnitte, es sind ${closeCuts.length}`)
+if (!posePixel(closeCuts[0], 30, 30) || posePixel(closeCuts[0], 90, 30)) fail('enge Posen bleiben jede für sich')
+if (closeCuts.some((rect) => cutIsWholeSheet(rect, closeW, closeH))) fail('enge Posen: keiner ist das ganze Blatt')
 if (!figureImageIsSheet(960, 540)) fail('ein breites Blatt ist keine Figur')
 if (figureImageIsSheet(280, 520)) fail('eine stehende Figur bleibt')
 
@@ -257,7 +362,7 @@ const cutAt = api.indexOf("route === 'film-stage-figure-cut'")
 const nextRoute = api.indexOf('if (route ===', cutAt + 20)
 if (cutAt < 0 || api.slice(cutAt, nextRoute).includes('gateAi')) fail('neu schneiden verbraucht keine KI')
 if (!src.includes('export async function recutFigureSheet')) fail('neu schneiden fehlt')
-if (!src.includes('detectFigureRects')) fail('der Schnitt folgt der Figur')
+if (!src.includes('rectsForPoseCount')) fail('der Schnitt folgt der Figur')
 if (!src.includes('STAGE_BEAUTIFY_ONE_LOOK_LINE')) fail('eine Pose nur als Aussehen')
 const suggestAt = src.indexOf('export async function suggestFigurePoses')
 const suggestFn = src.slice(suggestAt, src.indexOf('async function cutWhole'))
