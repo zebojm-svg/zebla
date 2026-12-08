@@ -167,6 +167,7 @@ function PanelCard({
                 ...board.panels.flatMap((item) => item.placements.map((pl) => pl.name)),
               ])}
               places={stageCatalog(dialog)}
+              rooms={dialog.stageRooms ?? []}
               onUpdated={onLayout}
             />
             <FilmStageBeautify

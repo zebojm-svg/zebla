@@ -33,21 +33,18 @@ function nameInText(text: string, name: string): boolean {
   return re.test(text)
 }
 
-function poseIn(text: string): 'steht' | 'sitzt' {
-  return SITTING.test(text) ? 'sitzt' : 'steht'
-}
-
 export function stageLineInput(
   dialog: Pick<Dialog, 'sections'>,
   panels: FilmStoryboardPanel[],
   panel: FilmStoryboardPanel,
-): { lineText: string; speaker: string } {
+): { lineText: string; actionText: string; speaker: string } {
   const peers = panels.filter((item) => item.sceneId === panel.sceneId)
   const line = lineForFilmPanel(panel, dialog, peers)
-  if (!line) return { lineText: panel.caption, speaker: '' }
+  if (!line) return { lineText: panel.caption, actionText: panel.imageCue?.trim() ?? '', speaker: '' }
   const kind = inferDialogLineKind(line)
   return {
     lineText: lineStoryText(line),
+    actionText: panel.imageCue?.trim() ?? '',
     speaker: kind === 'speech' ? line.speaker : '',
   }
 }
@@ -57,13 +54,26 @@ export function stageCastNames(names: string[]): string[] {
 }
 
 /** Wer auf dieses Bild gehört, und ob die Person sitzt. */
+function poseFor(name: string, sentences: string[], cast: string[]): 'steht' | 'sitzt' {
+  const about = sentences.filter((sentence) => nameInText(sentence, name))
+  if (about.some((sentence) => SITTING.test(sentence))) return 'sitzt'
+  const unnamed = sentences.filter(
+    (sentence) => SITTING.test(sentence) && !cast.some((person) => nameInText(sentence, person)),
+  )
+  if (unnamed.length) return 'sitzt'
+  return 'steht'
+}
+
 export function suggestPeopleForLine(input: {
   lineText: string
+  /** Handlung dieses Bildes. «sitzt» oder «sitzen» hier gilt genauso wie im Text. */
+  actionText?: string
   speaker?: string
   cast: string[]
 }): SuggestedPerson[] {
   const cast = stageCastNames(input.cast)
   const lineText = input.lineText ?? ''
+  const actionText = input.actionText ?? ''
   const rawSpeaker = (input.speaker ?? '').trim()
   const speaker =
     rawSpeaker && !isStageSpeaker(rawSpeaker) && !isNarratorName(rawSpeaker)
@@ -72,19 +82,17 @@ export function suggestPeopleForLine(input: {
   const names: string[] = []
   if (speaker) names.push(speaker)
   for (const name of cast) {
-    if (!nameInText(lineText, name)) continue
+    if (!nameInText(lineText, name) && !nameInText(actionText, name)) continue
     if (names.some((have) => sameFigureName(have, name))) continue
     names.push(name)
   }
-  const sentences = lineText
+  const sentences = [lineText, actionText]
+    .filter((part) => part.trim())
+    .join('. ')
     .split(/[.!?]+/)
     .map((part) => part.trim())
     .filter(Boolean)
-  return names.map((name) => {
-    const about = sentences.filter((sentence) => nameInText(sentence, name))
-    const blob = about.length ? about.join(' ') : sameFigureName(name, speaker) ? lineText : ''
-    return { name, pose: poseIn(blob) }
-  })
+  return names.map((name) => ({ name, pose: poseFor(name, sentences, cast) }))
 }
 
 export function stageSuggestionDe(placeLabel: string, people: SuggestedPerson[]): string {

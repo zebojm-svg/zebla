@@ -66,8 +66,8 @@ export async function suggestFilmStage(
       }
     }
     if (!panelShouldTakeSuggestion(panel, Boolean(panelId))) return panel
-    const { lineText, speaker } = stageLineInput(dialog, board.panels, panel)
-    const people = suggestPeopleForLine({ lineText, speaker, cast })
+    const { lineText, actionText, speaker } = stageLineInput(dialog, board.panels, panel)
+    const people = suggestPeopleForLine({ lineText, actionText, speaker, cast })
     const place = resolveStagePlace(panel, stageCatalog(dialog))
     const room = roomPlateFor(dialog.stageRooms, place.key)
     return applyStageSuggestion(panel, {

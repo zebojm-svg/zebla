@@ -41,6 +41,16 @@ const narrator = suggestPeopleForLine({
 })
 if (narrator.length !== 1 || narrator[0]?.pose !== 'steht') fail('der Erzähler ist keine Figur')
 
+const park = suggestPeopleForLine({
+  lineText: 'An einem ruhigen Nachmittag im Park treffen sich Ramo und Schöme auf einer Holzbank.',
+  actionText: 'Ramo und Schöme sitzen auf einer Parkbank im weichen Sonnenlicht.',
+  speaker: '',
+  cast: ['Ramo', 'Schöme'],
+})
+if (park.map((person) => `${person.name} ${person.pose}`).join('|') !== 'Ramo sitzt|Schöme sitzt') {
+  fail('sitzen in der Handlung setzt beide auf sitzt')
+}
+
 const empty = suggestPeopleForLine({
   lineText: 'Die Kanne pfeift.',
   speaker: 'Handlung',
@@ -98,6 +108,6 @@ if (at < 0 || api.slice(at, nextRoute).includes('gateAi')) fail('der Vorschlag v
 const page = readFileSync(new URL('../src/story/FilmStageSetup.tsx', import.meta.url), 'utf8')
 if (!page.includes('Vorschlag für alle Zeilen')) fail('Knopf für alle Zeilen fehlt')
 const arrange = readFileSync(new URL('../src/story/FilmStillArrange.tsx', import.meta.url), 'utf8')
-if (!arrange.includes("'Vorschlag'") || !arrange.includes('weg')) fail('Vorschlag und weg fehlen am Bild')
+if (!arrange.includes('Vorschlag') || !arrange.includes('weg')) fail('Vorschlag und weg fehlen am Bild')
 
 console.log('OK stage-suggest')

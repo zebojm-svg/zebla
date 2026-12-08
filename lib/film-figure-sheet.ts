@@ -20,12 +20,13 @@ import {
   applySheetToPlacements,
   basePoseLines,
   cutIsWholeSheet,
+  detectFigureRects,
   figureSheetPrompt,
   keyFlatCell,
   SHEET_CUT_FAILED_DE,
+  SHEET_CUT_REMOVED_DE,
   linesAboutPerson,
   normalizePoseLines,
-  detectSheetGrid,
   onePoseId,
   onePosePrompt,
   poseCutSpec,
@@ -58,12 +59,13 @@ function cropRaw(data: Buffer, width: number, rect: { left: number; top: number;
   return out
 }
 
-async function sliceSheet(png: Buffer): Promise<Array<Buffer | null>> {
+async function sliceSheet(png: Buffer, expected: number): Promise<Array<Buffer | null>> {
   const raw = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   const width = raw.info.width
   const height = raw.info.height
   if (width < 32 || height < 32) throw new Error('Das Figurenblatt ist zu klein.')
-  const rects = detectSheetGrid(raw.data, width, height)
+  const rects = detectFigureRects(raw.data, width, height)
+  if (expected < 1 || rects.length !== expected) return Array.from({ length: Math.max(expected, 1) }, () => null)
   const cells: Array<Buffer | null> = []
   for (const rect of rects) {
     if (cutIsWholeSheet(rect, width, height)) {
@@ -292,9 +294,10 @@ export async function drawFigureSheet(
     dialogId,
     `bogen-${canonical}`,
   )
-  const cells = await sliceSheet(painted)
+  const cells = await sliceSheet(painted, planned.length)
+  if (cells.length !== planned.length || cells.some((cell) => !cell)) throw new Error(SHEET_CUT_FAILED_DE)
   const poses = await posesFromCells(userId, dialogId, canonical, cells, planned, prompt)
-  if (!poses.length) throw new Error(SHEET_CUT_FAILED_DE)
+  if (poses.length !== planned.length) throw new Error(SHEET_CUT_FAILED_DE)
   return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, 'sheet', planned)
 }
 
@@ -317,10 +320,16 @@ export async function recutFigureSheet(
   if (!sheetUrl) throw new Error('Zuerst den Figurenbogen zeichnen.')
   const image = await fetchImageBuffer(sheetUrl, 20_000)
   if (!image) throw new Error('Das Figurenblatt konnte nicht geladen werden.')
-  const cells = await sliceSheet(image.buffer)
-  const lines = (sheet.poses ?? [])
-    .filter((pose) => !pose.id.startsWith('x-'))
-    .map((pose) => ({ id: pose.id, text: pose.text || pose.label }))
+  const planned =
+    dialog.stageFigurePoses?.find((item) => sameFigureName(item.name, canonical))?.poses ??
+    (sheet.poses ?? [])
+      .filter((pose) => !pose.id.startsWith('x-'))
+      .map((pose) => ({ id: pose.id, text: pose.text || pose.label }))
+  const lines = planned.filter((pose) => pose.id && (pose.text || pose.id))
+  const cells = await sliceSheet(image.buffer, lines.length)
+  if (!lines.length || cells.length !== lines.length || cells.some((cell) => !cell)) {
+    throw new Error(SHEET_CUT_FAILED_DE)
+  }
   const poses = await posesFromCells(
     userId,
     dialogId,
@@ -329,8 +338,63 @@ export async function recutFigureSheet(
     lines,
     'Figurenbogen neu ausgeschnitten.',
   )
-  if (!poses.length) throw new Error(SHEET_CUT_FAILED_DE)
+  if (poses.length !== lines.length) throw new Error(SHEET_CUT_FAILED_DE)
   return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, 'sheet')
+}
+
+/** Schon gespeicherte Ausschnitte, die der ganze Bogen oder mehrere Posen sind, weg vom Regal und von der Bühne. */
+export async function dropInvalidSheetPoses(
+  dialogId: string,
+  userId: string,
+  drops: Array<{ name?: string; poseIds?: string[] }>,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; removed: number }> {
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const removedUrls = new Set<string>()
+  let removed = 0
+  const sheets = (dialog.stageFigures ?? []).map((sheet) => {
+    const ids = new Set(
+      (drops.find((item) => sameFigureName(item.name ?? '', sheet.name))?.poseIds ?? []).filter(
+        (id): id is string => typeof id === 'string' && Boolean(id.trim()),
+      ),
+    )
+    if (!ids.size) return sheet
+    return {
+      ...sheet,
+      poses: sheet.poses.filter((pose) => {
+        if (!ids.has(pose.id)) return true
+        const url = pose.imageUrl?.trim()
+        if (url) removedUrls.add(url)
+        removed += 1
+        return false
+      }),
+    }
+  })
+  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  if (!removed) return { dialog, board, removed: 0 }
+  const panels = board.panels.map((panel) => ({
+    ...panel,
+    placements: panel.placements.map((pl) => {
+      const url = pl.imageUrl?.trim() ?? ''
+      if (!url || !removedUrls.has(url)) return pl
+      const rest = { ...pl }
+      delete rest.imageUrl
+      delete rest.libraryAssetId
+      return { ...rest, match: 'missing' as const, matchNoteDe: SHEET_CUT_REMOVED_DE }
+    }),
+  }))
+  const next = normalizeFilmStoryboard({ ...board, panels, updatedAt: new Date().toISOString() })
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    { stageFigures: sheets, filmStoryboard: next },
+    profile,
+  )
+  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Die Ausschnitte konnten nicht entfernt werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard), removed }
 }
 
 function poseRows(dialog: Dialog, board: FilmStoryboard, name: string): Array<{ speaker?: string; text?: string }> {

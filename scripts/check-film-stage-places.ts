@@ -147,6 +147,9 @@ if (!page.includes('Orte neu aus der Geschichte vorschlagen') || !page.includes(
 }
 const card = readFileSync(new URL('../src/story/FilmStillArrange.tsx', import.meta.url), 'utf8')
 if (!card.includes('neuer Ort…') || !card.includes('aria-label="Ort"')) fail('auf dem Bild fehlt die Auswahl Ort')
+if (!card.includes('local.stagePlaceKey') || !card.includes('Ort wählen')) {
+  fail('der Ort wechselt erst, wenn er wirklich gewählt ist')
+}
 if (card.includes('Zeitung, Gitarre')) fail('Zeitung und Gitarre sind kein Inhalt')
 if (!card.includes('Figur sitzt dahinter') || !card.includes('onContextMenu')) {
   fail('Vorschlag und Kante liegen im Rechtsklick')

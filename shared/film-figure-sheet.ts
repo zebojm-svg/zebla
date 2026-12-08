@@ -12,18 +12,34 @@ export const FIGURE_SHEET_ROWS = 2
 export const FIGURE_POSE_MAX = 6
 
 export const SHEET_CUT_FAILED_DE =
-  'Die Posen liessen sich nicht ausschneiden. Das ganze Blatt wird nicht als Figur genommen. Die bisherige Figur bleibt.'
+  'Die Posen liessen sich nicht ausschneiden. Ein Ausschnitt mit mehreren Figuren oder das ganze Blatt wird nicht verwendet. Die bisherige Figur bleibt.'
 
-/** Ein Ausschnitt, der fast das ganze Blatt deckt, ist keine einzelne Pose. */
+export const SHEET_CUT_REMOVED_DE =
+  'Ein Ausschnitt war der ganze Bogen oder mehrere Posen. Er wurde entfernt. Bitte den Bogen neu schneiden.'
+
+/**
+ * Mehr als eine Spalte, mehr als eine Reihe, oder zu viel Fläche:
+ * das ist nicht eine Pose.
+ */
 export function cutIsWholeSheet(
   rect: { width: number; height: number },
   sheetWidth: number,
   sheetHeight: number,
 ): boolean {
   if (sheetWidth < 8 || sheetHeight < 8 || rect.width < 1 || rect.height < 1) return false
-  const wide = rect.width > sheetWidth * 0.48
-  const area = rect.width * rect.height > sheetWidth * sheetHeight * 0.34
-  return wide || area
+  const w = rect.width / sheetWidth
+  const h = rect.height / sheetHeight
+  return w > 0.4 || h > 0.7 || w * h > 0.2
+}
+
+/** Dasselbe für ein schon gespeichertes Bild, gemessen an Breite und Höhe. */
+export function poseImageIsWholeSheet(
+  poseWidth: number,
+  poseHeight: number,
+  sheetWidth: number,
+  sheetHeight: number,
+): boolean {
+  return cutIsWholeSheet({ width: poseWidth, height: poseHeight }, sheetWidth, sheetHeight)
 }
 
 /** Ein Bild breiter als hoch ist der Bogen, nicht eine Figur. */
@@ -400,6 +416,91 @@ function padAwayFromNeighbours(
   }
   if (right <= left || bottom <= top) return rect
   return { left, top, width: right - left + 1, height: bottom - top + 1 }
+}
+
+/** Heller, fast grauer Grund. Ecken allein reichen nicht: der Rand ist oft weiss, das Feld grau. */
+export function isSheetBackdrop(r: number, g: number, b: number): boolean {
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  if (min >= 236) return true
+  return max >= 168 && min >= 148 && max - min <= 34
+}
+
+function boxGap(a: FigureBlob, b: FigureBlob): number {
+  const hGap = a.maxX < b.minX ? b.minX - a.maxX - 1 : b.maxX < a.minX ? a.minX - b.maxX - 1 : 0
+  const vGap = a.maxY < b.minY ? b.minY - a.maxY - 1 : b.maxY < a.minY ? a.minY - b.maxY - 1 : 0
+  return Math.max(hGap, vGap)
+}
+
+function groupCloseBlobs(blobs: FigureBlob[], maxGap: number): FigureBlob[][] {
+  const parent = blobs.map((_, index) => index)
+  const find = (index: number): number => {
+    let at = index
+    while (parent[at] !== at) at = parent[at] ?? at
+    return at
+  }
+  for (let i = 0; i < blobs.length; i++) {
+    for (let j = i + 1; j < blobs.length; j++) {
+      if (boxGap(blobs[i]!, blobs[j]!) > maxGap) continue
+      const a = find(i)
+      const b = find(j)
+      if (a !== b) parent[b] = a
+    }
+  }
+  const groups = new Map<number, FigureBlob[]>()
+  blobs.forEach((blob, index) => {
+    const id = find(index)
+    const list = groups.get(id) ?? []
+    list.push(blob)
+    groups.set(id, list)
+  })
+  return [...groups.values()]
+}
+
+/**
+ * Eine Pose je Figur, von links nach rechts und oben nach unten.
+ * Der graue Grund ist keine Figur. Ein Ausschnitt über mehrere Figuren fällt weg.
+ */
+export function detectFigureRects(rgba: Uint8Array, width: number, height: number): SheetRect[] {
+  if (width < 16 || height < 16) return []
+  const mask = new Uint8Array(width * height)
+  for (let i = 0; i < width * height; i++) {
+    const p = i * 4
+    if (!isSheetBackdrop(rgba[p] ?? 0, rgba[p + 1] ?? 0, rgba[p + 2] ?? 0)) mask[i] = 1
+  }
+  const link = dilateMask(mask, width, height, 2)
+  const maxGap = Math.max(3, Math.round(Math.min(width, height) * 0.02))
+  const grouped = groupCloseBlobs(figureBlobs(mask, link, width, height), maxGap)
+  const figures = grouped
+    .map((group) => {
+      const rect = blobRect(group)
+      return {
+        rect,
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+      }
+    })
+    .filter((item) => item.rect.width * item.rect.height >= width * height * 0.008)
+    .filter((item) => !cutIsWholeSheet(item.rect, width, height))
+  const split = rowSplit(
+    figures.map((item) => ({
+      minX: item.rect.left,
+      minY: item.rect.top,
+      maxX: item.rect.left + item.rect.width - 1,
+      maxY: item.rect.top + item.rect.height - 1,
+      cx: item.cx,
+      cy: item.cy,
+    })),
+    height,
+  )
+  return [...figures]
+    .sort((a, b) => {
+      const aRow = split != null && a.cy >= split ? 1 : 0
+      const bRow = split != null && b.cy >= split ? 1 : 0
+      if (aRow !== bRow) return aRow - bRow
+      return a.cx - b.cx
+    })
+    .map((item) => item.rect)
 }
 
 export function sameFigureName(a: string, b: string): boolean {
