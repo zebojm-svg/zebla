@@ -48,7 +48,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Park-Test, nach dem ersten Schnitt.** Live. Der graue Grund ist keine Figur, auch wenn der Rand weiss ist. Ein Ausschnitt mit mehreren Posen oder fast so gross wie der Bogen kommt nicht ins Regal und nicht auf die Bühne. Schon gesetzte ungültige Ausschnitte fallen beim Öffnen weg, mit einer Meldung. Der Ort in der Auswahl ist erst gewählt, wenn der Hintergrund dazu gewechselt hat. «sitzt» oder «sitzen» in der Handlung oder im Text setzt die Pose auf sitzt.
 
-**Park-Test, Bogen neu schneiden.** Auf den echten Bögen kam die Meldung, die Posen liessen sich nicht ausschneiden. Zählt die Einzelfigur nicht genau sechs, nimmt der Schnitt das Raster: vier mal zwei, und bei sechs Posen auch drei mal zwei. Jede Pose ein Ausschnitt. Eine Linie durch eine Figur, oder ein Ausschnitt fast so gross wie der Bogen, wird verworfen. Die bisherige Figur bleibt, wenn kein Raster passt.
+**Park-Test, Bogen neu schneiden.** Live. Auf den echten Bögen kam die Meldung, die Posen liessen sich nicht ausschneiden. Zählt die Einzelfigur nicht genau sechs, nimmt der Schnitt das Raster: vier mal zwei, und bei sechs Posen auch drei mal zwei. Jede Pose ein Ausschnitt. Eine Linie durch eine Figur, oder ein Ausschnitt fast so gross wie der Bogen, wird verworfen. Die bisherige Figur bleibt, wenn kein Raster passt.
 
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
 
