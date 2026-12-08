@@ -7,8 +7,10 @@ import {
   FIGURE_SHEET_BRIEF,
   applySheetToPlacements,
   cutIsWholeSheet,
+  detectFigureRects,
   detectSheetGrid,
   figureImageIsSheet,
+  poseImageIsWholeSheet,
   figureSheetPrompt,
   keyFlatCell,
   linesAboutPerson,
@@ -191,6 +193,45 @@ const sheetKept = applySheetToPlacements(
 if (sheetKept[0]?.imageUrl !== 'alt') fail('das ganze Blatt ersetzt die Figur nicht')
 if (!cutIsWholeSheet({ width: 900, height: 500 }, 1000, 600)) fail('das ganze Blatt ist keine Pose')
 if (cutIsWholeSheet({ width: 220, height: 280 }, 1000, 600)) fail('eine Zelle bleibt eine Pose')
+if (!poseImageIsWholeSheet(800, 400, 800, 400)) fail('ein gespeicherter Bogen ist keine Pose')
+if (poseImageIsWholeSheet(140, 220, 800, 400)) fail('eine einzelne Pose bleibt')
+
+const greyW = 240
+const greyH = 120
+const grey = new Uint8Array(greyW * greyH * 4)
+for (let y = 0; y < greyH; y++) {
+  for (let x = 0; x < greyW; x++) {
+    const edge = x < 2 || y < 2 || x >= greyW - 2 || y >= greyH - 2
+    const i = (y * greyW + x) * 4
+    const tone = edge ? 255 : 210
+    grey[i] = tone
+    grey[i + 1] = tone
+    grey[i + 2] = tone
+    grey[i + 3] = 255
+  }
+}
+const figureAt = (col: number, row: number, color: number) => {
+  const x0 = col * 60 + 10
+  const y0 = row * 60 + 8
+  for (let y = y0; y < y0 + 44; y++) {
+    for (let x = x0; x < x0 + 36; x++) {
+      const i = (y * greyW + x) * 4
+      grey[i] = color
+      grey[i + 1] = 30
+      grey[i + 2] = 40
+    }
+  }
+}
+for (let n = 0; n < 6; n++) figureAt(n % 4, n < 4 ? 0 : 1, 40 + n * 30)
+const six = detectFigureRects(grey, greyW, greyH)
+if (six.length !== 6) fail(`sechs Posen brauchen sechs Ausschnitte, es sind ${six.length}`)
+const owns = (index: number, x: number, y: number) => {
+  const rect = six[index]
+  return Boolean(rect && x >= rect.left && x < rect.left + rect.width && y >= rect.top && y < rect.top + rect.height)
+}
+if (!owns(0, 28, 30) || owns(0, 90, 30)) fail('der erste Ausschnitt ist nur die erste Pose')
+if (!owns(5, 88, 90) || owns(5, 28, 30)) fail('die sechste Pose bleibt ihr eigener Ausschnitt')
+if (six.some((rect) => cutIsWholeSheet(rect, greyW, greyH))) fail('kein Ausschnitt darf mehrere Posen enthalten')
 if (!figureImageIsSheet(960, 540)) fail('ein breites Blatt ist keine Figur')
 if (figureImageIsSheet(280, 520)) fail('eine stehende Figur bleibt')
 
@@ -216,7 +257,7 @@ const cutAt = api.indexOf("route === 'film-stage-figure-cut'")
 const nextRoute = api.indexOf('if (route ===', cutAt + 20)
 if (cutAt < 0 || api.slice(cutAt, nextRoute).includes('gateAi')) fail('neu schneiden verbraucht keine KI')
 if (!src.includes('export async function recutFigureSheet')) fail('neu schneiden fehlt')
-if (!src.includes('detectSheetGrid')) fail('der Schnitt folgt der Figur')
+if (!src.includes('detectFigureRects')) fail('der Schnitt folgt der Figur')
 if (!src.includes('STAGE_BEAUTIFY_ONE_LOOK_LINE')) fail('eine Pose nur als Aussehen')
 const suggestAt = src.indexOf('export async function suggestFigurePoses')
 const suggestFn = src.slice(suggestAt, src.indexOf('async function cutWhole'))

@@ -149,6 +149,7 @@ import { drawStageRoom, saveStageStyle } from '../lib/film-stage-rooms.js'
 import {
   drawFigureSheet,
   drawOneFigurePose,
+  dropInvalidSheetPoses,
   recutFigureSheet,
   saveFigurePoseLines,
   suggestFigurePoses,
@@ -2826,6 +2827,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await drawOneFigurePose(dialogId.trim(), user.uid, name.trim(), text.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-figure-drop' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, drops } = req.body as {
+        dialogId?: string
+        drops?: Array<{ name?: string; poseIds?: string[] }>
+      }
+      if (!dialogId?.trim() || !Array.isArray(drops)) {
+        res.status(400).json({ error: 'dialogId und drops fehlen.' })
+        return
+      }
+      const result = await dropInvalidSheetPoses(dialogId.trim(), user.uid, drops, profile)
       res.json(result)
       return
     }

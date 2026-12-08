@@ -5,7 +5,6 @@ import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
-import { isStockPlaceHint } from '../../shared/film-place'
 import { resolveStagePlace, type StagePlaceRef } from '../../shared/film-stage-places'
 import { stageSuggestionDe, suggestPeopleForLine } from '../../shared/film-stage-suggest'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -29,6 +28,8 @@ type Props = {
   speaker?: string
   cast?: string[]
   places?: StagePlaceRef[]
+  rooms?: Array<{ key: string; imageUrl?: string }>
+  actionText?: string
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -46,6 +47,8 @@ export function FilmStillPicture({
   speaker,
   cast,
   places,
+  rooms,
+  actionText,
   onUpdated,
 }: Props) {
   const stageLayers = arrangeLayersFromPanel(panel)
@@ -65,6 +68,8 @@ export function FilmStillPicture({
           speaker={speaker}
           cast={cast}
           places={places}
+          rooms={rooms}
+          actionText={actionText}
           onUpdated={onUpdated}
         />
       </div>
@@ -93,6 +98,8 @@ export function FilmStillPicture({
           speaker={speaker}
           cast={cast}
           places={places}
+          rooms={rooms}
+          actionText={actionText}
           onUpdated={onUpdated}
         />
       ) : null}
@@ -110,6 +117,8 @@ export function FilmStillArrange({
   speaker,
   cast,
   places,
+  rooms,
+  actionText,
   onUpdated,
 }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
@@ -127,6 +136,7 @@ export function FilmStillArrange({
   const panelRef = useRef(panel)
   panelRef.current = panel
 
+  const placeSynced = useRef('')
   const saveOpen = () => saveTimer.current !== null || saveInFlight.current > 0
 
   const takeServerIfIdle = () => {
@@ -137,6 +147,17 @@ export function FilmStillArrange({
   useEffect(() => {
     takeServerIfIdle()
   }, [panel])
+
+  useEffect(() => {
+    const key = local.stagePlaceKey?.trim() ?? ''
+    if (!interactive || !key) return
+    const plate = (rooms ?? []).find((room) => room.key === key)?.imageUrl?.trim() ?? ''
+    if (!plate || local.background.imageUrl === plate) return
+    const mark = `${local.id}|${key}|${plate}`
+    if (placeSynced.current === mark) return
+    placeSynced.current = mark
+    void choosePlace({ placeKey: key })
+  }, [interactive, local.id, local.stagePlaceKey, local.background.imageUrl, rooms])
 
   const layers = useMemo(() => toCanvasLayers(local), [local])
   const animations = useMemo<LayerAnimation[]>(() => {
@@ -327,11 +348,7 @@ export function FilmStillArrange({
           <label>
             Ort
             <select
-              value={
-                places.some((place) => place.key === resolveStagePlace(local, places).key)
-                  ? resolveStagePlace(local, places).key
-                  : ''
-              }
+              value={places.some((place) => place.key === local.stagePlaceKey) ? local.stagePlaceKey : ''}
               disabled={suggestBusy}
               aria-label="Ort"
               onChange={(event) => {
@@ -343,9 +360,8 @@ export function FilmStillArrange({
                 if (value) void choosePlace({ placeKey: value })
               }}
             >
-              {places.some((place) => place.key === resolveStagePlace(local, places).key) ||
-              isStockPlaceHint(resolveStagePlace(local, places).label) ? null : (
-                <option value="">{resolveStagePlace(local, places).label}</option>
+              {places.some((place) => place.key === local.stagePlaceKey) ? null : (
+                <option value="">Ort wählen</option>
               )}
               {places.map((place) => (
                 <option key={place.key} value={place.key}>
@@ -384,7 +400,8 @@ export function FilmStillArrange({
             Vorschlag: {stageSuggestionDe(
               resolveStagePlace(local, places ?? []).label,
               suggestPeopleForLine({
-                lineText: lineText || [local.caption, local.imageCue].filter(Boolean).join('. '),
+                lineText: lineText || local.caption || '',
+                actionText: actionText || local.imageCue || '',
                 speaker,
                 cast: cast ?? [],
               }),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { uniqueNames } from '../../shared/film-stage-beautify'
 import { newPlaceKey, stageCatalog, type StagePlaceRef } from '../../shared/film-stage-places'
@@ -6,7 +6,9 @@ import { stageRoomFor } from '../../shared/film-stage-rooms'
 import {
   basePoseLines,
   normalizePoseLines,
+  poseImageIsWholeSheet,
   sameFigureName,
+  SHEET_CUT_REMOVED_DE,
   type StagePoseLine,
 } from '../../shared/film-figure-sheet'
 import type { Dialog } from '../types'
@@ -49,6 +51,15 @@ function readStyleFile(file: File): Promise<string> {
   })
 }
 
+function imageSize(url: string): Promise<{ w: number; h: number } | null> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(img.naturalWidth > 0 ? { w: img.naturalWidth, h: img.naturalHeight } : null)
+    img.onerror = () => resolve(null)
+    img.src = url
+  })
+}
+
 export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: Props) {
   const [sentence, setSentence] = useState(dialog.stageStyleSentence ?? '')
   const [busy, setBusy] = useState('')
@@ -59,6 +70,9 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   const [placeNames, setPlaceNames] = useState<Record<string, string>>({})
   const [addedPlace, setAddedPlace] = useState('')
   const [proposal, setProposal] = useState<Array<{ name: string; sectionIds: string[] }> | null>(null)
+  const checkedSheets = useRef('')
+  const onBoardRef = useRef(onBoard)
+  onBoardRef.current = onBoard
   const places = stageCatalog(dialog)
   const sectionTitle = (id: string) => dialog.sections.find((section) => section.id === id)?.title || id
   const figures = uniqueNames([
@@ -69,6 +83,59 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   useEffect(() => {
     setSentence(dialog.stageStyleSentence ?? '')
   }, [dialog.id, dialog.stageStyleSentence])
+
+  useEffect(() => {
+    const sheets = dialog.stageFigures ?? []
+    const signature = sheets
+      .map((sheet) => `${sheet.name}:${sheet.sheetUrl}:${sheet.poses.map((pose) => pose.id + pose.imageUrl).join(',')}`)
+      .join('|')
+    if (!signature || checkedSheets.current === signature) return
+    let cancelled = false
+    void (async () => {
+      const drops: Array<{ name: string; poseIds: string[] }> = []
+      for (const sheet of sheets) {
+        const sheetUrl = sheet.sheetUrl?.trim()
+        if (!sheetUrl) continue
+        const sheetSize = await imageSize(sheetUrl)
+        if (!sheetSize || cancelled) return
+        const poseIds: string[] = []
+        for (const pose of sheet.poses) {
+          const poseUrl = pose.imageUrl?.trim()
+          if (!poseUrl || poseUrl === sheetUrl) {
+            poseIds.push(pose.id)
+            continue
+          }
+          const poseSize = await imageSize(poseUrl)
+          if (
+            poseSize &&
+            poseImageIsWholeSheet(poseSize.w, poseSize.h, sheetSize.w, sheetSize.h)
+          ) {
+            poseIds.push(pose.id)
+          }
+        }
+        if (poseIds.length) drops.push({ name: sheet.name, poseIds })
+      }
+      if (cancelled) return
+      if (!drops.length) {
+        checkedSheets.current = signature
+        return
+      }
+      try {
+        const result = await api.ai.filmStageFigureDrop(dialog.id, drops)
+        if (cancelled) return
+        checkedSheets.current = signature
+        onBoardRef.current(result.dialog, result.board)
+        setError(SHEET_CUT_REMOVED_DE)
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Die ungültigen Ausschnitte konnten nicht entfernt werden.')
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [dialog.id, dialog.stageFigures])
 
   useEffect(() => {
     setPoseDrafts((prev) => {
