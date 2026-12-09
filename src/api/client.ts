@@ -1049,6 +1049,46 @@ export const api = {
           ...(dropName ? { dropName } : {}),
         }),
       }),
+    filmStagePlanRead: (dialogId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-plan', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId }),
+      }),
+    filmStagePlanSave: (
+      dialogId: string,
+      source: 'regel' | 'gelesen',
+      rows: Array<{
+        panelId: string
+        placeKey: string
+        people: Array<{ name: string; pose: 'steht' | 'sitzt'; action: string }>
+      }>,
+    ) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-plan-save', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, source, rows }),
+      }),
+    filmStagePlanApply: (
+      dialogId: string,
+      rows: Array<{
+        panelId: string
+        placeKey: string
+        people: Array<{ name: string; pose: 'steht' | 'sitzt'; action: string }>
+      }>,
+      includeTouched: boolean,
+    ) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-plan-apply', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, rows, includeTouched }),
+      }),
     filmPanelLayout: (
       dialogId: string,
       panelId: string,

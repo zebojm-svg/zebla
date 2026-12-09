@@ -5654,6 +5654,55 @@ html[dir='rtl'] .slideshow-topbar {
   object-fit: contain;
 }
 
+.film-scene-plan {
+  margin: 1rem 0 1.5rem;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.film-scene-plan h2 {
+  margin: 0 0 0.35rem;
+}
+
+.film-scene-plan-scroll {
+  overflow-x: auto;
+}
+
+.film-scene-plan table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.film-scene-plan th,
+.film-scene-plan td {
+  text-align: left;
+  padding: 0.4rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.film-scene-plan select,
+.film-scene-plan input,
+.film-scene-plan textarea {
+  width: 100%;
+}
+
+.film-scene-plan-actions,
+.film-scene-plan-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.film-scene-plan-ask p {
+  width: 100%;
+  margin: 0;
+}
+
 @media print {
   .no-print,
   .no-print-scene,

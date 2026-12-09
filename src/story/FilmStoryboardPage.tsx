@@ -22,6 +22,8 @@ import { FilmKonfigWorkbench } from './FilmKonfigWorkbench'
 import { filmKonfigModeActive, KONFIG_MODE_BANNER_DE } from '../../shared/film-konfig'
 import { FilmScenePreviewPlayer } from './FilmScenePreview'
 import { stageCatalog } from '../../shared/film-stage-places'
+import { scenePlanRows, type ScenePlanRow } from '../../shared/film-stage-plan'
+import { FilmScenePlan } from './FilmScenePlan'
 import { FilmStillPicture } from './FilmStillArrange'
 import { FilmStageBeautify } from './FilmStageBeautify'
 import { FilmStageSetup } from './FilmStageSetup'
@@ -90,6 +92,7 @@ function PanelCard({
   onRefApproval,
   refHighlight,
   detailsOpenOverride,
+  planned,
 }: {
   panel: FilmStoryboardPanel
   dialog: Dialog
@@ -118,6 +121,7 @@ function PanelCard({
   onRefApproval?: (approved: boolean) => void
   refHighlight?: boolean
   detailsOpenOverride?: boolean
+  planned?: ScenePlanRow
 }) {
   const [comment, setComment] = useState(panel.comment ?? '')
   const [nativeBusy, setNativeBusy] = useState(false)
@@ -168,6 +172,7 @@ function PanelCard({
               ])}
               places={stageCatalog(dialog)}
               rooms={dialog.stageRooms ?? []}
+              planned={planned}
               onUpdated={onLayout}
             />
             <FilmStageBeautify
@@ -333,6 +338,10 @@ export function FilmStoryboardPage() {
     document.getElementById(`film-panel-${first}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [stills.refHighlightIds])
   const locked = busy || nativeBusy || stills.busySceneId !== null
+  const planRows = useMemo(
+    () => (dialog && board ? scenePlanRows(dialog, board).rows : []),
+    [dialog, board],
+  )
   const needsGerman = dialog ? dialogNeedsNativeTranslation(dialog) : false
   const needsNativeFill = dialog ? dialogNeedsNativeFill(dialog) : false
   const needsTarget = dialog ? dialogNeedsTargetTranslation(dialog) : false
@@ -529,6 +538,8 @@ export function FilmStoryboardPage() {
             onBoard={apply}
           />
 
+          <FilmScenePlan dialog={dialog} board={board} disabled={locked} onUpdated={apply} />
+
           <FilmCastVoices
             dialog={dialog}
             disabled={locked}
@@ -669,6 +680,7 @@ export function FilmStoryboardPage() {
                     <PanelCard
                       key={panel.id}
                       panel={panel}
+                      planned={planRows.find((row) => row.panelId === panel.id)}
                       refHighlight={refHighlight.has(panel.id)}
                       detailsOpenOverride={sceneDetailsOpen[scene.id]}
                       dialog={dialog}

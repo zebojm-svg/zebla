@@ -139,6 +139,7 @@ import {
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
+import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
 import {
   applyStagePlaces,
   saveStagePlaceList,
@@ -2657,6 +2658,90 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         profile,
         panelId?.trim() || undefined,
         dropName?.trim() || undefined,
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-plan' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await readFilmScenePlan(dialogId.trim(), user.uid, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-plan-save' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, source, rows } = req.body as {
+        dialogId?: string
+        source?: 'regel' | 'gelesen'
+        rows?: Array<{
+          panelId?: string
+          placeKey?: string
+          people?: Array<{ name?: string; pose?: 'steht' | 'sitzt'; action?: string }>
+        }>
+      }
+      if (!dialogId?.trim() || !Array.isArray(rows)) {
+        res.status(400).json({ error: 'dialogId und Zeilen fehlen.' })
+        return
+      }
+      const result = await saveFilmScenePlan(
+        dialogId.trim(),
+        user.uid,
+        profile,
+        source === 'gelesen' ? 'gelesen' : 'regel',
+        rows.map((row) => ({
+          panelId: row.panelId?.trim() || '',
+          placeKey: row.placeKey?.trim() || '',
+          people: (row.people ?? []).map((person) => ({
+            name: person.name?.trim() || '',
+            pose: person.pose === 'sitzt' ? 'sitzt' : 'steht',
+            action: person.action?.trim() || '',
+          })),
+        })),
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-plan-apply' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, includeTouched, rows } = req.body as {
+        dialogId?: string
+        includeTouched?: boolean
+        rows?: Array<{
+          panelId?: string
+          placeKey?: string
+          people?: Array<{ name?: string; pose?: 'steht' | 'sitzt'; action?: string }>
+        }>
+      }
+      if (!dialogId?.trim() || !Array.isArray(rows)) {
+        res.status(400).json({ error: 'dialogId und Zeilen fehlen.' })
+        return
+      }
+      const result = await applyFilmScenePlan(
+        dialogId.trim(),
+        user.uid,
+        profile,
+        rows.map((row) => ({
+          panelId: row.panelId?.trim() || '',
+          placeKey: row.placeKey?.trim() || '',
+          people: (row.people ?? []).map((person) => ({
+            name: person.name?.trim() || '',
+            pose: person.pose === 'sitzt' ? 'sitzt' : 'steht',
+            action: person.action?.trim() || '',
+          })),
+        })),
+        includeTouched === true,
       )
       res.json(result)
       return
