@@ -5103,8 +5103,19 @@ html[dir='rtl'] .slideshow-topbar {
 }
 
 .film-scene-player-frame .film-arrange-canvas,
-.film-panel-still .film-arrange-canvas {
+.film-panel-still .film-arrange-canvas,
+.slideshow-image-wrap .film-arrange-canvas,
+.film-watch-still {
   width: 100%;
+}
+
+.film-watch-still {
+  display: block;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #e2e8f0;
+  border-radius: 10px;
 }
 
 .film-still-thumb figcaption {

@@ -26,6 +26,9 @@ import { exportDialogJson, exportDialogText } from '../utils/exportDialog'
 import { lineSpeechText, speechTextDiffersFromLineText } from '../../shared/line-speech'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmProjectNav } from '../story/FilmProjectNav'
+import { FilmStillPicture } from '../story/FilmStillArrange'
+import { isFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
+import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
 
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
@@ -143,8 +146,12 @@ export function SlideshowPage() {
   const displayLine = dialogFinished && lastLineOfDialog
     ? lastLineOfDialog
     : (section?.lines.find((l) => l.id === activeLineId) ?? section?.lines[lineIndex])
+  const board = dialog && isFilmStoryboard(dialog.filmStoryboard) ? dialog.filmStoryboard : null
+  const watchPanel =
+    board && displayLine ? panelForDialogLine(board, displayLine.id, dialog) : undefined
+  const watchUrl = watchPanel ? panelWatchUrl(watchPanel) : ''
   const displayImageUrl =
-    displayLine?.imageUrl ?? section?.imageUrl ?? lastSection?.imageUrl
+    watchUrl || displayLine?.imageUrl || section?.imageUrl || lastSection?.imageUrl
 
   const playContinuous = async (fromSection: number, fromLine: number) => {
     if (!dialog) return
@@ -565,7 +572,15 @@ export function SlideshowPage() {
       <div className="slideshow-stage">
         <div className="slideshow-image-wrap">
           <PinchZoomSurface className="slideshow-image-zoom">
-            {displayImageUrl && displayLine ? (
+            {watchPanel && !watchUrl && panelHasStagePicture(watchPanel) && displayLine ? (
+              <FilmStillPicture
+                dialogId={dialog.id}
+                panel={watchPanel}
+                interactive={false}
+                watch
+                stageLooks={dialog.stageLooks}
+              />
+            ) : displayImageUrl && displayLine ? (
               <SlideshowKenBurnsImage
                 imageUrl={displayImageUrl}
                 speaker={displayLine.speaker}

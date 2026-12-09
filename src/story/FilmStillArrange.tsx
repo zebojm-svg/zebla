@@ -16,6 +16,8 @@ import {
   arrangeShouldTakeServer,
   layerIdToPlacement,
   movePlacementByPixels,
+  panelHasStagePicture,
+  panelWatchUrl,
   placementsToUpdates,
   scalePlacement,
 } from '../../shared/film-still-arrange'
@@ -34,6 +36,8 @@ type Props = {
   actionText?: string
   planned?: ScenePlanRow
   stageLooks?: Dialog['stageLooks']
+  /** Anschauen: schönes Bild oder die Bühne, ohne Werkstatt. */
+  watch?: boolean
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -63,10 +67,30 @@ export function FilmStillPicture({
   actionText,
   planned,
   stageLooks,
+  watch = false,
   onUpdated,
 }: Props) {
   const stageLayers = arrangeLayersFromPanel(panel)
   const hasStage = stageLayers.some((layer) => layer.id === 'bg' || layer.id.startsWith('fig-'))
+  const watchUrl = panelWatchUrl(panel)
+
+  if (watch) {
+    if (watchUrl) {
+      return <img className="film-watch-still" src={watchUrl} alt={panel.caption || 'Bild'} />
+    }
+    if (hasStage || panelHasStagePicture(panel)) {
+      return (
+        <FilmStillArrange
+          dialogId={dialogId}
+          panel={panel}
+          interactive={false}
+          watch
+          stageLooks={stageLooks}
+        />
+      )
+    }
+    return <div className="film-still-placeholder">Noch kein Bild</div>
+  }
 
   if (hasStage) {
     return (
@@ -139,6 +163,7 @@ export function FilmStillArrange({
   actionText,
   planned,
   stageLooks,
+  watch = false,
   onUpdated,
 }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
@@ -374,7 +399,9 @@ export function FilmStillArrange({
           Füßen.
         </p>
       ) : null}
-      {(() => {
+      {watch
+        ? null
+        : (() => {
         const missing = local.placements.filter((pl) => !pl.imageUrl?.trim())
         if (!missing.length) return null
         const names = missing.map((pl) => pl.name).join(' und ')

@@ -5,6 +5,7 @@ import type { FilmScene, FilmStoryboardPanel } from '../../shared/film-storyboar
 import { scenePlayBeats } from '../../shared/film-storyboard'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
 import { foleyDurationMs, foleyFlagsFromNote, SCENE_ESTABLISHING_MS } from '../../shared/film-scene-foley'
+import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
 import { FilmStillPicture } from './FilmStillArrange'
 import { createSceneBedMusic } from './sceneBedMusic'
 import { api, FILM_PLAN_TIMEOUT_MS } from '../api/client'
@@ -29,7 +30,7 @@ export function FilmScenePreviewPlayer({
   onDialogUpdated,
 }: Props) {
   const beats = scenePlayBeats(panels, dialog, scene.title)
-  const hasPicture = beats.some((b) => Boolean(b.stillUrl))
+  const hasPicture = panels.some((panel) => Boolean(panelWatchUrl(panel) || panelHasStagePicture(panel)))
   const {
     speakFrom,
     stop,
@@ -82,9 +83,7 @@ export function FilmScenePreviewPlayer({
   const currentPanel = current
     ? panels.find((p) => p.id === current.panelId)
     : undefined
-  const shownPanel =
-    (currentPanel?.stillUrl ? currentPanel : undefined) ||
-    panels.find((p) => p.stillUrl && p.stillUrl === current?.stillUrl)
+  const shownPanel = currentPanel
   const pictureBeats = beats.filter((b) => !b.establishing)
   const spokenBeats = beats.filter((b) => !b.silent && !b.establishing && b.line)
   const nowLine = current?.silent || current?.establishing ? undefined : current?.line
@@ -279,8 +278,14 @@ export function FilmScenePreviewPlayer({
         <p className="alert alert-warn">Kein Dialog in dieser Szene — deshalb spricht niemand.</p>
       ) : null}
       <div className="film-scene-player-frame">
-        {shownPanel?.stillUrl ? (
-          <FilmStillPicture dialogId={dialogId} panel={shownPanel} interactive={false} />
+        {shownPanel && (panelWatchUrl(shownPanel) || panelHasStagePicture(shownPanel)) ? (
+          <FilmStillPicture
+            dialogId={dialogId}
+            panel={shownPanel}
+            interactive={false}
+            watch
+            stageLooks={dialog.stageLooks}
+          />
         ) : current?.stillUrl ? (
           <img src={current.stillUrl} alt={current.caption || 'Standbild'} />
         ) : (

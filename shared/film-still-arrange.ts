@@ -45,6 +45,21 @@ export function panelShowsPaintedStill(
   return Boolean(panel.stillUrl?.trim())
 }
 
+/** Beim Abspielen: das übernommene schöne Bild, sonst das gemalte Standbild. */
+export function panelWatchUrl(
+  panel: Pick<FilmStoryboardPanel, 'stageBeautifyUrl' | 'stillUrl'>,
+): string {
+  return panel.stageBeautifyUrl?.trim() || panel.stillUrl?.trim() || ''
+}
+
+/** Die Bühne selbst ist das Bild, wenn noch nichts Schöneres da ist. */
+export function panelHasStagePicture(
+  panel: Pick<FilmStoryboardPanel, 'background' | 'placements'>,
+): boolean {
+  if (panel.background.imageUrl?.trim()) return true
+  return panel.placements.some((pl) => Boolean(pl.imageUrl?.trim()))
+}
+
 export type ArrangeLayerUpdate = {
   name: string
   poseId: string
