@@ -1396,6 +1396,32 @@ export function lineForFilmPanel(
   return undefined
 }
 
+/** Das Bild zu dieser Zeile. Zuerst die Zeilen-Nummer am Bild, sonst dieselbe Zuordnung wie die Bühne. */
+export function panelForDialogLine(
+  board: Pick<FilmStoryboard, 'panels' | 'scenes'> | null | undefined,
+  lineId: string,
+  dialog?: Pick<Dialog, 'sections'> | null,
+): FilmStoryboardPanel | undefined {
+  const id = lineId.trim()
+  if (!board || !id) return undefined
+  const direct = board.panels.find((panel) => (panel.lineIds ?? []).includes(id))
+  if (direct) return direct
+  if (!dialog) return undefined
+  const byScene = new Map<string, FilmStoryboardPanel[]>()
+  for (const panel of board.panels) {
+    const list = byScene.get(panel.sceneId) ?? []
+    list.push(panel)
+    byScene.set(panel.sceneId, list)
+  }
+  for (const [sceneId, panels] of byScene) {
+    const title = board.scenes.find((scene) => scene.id === sceneId)?.title
+    for (const panel of panels) {
+      if (lineForFilmPanel(panel, dialog, panels, title)?.id === id) return panel
+    }
+  }
+  return undefined
+}
+
 /** Sprecher + Text unter dem Standbild, zum Vergleichen. */
 export function panelDialogueLines(
   panel: FilmStoryboardPanel,
@@ -1650,7 +1676,7 @@ export function scenePlayBeats(
   dialog?: (Pick<Dialog, 'sections'> & { targetLanguage?: string; sourceLanguage?: string }) | null,
   sceneTitle?: string,
 ): FilmPlayBeat[] {
-  const wide = panels.find((p) => p.shot === 'wide' && p.stillUrl)
+  const wide = panels.find((p) => p.shot === 'wide' && (p.stageBeautifyUrl?.trim() || p.stillUrl))
   const beats: FilmPlayBeat[] = []
   let spoken = 0
   for (const panel of panels) {
@@ -1672,8 +1698,11 @@ export function scenePlayBeats(
     beats.push({
       panelId: panel.id,
       stillUrl:
+        panel.stageBeautifyUrl?.trim() ||
         panel.stillUrl ||
-        ((panel.shot ?? 'wide') === 'closeup' ? wide?.stillUrl : undefined),
+        ((panel.shot ?? 'wide') === 'closeup'
+          ? wide?.stageBeautifyUrl?.trim() || wide?.stillUrl
+          : undefined),
       caption,
       silent,
       soundCue: soundCue || undefined,

@@ -1,6 +1,7 @@
 /**
  * Aufruf: npx tsx scripts/check-film-still-arrange.ts
  */
+import { readFileSync } from 'node:fs'
 import {
   applyPanelLayout,
   ARRANGE_CANVAS,
@@ -8,10 +9,12 @@ import {
   arrangeShouldTakeServer,
   movePlacementByPixels,
   panelCanArrange,
+  panelHasStagePicture,
   panelShowsPaintedStill,
+  panelWatchUrl,
   scalePlacement,
 } from '../shared/film-still-arrange.ts'
-import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.ts'
+import { panelForDialogLine, type FilmStoryboard, type FilmStoryboardPanel } from '../shared/film-storyboard.ts'
 
 function fail(msg: string): never {
   console.error(msg)
@@ -115,5 +118,23 @@ if (julien?.layoutLocked !== true) fail('layoutLocked nach Stellen')
 if (arrangeShouldTakeServer({ dragging: true, saveOpen: false })) fail('Beim Ziehen keine Server-Lage')
 if (arrangeShouldTakeServer({ dragging: false, saveOpen: true })) fail('Beim Speichern keine Server-Lage')
 if (!arrangeShouldTakeServer({ dragging: false, saveOpen: false })) fail('In Ruhe die Server-Lage nehmen')
+
+if (panelWatchUrl(panel)) fail('ohne schönes Bild nichts Festes zum Anschauen')
+if (panelWatchUrl({ ...panel, stillUrl: 'still.png' }) !== 'still.png') fail('gemaltes Bild anschauen')
+if (panelWatchUrl({ ...panel, stillUrl: 'still.png', stageBeautifyUrl: 'schoen.png' }) !== 'schoen.png') {
+  fail('schönes Bild zuerst')
+}
+if (!panelHasStagePicture(panel)) fail('die Bühne ist ein Bild')
+if (panelForDialogLine(board, 'l1')?.id !== 'p1') fail('Abspielen findet das Bild der Zeile')
+if (panelForDialogLine(board, 'andere')) fail('fremde Zeile hat kein Bild')
+
+const slideshow = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
+if (!slideshow.includes('panelForDialogLine') || !slideshow.includes('watch')) {
+  fail('Abspielen zeigt das Bild der Zeile')
+}
+const preview = readFileSync(new URL('../src/story/FilmScenePreview.tsx', import.meta.url), 'utf8')
+if (!preview.includes('panelHasStagePicture') || !preview.includes('watch')) {
+  fail('Szene abspielen zeigt die Bühne, auch ohne gemaltes Bild')
+}
 
 console.log('OK film-still-arrange')
