@@ -42,9 +42,9 @@ export function poseImageIsWholeSheet(
   return cutIsWholeSheet({ width: poseWidth, height: poseHeight }, sheetWidth, sheetHeight)
 }
 
-/** Ein Bild breiter als hoch ist der Bogen, nicht eine Figur. */
+/** Ein grosses breites Blatt ist der Bogen. Eine sitzende Figur ist auch breiter als hoch, bleibt aber eine Figur. */
 export function figureImageIsSheet(width: number, height: number): boolean {
-  return width >= 80 && height >= 32 && width > height * 1.35
+  return width >= 640 && height >= 200 && width > height * 1.7
 }
 
 export const FIGURE_SHEET_BRIEF =

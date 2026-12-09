@@ -360,6 +360,17 @@ export function FilmStillArrange({
           Füßen.
         </p>
       ) : null}
+      {(() => {
+        const missing = local.placements.filter((pl) => !pl.imageUrl?.trim())
+        if (!missing.length) return null
+        const names = missing.map((pl) => pl.name).join(' und ')
+        return (
+          <p className="alert alert-warn">
+            {names} {missing.length === 1 ? 'hat' : 'haben'} noch keinen Ausschnitt. Unter Stil und Orte den
+            Figurenbogen neu schneiden.
+          </p>
+        )
+      })()}
       {interactive && places?.length ? (
         <div className="film-place-row">
           <label>

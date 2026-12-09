@@ -339,6 +339,7 @@ if (!posePixel(closeCuts[0], 30, 30) || posePixel(closeCuts[0], 90, 30)) fail('e
 if (closeCuts.some((rect) => cutIsWholeSheet(rect, closeW, closeH))) fail('enge Posen: keiner ist das ganze Blatt')
 if (!figureImageIsSheet(960, 540)) fail('ein breites Blatt ist keine Figur')
 if (figureImageIsSheet(280, 520)) fail('eine stehende Figur bleibt')
+if (figureImageIsSheet(420, 260)) fail('eine sitzende Figur bleibt')
 
 const src = readFileSync(new URL('../lib/film-figure-sheet.ts', import.meta.url), 'utf8')
 if (src.includes('judge') || src.includes('from-still')) fail('keine Prüfung, kein Ausschnitt aus einem Gruppenbild')
