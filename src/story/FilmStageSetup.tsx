@@ -11,6 +11,7 @@ import {
   SHEET_CUT_REMOVED_DE,
   type StagePoseLine,
 } from '../../shared/film-figure-sheet'
+import { appearanceText } from '../../shared/film-figure-look'
 import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -66,6 +67,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   const [error, setError] = useState('')
   const [zoom, setZoom] = useState<{ url: string; title: string } | null>(null)
   const [poseDrafts, setPoseDrafts] = useState<Record<string, StagePoseLine[]>>({})
+  const [lookDrafts, setLookDrafts] = useState<Record<string, string>>({})
   const [extraPose, setExtraPose] = useState<Record<string, string>>({})
   const [placeNames, setPlaceNames] = useState<Record<string, string>>({})
   const [addedPlace, setAddedPlace] = useState('')
@@ -211,6 +213,26 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
     return saved?.poses?.length ? saved.poses : basePoseLines()
   }
 
+  const lookFor = (name: string): string => {
+    if (lookDrafts[name] !== undefined) return lookDrafts[name]
+    return appearanceText(dialog, name)
+  }
+
+  const saveLook = (name: string, appearance: string) => {
+    setLookDrafts((prev) => ({ ...prev, [name]: appearance }))
+    void api.ai
+      .filmStageLookSave(dialog.id, name, appearance)
+      .then(({ dialog: saved }) => {
+        setLookDrafts((prev) => {
+          const next = { ...prev }
+          delete next[name]
+          return next
+        })
+        onDialog(saved)
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Das Aussehen konnte nicht gespeichert werden.'))
+  }
+
   const saveLines = (name: string, poses: StagePoseLine[]) => {
     const next = normalizePoseLines(poses)
     setPoseDrafts((prev) => ({ ...prev, [name]: next }))
@@ -241,7 +263,8 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
     setBusy(`figur:${name}`)
     setError('')
     void api.ai
-      .filmStageFigure(dialog.id, name, linesFor(name))
+      .filmStageLookSave(dialog.id, name, lookFor(name))
+      .then(() => api.ai.filmStageFigure(dialog.id, name, linesFor(name)))
       .then(({ dialog: saved, board: next }) => onBoard(saved, next))
       .catch((err) => setError(err instanceof Error ? err.message : 'Der Figurenbogen konnte nicht gezeichnet werden.'))
       .finally(() => setBusy(''))
@@ -253,7 +276,8 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
     setBusy(`eine:${name}`)
     setError('')
     void api.ai
-      .filmStageFigurePose(dialog.id, name, text)
+      .filmStageLookSave(dialog.id, name, lookFor(name))
+      .then(() => api.ai.filmStageFigurePose(dialog.id, name, text))
       .then(({ dialog: saved, board: next }) => {
         setExtraPose((prev) => ({ ...prev, [name]: '' }))
         onBoard(saved, next)
@@ -586,6 +610,8 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       <p className="muted">
         Zuerst «Posen aus der Geschichte». Stehen und Sitzen sind immer dabei, höchstens sechs.
         Die Liste kannst du ändern, danach zeichnet der Bogen. «Pose dazu» zeichnet nur diese eine.
+        Unter dem Namen steht, wie die Person aussieht. Der nächste Figurenbogen nimmt diesen Text
+        und den Stil. Das alte Bild von der Bühne wird dann nicht kopiert.
       </p>
       <div className="film-stage-rooms">
         {figures.map((name) => {
@@ -608,6 +634,21 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
               )}
               <div>
                 <strong>{name}</strong>
+                <label className="film-look">
+                  Aussehen
+                  <textarea
+                    value={lookFor(name)}
+                    aria-label={`Aussehen von ${name}`}
+                    placeholder="Zum Beispiel: kurze schwarze Locken, olivgrüner Pulli"
+                    rows={3}
+                    disabled={disabled || busy !== ''}
+                    onChange={(event) => {
+                      const appearance = event.target.value
+                      setLookDrafts((prev) => ({ ...prev, [name]: appearance }))
+                    }}
+                    onBlur={(event) => saveLook(name, event.target.value)}
+                  />
+                </label>
                 {sheet?.poses.length ? (
                   <div className="film-figure-poses">
                     {sheet.poses.map((pose) => (

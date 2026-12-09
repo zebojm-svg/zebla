@@ -27,6 +27,7 @@ import {
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
+import { appearanceText, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { resolveStagePlace, stageCatalog } from '../shared/film-stage-places.js'
 import {
   clearRoomStamm,
@@ -76,8 +77,35 @@ export async function compositeStagePng(pieces: StagePiece[]): Promise<Buffer> {
     .toBuffer()
 }
 
-async function renderStageMockup(panel: FilmStoryboardPanel): Promise<Buffer> {
-  const layers = arrangeLayersFromPanel(panel)
+async function tintWear(buffer: Buffer, hex: string): Promise<Buffer> {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!match) return buffer
+  const n = Number.parseInt(match[1], 16)
+  const red = (n >> 16) & 255
+  const green = (n >> 8) & 255
+  const blue = n & 255
+  const raw = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const data = Buffer.from(raw.data)
+  const y0 = Math.floor(raw.info.height * WEAR_TINT_TOP)
+  for (let y = y0; y < raw.info.height; y++) {
+    for (let x = 0; x < raw.info.width; x++) {
+      const i = (y * raw.info.width + x) * 4
+      if (data[i + 3] < 16) continue
+      data[i] = Math.round(data[i] * (1 - WEAR_TINT_ALPHA) + red * WEAR_TINT_ALPHA)
+      data[i + 1] = Math.round(data[i + 1] * (1 - WEAR_TINT_ALPHA) + green * WEAR_TINT_ALPHA)
+      data[i + 2] = Math.round(data[i + 2] * (1 - WEAR_TINT_ALPHA) + blue * WEAR_TINT_ALPHA)
+    }
+  }
+  return sharp(data, {
+    raw: { width: raw.info.width, height: raw.info.height, channels: 4 },
+  })
+    .png()
+    .toBuffer()
+}
+
+async function renderStageMockup(panel: FilmStoryboardPanel, dialog?: Dialog): Promise<Buffer> {
+  const wear = dialog ? wearColorsFor(dialog, panel.placements.map((pl) => pl.name)) : []
+  const layers = arrangeLayersFromPanel(panel, ARRANGE_CANVAS.width, ARRANGE_CANVAS.height, wear)
   if (!layers.length) throw new Error('Die Bühne ist leer.')
   const pieces: StagePiece[] = []
   for (const layer of layers) {
@@ -87,6 +115,7 @@ async function renderStageMockup(panel: FilmStoryboardPanel): Promise<Buffer> {
     const meta = await sharp(buffer).metadata()
     const crop = sourceCropPixels(meta.width ?? 0, meta.height ?? 0, layer.sourceCrop)
     if (crop) buffer = await sharp(buffer).extract(crop).png().toBuffer()
+    if (layer.wearColor && layer.id.startsWith('fig-')) buffer = await tintWear(buffer, layer.wearColor)
     pieces.push({
       buffer,
       x: layer.x,
@@ -174,6 +203,9 @@ function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryb
     objectNotes,
     peopleNames: onStage.names,
     actions,
+    appearances: onStage.names
+      .map((name) => ({ name, appearance: appearanceText(dialog, name) }))
+      .filter((item) => item.appearance),
   })
 }
 
@@ -285,7 +317,7 @@ export async function beautifyFilmStage(
   const panel = board.panels.find((item) => item.id === panelId)
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
   const onStage = peopleOnThisStage(panel)
-  const stage = await renderStageMockup(panel)
+  const stage = await renderStageMockup(panel, dialog)
   const placeKey = resolveStagePlace(panel, stageCatalog(dialog)).key
   const stamm = roomStammUrl(dialog.stageRooms, placeKey)
   const refs = await loadPlannedRefs(

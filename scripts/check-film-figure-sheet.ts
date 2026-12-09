@@ -3,6 +3,7 @@
  * Aufruf: npx tsx scripts/check-film-figure-sheet.ts
  */
 import { readFileSync } from 'node:fs'
+import { appearanceText, mainWearColor, PARK_DIALOG_ID, STORY_LOOK_SEEDS } from '../shared/film-figure-look.ts'
 import {
   FIGURE_SHEET_BRIEF,
   applySheetToPlacements,
@@ -351,8 +352,10 @@ const drawFn = src.slice(drawAt, src.indexOf('export async function recutFigureS
 if (!drawFn.includes('paintGeminiParts') || drawFn.indexOf('paintGeminiParts') > drawFn.indexOf('commitSheet')) {
   fail('erst zeichnen, dann speichern')
 }
+if (!drawFn.includes('if (!appearance)')) fail('gefülltes Aussehen nimmt kein altes Bühnenbild')
 const page = readFileSync(new URL('../src/story/FilmStageSetup.tsx', import.meta.url), 'utf8')
 if (!page.includes('Figurenbogen zeichnen') || !page.includes('Ausschnitte neu schneiden')) fail('Knopf fehlt')
+if (!page.includes('Aussehen von')) fail('Feld Aussehen fehlt')
 if (!page.includes('Posen aus der Geschichte') || !page.includes('Pose dazu')) fail('Posen-Knopf fehlt')
 if (!page.includes('gross ansehen')) fail('gross ansehen fehlt')
 const arrange = readFileSync(new URL('../src/story/FilmStillArrange.tsx', import.meta.url), 'utf8')
@@ -362,6 +365,9 @@ const api = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8'
 const cutAt = api.indexOf("route === 'film-stage-figure-cut'")
 const nextRoute = api.indexOf('if (route ===', cutAt + 20)
 if (cutAt < 0 || api.slice(cutAt, nextRoute).includes('gateAi')) fail('neu schneiden verbraucht keine KI')
+const lookAt = api.indexOf("route === 'film-stage-look-save'")
+const lookNext = api.indexOf('if (route ===', lookAt + 20)
+if (lookAt < 0 || api.slice(lookAt, lookNext).includes('gateAi')) fail('Aussehen speichern verbraucht keine KI')
 if (!src.includes('export async function recutFigureSheet')) fail('neu schneiden fehlt')
 if (!src.includes('rectsForPoseCount')) fail('der Schnitt folgt der Figur')
 if (!src.includes('STAGE_BEAUTIFY_ONE_LOOK_LINE')) fail('eine Pose nur als Aussehen')
@@ -370,5 +376,26 @@ const suggestFn = src.slice(suggestAt, src.indexOf('async function cutWhole'))
 if (suggestFn.includes('paintGeminiParts') || suggestFn.split('chatJson').length !== 2) {
   fail('Posen vorschlagen ist eine Text-Antwort, keine Prüfung')
 }
+
+const withLook = figureSheetPrompt({
+  name: 'Lena',
+  appearance: 'kurze schwarze Haare, blaues Kleid',
+  poses: ['steht'],
+})
+if (!withLook.includes('Appearance of Lena: kurze schwarze Haare, blaues Kleid')) fail('Aussehen im Bogen-Auftrag')
+if (/Mama|Ramo/.test(withLook)) fail('der Auftrag nennt nur diese Person')
+const oneLook = onePosePrompt({ name: 'Lena', action: 'winkt', appearance: 'blaues Kleid' })
+if (!oneLook.includes('Appearance of Lena: blaues Kleid')) fail('Aussehen auch bei einer Pose')
+
+const ramo = STORY_LOOK_SEEDS[PARK_DIALOG_ID]?.find((item) => item.name === 'Ramo')?.appearance ?? ''
+const schoeme = STORY_LOOK_SEEDS[PARK_DIALOG_ID]?.find((item) => item.name === 'Schöme')?.appearance ?? ''
+if (!ramo.includes('olivgrüner Kapuzenpulli') || !schoeme.includes('hellblaues Hemd')) fail('Park-Sätze fehlen')
+if (mainWearColor(ramo) !== '#6a8f3a') fail('Ramo ist olivgrün, nicht die Haarfarbe')
+if (mainWearColor(schoeme) !== '#7eb6d6') fail('Schöme ist hellblau, nicht dunkelblau')
+if (appearanceText({ id: PARK_DIALOG_ID, stageLooks: null }, 'Ramo') !== ramo) fail('Park-Text für Ramo')
+if (appearanceText({ id: PARK_DIALOG_ID, stageLooks: [{ name: 'Ramo', appearance: '' }] }, 'Ramo') !== '') {
+  fail('geleertes Aussehen bleibt leer')
+}
+if (appearanceText({ id: 'andere', stageLooks: null }, 'Ramo') !== '') fail('andere Geschichte ohne Text')
 
 console.log('OK figure-sheet')

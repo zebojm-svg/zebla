@@ -287,6 +287,8 @@ export interface Dialog {
   stageFigures?: StageFigureSheet[] | null
   /** Posen, die diese Geschichte für die Figur braucht. Stehen und Sitzen sind immer dabei. */
   stageFigurePoses?: StageFigurePosePlan[] | null
+  /** Aussehen je Person. Geht in den Figurenbogen und in die Personenbeschreibung. */
+  stageLooks?: { name: string; appearance: string }[] | null
   /** Szenenplan: pro Bild Ort, wer da ist, Pose und Handlung. Regel oder einmal gelesen. */
   stageScenePlan?: {
     source: 'regel' | 'gelesen'

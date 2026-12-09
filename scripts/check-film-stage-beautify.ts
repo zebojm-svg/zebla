@@ -47,6 +47,15 @@ if (!prompt.includes('People in this picture, and nobody else: Lena, Ramo.')) {
 }
 if (!prompt.includes('Drawing style: watercolour and ink')) fail('Stilsatz')
 if (!prompt.includes('What the objects are: gedruckte Zeitung, liest')) fail('Dinge bleiben')
+const withLooks = stageBeautifyPrompt({
+  peopleNames: ['Lena', 'Ramo'],
+  appearances: [
+    { name: 'Lena', appearance: 'blaues Kleid' },
+    { name: 'Mama', appearance: 'roter Hut' },
+  ],
+})
+if (!withLooks.includes('Appearance of Lena: blaues Kleid')) fail('Aussehen in der Personenbeschreibung')
+if (/mama/i.test(withLooks)) fail('Aussehen nur für Leute auf der Bühne')
 const withAct = stageBeautifyPrompt({
   peopleNames: ['Lena'],
   actions: [

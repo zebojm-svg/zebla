@@ -61,6 +61,7 @@ interface DialogDoc {
   stagePlaces?: Dialog['stagePlaces']
   stageFigures?: Dialog['stageFigures']
   stageFigurePoses?: Dialog['stageFigurePoses']
+  stageLooks?: Dialog['stageLooks']
   stageScenePlan?: Dialog['stageScenePlan']
   createdAt: string
   updatedAt: string
@@ -122,6 +123,7 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     stagePlaces: data.stagePlaces ?? null,
     stageFigures: data.stageFigures ?? null,
     stageFigurePoses: data.stageFigurePoses ?? null,
+    stageLooks: data.stageLooks ?? null,
     stageScenePlan: data.stageScenePlan ?? null,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
@@ -441,6 +443,7 @@ export async function updateDialog(
     stagePlaces: Dialog['stagePlaces']
     stageFigures: Dialog['stageFigures']
     stageFigurePoses: Dialog['stageFigurePoses']
+    stageLooks: Dialog['stageLooks']
     stageScenePlan: Dialog['stageScenePlan']
   }>,
   profile?: UserProfile | null,
@@ -519,6 +522,7 @@ export async function updateDialog(
     stagePlaces: pick(data.stagePlaces, existing.stagePlaces ?? undefined),
     stageFigures: pick(data.stageFigures, existing.stageFigures ?? undefined),
     stageFigurePoses: pick(data.stageFigurePoses, existing.stageFigurePoses ?? undefined),
+    stageLooks: pick(data.stageLooks, existing.stageLooks ?? undefined),
     stageScenePlan: pick(data.stageScenePlan, existing.stageScenePlan ?? undefined),
     createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),
@@ -691,6 +695,7 @@ export async function cloneDialog(
     stageFigurePoses: source.stageFigurePoses
       ? JSON.parse(JSON.stringify(source.stageFigurePoses))
       : undefined,
+    stageLooks: source.stageLooks ? JSON.parse(JSON.stringify(source.stageLooks)) : undefined,
     stageScenePlan: source.stageScenePlan
       ? JSON.parse(JSON.stringify(source.stageScenePlan))
       : undefined,
