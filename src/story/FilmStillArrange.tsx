@@ -6,6 +6,7 @@ import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
 import { resolveStagePlace, type StagePlaceRef } from '../../shared/film-stage-places'
+import type { ScenePlanRow } from '../../shared/film-stage-plan'
 import { stageSuggestionDe, suggestPeopleForLine } from '../../shared/film-stage-suggest'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import {
@@ -30,6 +31,7 @@ type Props = {
   places?: StagePlaceRef[]
   rooms?: Array<{ key: string; imageUrl?: string }>
   actionText?: string
+  planned?: ScenePlanRow
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -49,6 +51,7 @@ export function FilmStillPicture({
   places,
   rooms,
   actionText,
+  planned,
   onUpdated,
 }: Props) {
   const stageLayers = arrangeLayersFromPanel(panel)
@@ -70,6 +73,7 @@ export function FilmStillPicture({
           places={places}
           rooms={rooms}
           actionText={actionText}
+          planned={planned}
           onUpdated={onUpdated}
         />
       </div>
@@ -100,6 +104,7 @@ export function FilmStillPicture({
           places={places}
           rooms={rooms}
           actionText={actionText}
+          planned={planned}
           onUpdated={onUpdated}
         />
       ) : null}
@@ -119,6 +124,7 @@ export function FilmStillArrange({
   places,
   rooms,
   actionText,
+  planned,
   onUpdated,
 }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
@@ -398,13 +404,18 @@ export function FilmStillArrange({
         <div className="film-line-suggest">
           <p className="muted">
             Vorschlag: {stageSuggestionDe(
-              resolveStagePlace(local, places ?? []).label,
-              suggestPeopleForLine({
-                lineText: lineText || local.caption || '',
-                actionText: actionText || local.imageCue || '',
-                speaker,
-                cast: cast ?? [],
-              }),
+              planned
+                ? (places ?? []).find((place) => place.key === planned.placeKey)?.label ||
+                  resolveStagePlace(local, places ?? []).label
+                : resolveStagePlace(local, places ?? []).label,
+              planned
+                ? planned.people
+                : suggestPeopleForLine({
+                    lineText: lineText || local.caption || '',
+                    actionText: actionText || local.imageCue || '',
+                    speaker,
+                    cast: cast ?? [],
+                  }),
             )}
           </p>
           {(local.stageSplitY ?? 0) > 8 ? (

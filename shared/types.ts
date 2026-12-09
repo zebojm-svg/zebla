@@ -287,6 +287,15 @@ export interface Dialog {
   stageFigures?: StageFigureSheet[] | null
   /** Posen, die diese Geschichte für die Figur braucht. Stehen und Sitzen sind immer dabei. */
   stageFigurePoses?: StageFigurePosePlan[] | null
+  /** Szenenplan: pro Bild Ort, wer da ist, Pose und Handlung. Regel oder einmal gelesen. */
+  stageScenePlan?: {
+    source: 'regel' | 'gelesen'
+    rows: Array<{
+      panelId: string
+      placeKey: string
+      people: Array<{ name: string; pose: 'steht' | 'sitzt'; action: string }>
+    }>
+  } | null
   /** Bild 0: Cast-Referenz (intern, nicht in Diashow) – Standard für alle weiteren Bilder. */
   referenceImageUrl?: string
   referenceImagePrompt?: string
