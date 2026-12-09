@@ -383,6 +383,9 @@ export function applyPlanToPanel<T extends FilmStoryboardPanel>(
       const previous = panel.placements.find((item) => sameFigureName(item.name, pl.name))
       return {
         ...pl,
+        ...(!pl.imageUrl && previous?.imageUrl
+          ? { imageUrl: previous.imageUrl, libraryAssetId: previous.libraryAssetId, match: previous.match, matchNoteDe: previous.matchNoteDe }
+          : {}),
         ...(previous
           ? {
               x: previous.x,

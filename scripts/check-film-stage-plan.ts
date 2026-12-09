@@ -226,6 +226,33 @@ if (placed.stagePlaceKey !== 'sec:park' || placed.background.imageUrl !== 'park.
 if (placed.placements.map((person) => `${person.name} ${person.poseId}`).join('|') !== 'Ramo sitting|Schöme sitting') {
   fail('beide kommen auf die Bühne')
 }
+const withRamo = applyPlanToPanel(
+  bare('b1', {
+    placements: [
+      {
+        name: 'Ramo',
+        poseId: 'standing-front',
+        poseHint: 'steht',
+        depth: 'mid',
+        x: 50,
+        y: 70,
+        scale: 1,
+        flip: false,
+        imageUrl: 'ramo-steht.png',
+        match: 'reuse',
+        matchNoteDe: '',
+      },
+    ],
+  }),
+  both,
+  places,
+  rooms,
+  [{ name: 'Schöme', sitzt: { imageUrl: 'schoeme-sitzt.png', assetId: 's' } }],
+)
+const ramo = withRamo.placements.find((person) => person.name === 'Ramo')
+const schoeme = withRamo.placements.find((person) => person.name === 'Schöme')
+if (ramo?.imageUrl !== 'ramo-steht.png' || ramo.poseId !== 'sitting') fail('Ramo bleibt sichtbar und setzt sich')
+if (schoeme?.imageUrl !== 'schoeme-sitzt.png' || schoeme.poseId !== 'sitting') fail('Schöme kommt dazu')
 
 const pretty = bare('b2', {
   stageBeautifyUrl: 'schon.png',

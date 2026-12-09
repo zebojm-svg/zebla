@@ -141,6 +141,8 @@ export function FilmStillArrange({
   const epoch = useRef(0)
   const panelRef = useRef(panel)
   panelRef.current = panel
+  const localRef = useRef(panel)
+  localRef.current = local
 
   const placeSynced = useRef('')
   const saveOpen = () => saveTimer.current !== null || saveInFlight.current > 0
@@ -151,7 +153,16 @@ export function FilmStillArrange({
   }
 
   useEffect(() => {
-    takeServerIfIdle()
+    const next = panelRef.current
+    const structure = (item: FilmStoryboardPanel) =>
+      [
+        item.stagePlaceKey ?? '',
+        item.background.imageUrl ?? '',
+        ...item.placements.map((pl) => `${pl.name}:${pl.poseId}:${pl.imageUrl ?? ''}`),
+      ].join('|')
+    if (structure(next) !== structure(localRef.current) || arrangeShouldTakeServer({ dragging: dragging.current, saveOpen: saveOpen() })) {
+      setLocal(next)
+    }
   }, [panel])
 
   useEffect(() => {

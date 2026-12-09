@@ -17,13 +17,29 @@ export function cutsFor(dialog: Dialog, name: string) {
     if (!pose || !imageUrl || imageUrl === sheetUrl) return undefined
     return { imageUrl, assetId: pose.assetId }
   }
-  const steht = sheet?.poses.find((pose) => pose.id === 'steht')
-  const sitzt = sheet?.poses.find((pose) => pose.id === 'sitzt')
-  return {
-    name,
-    steht: poseCut(steht),
-    sitzt: poseCut(sitzt),
+  const poses = sheet?.poses ?? []
+  const sitzt = poses.find((pose) => pose.id === 'sitzt' || pose.id === 'sitting' || /sitz/i.test(`${pose.id} ${pose.label}`))
+  const steht = poses.find((pose) => pose.id === 'steht' || pose.id === 'standing-front' || /steh/i.test(`${pose.id} ${pose.label}`))
+  let standing = poseCut(steht)
+  let sitting = poseCut(sitzt)
+  if (!standing || !sitting) {
+    const seen = placementCut(dialog, name, sheetUrl)
+    standing = standing ?? seen
+    sitting = sitting ?? seen
   }
+  return { name, steht: standing, sitzt: sitting }
+}
+
+function placementCut(dialog: Dialog, name: string, sheetUrl: string) {
+  if (!isFilmStoryboard(dialog.filmStoryboard)) return undefined
+  for (const panel of dialog.filmStoryboard.panels) {
+    for (const pl of panel.placements ?? []) {
+      const imageUrl = pl.imageUrl?.trim() ?? ''
+      if (!imageUrl || imageUrl === sheetUrl || !sameFigureName(pl.name, name)) continue
+      return { imageUrl, assetId: pl.libraryAssetId ?? '' }
+    }
+  }
+  return undefined
 }
 
 export async function suggestFilmStage(
