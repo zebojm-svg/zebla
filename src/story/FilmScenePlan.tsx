@@ -8,6 +8,7 @@ import {
   parsePlanPeople,
   scenePlanRows,
   stageStoryCast,
+  stageWasTouched,
   touchedPlanQuestion,
   type ScenePlanRow,
 } from '../../shared/film-stage-plan'
@@ -115,11 +116,11 @@ export function FilmScenePlan({
       }
     })
 
-  const apply = (includeTouched: boolean) =>
+  const apply = (includeTouched: boolean, keepAsk = false) =>
     enqueue(async () => {
       setBusy('anwenden')
       setError('')
-      setAsk('')
+      if (!keepAsk) setAsk('')
       try {
         const result = await api.ai.filmStagePlanApply(dialog.id, liveRows(), includeTouched)
         onUpdated(result.dialog, result.board)
@@ -131,12 +132,22 @@ export function FilmScenePlan({
     })
 
   const startApply = () => {
-    const question = touchedPlanQuestion(board, liveRows())
-    if (question) {
-      setAsk(question)
+    const rows = liveRows()
+    const question = touchedPlanQuestion(board, rows)
+    if (!question) {
+      void apply(true)
       return
     }
-    void apply(true)
+    const free = rows.some((row) => {
+      const panel = board.panels.find((item) => item.id === row.panelId)
+      return Boolean(panel && !stageWasTouched(panel, row.placeKey))
+    })
+    if (free) {
+      setAsk(`${question} Die übrigen Bilder werden jetzt gesetzt.`)
+      void apply(false, true)
+      return
+    }
+    setAsk(`${question} Diese Bilder bleiben, bis du «Auch diese ändern» drückst.`)
   }
 
   return (
@@ -232,6 +243,17 @@ export function FilmScenePlan({
           </tbody>
         </table>
       </div>
+      {ask ? (
+        <div className="film-scene-plan-ask alert alert-warn">
+          <p>{ask}</p>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy !== ''} onClick={() => void apply(true)}>
+            Auch diese ändern
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== ''} onClick={() => setAsk('')}>
+            Diese behalten
+          </button>
+        </div>
+      ) : null}
       <div className="film-scene-plan-actions">
         <button type="button" className="btn btn-secondary" disabled={disabled || busy !== ''} onClick={() => void readStory()}>
           {busy === 'lesen' ? 'Lese …' : source === 'gelesen' ? 'Nochmal lesen' : 'Geschichte einmal lesen'}
@@ -240,17 +262,6 @@ export function FilmScenePlan({
           {busy === 'anwenden' ? 'Stelle …' : 'Auf alle Bühnen anwenden'}
         </button>
       </div>
-      {ask ? (
-        <div className="film-scene-plan-ask">
-          <p>{ask}</p>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== ''} onClick={() => void apply(true)}>
-            Auch diese ändern
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== ''} onClick={() => void apply(false)}>
-            Diese behalten
-          </button>
-        </div>
-      ) : null}
       {error ? <p className="alert alert-error">{error}</p> : null}
     </section>
   )
