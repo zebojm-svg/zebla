@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { figureImageIsSheet } from '../../shared/film-figure-sheet'
+import { WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../../shared/film-figure-look'
 import { keyOutLightBackground } from './image-key-out'
 
 export interface LayerImage {
@@ -29,6 +30,8 @@ export interface LayerImage {
   localRotationAnchor?: { x: number; y: number }
   /** Weicher Kontakt-Schatten unter der Figur */
   castShadow?: boolean
+  /** Hauptfarbe der Kleidung. Liegt über dem Körper, der Kopf bleibt. */
+  wearColor?: string
   /** Blinzeln nur über den Augen, nicht die ganze Figur ausblenden */
   eyeBlink?: boolean
 }
@@ -110,7 +113,25 @@ function drawLayerImage(
     Math.round(srcH - sy - (crop?.bottom ?? 0) * srcH),
   )
 
-  ctx.drawImage(img, sx, sy, sw, sh, destX, destY, layer.width, layer.height)
+  if (!layer.wearColor || !layer.draggable) {
+    ctx.drawImage(img, sx, sy, sw, sh, destX, destY, layer.width, layer.height)
+    return
+  }
+  const off = document.createElement('canvas')
+  off.width = Math.max(1, Math.round(layer.width))
+  off.height = Math.max(1, Math.round(layer.height))
+  const pen = off.getContext('2d')
+  if (!pen) {
+    ctx.drawImage(img, sx, sy, sw, sh, destX, destY, layer.width, layer.height)
+    return
+  }
+  pen.drawImage(img, sx, sy, sw, sh, 0, 0, off.width, off.height)
+  pen.globalCompositeOperation = 'source-atop'
+  pen.globalAlpha = WEAR_TINT_ALPHA
+  pen.fillStyle = layer.wearColor
+  const top = off.height * WEAR_TINT_TOP
+  pen.fillRect(0, top, off.width, off.height - top)
+  ctx.drawImage(off, destX, destY)
 }
 
 function drawContactShadow(

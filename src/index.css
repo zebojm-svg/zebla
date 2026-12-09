@@ -5009,8 +5009,21 @@ html[dir='rtl'] .slideshow-topbar {
 
 .film-pose-list input,
 .film-pose-add input,
-.film-figure-do input {
+.film-figure-do input,
+.film-look textarea {
   width: min(100%, 22rem);
+}
+
+.film-look {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.35rem 0;
+  font-size: 0.9rem;
+}
+
+.film-look textarea {
+  min-height: 4.5rem;
 }
 
 .film-figure-do label {

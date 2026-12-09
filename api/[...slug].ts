@@ -152,6 +152,7 @@ import {
   drawOneFigurePose,
   dropInvalidSheetPoses,
   recutFigureSheet,
+  saveFigureLook,
   saveFigurePoseLines,
   suggestFigurePoses,
 } from '../lib/film-figure-sheet.js'
@@ -2898,6 +2899,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await saveFigurePoseLines(dialogId.trim(), user.uid, name.trim(), poses, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-look-save' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, name, appearance } = req.body as {
+        dialogId?: string
+        name?: string
+        appearance?: string
+      }
+      if (!dialogId?.trim() || !name?.trim() || typeof appearance !== 'string') {
+        res.status(400).json({ error: 'dialogId, name und appearance fehlen.' })
+        return
+      }
+      const result = await saveFigureLook(dialogId.trim(), user.uid, name.trim(), appearance, profile)
       res.json(result)
       return
     }

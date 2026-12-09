@@ -192,6 +192,7 @@ export function stageBeautifyPrompt(input: {
   objectNotes?: string
   peopleNames: string[]
   actions?: Array<{ name: string; action: string }>
+  appearances?: Array<{ name: string; appearance: string }>
 }): string {
   const lines = [STAGE_BEAUTIFY_BRIEF]
   const style = input.styleSentence?.trim() ?? ''
@@ -213,6 +214,15 @@ export function stageBeautifyPrompt(input: {
   if (actions.length) {
     lines.push('', 'What each person does:')
     for (const item of actions) lines.push(`${item.name.trim()}: ${item.action.trim()}`)
+  }
+  const appearances = (input.appearances ?? []).filter(
+    (item) => item.appearance.trim() && allowed.has(item.name.trim().toLowerCase()),
+  )
+  if (appearances.length) {
+    lines.push('', 'How each person looks:')
+    for (const item of appearances) {
+      lines.push(`Appearance of ${item.name.trim()}: ${item.appearance.trim()}`)
+    }
   }
   return lines.join('\n')
 }

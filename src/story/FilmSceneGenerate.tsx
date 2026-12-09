@@ -1390,6 +1390,7 @@ export function FilmStillStrip({
                       ...(dialog?.filmInventory?.people ?? []).map((person) => person.name),
                       ...(board?.panels ?? panels).flatMap((item) => item.placements.map((pl) => pl.name)),
                     ])}
+                    stageLooks={dialog?.stageLooks}
                     onUpdated={onLayout}
                   />
                 ) : (

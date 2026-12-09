@@ -928,6 +928,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, name, poses }),
       }),
+    filmStageLookSave: (dialogId: string, name: string, appearance: string) =>
+      request<{ dialog: import('../types').Dialog }>('/film-stage-look-save', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, name, appearance }),
+      }),
     filmStageFigurePose: (dialogId: string, name: string, text: string) =>
       request<{
         dialog: import('../types').Dialog

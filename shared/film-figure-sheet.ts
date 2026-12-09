@@ -718,6 +718,7 @@ function cellInstruction(line: StagePoseLine): string {
 export function figureSheetPrompt(input: {
   name: string
   styleSentence?: string
+  appearance?: string
   poses?: Array<{ id?: string; text?: string } | string> | null
 }): string {
   const poses = normalizePoseLines(input.poses ?? basePoseLines())
@@ -726,19 +727,28 @@ export function figureSheetPrompt(input: {
     cells.push(`Cell ${n} completely empty grey.`)
   }
   const lines = [FIGURE_SHEET_BRIEF, '', ...cells, '', `The only person is ${input.name.trim()}.`]
+  const appearance = input.appearance?.trim()
+  if (appearance) lines.push('', `Appearance of ${input.name.trim()}: ${appearance}`)
   const style = input.styleSentence?.trim()
   if (style) lines.push('', `Drawing style: ${style}`)
   return lines.join('\n')
 }
 
-export function onePosePrompt(input: { name: string; action: string; styleSentence?: string }): string {
+export function onePosePrompt(input: {
+  name: string
+  action: string
+  styleSentence?: string
+  appearance?: string
+}): string {
   const lines = [
     'Draw ONE full-body picture of a single person.',
     'Flat solid light grey background RGB 217,217,217. No floor, no shadow, no furniture, no frame, no text, no labels.',
     'The person is centered, not touching the edges. Do not add any other person.',
     `The only person is ${input.name.trim()}.`,
-    `The person does this and nothing else: ${input.action.trim()}.`,
   ]
+  const appearance = input.appearance?.trim()
+  if (appearance) lines.push(`Appearance of ${input.name.trim()}: ${appearance}`)
+  lines.push(`The person does this and nothing else: ${input.action.trim()}.`)
   const style = input.styleSentence?.trim()
   if (style) lines.push(`Drawing style: ${style}`)
   return lines.join('\n')

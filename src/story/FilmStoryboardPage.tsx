@@ -173,6 +173,7 @@ function PanelCard({
               places={stageCatalog(dialog)}
               rooms={dialog.stageRooms ?? []}
               planned={planned}
+              stageLooks={dialog.stageLooks}
               onUpdated={onLayout}
             />
             <FilmStageBeautify

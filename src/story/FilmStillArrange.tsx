@@ -4,6 +4,7 @@ import { CompositeCanvas, type LayerAnimation, type LayerImage } from './Composi
 import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
+import { wearColorsFor } from '../../shared/film-figure-look'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
 import { resolveStagePlace, type StagePlaceRef } from '../../shared/film-stage-places'
 import type { ScenePlanRow } from '../../shared/film-stage-plan'
@@ -32,11 +33,20 @@ type Props = {
   rooms?: Array<{ key: string; imageUrl?: string }>
   actionText?: string
   planned?: ScenePlanRow
+  stageLooks?: Dialog['stageLooks']
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
-function toCanvasLayers(panel: FilmStoryboardPanel): LayerImage[] {
-  return arrangeLayersFromPanel(panel).map((l) => ({ ...l }))
+function toCanvasLayers(
+  panel: FilmStoryboardPanel,
+  dialogId: string,
+  stageLooks: Dialog['stageLooks'],
+): LayerImage[] {
+  const wear = wearColorsFor(
+    { id: dialogId, stageLooks },
+    panel.placements.map((pl) => pl.name),
+  )
+  return arrangeLayersFromPanel(panel, undefined, undefined, wear).map((l) => ({ ...l }))
 }
 
 export function FilmStillPicture({
@@ -52,6 +62,7 @@ export function FilmStillPicture({
   rooms,
   actionText,
   planned,
+  stageLooks,
   onUpdated,
 }: Props) {
   const stageLayers = arrangeLayersFromPanel(panel)
@@ -74,6 +85,7 @@ export function FilmStillPicture({
           rooms={rooms}
           actionText={actionText}
           planned={planned}
+          stageLooks={stageLooks}
           onUpdated={onUpdated}
         />
       </div>
@@ -105,6 +117,7 @@ export function FilmStillPicture({
           rooms={rooms}
           actionText={actionText}
           planned={planned}
+          stageLooks={stageLooks}
           onUpdated={onUpdated}
         />
       ) : null}
@@ -125,6 +138,7 @@ export function FilmStillArrange({
   rooms,
   actionText,
   planned,
+  stageLooks,
   onUpdated,
 }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
@@ -176,7 +190,7 @@ export function FilmStillArrange({
     void choosePlace({ placeKey: key })
   }, [interactive, local.id, local.stagePlaceKey, local.background.imageUrl, rooms])
 
-  const layers = useMemo(() => toCanvasLayers(local), [local])
+  const layers = useMemo(() => toCanvasLayers(local, dialogId, stageLooks), [local, dialogId, stageLooks])
   const animations = useMemo<LayerAnimation[]>(() => {
     if (interactive) return []
     return layers

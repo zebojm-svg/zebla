@@ -36,6 +36,7 @@ import {
   type StageFigureSheet,
   type StagePoseLine,
 } from '../shared/film-figure-sheet.js'
+import { appearanceText, storedLook, STORY_LOOK_SEEDS } from '../shared/film-figure-look.js'
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
@@ -239,8 +240,9 @@ export async function drawFigureSheet(
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const name = personName.trim()
   if (!name) throw new Error('Der Name fehlt.')
-  const dialog = await getDialog(dialogId, userId, profile)
-  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const loaded = await getDialog(dialogId, userId, profile)
+  if (!loaded || !isFilmStoryboard(loaded.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const dialog = await ensureSeededLooks(loaded, userId, profile)
   const board = normalizeFilmStoryboard(dialog.filmStoryboard)
   const known = storyFigureNames(dialog, board)
   const canonical = known.find((item) => sameFigureName(item, name))
@@ -256,9 +258,11 @@ export async function drawFigureSheet(
       dialog.stageFigurePoses?.find((item) => sameFigureName(item.name, canonical))?.poses ??
       basePoseLines(),
   )
+  const appearance = appearanceText(dialog, canonical)
   const prompt = figureSheetPrompt({
     name: canonical,
     styleSentence,
+    appearance,
     poses: planned.map((pose) => ({ ...pose, text: omitAbsentPeople(pose.text, others) || pose.text })),
   })
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
@@ -272,14 +276,16 @@ export async function drawFigureSheet(
       })
     }
   }
-  const look = lookUrl(board, canonical)
-  if (look) {
-    const image = await fetchImageBuffer(look, 15_000)
-    if (image) {
-      parts.push({ text: STAGE_BEAUTIFY_LOOK_LINE })
-      parts.push({
-        inlineData: { mimeType: image.mimeType || 'image/png', data: image.buffer.toString('base64') },
-      })
+  if (!appearance) {
+    const look = lookUrl(board, canonical)
+    if (look) {
+      const image = await fetchImageBuffer(look, 15_000)
+      if (image) {
+        parts.push({ text: STAGE_BEAUTIFY_LOOK_LINE })
+        parts.push({
+          inlineData: { mimeType: image.mimeType || 'image/png', data: image.buffer.toString('base64') },
+        })
+      }
     }
   }
 
@@ -412,6 +418,52 @@ function poseRows(dialog: Dialog, board: FilmStoryboard, name: string): Array<{ 
   return rows
 }
 
+/** Trägt fehlende Sätze ein. Ein schon gespeichertes Aussehen, auch ein leeres, bleibt. */
+export async function ensureSeededLooks(
+  dialog: Dialog,
+  userId: string,
+  profile?: UserProfile | null,
+): Promise<Dialog> {
+  const seeds = STORY_LOOK_SEEDS[dialog.id]
+  if (!seeds?.length) return dialog
+  const missing = seeds.filter((seed) => !storedLook(dialog.stageLooks, seed.name))
+  if (!missing.length) return dialog
+  const updated = await updateDialog(
+    dialog.id,
+    userId,
+    { stageLooks: [...(dialog.stageLooks ?? []), ...missing] },
+    profile,
+  )
+  return updated ?? dialog
+}
+
+export async function saveFigureLook(
+  dialogId: string,
+  userId: string,
+  personName: string,
+  appearance: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog }> {
+  const name = personName.trim()
+  if (!name) throw new Error('Der Name fehlt.')
+  const loaded = await getDialog(dialogId, userId, profile)
+  if (!loaded || !isFilmStoryboard(loaded.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const dialog = await ensureSeededLooks(loaded, userId, profile)
+  const canonical = storyFigureNames(dialog, normalizeFilmStoryboard(dialog.filmStoryboard)).find((item) =>
+    sameFigureName(item, name),
+  )
+  if (!canonical) throw new Error(`«${name}» steht nicht in dieser Geschichte.`)
+  const text = appearance.replace(/\s+/g, ' ').trim().slice(0, 400)
+  const stageLooks = [...(dialog.stageLooks ?? [])]
+  const row = { name: canonical, appearance: text }
+  const idx = stageLooks.findIndex((item) => sameFigureName(item.name, canonical))
+  if (idx >= 0) stageLooks[idx] = row
+  else stageLooks.push(row)
+  const updated = await updateDialog(dialogId, userId, { stageLooks }, profile)
+  if (!updated) throw new Error('Das Aussehen konnte nicht gespeichert werden.')
+  return { dialog: updated }
+}
+
 export async function saveFigurePoseLines(
   dialogId: string,
   userId: string,
@@ -507,10 +559,12 @@ export async function drawOneFigurePose(
     dialog.stageStyleSentence?.trim() || getStoryStylePrompt(dialog.paintStyleId),
     others,
   )
+  const appearance = appearanceText(dialog, canonical)
   const prompt = onePosePrompt({
     name: canonical,
     action: omitAbsentPeople(action, others) || action,
     styleSentence,
+    appearance,
   })
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
   const styleUrl = dialog.stageStyleImageUrl?.trim()
