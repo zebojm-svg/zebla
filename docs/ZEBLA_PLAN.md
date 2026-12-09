@@ -52,7 +52,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Szenenplan.** Live. Die Text-KI darf die Geschichte einmal als Ganzes lesen: pro Bild Ort, wer anwesend ist, Pose und kurze Handlung. Wer da ist, bleibt, bis der Text sagt, dass er geht, oder der Ort wechselt. Auch wer nicht spricht, ist auf dem Bild. Der Ort gilt für den Abschnitt, bis ein Erzählersatz oder ein neuer Abschnitt einen anderen nennt. Nur Figuren der Geschichte. Keine Bild-KI, keine Prüfschleife. Die Tabelle steht in der Bilder-Übersicht und lässt sich ändern. «Auf alle Bühnen anwenden» fragt nach, wenn ein Bild schon verschönert oder von Hand verändert ist. Der Vorschlag pro Zeile bleibt ohne KI, mit derselben Regel.
 
-**Aussehen pro Figur.** Im Figuren-Block ein Feld «Aussehen», gespeichert an der Geschichte. Der Text geht in den Figurenbogen und beim Verschönern in die Personenbeschreibung. Ist das Feld gefüllt, nimmt der neue Bogen kein altes Bild von der Bühne, nur die Beschreibung und den Stil. Die Puppen bekommen die Hauptfarbe der Kleidung aus diesem Text. Für die Park-Geschichte sind Ramo (olivgrün) und Schöme (hellblau) eingetragen.
+**Aussehen pro Figur.** Live. Im Figuren-Block ein Feld «Aussehen», gespeichert an der Geschichte. Der Text geht in den Figurenbogen und beim Verschönern in die Personenbeschreibung. Ist das Feld gefüllt, nimmt der neue Bogen kein altes Bild von der Bühne, nur die Beschreibung und den Stil. Die Puppen bekommen die Hauptfarbe der Kleidung aus diesem Text. Für die Park-Geschichte sind Ramo (olivgrün) und Schöme (hellblau) eingetragen.
 
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
 
