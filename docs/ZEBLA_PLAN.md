@@ -54,7 +54,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Aussehen pro Figur.** Live. Im Figuren-Block ein Feld «Aussehen», gespeichert an der Geschichte. Der Text geht in den Figurenbogen und beim Verschönern in die Personenbeschreibung. Ist das Feld gefüllt, nimmt der neue Bogen kein altes Bild von der Bühne, nur die Beschreibung und den Stil. Die Puppen bekommen die Hauptfarbe der Kleidung aus diesem Text. Für die Park-Geschichte sind Ramo (olivgrün) und Schöme (hellblau) eingetragen.
 
-**Abspielen.** Live. Zur Zeile das Bild von der Bühne: das übernommene schöne Bild, sonst das gemalte Standbild, sonst die Bühne selbst. Ziehen und Hinweise bleiben auf der Bilder-Seite.
+**Abspielen.** Live. Zur Zeile das Bild von der Bühne: das übernommene schöne Bild, sonst das gemalte Standbild, sonst die Bühne selbst. Ziehen und Hinweise bleiben auf der Bilder-Seite. Eine Zeile ohne gesprochene Zielsprache bleibt auf ihrer Folie, so lange man den Satz lesen kann. Sie springt nicht sofort zur letzten Folie.
 
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
 

@@ -30,7 +30,7 @@ import {
   lineNeedsTargetBirkenbihl,
 } from '../shared/film-dialog-native.ts'
 import { dialogNeedsNativeTranslation, planBoardWithoutAi } from '../shared/film-storyboard.ts'
-import { lineSpeechText } from '../shared/line-speech.ts'
+import { lineSpeechText, slideHoldMs } from '../shared/line-speech.ts'
 import type { Dialog, DialogLine, DialogSection } from '../shared/types.ts'
 
 function fail(msg: string): never {
@@ -103,6 +103,7 @@ if (dialogNeedsNativeTranslation(nativeDialog)) fail('Muttersprache ist schon da
 if (lineHasTargetSpeech(speech)) fail('gesprochene Zielsprache noch nicht da')
 if (lineSpeechText(speech)) fail('TTS schweigt, solange die Zielsprache fehlt')
 if (lineSpeechText(action)) fail('Handlung wird nicht vorgelesen')
+if (slideHoldMs(speech, 1, 'fa', 'de') < 1500) fail('Folie ohne Zielsprache bleibt stehen')
 if (lineStoryText(speech) !== 'Willkommen, Khan.') fail('Board liest den deutschen Dialog')
 
 const board = planBoardWithoutAi(nativeDialog, [])
@@ -122,6 +123,7 @@ if (!filled.birkenbihl?.some((w) => w.romanization === 'khosh')) {
 }
 if (!lineHasTargetSpeech(filled)) fail('nach dem Knopf gibt es Zielsprache')
 if (!lineSpeechText(filled).includes('خوش')) fail('TTS spricht die Zielsprache nach dem Knopf')
+if (slideHoldMs(filled, 1, 'fa', 'de') !== 0) fail('mit Zielsprache bestimmt die Stimme die Dauer')
 
 const filledNarrator = applyTargetTranslationToLine(narrator, 'رامو دوستان را دعوت کرده')
 const translatedDialog: Dialog = {
