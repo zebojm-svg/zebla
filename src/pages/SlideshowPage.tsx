@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { BirkenbihlLine } from '../components/BirkenbihlLine'
+import { LineLanguageLayers } from '../components/LineLanguageLayers'
 import { SlideshowKenBurnsImage } from '../components/SlideshowKenBurnsImage'
 import { SlideshowVoicePanel } from '../components/SlideshowVoicePanel'
 import { PinchZoomSurface } from '../components/PinchZoomSurface'
@@ -23,12 +24,71 @@ import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { estimateMissingTts, estimateRegenerateTts } from '../lib/costEstimates'
 import { exportDialogJson, exportDialogText } from '../utils/exportDialog'
-import { lineSpeechText, speechTextDiffersFromLineText } from '../../shared/line-speech'
+import { lineSpeechText, slideHoldMs, speechTextDiffersFromLineText } from '../../shared/line-speech'
+import { lineGermanText, lineTargetText } from '../../shared/film-dialog-native'
+import { inferDialogLineKind } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmProjectNav } from '../story/FilmProjectNav'
 import { FilmStillPicture } from '../story/FilmStillArrange'
-import { isFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
+import { dialogLinesOnPanel, isFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
+import type { DialogLine } from '../../shared/types'
+
+function waitMs(ms: number, cancelled: () => boolean): Promise<boolean> {
+  return new Promise((resolve) => {
+    let left = ms
+    const tick = () => {
+      if (cancelled()) {
+        resolve(true)
+        return
+      }
+      if (left <= 0) {
+        resolve(false)
+        return
+      }
+      const slice = Math.min(200, left)
+      left -= slice
+      window.setTimeout(tick, slice)
+    }
+    tick()
+  })
+}
+
+/** Deutsch (oder die Ausgangssprache) vorlesen, wenn die Zielsprache noch fehlt. */
+function speakVisibleText(text: string, lang: string, rate: number): Promise<void> {
+  const synth = window.speechSynthesis
+  if (!synth || !text.trim()) return Promise.resolve()
+  const code = !lang || lang === 'de' ? 'de-DE' : lang
+  return new Promise((resolve) => {
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = code
+    utterance.rate = Math.min(1.3, Math.max(0.4, rate))
+    const prefix = code.slice(0, 2).toLowerCase()
+    const voice = synth
+      .getVoices()
+      .find((item) => item.lang.replace('_', '-').toLowerCase().startsWith(prefix))
+    if (voice) utterance.voice = voice
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      resolve()
+    }
+    utterance.onend = done
+    utterance.onerror = done
+    synth.speak(utterance)
+  })
+}
+
+function pictureLines(
+  dialog: Dialog,
+  board: NonNullable<Dialog['filmStoryboard']>,
+  panel: NonNullable<Dialog['filmStoryboard']>['panels'][number],
+): DialogLine[] {
+  const scene = board.scenes.find((item) => item.id === panel.sceneId)
+  const peers = board.panels.filter((item) => item.sceneId === panel.sceneId)
+  return dialogLinesOnPanel(panel, dialog, peers, scene?.title)
+}
 
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
@@ -37,6 +97,10 @@ export function SlideshowPage() {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [slideIndex, setSlideIndex] = useState(0)
   const [lineIndex, setLineIndex] = useState(0)
+  const [pictureIndex, setPictureIndex] = useState(0)
+  const [playingPictures, setPlayingPictures] = useState(false)
+  const [spokenLineId, setSpokenLineId] = useState<string | null>(null)
+  const playRun = useRef(0)
   const [rate, setRate] = useState(0.85)
   const [highlightWords, setHighlightWords] = useState(true)
   const [loading, setLoading] = useState(true)
@@ -147,6 +211,12 @@ export function SlideshowPage() {
     ? lastLineOfDialog
     : (section?.lines.find((l) => l.id === activeLineId) ?? section?.lines[lineIndex])
   const board = dialog && isFilmStoryboard(dialog.filmStoryboard) ? dialog.filmStoryboard : null
+  const pictures = board
+    ? board.panels.filter((panel) => panelWatchUrl(panel) || panelHasStagePicture(panel))
+    : []
+  const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
+  const picture = pictures[safePicture]
+  const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
   const watchPanel =
     board && displayLine ? panelForDialogLine(board, displayLine.id, dialog) : undefined
   const watchUrl = watchPanel ? panelWatchUrl(watchPanel) : ''
@@ -173,7 +243,83 @@ export function SlideshowPage() {
     }
   }
 
+  const endPictures = () => {
+    playRun.current += 1
+    setPlayingPictures(false)
+    setSpokenLineId(null)
+    stop()
+  }
+
+  const playPictures = async (from: number) => {
+    if (!dialog || !board || pictures.length === 0) return
+    const run = ++playRun.current
+    setPlayingPictures(true)
+    try {
+      for (let i = from; i < pictures.length; i++) {
+        if (playRun.current !== run) return
+        setPictureIndex(i)
+        const panel = pictures[i]
+        if (!panel) continue
+        const lines = pictureLines(dialog, board, panel)
+        if (lines.length === 0) {
+          const stopped = await waitMs(1600, () => playRun.current !== run)
+          if (stopped) return
+          continue
+        }
+        for (const line of lines) {
+          if (playRun.current !== run) return
+          setSpokenLineId(line.id)
+          const langs = {
+            target: dialog.targetLanguage,
+            source: dialog.sourceLanguage,
+          }
+          if (inferDialogLineKind(line) === 'action') {
+            const stopped = await waitMs(
+              slideHoldMs(line, rate, langs.target, langs.source),
+              () => playRun.current !== run,
+            )
+            if (stopped) return
+            continue
+          }
+          const target = lineSpeechText(line, langs.target, langs.source).trim()
+          if (target) {
+            const stopped = await speakFrom(
+              [line],
+              buildSpeakerIndexMap([line]),
+              0,
+              rate,
+              highlightWords,
+            )
+            if (stopped || playRun.current !== run) return
+            continue
+          }
+          const german = lineGermanText(line, langs.target, langs.source).trim()
+          if (!german) {
+            const stopped = await waitMs(1600, () => playRun.current !== run)
+            if (stopped) return
+            continue
+          }
+          window.speechSynthesis?.cancel()
+          const paused = await waitMs(40, () => playRun.current !== run)
+          if (paused) return
+          await speakVisibleText(german, langs.source || 'de', rate)
+          if (playRun.current !== run) return
+        }
+      }
+    } finally {
+      if (playRun.current === run) {
+        setPlayingPictures(false)
+        setSpokenLineId(null)
+      }
+    }
+  }
+
   const goPrev = () => {
+    if (pictures.length) {
+      endPictures()
+      setPictureIndex((i) => Math.max(0, i - 1))
+      return
+    }
     stop()
     if (!dialog || !section) return
     if (lineIndex > 0) {
@@ -188,6 +334,11 @@ export function SlideshowPage() {
   }
 
   const goNext = () => {
+    if (pictures.length) {
+      endPictures()
+      setPictureIndex((i) => Math.min(pictures.length - 1, i + 1))
+      return
+    }
     stop()
     if (!dialog || !section) return
     if (lineIndex < section.lines.length - 1) {
@@ -201,16 +352,24 @@ export function SlideshowPage() {
   }
 
   const goToStart = () => {
+    if (pictures.length) {
+      endPictures()
+      setPictureIndex(0)
+      return
+    }
     stop()
     setSlideIndex(0)
     setLineIndex(0)
   }
 
-  const canGoPrev = slideIndex > 0 || lineIndex > 0
-  const canGoNext =
-    dialog &&
-    section &&
-    (lineIndex < section.lines.length - 1 || slideIndex < dialog.sections.length - 1)
+  const canGoPrev = pictures.length ? safePicture > 0 : slideIndex > 0 || lineIndex > 0
+  const canGoNext = pictures.length
+    ? safePicture < pictures.length - 1
+    : Boolean(
+        dialog &&
+          section &&
+          (lineIndex < section.lines.length - 1 || slideIndex < dialog.sections.length - 1),
+      )
 
   const allLines = dialog?.sections.flatMap((s) => s.lines) ?? []
   const lineNeedsAudio = (l: (typeof allLines)[number]) =>
@@ -312,10 +471,12 @@ export function SlideshowPage() {
         <div className="slideshow-topbar-end">
           {!isPublic && <LanguageSwitcher className="lang-switcher--slideshow" />}
           <span className="slideshow-counter">
-            {t('slideshow.section', {
-              current: slideIndex + 1,
-              total: dialog.sections.length,
-            })}
+            {pictures.length
+              ? `Bild ${safePicture + 1} von ${pictures.length}`
+              : t('slideshow.section', {
+                  current: slideIndex + 1,
+                  total: dialog.sections.length,
+                })}
           </span>
         </div>
       </div>
@@ -572,7 +733,28 @@ export function SlideshowPage() {
       <div className="slideshow-stage">
         <div className="slideshow-image-wrap">
           <PinchZoomSurface className="slideshow-image-zoom">
-            {watchPanel && !watchUrl && panelHasStagePicture(watchPanel) && displayLine ? (
+            {pictures.length && picture && panelWatchUrl(picture) ? (
+              <SlideshowKenBurnsImage
+                imageUrl={panelWatchUrl(picture)}
+                speaker={shownLines[0]?.speaker || ''}
+                lineText={
+                  shownLines[0]
+                    ? lineGermanText(shownLines[0], dialog.targetLanguage, dialog.sourceLanguage) ||
+                      shownLines[0].text
+                    : ''
+                }
+                rate={rate}
+                animate={playingPictures || speaking}
+              />
+            ) : pictures.length && picture ? (
+              <FilmStillPicture
+                dialogId={dialog.id}
+                panel={picture}
+                interactive={false}
+                watch
+                stageLooks={dialog.stageLooks}
+              />
+            ) : watchPanel && !watchUrl && panelHasStagePicture(watchPanel) && displayLine ? (
               <FilmStillPicture
                 dialogId={dialog.id}
                 panel={watchPanel}
@@ -597,7 +779,32 @@ export function SlideshowPage() {
         </div>
 
         <PinchZoomSurface className="slideshow-preview">
-          {atSectionEnd && !dialogFinished ? (
+          {pictures.length ? (
+            shownLines.length > 0 ? (
+              shownLines.map((line) => (
+                <div
+                  key={line.id}
+                  className={`slideshow-preview-line ${
+                    spokenLineId === line.id || activeLineId === line.id ? 'is-active' : ''
+                  }`}
+                >
+                  <LineLanguageLayers
+                    nativeText={lineGermanText(line, dialog.targetLanguage, dialog.sourceLanguage)}
+                    targetText={lineTargetText(line, dialog.targetLanguage, dialog.sourceLanguage)}
+                    birkenbihl={line.birkenbihl}
+                    targetLanguage={dialog.targetLanguage}
+                    sourceLanguage={dialog.sourceLanguage}
+                    showRomanization={showRomanization}
+                    kind={inferDialogLineKind(line)}
+                    speaker={line.speaker}
+                    missingTargetHint="Zielsprache machst du unter Text"
+                  />
+                </div>
+              ))
+            ) : (
+              <p className="muted">Zu diesem Bild gibt es noch keinen Text.</p>
+            )
+          ) : atSectionEnd && !dialogFinished ? (
             <p className="slideshow-done-hint">{t('slideshow.sectionEnd')}</p>
           ) : previewLines.length > 0 ? (
             previewLines.map((line) => (
@@ -643,7 +850,27 @@ export function SlideshowPage() {
           >
             ←
           </button>
-          {speaking ? (
+          {pictures.length ? (
+            playingPictures || speaking ? (
+              <button
+                type="button"
+                className="btn btn-primary slideshow-play-btn"
+                onClick={endPictures}
+                aria-label={t('slideshow.pause')}
+              >
+                ⏸
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary slideshow-play-btn"
+                onClick={() => void playPictures(safePicture)}
+                aria-label={t('slideshow.play')}
+              >
+                ▶
+              </button>
+            )
+          ) : speaking ? (
             <button
               type="button"
               className="btn btn-primary slideshow-play-btn"
