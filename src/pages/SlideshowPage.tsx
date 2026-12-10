@@ -24,7 +24,7 @@ import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { estimateMissingTts, estimateRegenerateTts } from '../lib/costEstimates'
 import { exportDialogJson, exportDialogText } from '../utils/exportDialog'
-import { lineSpeechText, slideHoldMs, speechTextDiffersFromLineText } from '../../shared/line-speech'
+import { linePlaybackSpeech, lineSpeechText, slideHoldMs, speechTextDiffersFromLineText } from '../../shared/line-speech'
 import { lineGermanText, lineTargetText } from '../../shared/film-dialog-native'
 import { inferDialogLineKind } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
@@ -32,6 +32,8 @@ import { FilmProjectNav } from '../story/FilmProjectNav'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
+import { roomStammUrl } from '../../shared/film-stage-rooms'
+import { resolveStagePlace, stageCatalog } from '../../shared/film-stage-places'
 import type { DialogLine } from '../../shared/types'
 
 function waitMs(ms: number, cancelled: () => boolean): Promise<boolean> {
@@ -54,32 +56,6 @@ function waitMs(ms: number, cancelled: () => boolean): Promise<boolean> {
   })
 }
 
-/** Deutsch (oder die Ausgangssprache) vorlesen, wenn die Zielsprache noch fehlt. */
-function speakVisibleText(text: string, lang: string, rate: number): Promise<void> {
-  const synth = window.speechSynthesis
-  if (!synth || !text.trim()) return Promise.resolve()
-  const code = !lang || lang === 'de' ? 'de-DE' : lang
-  return new Promise((resolve) => {
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = code
-    utterance.rate = Math.min(1.3, Math.max(0.4, rate))
-    const prefix = code.slice(0, 2).toLowerCase()
-    const voice = synth
-      .getVoices()
-      .find((item) => item.lang.replace('_', '-').toLowerCase().startsWith(prefix))
-    if (voice) utterance.voice = voice
-    let settled = false
-    const done = () => {
-      if (settled) return
-      settled = true
-      resolve()
-    }
-    utterance.onend = done
-    utterance.onerror = done
-    synth.speak(utterance)
-  })
-}
-
 function pictureLines(
   dialog: Dialog,
   board: NonNullable<Dialog['filmStoryboard']>,
@@ -88,6 +64,26 @@ function pictureLines(
   const scene = board.scenes.find((item) => item.id === panel.sceneId)
   const peers = board.panels.filter((item) => item.sceneId === panel.sceneId)
   return dialogLinesOnPanel(panel, dialog, peers, scene?.title)
+}
+
+/** Schönes Bild dieser Folie: eigenes, sonst dasselbe vom selben Ort, sonst das Stammbild. */
+function pictureUrl(
+  panel: NonNullable<Dialog['filmStoryboard']>['panels'][number],
+  board: NonNullable<Dialog['filmStoryboard']>,
+  dialog: Dialog,
+): string {
+  const ownBeautiful = panel.stageBeautifyUrl?.trim() || panel.stageBeautifyPendingUrl?.trim()
+  if (ownBeautiful) return ownBeautiful
+  const places = stageCatalog(dialog)
+  const key = resolveStagePlace(panel, places).key
+  for (const other of board.panels) {
+    const url = other.stageBeautifyUrl?.trim() || other.stageBeautifyPendingUrl?.trim()
+    if (!url || other.id === panel.id) continue
+    if (resolveStagePlace(other, places).key === key) return url
+  }
+  const stamm = roomStammUrl(dialog.stageRooms, key)
+  if (stamm) return stamm
+  return panel.stillUrl?.trim() || ''
 }
 
 export function SlideshowPage() {
@@ -116,7 +112,10 @@ export function SlideshowPage() {
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
 
   const { speakFrom, stop, speaking, activeLineId, highlightIndex, cloudTtsReady, ttsError } =
-    useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog, { useCloudTts })
+    useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog, {
+      useCloudTts,
+      sourceLanguage: dialog?.sourceLanguage,
+    })
 
   useEffect(() => {
     if (shareToken) {
@@ -211,9 +210,12 @@ export function SlideshowPage() {
     ? lastLineOfDialog
     : (section?.lines.find((l) => l.id === activeLineId) ?? section?.lines[lineIndex])
   const board = dialog && isFilmStoryboard(dialog.filmStoryboard) ? dialog.filmStoryboard : null
-  const pictures = board
-    ? board.panels.filter((panel) => panelWatchUrl(panel) || panelHasStagePicture(panel))
-    : []
+  const pictures =
+    dialog && board
+      ? board.panels.filter(
+          (panel) => pictureUrl(panel, board, dialog) || panelHasStagePicture(panel),
+        )
+      : []
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
@@ -281,29 +283,31 @@ export function SlideshowPage() {
             if (stopped) return
             continue
           }
-          const target = lineSpeechText(line, langs.target, langs.source).trim()
-          if (target) {
-            const stopped = await speakFrom(
-              [line],
-              buildSpeakerIndexMap([line]),
-              0,
-              rate,
-              highlightWords,
+          const ready = lineSpeechText(line, langs.target, langs.source).trim()
+          const speech = linePlaybackSpeech(line, langs.target, langs.source).trim()
+          if (!speech) {
+            const stopped = await waitMs(
+              slideHoldMs(line, rate, langs.target, langs.source),
+              () => playRun.current !== run,
             )
-            if (stopped || playRun.current !== run) return
-            continue
-          }
-          const german = lineGermanText(line, langs.target, langs.source).trim()
-          if (!german) {
-            const stopped = await waitMs(1600, () => playRun.current !== run)
             if (stopped) return
             continue
           }
-          window.speechSynthesis?.cancel()
-          const paused = await waitMs(40, () => playRun.current !== run)
-          if (paused) return
-          await speakVisibleText(german, langs.source || 'de', rate)
-          if (playRun.current !== run) return
+          const stopped = await speakFrom(
+            [
+              {
+                ...line,
+                text: speech,
+                birkenbihl: undefined,
+                audioUrl: ready ? line.audioUrl : undefined,
+              },
+            ],
+            buildSpeakerIndexMap([line]),
+            0,
+            rate,
+            highlightWords,
+          )
+          if (stopped || playRun.current !== run) return
         }
       }
     } finally {
@@ -733,18 +737,11 @@ export function SlideshowPage() {
       <div className="slideshow-stage">
         <div className="slideshow-image-wrap">
           <PinchZoomSurface className="slideshow-image-zoom">
-            {pictures.length && picture && panelWatchUrl(picture) ? (
-              <SlideshowKenBurnsImage
-                imageUrl={panelWatchUrl(picture)}
-                speaker={shownLines[0]?.speaker || ''}
-                lineText={
-                  shownLines[0]
-                    ? lineGermanText(shownLines[0], dialog.targetLanguage, dialog.sourceLanguage) ||
-                      shownLines[0].text
-                    : ''
-                }
-                rate={rate}
-                animate={playingPictures || speaking}
+            {pictures.length && picture && pictureUrl(picture, board!, dialog) ? (
+              <img
+                className="slideshow-watch-picture"
+                src={pictureUrl(picture, board!, dialog)}
+                alt={picture.caption || 'Bild'}
               />
             ) : pictures.length && picture ? (
               <FilmStillPicture

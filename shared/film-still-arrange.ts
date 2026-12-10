@@ -45,11 +45,16 @@ export function panelShowsPaintedStill(
   return Boolean(panel.stillUrl?.trim())
 }
 
-/** Beim Abspielen: das übernommene schöne Bild, sonst das gemalte Standbild. */
+/** Beim Abspielen: das übernommene schöne Bild, sonst der Vorschlag, sonst das gemalte Standbild. */
 export function panelWatchUrl(
-  panel: Pick<FilmStoryboardPanel, 'stageBeautifyUrl' | 'stillUrl'>,
+  panel: Pick<FilmStoryboardPanel, 'stageBeautifyUrl' | 'stageBeautifyPendingUrl' | 'stillUrl'>,
 ): string {
-  return panel.stageBeautifyUrl?.trim() || panel.stillUrl?.trim() || ''
+  return (
+    panel.stageBeautifyUrl?.trim() ||
+    panel.stageBeautifyPendingUrl?.trim() ||
+    panel.stillUrl?.trim() ||
+    ''
+  )
 }
 
 /** Die Bühne selbst ist das Bild, wenn noch nichts Schöneres da ist. */

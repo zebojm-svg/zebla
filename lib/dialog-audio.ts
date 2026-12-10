@@ -6,7 +6,7 @@ import {
   spokenSpeakerName,
   uniqueSpeakersInDialog,
 } from '../shared/speakers.js'
-import { lineSpeechText, speechTextDiffersFromLineText } from '../shared/line-speech.js'
+import { linePlaybackSpeech, lineSpeechText, speechTextDiffersFromLineText } from '../shared/line-speech.js'
 import { getDialog, updateDialog } from './firestore.js'
 import { uploadLineAudio } from './audio-storage.js'
 import { synthesizeSpeech } from './tts.js'
@@ -117,7 +117,18 @@ export async function getOrCreateLineAudio(
     throw new Error('Handlung bleibt still — kein Sprachton.')
   }
 
-  if (found.line.audioUrl && !speechTextDiffersFromLineText(found.line)) {
+  const readySpeech = lineSpeechText(
+    found.line,
+    dialog.targetLanguage,
+    dialog.sourceLanguage,
+  ).trim()
+  const speechText = linePlaybackSpeech(
+    found.line,
+    dialog.targetLanguage,
+    dialog.sourceLanguage,
+  ).trim()
+  if (!speechText) throw new Error('Diese Zeile hat noch keine Zielsprache.')
+  if (found.line.audioUrl && readySpeech && !speechTextDiffersFromLineText(found.line)) {
     return { audioUrl: found.line.audioUrl, cached: true, dialog }
   }
 
@@ -127,7 +138,7 @@ export async function getOrCreateLineAudio(
   const delivery = ttsDeliveryForSpeaker(dialog, who)
 
   const tts = await synthesizeSpeech({
-    text: lineSpeechText(found.line),
+    text: speechText,
     languageCode: dialog.targetLanguage,
     rate: TTS_STORAGE_SPEAKING_RATE,
     gender: voice.gender,
@@ -181,9 +192,10 @@ export async function ensureDialogAudio(
   for (const section of dialog.sections) {
     for (const line of section.lines) {
       if (inferDialogLineKind(line) === 'action') continue
-      const speechText = lineSpeechText(line)
+      const speechText = linePlaybackSpeech(line, dialog.targetLanguage, dialog.sourceLanguage)
       if (!speechText) continue
-      if (!force && line.audioUrl && !speechTextDiffersFromLineText(line)) {
+      const readySpeech = lineSpeechText(line, dialog.targetLanguage, dialog.sourceLanguage).trim()
+      if (!force && line.audioUrl && readySpeech && !speechTextDiffersFromLineText(line)) {
         skipped++
         continue
       }
@@ -247,7 +259,7 @@ export async function regenerateSpeakerAudio(
     for (const line of section.lines) {
       if (!lineBelongsToSpeaker(line, speaker)) continue
       if (inferDialogLineKind(line) === 'action') continue
-      const speechText = lineSpeechText(line)
+      const speechText = linePlaybackSpeech(line, dialog.targetLanguage, dialog.sourceLanguage)
       if (!speechText) continue
 
       const tts = await synthesizeSpeech({

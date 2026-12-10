@@ -30,7 +30,7 @@ import {
   lineNeedsTargetBirkenbihl,
 } from '../shared/film-dialog-native.ts'
 import { dialogNeedsNativeTranslation, planBoardWithoutAi } from '../shared/film-storyboard.ts'
-import { lineSpeechText, slideHoldMs } from '../shared/line-speech.ts'
+import { linePlaybackSpeech, lineSpeechText, slideHoldMs } from '../shared/line-speech.ts'
 import type { Dialog, DialogLine, DialogSection } from '../shared/types.ts'
 
 function fail(msg: string): never {
@@ -425,6 +425,18 @@ if (lineTargetText(germanOnlyInText, 'fa', 'de')) {
 }
 if (lineSpeechText(germanOnlyInText, 'fa', 'de')) {
   fail('TTS schweigt, solange Deutsch noch in text steht')
+}
+if (linePlaybackSpeech(germanOnlyInText, 'fa', 'de')) {
+  fail('ohne Zielwörter spricht Abspielen nicht Deutsch')
+}
+if (
+  linePlaybackSpeech(
+    { ...germanOnlyInText, birkenbihl: [{ text: 'خوش آمدید', translation: 'willkommen' }] },
+    'fa',
+    'de',
+  ) !== 'خوش آمدید'
+) {
+  fail('Abspielen spricht die Zielwörter aus Birkenbihl')
 }
 if (lineNeedsTargetTranslation(oldTargetFirst, 'fa')) {
   fail('alter Film mit Persisch braucht nicht Zielsprache machen')

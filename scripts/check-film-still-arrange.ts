@@ -129,6 +129,18 @@ if (panelWatchUrl({ ...panel, stillUrl: 'still.png' }) !== 'still.png') fail('ge
 if (panelWatchUrl({ ...panel, stillUrl: 'still.png', stageBeautifyUrl: 'schoen.png' }) !== 'schoen.png') {
   fail('schönes Bild zuerst')
 }
+if (panelWatchUrl({ ...panel, stageBeautifyPendingUrl: 'vorschlag.png' }) !== 'vorschlag.png') {
+  fail('der Vorschlag ist das schöne Bild, solange er nicht übernommen ist')
+}
+if (
+  panelWatchUrl({
+    ...panel,
+    stageBeautifyUrl: 'schoen.png',
+    stageBeautifyPendingUrl: 'vorschlag.png',
+  }) !== 'schoen.png'
+) {
+  fail('übernommenes Bild vor dem Vorschlag')
+}
 if (!panelHasStagePicture(panel)) fail('die Bühne ist ein Bild')
 if (panelForDialogLine(board, 'l1')?.id !== 'p1') fail('Abspielen findet das Bild der Zeile')
 if (panelForDialogLine(board, 'andere')) fail('fremde Zeile hat kein Bild')
@@ -153,9 +165,10 @@ const slideshow = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.
 if (!slideshow.includes('panelForDialogLine') || !slideshow.includes('watch')) {
   fail('Abspielen zeigt das Bild der Zeile')
 }
-if (!slideshow.includes('panelWatchUrl') || !slideshow.includes('LineLanguageLayers') || !slideshow.includes('de-DE')) {
-  fail('Abspielen zeigt das schöne Bild, die Sprachen und spricht Deutsch')
+if (!slideshow.includes('slideshow-watch-picture') || !slideshow.includes('linePlaybackSpeech')) {
+  fail('Abspielen zeigt das schöne Bild und spricht die Zielsprache')
 }
+if (slideshow.includes('de-DE')) fail('Abspielen spricht nicht Deutsch')
 const preview = readFileSync(new URL('../src/story/FilmScenePreview.tsx', import.meta.url), 'utf8')
 if (!preview.includes('panelHasStagePicture') || !preview.includes('watch')) {
   fail('Szene abspielen zeigt die Bühne, auch ohne gemaltes Bild')
