@@ -1,5 +1,5 @@
 import { inferDialogLineKind, type DialogLine } from './types.js'
-import { lineTargetText } from './film-dialog-native.js'
+import { lineTargetText, spokenLooksLikeSourceLanguage } from './film-dialog-native.js'
 
 function normSpeech(s: string): string {
   return s.replace(/\s+/g, ' ').trim()
@@ -20,6 +20,26 @@ export function slideHoldMs(
   const chars = shown.replace(/\s/g, '').length
   if (!chars) return 1600
   return Math.min(12000, Math.max(1500, (chars / (9 * Math.max(rate, 0.4))) * 1000))
+}
+
+/**
+ * Was Abspielen spricht: die fertige Zielsprache, sonst die Zielwörter aus Birkenbihl.
+ * Deutsch ist keine Stimme.
+ */
+export function linePlaybackSpeech(
+  line: Pick<DialogLine, 'text' | 'nativeText' | 'birkenbihl' | 'kind' | 'speaker' | 'cueImage'>,
+  targetLanguage?: string,
+  sourceLanguage?: string,
+): string {
+  const ready = lineSpeechText(line, targetLanguage, sourceLanguage).trim()
+  if (ready) return ready
+  if (inferDialogLineKind(line) === 'action') return ''
+  const words = (line.birkenbihl ?? [])
+    .map((word) => word.text.trim())
+    .filter(Boolean)
+    .join(' ')
+  if (!words || spokenLooksLikeSourceLanguage(words, sourceLanguage, targetLanguage)) return ''
+  return words
 }
 
 /** Text für Sprachausgabe: nur Zielsprache, und erst nach «Zielsprache machen». */

@@ -330,6 +330,8 @@ const SILENT_WAV =
 export interface SpeechReaderOptions {
   /** Cloud-TTS (kostenpflichtig) statt Windows-Sprachausgabe. */
   useCloudTts?: boolean
+  /** Ausgangssprache, damit Deutsch nicht als Zielsprache gilt. */
+  sourceLanguage?: string
 }
 
 export function useSpeechReader(
@@ -339,6 +341,7 @@ export function useSpeechReader(
   options?: SpeechReaderOptions,
 ) {
   const useCloudTts = options?.useCloudTts !== false
+  const sourceLanguage = options?.sourceLanguage
   const [speaking, setSpeaking] = useState(false)
   const [activeLineId, setActiveLineId] = useState<string | null>(null)
   const [highlightIndex, setHighlightIndex] = useState<number | null>(null)
@@ -552,9 +555,9 @@ export function useSpeechReader(
     ): Promise<void> => {
       if (stoppedRef.current) return
 
-      const text = lineSpeechText(line, languageCode).trim()
+      const text = lineSpeechText(line, languageCode, sourceLanguage).trim()
       if (!text) {
-        const hold = slideHoldMs(line, rate, languageCode)
+        const hold = slideHoldMs(line, rate, languageCode, sourceLanguage)
         setActiveLineId(line.id)
         let left = hold
         while (left > 0) {
@@ -584,10 +587,13 @@ export function useSpeechReader(
       }
 
       const assignedVoice = getVoiceForSpeaker(line.speaker)
+      const targetPrefix = langPrefix(languageCode)
+      const assignedLang = assignedVoice ? normalizeVoiceLang(assignedVoice.lang).toLowerCase() : ''
+      const assignedMatchesTarget = Boolean(assignedLang.startsWith(targetPrefix))
       const locales = [
-        assignedVoice ? normalizeVoiceLang(assignedVoice.lang) : null,
+        ...(assignedMatchesTarget && assignedVoice ? [normalizeVoiceLang(assignedVoice.lang)] : []),
         ...speechLocalesForLanguage(languageCode),
-      ].filter(Boolean) as string[]
+      ]
       const uniqueLocales = [...new Set(locales)]
 
       setActiveLineId(line.id)
@@ -669,7 +675,7 @@ export function useSpeechReader(
         await sleep(estimateSpeechMs(text, rate))
       }
     },
-    [useCloudTts, cloudTtsReady, ensureSpeakerVoices, getVoiceForSpeaker, languageCode, speakCloud],
+    [useCloudTts, cloudTtsReady, ensureSpeakerVoices, getVoiceForSpeaker, languageCode, sourceLanguage, speakCloud],
   )
 
   const speakFrom = useCallback(
