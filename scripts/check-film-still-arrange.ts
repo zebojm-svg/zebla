@@ -14,7 +14,12 @@ import {
   panelWatchUrl,
   scalePlacement,
 } from '../shared/film-still-arrange.ts'
-import { panelForDialogLine, type FilmStoryboard, type FilmStoryboardPanel } from '../shared/film-storyboard.ts'
+import {
+  dialogLinesOnPanel,
+  panelForDialogLine,
+  type FilmStoryboard,
+  type FilmStoryboardPanel,
+} from '../shared/film-storyboard.ts'
 
 function fail(msg: string): never {
   console.error(msg)
@@ -127,10 +132,29 @@ if (panelWatchUrl({ ...panel, stillUrl: 'still.png', stageBeautifyUrl: 'schoen.p
 if (!panelHasStagePicture(panel)) fail('die Bühne ist ein Bild')
 if (panelForDialogLine(board, 'l1')?.id !== 'p1') fail('Abspielen findet das Bild der Zeile')
 if (panelForDialogLine(board, 'andere')) fail('fremde Zeile hat kein Bild')
+const bothLines = dialogLinesOnPanel(
+  { ...panel, lineIds: ['l1', 'l2'] },
+  {
+    sections: [
+      {
+        id: 's',
+        title: 'Szene 1',
+        lines: [
+          { id: 'l1', speaker: 'Ramo', text: 'Hallo', nativeText: 'Hallo' },
+          { id: 'l2', speaker: 'Schöme', text: 'Ja', nativeText: 'Ja' },
+        ],
+      },
+    ],
+  },
+)
+if (bothLines.map((line) => line.id).join(',') !== 'l1,l2') fail('ein Bild zeigt beide Zeilen')
 
 const slideshow = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
 if (!slideshow.includes('panelForDialogLine') || !slideshow.includes('watch')) {
   fail('Abspielen zeigt das Bild der Zeile')
+}
+if (!slideshow.includes('panelWatchUrl') || !slideshow.includes('LineLanguageLayers') || !slideshow.includes('de-DE')) {
+  fail('Abspielen zeigt das schöne Bild, die Sprachen und spricht Deutsch')
 }
 const preview = readFileSync(new URL('../src/story/FilmScenePreview.tsx', import.meta.url), 'utf8')
 if (!preview.includes('panelHasStagePicture') || !preview.includes('watch')) {

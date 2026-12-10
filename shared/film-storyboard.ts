@@ -1396,6 +1396,23 @@ export function lineForFilmPanel(
   return undefined
 }
 
+/** Alle Dialogzeilen auf diesem Bild. Zuerst die Nummern am Bild. */
+export function dialogLinesOnPanel(
+  panel: FilmStoryboardPanel,
+  dialog?: Pick<Dialog, 'sections'> | null,
+  scenePanels?: FilmStoryboardPanel[],
+  sceneTitle?: string,
+): DialogLine[] {
+  if (!dialog) return []
+  const byId = allDialogLines(dialog)
+  const linked = (panel.lineIds ?? [])
+    .map((id) => byId.get(id))
+    .filter((line): line is DialogLine => Boolean(line && lineStoryText(line)))
+  if (linked.length) return linked
+  const one = lineForFilmPanel(panel, dialog, scenePanels, sceneTitle)
+  return one ? [one] : []
+}
+
 /** Das Bild zu dieser Zeile. Zuerst die Zeilen-Nummer am Bild, sonst dieselbe Zuordnung wie die Bühne. */
 export function panelForDialogLine(
   board: Pick<FilmStoryboard, 'panels' | 'scenes'> | null | undefined,
