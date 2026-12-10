@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import { lineSpeechText } from '../../shared/line-speech'
+import { lineSpeechText, slideHoldMs } from '../../shared/line-speech'
 import type { BirkenbihlWord } from '../types'
 
 const SPEECH_LANG_MAP: Record<string, string> = {
@@ -79,6 +79,9 @@ export interface SpeakLine {
   speaker: string
   audioUrl?: string
   birkenbihl?: BirkenbihlWord[]
+  nativeText?: string
+  kind?: 'speech' | 'action' | 'narrator'
+  cueImage?: string
 }
 
 function normalizeVoiceLang(lang: string): string {
@@ -549,8 +552,19 @@ export function useSpeechReader(
     ): Promise<void> => {
       if (stoppedRef.current) return
 
-      const text = lineSpeechText(line).trim()
-      if (!text) return
+      const text = lineSpeechText(line, languageCode).trim()
+      if (!text) {
+        const hold = slideHoldMs(line, rate, languageCode)
+        setActiveLineId(line.id)
+        let left = hold
+        while (left > 0) {
+          if (stoppedRef.current) return
+          const slice = Math.min(200, left)
+          await sleep(slice)
+          left -= slice
+        }
+        return
+      }
 
       ensureSpeakerVoices(allLines, speakerIndexMap)
 
