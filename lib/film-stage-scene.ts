@@ -1,17 +1,31 @@
 /**
- * Lage der Szene und der Ausschnitt eines Bildes. Keine Bild-KI.
+ * Lage der Szene, der Ausschnitt, und wo die Personen im Grundbild sitzen.
+ * Die Personen zu finden ist ein Text-Aufruf. Keine Bild-KI, keine Prüfschleife.
  */
 
+import sharp from 'sharp'
+import { chatJsonWithImages } from './ai.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
+import { fetchImageBuffer } from './film-image-parts.js'
 import { applyPanelLayout, type ArrangeLayerUpdate } from '../shared/film-still-arrange.js'
-import { stageSceneOf, stageSceneGroups, sharedPlacements, type StageFrame } from '../shared/film-stage-scene.js'
+import { appearanceText } from '../shared/film-figure-look.js'
+import { sameFigureName } from '../shared/film-figure-sheet.js'
+import { scenePlanRows } from '../shared/film-stage-plan.js'
+import {
+  parsePersonBoxes,
+  sceneBaseUrl,
+  stageSceneOf,
+  stageSceneGroups,
+  sharedPlacements,
+  type StageFrame,
+} from '../shared/film-stage-scene.js'
 import {
   isFilmStoryboard,
   normalizeFilmStoryboard,
   type FilmStoryboard,
   type FilmStoryboardPanel,
 } from '../shared/film-storyboard.js'
-import type { Dialog } from '../shared/types.js'
+import { isNarratorName, isStageSpeaker, type Dialog } from '../shared/types.js'
 
 async function loadBoard(
   dialogId: string,
@@ -108,6 +122,87 @@ export async function saveStageFrame(
     panels: board.panels.map((panel) =>
       panel.id === panelId ? { ...panel, stageFrame: cleanFrame(frame) } : panel,
     ),
+  }
+  return saveBoard(dialogId, userId, next, profile)
+}
+
+function scenePeople(dialog: Dialog, board: FilmStoryboard, panelId: string): string[] {
+  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
+  const ids = new Set(group?.panelIds ?? [panelId])
+  const names: string[] = []
+  const add = (name: string) => {
+    const trimmed = name.trim()
+    if (!trimmed || isNarratorName(trimmed) || isStageSpeaker(trimmed)) return
+    if (names.some((have) => sameFigureName(have, trimmed))) return
+    names.push(trimmed)
+  }
+  for (const panel of board.panels) {
+    if (!ids.has(panel.id)) continue
+    for (const person of panel.placements) add(person.name)
+  }
+  for (const row of scenePlanRows(dialog, board).rows) {
+    if (!ids.has(row.panelId)) continue
+    for (const person of row.people) add(person.name)
+  }
+  return names
+}
+
+export async function assertScenePeopleReady(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<void> {
+  const { dialog, board } = await loadBoard(dialogId, userId, profile)
+  if (!sceneBaseUrl(dialog, board, panelId)) throw new Error('Zuerst das Grundbild übernehmen.')
+  if (!scenePeople(dialog, board, panelId).length) throw new Error('In dieser Szene ist niemand auf der Bühne.')
+}
+
+const FIND_PEOPLE = `Schau dieses eine Bild an. Finde jede genannte Person. Der Aussehen-Text sagt, wer wer ist.
+Antworte nur mit JSON:
+{"personen":[{"name":"Name","kopf":[oben,links,unten,rechts],"koerper":[oben,links,unten,rechts]}]}
+Die Zahlen gehen von 0 bis 1000. Reihenfolge: oben, links, unten, rechts.
+kopf ist nur der Kopf. koerper ist der ganze Körper vom Kopf bis zu den Füssen.
+Jede genannte Person, die du siehst, genau einmal. Niemand sonst. Kein zweites Bild.`
+
+/** Ein Blick auf das Grundbild. Kopf und Körper je Person, gespeichert am ersten Bild der Szene. */
+export async function findStageScenePeople(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadBoard(dialogId, userId, profile)
+  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
+  const master = board.panels.find((panel) => panel.id === group?.panelIds[0])
+  const url = master ? sceneBaseUrl(dialog, board, master.id) : ''
+  if (!master || !url) throw new Error('Zuerst das Grundbild übernehmen.')
+  const names = scenePeople(dialog, board, panelId)
+  if (!names.length) throw new Error('In dieser Szene ist niemand auf der Bühne.')
+  const image = await fetchImageBuffer(url, 25_000)
+  if (!image) throw new Error('Das Grundbild lässt sich nicht lesen.')
+  const small = await sharp(image.buffer)
+    .resize({ width: 1280, withoutEnlargement: true })
+    .jpeg({ quality: 80 })
+    .toBuffer()
+  const who = names
+    .map((name) => {
+      const look = appearanceText(dialog, name)
+      return look ? `- ${name}: ${look}` : `- ${name}`
+    })
+    .join('\n')
+  const parsed = await chatJsonWithImages<{ personen?: unknown }>(
+    'Du markierst Personen in einem Bild. Nur JSON, kein neues Bild.',
+    `${FIND_PEOPLE}\n\nPersonen:\n${who}`,
+    [{ mimeType: 'image/jpeg', data: small.toString('base64') }],
+    { temperature: 0.1, timeoutMs: 90_000, timeoutMessage: 'Die Personen im Grundbild wurden nicht gefunden.' },
+  )
+  const boxes = parsePersonBoxes(parsed, names)
+  if (!boxes.length) throw new Error('Die Personen im Grundbild wurden nicht gefunden.')
+  const next: FilmStoryboard = {
+    ...board,
+    updatedAt: new Date().toISOString(),
+    panels: board.panels.map((panel) => (panel.id === master.id ? { ...panel, stagePeopleBoxes: boxes } : panel)),
   }
   return saveBoard(dialogId, userId, next, profile)
 }

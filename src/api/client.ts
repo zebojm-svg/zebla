@@ -972,6 +972,15 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmStageScenePeople: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>(
+        '/film-stage-scene-people',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
+        TEXT_AI_TIMEOUT_MS,
+      ),
     filmStageSceneBeautifyAccept: (dialogId: string, panelId: string) =>
       request<{
         dialog: import('../types').Dialog

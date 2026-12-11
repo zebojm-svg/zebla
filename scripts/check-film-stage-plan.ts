@@ -10,6 +10,7 @@ import {
   formatPlanActions,
   normalizeScenePlan,
   parsePlanPeople,
+  personFieldAction,
   planLinesFromBoard,
   ruleScenePlan,
   stageWasTouched,
@@ -86,6 +87,35 @@ const leaves = ruleScenePlan({
   places,
   cast,
 })
+const listen = ruleScenePlan({
+  lines: [
+    lines[0]!,
+    {
+      panelId: 'b2',
+      sectionId: 'park',
+      kind: 'speech',
+      lineText: 'Ramo hört zu und wendet sich Schöme zu.',
+      actionText: '',
+      speaker: 'Ramo',
+    },
+  ],
+  places,
+  cast,
+})
+const ramoListen = listen[1]?.people.find((person) => person.name === 'Ramo')?.action ?? ''
+const schoemeListen = listen[1]?.people.find((person) => person.name === 'Schöme')?.action ?? ''
+if (!ramoListen.includes('hört zu')) fail('der Satz über Ramo bleibt bei Ramo')
+if (schoemeListen.includes('hört zu')) fail('Schöme behält nicht Ramos Handlung')
+const shownField = personFieldAction(
+  [
+    { name: 'Ramo', pose: 'sitzt', action: 'hört zu und wendet sich Schöme zu' },
+    { name: 'Schöme', pose: 'sitzt', action: 'sitzt. Ramo hört zu und wendet sich Schöme zu' },
+  ],
+  'Schöme',
+  'sitzt. Ramo hört zu und wendet sich Schöme zu',
+)
+if (shownField.includes('hört')) fail('das Feld zeigt Schöme nicht Ramos Satz')
+
 if (leaves[1]?.people.some((person) => person.name === 'Schöme')) fail('wer geht, ist weg')
 if (!leaves[1]?.people.some((person) => person.name === 'Ramo')) fail('wer bleibt, bleibt')
 

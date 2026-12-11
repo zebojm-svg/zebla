@@ -141,7 +141,7 @@ import {
   discardFilmStageBeautify,
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
-import { saveStageFrame, saveStageSceneLayout } from '../lib/film-stage-scene.js'
+import { assertScenePeopleReady, findStageScenePeople, saveStageFrame, saveStageSceneLayout } from '../lib/film-stage-scene.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
 import {
@@ -2858,6 +2858,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await saveStageFrame(body.dialogId.trim(), user.uid, body.panelId.trim(), body.frame, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-scene-people' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
+      if (!dialogId?.trim() || !panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId und panelId fehlen.' })
+        return
+      }
+      await assertScenePeopleReady(dialogId.trim(), user.uid, panelId.trim(), profile)
+      await gateAi(user.uid)
+      const result = await findStageScenePeople(dialogId.trim(), user.uid, panelId.trim(), profile)
       res.json(result)
       return
     }

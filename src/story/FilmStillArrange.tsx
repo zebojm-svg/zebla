@@ -5,6 +5,7 @@ import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { wearColorsFor } from '../../shared/film-figure-look'
+import { personFieldAction } from '../../shared/film-stage-plan'
 import { sharedPlacements } from '../../shared/film-stage-scene'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
 import { resolveStagePlace, shownPlaceKey, type StagePlaceRef } from '../../shared/film-stage-places'
@@ -282,6 +283,14 @@ export function FilmStillArrange({
 
   const persist = (next: FilmStoryboardPanel) => {
     if (!interactive || !onUpdated) return
+    next = {
+      ...next,
+      placements: next.placements.map((pl) => {
+        const action = personFieldAction(planned?.people ?? [], pl.name, pl.action)
+        if (!action || action === (pl.action ?? '').trim()) return pl
+        return { ...pl, action }
+      }),
+    }
     epoch.current += 1
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
@@ -604,7 +613,8 @@ export function FilmStillArrange({
             const texts = (figurePoses ?? [])
               .filter((item) => sameFigureName(item.name, pl.name))
               .flatMap((item) => item.poses.map((pose) => pose.text))
-            const shown = shownPlacementAction({
+            const kept = personFieldAction(planned?.people ?? [], pl.name, pl.action)
+            const shown = kept || shownPlacementAction({
               action: pl.action,
               poseId: pl.poseId,
               poseHint: pl.poseHint,
