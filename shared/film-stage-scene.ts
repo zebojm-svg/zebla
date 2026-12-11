@@ -755,14 +755,44 @@ export function watchFrame(
 
 const FULL_FRAME: StageFrame = { kind: 'totale', x: 0, y: 0, w: 1, h: 1 }
 
-/** Nur das übernommene Grundbild, nicht der Vorschlag. */
-export function acceptedSceneBaseUrl(dialog: SceneDialog, board: FilmStoryboard, panelId: string): string {
-  return sceneMaster(dialog, board, panelId)?.stageSceneBaseUrl?.trim() || ''
+function panelBaseUrl(panel: FilmStoryboardPanel | undefined): string {
+  return panel?.stageSceneBaseUrl?.trim() || panel?.stageSceneBasePendingUrl?.trim() || ''
+}
+
+/**
+ * Das Grundbild dieser Szene, wie auf der Bilder-Seite.
+ * Zuerst das übernommene Bild, sonst der Vorschlag. Liegt es nicht am ersten Bild der Gruppe,
+ * zählt jedes Bild desselben Orts.
+ */
+export function watchBase(
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+  panelId: string,
+): { url: string; holder: FilmStoryboardPanel } | undefined {
+  const groups = stageSceneGroups(dialog, board)
+  const group = stageSceneOf(groups, panelId)
+  const ids = group?.panelIds ?? [panelId]
+  for (const id of ids) {
+    const holder = board.panels.find((item) => item.id === id)
+    const url = panelBaseUrl(holder)
+    if (holder && url) return { url, holder }
+  }
+  const key = group?.placeKey
+  if (!key || key === 'ort:leer') return undefined
+  const places = stageCatalog(dialog)
+  const rows = scenePlanRows(dialog, board).rows
+  for (const holder of board.panels) {
+    const url = panelBaseUrl(holder)
+    if (!url) continue
+    const planKey = rows.find((row) => row.panelId === holder.id)?.placeKey
+    if (stagePlaceForPanel(holder, places, planKey).key === key) return { url, holder }
+  }
+  return undefined
 }
 
 /**
  * Folie, Comic-Zeile und Export:
- * 1. Grundbild mit Ausschnitt, oder das Schulter-Bild, sobald ein Grundbild übernommen ist.
+ * 1. Grundbild mit Ausschnitt, oder das Schulter-Bild. Der Vorschlag zählt wie auf der Bilder-Seite.
  * 2. Sonst das übernommene Einzelbild.
  * 3. Sonst Stammbild, sonst das alte Standbild. Die Bühne zeigt der Aufrufer, wenn die Adresse leer ist.
  */
@@ -772,13 +802,25 @@ export function watchPicture(
   panel: FilmStoryboardPanel,
 ): { url: string; frame: StageFrame } {
   const setting = frameForPanel(dialog, board, panel)
-  const base = acceptedSceneBaseUrl(dialog, board, panel.id)
-  if (base) {
+  const found = watchBase(dialog, board, panel.id)
+  if (found) {
     if (setting.kind === 'schulter' && setting.name) {
-      const shoulder = acceptedShoulderUrl(sceneMaster(dialog, board, panel.id)?.stageShoulderShots, setting.name)
+      const shoulder = acceptedShoulderUrl(found.holder.stageShoulderShots, setting.name)
       if (shoulder) return { url: shoulder, frame: { kind: 'schulter', name: setting.name, x: 0, y: 0, w: 1, h: 1 } }
     }
-    return { url: base, frame: watchFrame(dialog, board, panel, base, setting) }
+    const master = sceneMaster(dialog, board, panel.id)
+    if (!master || found.holder.id === master.id) {
+      return { url: found.url, frame: watchFrame(dialog, board, panel, found.url, setting) }
+    }
+    const kind = setting.kind === 'schulter' ? 'nah' : setting.kind
+    return {
+      url: found.url,
+      frame: {
+        kind,
+        ...(setting.name ? { name: setting.name } : {}),
+        ...frameRect(kind, setting.name, found.holder, [], found.holder.stagePeopleBoxes ?? [], found.holder.stageThingBoxes ?? []),
+      },
+    }
   }
   const own = panel.stageBeautifyUrl?.trim() || ''
   if (own) return { url: own, frame: { ...FULL_FRAME } }
