@@ -31,6 +31,7 @@ import { sameFigureName, shownPlacementAction } from '../shared/film-figure-shee
 import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { scenePlanRows } from '../shared/film-stage-plan.js'
+import { stageSceneGroups } from '../shared/film-stage-scene.js'
 import { STAGE_PLACE_MISSING, stageCatalog, stagePlaceForPanel } from '../shared/film-stage-places.js'
 import {
   clearRoomStamm,
@@ -382,10 +383,14 @@ export async function beautifyFilmStage(
   userId: string,
   panelId: string,
   profile?: UserProfile | null,
+  sceneBase = false,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
   const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
-  const panel = board.panels.find((item) => item.id === panelId)
-  if (!panel) throw new Error('Dieses Bild gibt es nicht.')
+  const found = board.panels.find((item) => item.id === panelId)
+  if (!found) throw new Error('Dieses Bild gibt es nicht.')
+  const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(found.id))
+  const master = board.panels.find((item) => item.id === group?.panelIds[0]) ?? found
+  const panel = sceneBase ? master : found
   const place = placeOf(dialog, board, panel)
   const room = drawnRoomRef(dialog.stageRooms, place.key)
   if (!room.url) throw new Error(STAGE_PLACE_MISSING)
@@ -407,7 +412,7 @@ export async function beautifyFilmStage(
   })
   let painted: Buffer
   try {
-    painted = await paintGeminiParts(parts)
+    painted = await paintGeminiParts(parts, sceneBase ? '4K' : undefined)
   } catch (err) {
     throw new Error(stillEditImageErrorDe(err))
   }
@@ -415,9 +420,11 @@ export async function beautifyFilmStage(
     painted,
     `film-stills/${dialogId}/buehne-${panelId}-${randomUUID()}.png`,
   )
-  const saved = await savePanelPatch(dialogId, userId, panelId, profile, (fresh) => {
+  const saved = await savePanelPatch(dialogId, userId, panel.id, profile, (fresh) => {
     const nextPlace = placeOf(dialog, board, fresh)
-    const patch: Partial<FilmStoryboardPanel> = { stageBeautifyPendingUrl: previewUrl }
+    const patch: Partial<FilmStoryboardPanel> = sceneBase
+      ? { stageSceneBasePendingUrl: previewUrl }
+      : { stageBeautifyPendingUrl: previewUrl }
     if (fresh.stagePlaceKey !== nextPlace.key && nextPlace.label !== 'Ort') {
       const placed = panelWithPlace(fresh, nextPlace, dialog.stageRooms)
       patch.stagePlaceKey = placed.stagePlaceKey
@@ -443,6 +450,7 @@ export async function acceptFilmStageBeautify(
   const place = placeOf(dialog, board, panel)
   const next = withPanel(board, panelId, {
     stageBeautifyUrl: url,
+    stageBeautifyOwn: true,
     stageBeautifyPendingUrl: undefined,
     stageBeautifyLayout: stageLayoutKey({
       backgroundUrl: panel.background.imageUrl,
@@ -514,5 +522,54 @@ export async function discardFilmStageBeautify(
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   return savePanelPatch(dialogId, userId, panelId, profile, () => ({
     stageBeautifyPendingUrl: undefined,
+  }))
+}
+
+export async function acceptStageSceneBase(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const found = board.panels.find((item) => item.id === panelId)
+  if (!found) throw new Error('Dieses Bild gibt es nicht.')
+  const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(found.id))
+  const master = board.panels.find((item) => item.id === group?.panelIds[0]) ?? found
+  const url = master.stageSceneBasePendingUrl?.trim()
+  if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
+  const place = placeOf(dialog, board, master)
+  const next = withPanel(board, master.id, {
+    stageSceneBaseUrl: url,
+    stageSceneBasePendingUrl: undefined,
+  })
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    {
+      filmStoryboard: normalizeFilmStoryboard(next),
+      stageRooms: rememberRoomStamm(dialog.stageRooms, place, url),
+    },
+    profile,
+  )
+  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Das Grundbild konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
+export async function discardStageSceneBase(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const found = board.panels.find((item) => item.id === panelId)
+  if (!found) throw new Error('Dieses Bild gibt es nicht.')
+  const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(found.id))
+  const masterId = group?.panelIds[0] ?? found.id
+  return savePanelPatch(dialogId, userId, masterId, profile, () => ({
+    stageSceneBasePendingUrl: undefined,
   }))
 }

@@ -111,6 +111,23 @@ export interface FilmStoryboardPanel {
   stageThings?: string
   /** Kante in Prozent von oben. Darüber hinter der Figur, darunter davor. 0 = keine Kante. */
   stageSplitY?: number
+  /** Ziehen gilt nur für dieses Bild. Sonst für die ganze Szene am selben Ort. */
+  stageLayoutOwn?: boolean
+  /** Ausschnitt aus dem Grundbild. Totale ist das ganze Bild. */
+  stageFrame?: {
+    kind: 'totale' | 'nah' | 'halbnah'
+    name?: string
+    x: number
+    y: number
+    w: number
+    h: number
+    moved?: boolean
+  }
+  /** Schönes Bild der ganzen Szene. Liegt auf dem ersten Bild der Szene. */
+  stageSceneBaseUrl?: string
+  stageSceneBasePendingUrl?: string
+  /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
+  stageBeautifyOwn?: boolean
   stillStyleId?: string
   stillError?: string
   /** Was an diesem Bild korrigiert werden soll (nur dieses Bild neu). */
@@ -904,6 +921,11 @@ export function buildBoardFromDrafts(
       stageBeautifyUrl: prev?.stageBeautifyUrl,
       stageBeautifyPendingUrl: prev?.stageBeautifyPendingUrl,
       stageBeautifyLayout: prev?.stageBeautifyLayout,
+      stageBeautifyOwn: prev?.stageBeautifyOwn,
+      stageLayoutOwn: prev?.stageLayoutOwn,
+      stageFrame: prev?.stageFrame,
+      stageSceneBaseUrl: prev?.stageSceneBaseUrl,
+      stageSceneBasePendingUrl: prev?.stageSceneBasePendingUrl,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,

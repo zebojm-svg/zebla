@@ -130,14 +130,31 @@ async function generateStillPng(
 
 type ImagePart = { text?: string; inlineData?: { mimeType: string; data: string } }
 
-export async function paintGeminiParts(parts: ImagePart[]): Promise<Buffer> {
+export async function paintGeminiParts(
+  parts: ImagePart[],
+  imageSize?: '4K' | '2K' | '1K',
+): Promise<Buffer> {
+  const sizes: Array<'4K' | '2K' | '1K' | ''> = imageSize === '4K' ? ['4K', '2K', ''] : imageSize ? [imageSize, ''] : ['']
+  let lastError = 'Standbild fehlgeschlagen.'
+  for (const size of sizes) {
+    try {
+      return await paintGeminiOnce(parts, size || undefined)
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : lastError
+      if (!size) throw new Error(lastError)
+    }
+  }
+  throw new Error(lastError)
+}
+
+async function paintGeminiOnce(parts: ImagePart[], imageSize?: '4K' | '2K' | '1K'): Promise<Buffer> {
   const apiKey = requireGeminiKey()
   await assertAiAllowed()
   let lastError = 'Standbild fehlgeschlagen.'
   for (const model of geminiImageModelCandidates()) {
     try {
       const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 90_000)
+      const timer = setTimeout(() => controller.abort(), imageSize === '4K' ? 140_000 : 90_000)
       let res: Response
       try {
         res = await fetch(
@@ -149,7 +166,10 @@ export async function paintGeminiParts(parts: ImagePart[]): Promise<Buffer> {
               contents: [{ parts }],
               generationConfig: {
                 responseModalities: ['TEXT', 'IMAGE'],
-                imageConfig: { aspectRatio: '16:9' },
+                imageConfig: {
+                  aspectRatio: '16:9',
+                  ...(imageSize ? { imageSize } : {}),
+                },
               },
             }),
             signal: controller.signal,

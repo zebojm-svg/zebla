@@ -133,12 +133,15 @@ import { sanitizeRegiebuchEdit } from '../shared/film-continuity.js'
 import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, regenerateFilmScenes, commentFilmPanel, cueFilmPanel, noteFilmScene, insertFilmPanel, insertFilmScene, removeFilmScene, removeFilmPanel, saveFilmPack, writeFilmSceneDialog, sketchFilmPanel, stillFilmPanel, prepareFilmReferences, redrawRoomPlate, redrawSpeakerPortrait, regiebuchFilm, judgeFilmPanel, planFilmPanel, planFilmPanelStillEdit, saveFilmPlan, saveFilmPanelLayout, rematchFilmLibrary, reviewFilmScene, approveFilmSceneRefs } from '../lib/film-storyboard.js'
 import {
   acceptFilmStageBeautify,
+  acceptStageSceneBase,
   assertStagePlaceDrawn,
   beautifyFilmStage,
+  discardStageSceneBase,
   clearFilmStageStamm,
   discardFilmStageBeautify,
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
+import { saveStageFrame, saveStageSceneLayout } from '../lib/film-stage-scene.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
 import {
@@ -2760,6 +2763,101 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await assertStagePlaceDrawn(dialogId.trim(), user.uid, panelId.trim(), profile)
       await gateAi(user.uid)
       const result = await beautifyFilmStage(dialogId.trim(), user.uid, panelId.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-scene-beautify' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
+      if (!dialogId?.trim() || !panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId und panelId fehlen.' })
+        return
+      }
+      await assertStagePlaceDrawn(dialogId.trim(), user.uid, panelId.trim(), profile)
+      await gateAi(user.uid)
+      const result = await beautifyFilmStage(dialogId.trim(), user.uid, panelId.trim(), profile, true)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-scene-beautify-accept' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
+      if (!dialogId?.trim() || !panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId und panelId fehlen.' })
+        return
+      }
+      const result = await acceptStageSceneBase(dialogId.trim(), user.uid, panelId.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-scene-beautify-discard' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
+      if (!dialogId?.trim() || !panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId und panelId fehlen.' })
+        return
+      }
+      const result = await discardStageSceneBase(dialogId.trim(), user.uid, panelId.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-scene-layout' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const body = req.body as {
+        dialogId?: string
+        panelId?: string
+        scope?: string
+        placements?: Array<{
+          name: string
+          poseId: string
+          x: number
+          y: number
+          scale: number
+          flip?: boolean
+          action?: string
+        }>
+        stageThings?: string
+        stageSplitY?: number
+      }
+      if (!body.dialogId?.trim() || !body.panelId?.trim() || !Array.isArray(body.placements)) {
+        res.status(400).json({ error: 'dialogId, panelId und placements fehlen.' })
+        return
+      }
+      const result = await saveStageSceneLayout(
+        body.dialogId.trim(),
+        user.uid,
+        body.panelId.trim(),
+        body.placements,
+        body.scope === 'panel' ? 'panel' : 'scene',
+        profile,
+        typeof body.stageThings === 'string' ? body.stageThings : undefined,
+        typeof body.stageSplitY === 'number' ? body.stageSplitY : undefined,
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-frame' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const body = req.body as {
+        dialogId?: string
+        panelId?: string
+        frame?: { kind?: 'totale' | 'nah' | 'halbnah'; name?: string; x?: number; y?: number; w?: number; h?: number; moved?: boolean }
+      }
+      if (!body.dialogId?.trim() || !body.panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId und panelId fehlen.' })
+        return
+      }
+      const result = await saveStageFrame(body.dialogId.trim(), user.uid, body.panelId.trim(), body.frame, profile)
       res.json(result)
       return
     }

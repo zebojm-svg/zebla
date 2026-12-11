@@ -34,6 +34,7 @@ import { dialogLinesOnPanel, isFilmStoryboard, panelForDialogLine } from '../../
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
 import { roomStammUrl } from '../../shared/film-stage-rooms'
 import { stageCatalog, stagePlaceForPanel } from '../../shared/film-stage-places'
+import { frameForPanel, frameViewPercents, sceneBaseUrl } from '../../shared/film-stage-scene'
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import type { DialogLine } from '../../shared/types'
 
@@ -67,12 +68,18 @@ function pictureLines(
   return dialogLinesOnPanel(panel, dialog, peers, scene?.title)
 }
 
-/** Schönes Bild dieser Folie: eigenes, sonst dasselbe vom selben Ort, sonst das Stammbild. */
+/** Schönes Bild dieser Folie: Ausnahme, sonst das Grundbild der Szene, sonst das alte Bild. */
 function pictureUrl(
   panel: NonNullable<Dialog['filmStoryboard']>['panels'][number],
   board: NonNullable<Dialog['filmStoryboard']>,
   dialog: Dialog,
 ): string {
+  if (panel.stageBeautifyOwn) {
+    const own = panel.stageBeautifyUrl?.trim() || panel.stageBeautifyPendingUrl?.trim()
+    if (own) return own
+  }
+  const base = sceneBaseUrl(dialog, board, panel.id)
+  if (base) return base
   const ownBeautiful = panel.stageBeautifyUrl?.trim() || panel.stageBeautifyPendingUrl?.trim()
   if (ownBeautiful) return ownBeautiful
   const places = stageCatalog(dialog)
@@ -87,6 +94,34 @@ function pictureUrl(
   const stamm = roomStammUrl(dialog.stageRooms, key)
   if (stamm) return stamm
   return panel.stillUrl?.trim() || ''
+}
+
+function SceneZoom({
+  url,
+  frame,
+  alt,
+}: {
+  url: string
+  frame: { x: number; y: number; w: number; h: number; kind?: string }
+  alt: string
+}) {
+  const box = frameViewPercents(frame)
+  return (
+    <div className="slideshow-frame">
+      <img
+        key={url}
+        className="slideshow-watch-picture"
+        src={url}
+        alt={alt}
+        style={{
+          left: `${box.left}%`,
+          top: `${box.top}%`,
+          width: `${box.width}%`,
+          height: `${box.height}%`,
+        }}
+      />
+    </div>
+  )
 }
 
 export function SlideshowPage() {
@@ -741,9 +776,13 @@ export function SlideshowPage() {
         <div className="slideshow-image-wrap">
           <PinchZoomSurface className="slideshow-image-zoom">
             {pictures.length && picture && pictureUrl(picture, board!, dialog) ? (
-              <img
-                className="slideshow-watch-picture"
-                src={pictureUrl(picture, board!, dialog)}
+              <SceneZoom
+                url={pictureUrl(picture, board!, dialog)}
+                frame={
+                  board && sceneBaseUrl(dialog, board, picture.id) === pictureUrl(picture, board, dialog)
+                    ? frameForPanel(dialog, board, picture)
+                    : { kind: 'totale', x: 0, y: 0, w: 1, h: 1 }
+                }
                 alt={picture.caption || 'Bild'}
               />
             ) : pictures.length && picture ? (

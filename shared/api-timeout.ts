@@ -37,6 +37,7 @@ const IMAGE_GEN_PATHS = new Set([
   '/film-storyboard-sketch',
   '/film-storyboard-still',
   '/film-stage-beautify',
+  '/film-stage-scene-beautify',
   '/film-stage-room',
   '/film-stage-figure',
   '/film-stage-figure-pose',

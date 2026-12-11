@@ -25,7 +25,9 @@ import { stageCatalog } from '../../shared/film-stage-places'
 import { scenePlanRows, type ScenePlanRow } from '../../shared/film-stage-plan'
 import { FilmScenePlan } from './FilmScenePlan'
 import { FilmStillPicture } from './FilmStillArrange'
+import { FilmSceneBase } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
+import { stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
 import { FilmStageSetup } from './FilmStageSetup'
 import { useSceneStills } from './generateSceneStills'
 import type { Dialog } from '../types'
@@ -93,6 +95,7 @@ function PanelCard({
   refHighlight,
   detailsOpenOverride,
   planned,
+  planRows,
 }: {
   panel: FilmStoryboardPanel
   dialog: Dialog
@@ -122,12 +125,16 @@ function PanelCard({
   refHighlight?: boolean
   detailsOpenOverride?: boolean
   planned?: ScenePlanRow
+  planRows?: ScenePlanRow[]
 }) {
   const [comment, setComment] = useState(panel.comment ?? '')
   const [nativeBusy, setNativeBusy] = useState(false)
   const bg = panel.background
   const lines = panelDialogueLines(panel, dialog, scenePanels, sceneTitle)
   const silent = packIsSilent(lines, panel)
+  const placeGroup = stageSceneOf(stageSceneGroups(dialog, board), panel.id)
+  const sceneMaster = board.panels.find((item) => item.id === placeGroup?.panelIds[0])
+  const scenePlanned = planRows?.find((row) => row.panelId === sceneMaster?.id)
 
   useEffect(() => {
     setComment(panel.comment ?? '')
@@ -174,8 +181,28 @@ function PanelCard({
               rooms={dialog.stageRooms ?? []}
               planned={planned}
               stageLooks={dialog.stageLooks}
+              sceneMaster={sceneMaster}
+              scenePlanned={scenePlanned}
+              sceneSize={placeGroup?.panelIds.length ?? 1}
               onUpdated={onLayout}
             />
+            <FilmSceneBase
+              dialog={dialog}
+              board={board}
+              panel={panel}
+              places={stageCatalog(dialog)}
+              planKey={planned?.placeKey}
+              isMaster={!sceneMaster || sceneMaster.id === panel.id}
+              disabled={busy}
+              onUpdated={onLayout}
+            />
+          </>
+        }
+        underPicture={
+          <>
+          <details className="film-more">
+            <summary>Mehr</summary>
+            <p className="muted">Ausnahme: nur dieses Bild, ein eigener KI-Aufruf.</p>
             <FilmStageBeautify
               dialogId={dialog.id}
               panel={panel}
@@ -185,9 +212,7 @@ function PanelCard({
               disabled={busy}
               onUpdated={onLayout}
             />
-          </>
-        }
-        underPicture={
+          </details>
           <details className="film-experimental">
             <summary>Experimentell (alter Weg)</summary>
             <FilmRefApprovalToggle
@@ -205,6 +230,7 @@ function PanelCard({
               onSaveMark={onSaveStillMark}
             />
           </details>
+          </>
         }
         lines={lines}
         silent={silent}
@@ -683,6 +709,7 @@ export function FilmStoryboardPage() {
                       key={panel.id}
                       panel={panel}
                       planned={planRows.find((row) => row.panelId === panel.id)}
+                      planRows={planRows}
                       refHighlight={refHighlight.has(panel.id)}
                       detailsOpenOverride={sceneDetailsOpen[scene.id]}
                       dialog={dialog}

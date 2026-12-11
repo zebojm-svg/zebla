@@ -962,6 +962,82 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, placeKey }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmStageSceneBeautify: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        previewUrl: string
+      }>(
+        '/film-stage-scene-beautify',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageSceneBeautifyAccept: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-scene-beautify-accept', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId }),
+      }),
+    filmStageSceneBeautifyDiscard: (dialogId: string, panelId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-scene-beautify-discard', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId }),
+      }),
+    filmStageSceneLayout: (
+      dialogId: string,
+      panelId: string,
+      placements: Array<{
+        name: string
+        poseId: string
+        x: number
+        y: number
+        scale: number
+        flip?: boolean
+        action?: string
+      }>,
+      scope: 'scene' | 'panel',
+      stageThings?: string,
+      stageSplitY?: number,
+    ) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-scene-layout', {
+        method: 'POST',
+        body: JSON.stringify({
+          dialogId,
+          panelId,
+          placements,
+          scope,
+          ...(typeof stageThings === 'string' ? { stageThings } : {}),
+          ...(typeof stageSplitY === 'number' ? { stageSplitY } : {}),
+        }),
+      }),
+    filmStageFrame: (
+      dialogId: string,
+      panelId: string,
+      frame: {
+        kind: 'totale' | 'nah' | 'halbnah'
+        name?: string
+        x: number
+        y: number
+        w: number
+        h: number
+        moved?: boolean
+      },
+    ) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-frame', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId, frame }),
+      }),
     filmStageBeautify: (dialogId: string, panelId: string) =>
       request<{
         dialog: import('../types').Dialog
