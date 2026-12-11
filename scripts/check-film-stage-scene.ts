@@ -27,10 +27,12 @@ import {
   parsePersonBoxes,
   parseThingBoxes,
   sceneBaseUrl,
+  sceneMaster,
   sharedPlacements,
   shoulderPictureUrl,
   shoulderViews,
   stageSceneGroups,
+  watchBase,
   suggestFramesForScene,
   suggestedStageFrame,
   thingsNamedIn,
@@ -656,6 +658,72 @@ const withMaster = watchPicture(talkDialog, talkBoard, oldStill)
 if (withMaster.url !== 'https://example.com/grund.png' || !(withMaster.frame.w < 1)) {
   fail('mit Grundbild zeigt Abspielen den Ausschnitt, nicht das alte Einzelbild')
 }
+const pendingBoard: FilmStoryboard = {
+  ...talkBoard,
+  panels: talkBoard.panels.map((item, index) =>
+    index === 0
+      ? { ...item, stageSceneBaseUrl: undefined, stageSceneBasePendingUrl: 'https://example.com/grund-vorschlag.png' }
+      : {
+          ...item,
+          stageBeautifyUrl: 'https://example.com/buehne-p-da788c84.png',
+          stageBeautifyOwn: true,
+        },
+  ),
+}
+const pendingShot = watchPicture(talkDialog, pendingBoard, {
+  ...pendingBoard.panels[1]!,
+  stageFrame: { kind: 'nah', name: 'Schöme', x: 0, y: 0, w: 1, h: 1 },
+})
+if (pendingShot.url !== 'https://example.com/grund-vorschlag.png' || !(pendingShot.frame.w < 1)) {
+  fail('auch der Vorschlag des Grundbilds schlägt das alte Einzelbild')
+}
+if (sceneMaster(talkDialog, pendingBoard, pendingBoard.panels[1]!.id)?.id !== pendingBoard.panels[0]!.id) {
+  fail('Bild 2 gehört zum Grundbild von Bild 1')
+}
+const splitBoard: FilmStoryboard = {
+  ...talkBoard,
+  panels: talkBoard.panels.map((item, index) => {
+    if (index === 0) {
+      return {
+        ...item,
+        stagePlaceKey: 'sec:park',
+        stageSceneBaseUrl: 'https://example.com/park-grund.png',
+        stageSceneBasePendingUrl: undefined,
+      }
+    }
+    if (index === 1) return { ...item, stagePlaceKey: 'sec:wohnung' }
+    return {
+      ...item,
+      stagePlaceKey: 'sec:park',
+      stageBeautifyUrl: 'https://example.com/buehne-p-da788c84.png',
+      stageSceneBaseUrl: undefined,
+    }
+  }),
+}
+const splitDialog = {
+  ...talkDialog,
+  stagePlaces: [
+    { key: 'sec:park', label: 'Im Park' },
+    { key: 'sec:wohnung', label: 'Wohnung' },
+  ],
+}
+const splitGroups = stageSceneGroups(splitDialog, splitBoard)
+const later = splitBoard.panels[2]!
+if (sceneMaster(splitDialog, splitBoard, later.id)?.id === splitBoard.panels[0]!.id) {
+  fail('eine andere Szene dazwischen trennt die Gruppe')
+}
+const joined = watchBase(splitDialog, splitBoard, later.id)
+if (joined?.url !== 'https://example.com/park-grund.png') {
+  fail('derselbe Ort nimmt das Grundbild, auch wenn die Gruppe nicht bei Bild 1 beginnt')
+}
+const splitShot = watchPicture(splitDialog, splitBoard, {
+  ...later,
+  stageFrame: { kind: 'nah', name: 'Schöme', x: 0, y: 0, w: 1, h: 1 },
+})
+if (splitShot.url.includes('buehne-') || !(splitShot.frame.w < 1)) {
+  fail('Abspielen zeigt den Ausschnitt des Grundbilds, nicht das alte Einzelbild')
+}
+if (splitGroups.length < 2) fail('die getrennten Orte bleiben sichtbar')
 const shoulderShot = watchPicture(talkDialog, talkBoard, talkBoard.panels[1]!)
 if (shoulderShot.url !== 'https://example.com/schoeme-schulter.png' || shoulderShot.frame.w !== 1) {
   fail('das Schulter-Bild bleibt das ganze Bild')

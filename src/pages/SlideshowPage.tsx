@@ -38,7 +38,7 @@ import { inferDialogLineKind } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmProjectNav } from '../story/FilmProjectNav'
 import { FilmStillPicture } from '../story/FilmStillArrange'
-import { dialogLinesOnPanel, isFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
+import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
 import { frameViewPercents, watchPicture } from '../../shared/film-stage-scene'
 import type { DialogLine } from '../../shared/types'
@@ -233,7 +233,7 @@ export function SlideshowPage() {
   const displayLine = dialogFinished && lastLineOfDialog
     ? lastLineOfDialog
     : (section?.lines.find((l) => l.id === activeLineId) ?? section?.lines[lineIndex])
-  const board = dialog && isFilmStoryboard(dialog.filmStoryboard) ? dialog.filmStoryboard : null
+  const board = dialog && isFilmStoryboard(dialog.filmStoryboard) ? normalizeFilmStoryboard(dialog.filmStoryboard) : null
   const pictures =
     dialog && board
       ? board.panels.filter(

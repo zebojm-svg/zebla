@@ -1,0 +1,231 @@
+/**
+ * Pro Folie: welches Bild, welcher Ausschnitt.
+ * Ohne Firebase läuft das Beispiel der Park-Geschichte (Vorschlag statt altes Einzelbild).
+ * Mit Firebase-Zugangsdaten zusätzlich die echte Geschichte.
+ * Aufruf: npx tsx scripts/check-park-slides.ts
+ */
+import { PARK_KITCHEN_DIALOG_ID } from '../shared/film-stage-plan.ts'
+import { scenePlanRows } from '../shared/film-stage-plan.ts'
+import {
+  sceneMaster,
+  stageSceneGroups,
+  watchBase,
+  watchPicture,
+} from '../shared/film-stage-scene.ts'
+import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard, type FilmStoryboardPanel } from '../shared/film-storyboard.ts'
+import type { Dialog } from '../shared/types.ts'
+
+type SlideDialog = Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan' | 'stageRooms'> & {
+  id?: string
+}
+
+function fail(msg: string): never {
+  console.error(`FAIL: ${msg}`)
+  process.exit(1)
+}
+
+function tail(url: string | undefined): string {
+  const clean = (url ?? '').trim().split('?')[0] ?? ''
+  if (!clean) return '—'
+  return clean.split('/').filter(Boolean).pop() ?? '—'
+}
+
+function groupLine(dialog: SlideDialog, board: FilmStoryboard): string {
+  return stageSceneGroups(dialog, board)
+    .map((group) => `${group.placeKey}×${group.panelIds.length}`)
+    .join(', ')
+}
+
+function sourceOf(
+  url: string,
+  panel: FilmStoryboardPanel,
+  found: ReturnType<typeof watchBase>,
+): string {
+  if (!url) return 'keins'
+  if (found && url === found.url) {
+    return found.holder.stageSceneBaseUrl?.trim() === url ? 'grundbild' : 'vorschlag'
+  }
+  if ((found?.holder.stageShoulderShots ?? []).some((shot) => shot.url === url)) return 'schulter'
+  if (url === panel.stageBeautifyUrl?.trim()) return 'einzelbild'
+  return 'anderes'
+}
+
+function report(title: string, dialog: SlideDialog, board: FilmStoryboard): FilmStoryboard {
+  const shown = normalizeFilmStoryboard(board)
+  const raw = groupLine(dialog, board)
+  const normalized = groupLine(dialog, shown)
+  const plan = scenePlanRows(dialog, shown)
+  console.log(title)
+  console.log(`  Orte: ${(dialog.stagePlaces ?? []).map((place) => place.key).join(', ') || 'keine'}`)
+  console.log(
+    `  Szenenplan: ${
+      dialog.stageScenePlan ? `${dialog.stageScenePlan.source}, ${dialog.stageScenePlan.rows.length} Zeilen` : 'fehlt'
+    }, benutzt: ${plan.source}`,
+  )
+  console.log(`  Gruppen roh: ${raw}`)
+  console.log(`  Gruppen wie Abspielen und Bilder-Seite: ${normalized}`)
+  if (raw !== normalized) fail('Abspielen und die Bilder-Seite gruppieren verschieden')
+  shown.panels.forEach((panel, index) => {
+    const shot = watchPicture(dialog, shown, panel)
+    const found = watchBase(dialog, shown, panel.id)
+    const master = sceneMaster(dialog, shown, panel.id)
+    const place = stageSceneGroups(dialog, shown).find((group) => group.panelIds.includes(panel.id))
+    const planKey = plan.rows.find((row) => row.panelId === panel.id)?.placeKey ?? '—'
+    const frame = `${shot.frame.kind}${shot.frame.name ? ` ${shot.frame.name}` : ''} ${shot.frame.w.toFixed(2)}×${shot.frame.h.toFixed(2)}`
+    console.log(
+      `  Folie ${index + 1}  Ort ${place?.placeKey ?? '—'}  Plan ${planKey}  Master ${master?.id ?? '—'}  übernommen ${tail(master?.stageSceneBaseUrl)}  Vorschlag ${tail(master?.stageSceneBasePendingUrl)}  Abspielen ${tail(shot.url)}  ${frame}  ${sourceOf(shot.url, panel, found)}`,
+    )
+  })
+  return shown
+}
+
+function panel(id: string, place: string, lineId: string): FilmStoryboardPanel {
+  return {
+    id,
+    sceneId: 's',
+    sceneIndex: 0,
+    panelIndex: 1,
+    sectionId: place === 'sec:kueche' ? 'kueche' : 'park',
+    lineIds: [lineId],
+    caption: id,
+    imageCue: '',
+    soundCue: '',
+    speechCue: '',
+    settingHint: '',
+    stagePlaceKey: place,
+    placements: [],
+    background: { hint: '', match: 'missing', matchNoteDe: '' },
+  }
+}
+
+function example() {
+  const places = [
+    { key: 'sec:park', label: 'Im Park' },
+    { key: 'sec:kueche', label: 'Küche' },
+  ]
+  const lines = Array.from({ length: 14 }, (_, index) => ({
+    id: `z${index + 1}`,
+    speaker: index === 3 ? 'Schöme' : 'Erzähler',
+    kind: index === 3 ? ('speech' as const) : ('narrator' as const),
+    text: 'Satz.',
+    nativeText: 'Satz.',
+  }))
+  const dialog: SlideDialog = {
+    sections: [
+      { id: 'park', title: 'Im Park', lines: lines.slice(0, 8) },
+      { id: 'kueche', title: 'Küche', lines: lines.slice(8) },
+    ],
+    stagePlaces: places,
+  }
+  const oldStill = 'https://files.example/film-stills/demo/buehne-p-da788c84.png'
+  const parkBase = 'https://files.example/film-stills/demo/park-grund.png'
+  const kitchenBase = 'https://files.example/film-stills/demo/kueche-grund.png'
+  const shoulder = 'https://files.example/film-stills/demo/schulter-schoeme.png'
+  const panels = Array.from({ length: 14 }, (_, index) =>
+    panel(`bild-${index + 1}`, index < 8 ? 'sec:park' : 'sec:kueche', `z${index + 1}`),
+  )
+  panels[0] = {
+    ...panels[0]!,
+    stageSceneBasePendingUrl: parkBase,
+    stagePeopleBoxes: [
+      { name: 'Schöme', head: { x: 0.2, y: 0.15, w: 0.1, h: 0.12 }, body: { x: 0.16, y: 0.15, w: 0.18, h: 0.55 } },
+      { name: 'Ramo', head: { x: 0.62, y: 0.15, w: 0.1, h: 0.12 }, body: { x: 0.58, y: 0.15, w: 0.18, h: 0.55 } },
+    ],
+    stageShoulderShots: [{ faceName: 'Schöme', foregroundName: 'Ramo', url: shoulder }],
+  }
+  panels[3] = {
+    ...panels[3]!,
+    stageBeautifyUrl: oldStill,
+    stageBeautifyOwn: true,
+    stageFrame: { kind: 'nah', name: 'Schöme', x: 0, y: 0, w: 1, h: 1 },
+  }
+  panels[4] = {
+    ...panels[4]!,
+    stageFrame: { kind: 'schulter', name: 'Schöme', x: 0, y: 0, w: 1, h: 1 },
+  }
+  panels[8] = {
+    ...panels[8]!,
+    stageSceneBaseUrl: kitchenBase,
+    stageThingBoxes: [{ name: 'Kessel', box: { x: 0.55, y: 0.5, w: 0.2, h: 0.2 } }],
+  }
+  panels[9] = {
+    ...panels[9]!,
+    stageFrame: { kind: 'nah', name: 'Kessel', x: 0, y: 0, w: 1, h: 1 },
+  }
+  const board: FilmStoryboard = {
+    version: 1,
+    source: 'rules',
+    scenes: [],
+    updatedAt: '',
+    panels,
+  }
+  const shown = report('Beispiel, wie Folie 4 vor dem Fix: nur Vorschlag, altes Einzelbild liegt noch auf dem Bild', dialog, board)
+  shown.panels.forEach((item, index) => {
+    const shot = watchPicture(dialog, shown, item)
+    const name = tail(shot.url)
+    if (name.startsWith('buehne-')) fail(`Folie ${index + 1} zeigt das alte Einzelbild ${name}`)
+    if (index < 8 && shot.url !== parkBase && shot.url !== shoulder) {
+      fail(`Folie ${index + 1} ist nicht das Park-Grundbild und nicht die Schulter`)
+    }
+    if (index >= 8 && shot.url !== kitchenBase) fail(`Folie ${index + 1} ist nicht das Küchen-Grundbild`)
+    if (shot.frame.kind === 'nah' && !(shot.frame.w < 1)) fail(`Folie ${index + 1} ist Nah, aber das ganze Bild`)
+  })
+  const four = watchPicture(dialog, shown, shown.panels[3]!)
+  if (four.url !== parkBase || four.frame.name !== 'Schöme' || !(four.frame.w < 1)) {
+    fail('Folie 4 muss Nah auf Schöme aus dem Park-Grundbild sein')
+  }
+  console.log('Beispiel in Ordnung: 1–8 Park oder Schulter, 9–14 Küche, nie das alte Einzelbild.')
+}
+
+async function live() {
+  if (!process.env.FIREBASE_PROJECT_ID || !process.env.FIREBASE_CLIENT_EMAIL || !process.env.FIREBASE_PRIVATE_KEY) {
+    console.log('Live-Daten nicht geladen (keine Firebase-Zugangsdaten).')
+    return
+  }
+  const { adminDb } = await import('../lib/firebase-admin.ts')
+  const snap = await adminDb().collection('dialogs').doc(PARK_KITCHEN_DIALOG_ID).get()
+  if (!snap.exists) fail('die Park-Geschichte ist nicht in der Datenbank')
+  const data = snap.data() ?? {}
+  const board = data.filmStoryboard
+  if (!isFilmStoryboard(board)) fail('die Park-Geschichte hat kein Bilder-Brett')
+  const dialog: SlideDialog = {
+    id: PARK_KITCHEN_DIALOG_ID,
+    sections: Array.isArray(data.sections) ? data.sections : [],
+    stagePlaces: data.stagePlaces ?? null,
+    stageScenePlan: data.stageScenePlan ?? null,
+    stageRooms: data.stageRooms ?? null,
+    stageFigures: data.stageFigures ?? null,
+    filmInventory: data.filmInventory ?? null,
+  }
+  const shown = report(`Park-Geschichte ${PARK_KITCHEN_DIALOG_ID}`, dialog, board)
+  if (shown.panels.length < 14) fail(`erwartet mindestens 14 Folien, da sind ${shown.panels.length}`)
+  const park = watchBase(dialog, shown, shown.panels[0]!.id)
+  const kitchen = watchBase(dialog, shown, shown.panels[8]!.id)
+  if (!park || !kitchen || park.url === kitchen.url) fail('Park und Küche brauchen je ein eigenes Grundbild')
+  const parkKey = stageSceneGroups(dialog, shown).find((group) => group.panelIds.includes(shown.panels[0]!.id))?.placeKey
+  const kitchenKey = stageSceneGroups(dialog, shown).find((group) => group.panelIds.includes(shown.panels[8]!.id))?.placeKey
+  if (!parkKey || !kitchenKey || parkKey === kitchenKey) fail('Folie 1–8 und 9–14 sind nicht zwei Orte')
+  shown.panels.slice(0, 14).forEach((item, index) => {
+    const shot = watchPicture(dialog, shown, item)
+    const found = watchBase(dialog, shown, item.id)
+    const place = stageSceneGroups(dialog, shown).find((group) => group.panelIds.includes(item.id))?.placeKey
+    if (index < 8 && place !== parkKey) fail(`Folie ${index + 1} gehört nicht zum Park`)
+    if (index >= 8 && place !== kitchenKey) fail(`Folie ${index + 1} gehört nicht zur Küche`)
+    const shoulder = (found?.holder.stageShoulderShots ?? []).some((entry) => entry.url === shot.url)
+    const base = found?.url && shot.url === found.url
+    if (!base && !shoulder) fail(`Folie ${index + 1} zeigt nicht das Grundbild und nicht die Schulter`)
+    if (item.stageBeautifyUrl?.trim() && shot.url === item.stageBeautifyUrl.trim() && shot.url !== found?.url) {
+      fail(`Folie ${index + 1} zeigt das alte Einzelbild`)
+    }
+    if ((shot.frame.kind === 'nah' || shot.frame.kind === 'halbnah') && !(shot.frame.w < 1)) {
+      fail(`Folie ${index + 1} ist ${shot.frame.kind}, aber das ganze Bild`)
+    }
+  })
+  console.log('Park-Geschichte in Ordnung.')
+}
+
+example()
+live().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : 'unbekannter Fehler'
+  fail(message)
+})
