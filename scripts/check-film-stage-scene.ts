@@ -7,6 +7,7 @@ import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storybo
 import {
   SHOULDER_BASE_PREFACE,
   SHOULDER_SAME_BENCH,
+  SHOULDER_SAME_SEAT,
   planShoulderRefs,
   shoulderParts,
   shoulderPrompt,
@@ -311,7 +312,28 @@ const seated = shoulderPrompt({
   facePose: 'sitzt',
   foregroundPose: 'sitzt',
 })
-if (!seated.includes(SHOULDER_SAME_BENCH)) fail('zwei Sitzende bleiben auf derselben Bank')
+if (!seated.includes(SHOULDER_SAME_BENCH)) fail('zwei Sitzende auf einer Bank bleiben auf derselben Bank')
+const atTable = shoulderPrompt({
+  faceName: 'Ramo',
+  foregroundName: 'Schöme',
+  placeLabel: 'Küche',
+  foregroundOnLeft: true,
+  facePose: 'sitzt',
+  foregroundPose: 'sitzt',
+})
+if (!atTable.includes(SHOULDER_SAME_SEAT) || atTable.toLowerCase().includes('bench')) {
+  fail('ohne Bank sitzen beide am selben Tisch oder Sitz')
+}
+const planBench = shoulderPrompt({
+  faceName: 'Ramo',
+  foregroundName: 'Schöme',
+  placeLabel: 'Küche',
+  sceneText: 'Sie sitzen auf der Bank',
+  foregroundOnLeft: true,
+  facePose: 'sitzt',
+  foregroundPose: 'sitzt',
+})
+if (!planBench.includes(SHOULDER_SAME_BENCH)) fail('nennt der Plan eine Bank, bleibt es eine Bank')
 if (!seated.includes('Ramo sits (sitzt).') || !seated.includes('Schöme sits (sitzt).')) {
   fail('der Auftrag nennt die Pose beider Personen')
 }
@@ -423,10 +445,10 @@ const hints = suggestFramesForScene({
 if (hints.get('1')?.kind !== 'totale' || hints.get('4')?.kind !== 'totale' || hints.get('7')?.kind !== 'totale') {
   fail('erste Zeile, Erzähler und Handlung bleiben Totale')
 }
-if (hints.get('2')?.kind !== 'schulter' || hints.get('2')?.name !== 'Schöme') fail('der erste Sprecher ist über die Schulter')
-if (hints.get('3')?.kind !== 'nah' || hints.get('3')?.name !== 'Ramo') fail('der nächste Sprecher ist Nah')
-if (hints.get('5')?.kind !== 'schulter' || hints.get('5')?.name !== 'Schöme') fail('der übernächste Sprecher ist wieder Schulter')
-if (hints.get('6')?.kind !== 'schulter' || hints.get('6')?.name !== 'Schöme') fail('derselbe Sprecher behält die Einstellung')
+if (hints.get('2')?.kind !== 'schulter' || hints.get('2')?.name !== 'Schöme') fail('Schöme spricht zuerst über die Schulter')
+if (hints.get('3')?.kind !== 'schulter' || hints.get('3')?.name !== 'Ramo') fail('Ramo spricht zuerst auch über die Schulter')
+if (hints.get('5')?.kind !== 'nah' || hints.get('5')?.name !== 'Schöme') fail('Schöme ist beim nächsten Mal Nah')
+if (hints.get('6')?.kind !== 'schulter' || hints.get('6')?.name !== 'Schöme') fail('Schöme ist beim übernächsten Mal wieder Schulter')
 const without = suggestFramesForScene({
   panels: [{ id: '2', isFirst: false, lineKind: 'speech', speaker: 'Schöme', people: ['Schöme'] }],
   shoulderFaces: [],
@@ -451,7 +473,7 @@ if (shoulderPictureUrl(talkDialog, talkBoard, talkBoard.panels[1]!) !== 'https:/
 const cut = watchFrame(talkDialog, talkBoard, talkBoard.panels[1]!, 'https://example.com/schoeme-schulter.png')
 if (cut.w !== 1 || cut.h !== 1) fail('das Schulter-Bild ist das ganze Bild')
 const ramoTalk = frameForPanel(talkDialog, talkBoard, talkBoard.panels[2]!)
-if (ramoTalk.kind !== 'nah' || ramoTalk.name !== 'Ramo') fail('danach Nah auf Ramo')
+if (ramoTalk.kind !== 'schulter' || ramoTalk.name !== 'Ramo') fail('Ramo ist beim ersten Sprechen über die Schulter')
 const heldTotale = frameForPanel(talkDialog, talkBoard, {
   ...talkBoard.panels[1]!,
   stageFrame: { kind: 'totale', x: 0, y: 0, w: 1, h: 1 },

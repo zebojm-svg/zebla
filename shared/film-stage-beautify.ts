@@ -271,9 +271,17 @@ export function stageBeautifyParts(input: {
 export const SHOULDER_BASE_PREFACE =
   'Same place, same people, same clothes, same light. Only the camera moves.'
 
-/** Beide sitzen auf derselben Bank, wie im Grundbild. */
+/** Beide sitzen auf derselben Bank, wie im Grundbild. Nur wenn der Ort eine Bank nennt. */
 export const SHOULDER_SAME_BENCH =
   'Both people sit side by side on the SAME bench, as in the master shot, turned toward each other. The foreground person is seated too, seen from behind at seated eye level, close to the camera; the bench continues from the foreground to the person facing us. Do not separate them, do not add a second bench.'
+
+/** Beide sitzen wie im Grundbild, ohne das Wort Bank. */
+export const SHOULDER_SAME_SEAT =
+  'Both sit as in the master shot, at the same table or seat, turned toward each other. The foreground person is seated too, seen from behind at seated eye level, close to the camera; the seat continues from the foreground to the person facing us. Do not separate them, do not add a second seat.'
+
+function mentionsBench(text: string): boolean {
+  return text.toLowerCase().includes('bank')
+}
 
 function poseWord(pose: 'sitzt' | 'steht' | undefined): string {
   if (pose === 'sitzt') return 'sits (sitzt)'
@@ -286,6 +294,8 @@ export function shoulderPrompt(input: {
   faceName: string
   foregroundName: string
   placeLabel: string
+  /** Ort und Szenenplan. «Bank» darin schaltet den Bank-Satz ein. */
+  sceneText?: string
   foregroundOnLeft: boolean
   facePose?: 'sitzt' | 'steht'
   foregroundPose?: 'sitzt' | 'steht'
@@ -295,8 +305,9 @@ export function shoulderPrompt(input: {
   const side = input.foregroundOnLeft ? 'left' : 'right'
   const place = input.placeLabel.trim()
   const lower = place.toLowerCase()
+  const bench = mentionsBench(`${place}\n${input.sceneText ?? ''}`)
   const keep = [
-    lower.includes('bank') || lower.includes('park') ? 'the same bench' : '',
+    bench ? 'the same bench' : '',
     lower.includes('park') ? 'the same park' : '',
   ].filter(Boolean)
   const placeLine = keep.length
@@ -315,7 +326,7 @@ export function shoulderPrompt(input: {
     `We see ${face}'s face. Of ${front} we see only the back of the head and one shoulder, soft and out of focus in the foreground.`,
     facePose ? `${face} ${facePose}.` : '',
     frontPose ? `${front} ${frontPose}.` : '',
-    bothSit ? SHOULDER_SAME_BENCH : '',
+    bothSit ? (bench ? SHOULDER_SAME_BENCH : SHOULDER_SAME_SEAT) : '',
     place && place !== 'Ort' ? `Place: ${place}.` : '',
     `${placeLine} The background is now the side that was behind the camera in the wide picture.`,
     'Whole picture, no crop. No text, no speech bubbles.',
