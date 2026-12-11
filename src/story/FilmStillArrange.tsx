@@ -5,6 +5,7 @@ import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { wearColorsFor } from '../../shared/film-figure-look'
+import { sharedPlacements } from '../../shared/film-stage-scene'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
 import { resolveStagePlace, shownPlaceKey, type StagePlaceRef } from '../../shared/film-stage-places'
 import type { ScenePlanRow } from '../../shared/film-stage-plan'
@@ -37,6 +38,10 @@ type Props = {
   actionText?: string
   planned?: ScenePlanRow
   stageLooks?: Dialog['stageLooks']
+  /** Erstes Bild der Szene. Seine Lage gilt, bis dieses Bild eigene Lage hat. */
+  sceneMaster?: FilmStoryboardPanel
+  scenePlanned?: ScenePlanRow
+  sceneSize?: number
   /** Anschauen: schönes Bild oder die Bühne, ohne Werkstatt. */
   watch?: boolean
   onUpdated?: (dialog: Dialog, board: FilmStoryboard) => void
@@ -70,6 +75,9 @@ export function FilmStillPicture({
   actionText,
   planned,
   stageLooks,
+  sceneMaster,
+  scenePlanned,
+  sceneSize,
   watch = false,
   onUpdated,
 }: Props) {
@@ -114,6 +122,9 @@ export function FilmStillPicture({
           actionText={actionText}
           planned={planned}
           stageLooks={stageLooks}
+          sceneMaster={sceneMaster}
+          scenePlanned={scenePlanned}
+          sceneSize={sceneSize}
           onUpdated={onUpdated}
         />
       </div>
@@ -146,6 +157,9 @@ export function FilmStillPicture({
           actionText={actionText}
           planned={planned}
           stageLooks={stageLooks}
+          sceneMaster={sceneMaster}
+          scenePlanned={scenePlanned}
+          sceneSize={sceneSize}
           onUpdated={onUpdated}
         />
       ) : null}
@@ -167,6 +181,9 @@ export function FilmStillArrange({
   actionText,
   planned,
   stageLooks,
+  sceneMaster,
+  scenePlanned,
+  sceneSize = 1,
   watch = false,
   onUpdated,
 }: Props) {
@@ -223,10 +240,31 @@ export function FilmStillArrange({
     void choosePlace({ placeKey: key })
   }, [interactive, local.id, local.stagePlaceKey, local.background.imageUrl, rooms, places, planned?.placeKey])
 
+  const dirty = useRef(false)
+  const seenPanel = useRef(panel.id)
+  if (seenPanel.current !== panel.id) {
+    seenPanel.current = panel.id
+    dirty.current = false
+  }
+  const followScene =
+    sceneSize > 1 &&
+    !local.stageLayoutOwn &&
+    Boolean(sceneMaster && sceneMaster.id !== local.id) &&
+    !dirty.current
+  const shown: FilmStoryboardPanel = followScene && sceneMaster
+    ? {
+        ...local,
+        placements: sharedPlacements(sceneMaster.placements, local.placements),
+        stageSplitY: sceneMaster.stageSplitY ?? local.stageSplitY,
+      }
+    : local
   const layers = useMemo(
-    () => toCanvasLayers(local, dialogId, stageLooks, planned),
-    [local, dialogId, stageLooks, planned],
+    () => toCanvasLayers(shown, dialogId, stageLooks, followScene ? scenePlanned ?? planned : planned),
+    [shown, dialogId, stageLooks, followScene, scenePlanned, planned],
   )
+  const scopeRef = useRef<'scene' | 'panel'>(panel.stageLayoutOwn ? 'panel' : 'scene')
+  const [scope, setScope] = useState<'scene' | 'panel'>(panel.stageLayoutOwn ? 'panel' : 'scene')
+  scopeRef.current = scope
   const animations = useMemo<LayerAnimation[]>(() => {
     if (interactive) return []
     return layers
@@ -250,8 +288,17 @@ export function FilmStillArrange({
       saveTimer.current = null
       const mine = epoch.current
       saveInFlight.current += 1
-      void api.ai
-        .filmPanelLayout(dialogId, next.id, placementsToUpdates(next), next.stageThings, next.stageSplitY)
+      const call = sceneSize > 1
+        ? api.ai.filmStageSceneLayout(
+            dialogId,
+            next.id,
+            placementsToUpdates(next),
+            scopeRef.current,
+            next.stageThings,
+            next.stageSplitY,
+          )
+        : api.ai.filmPanelLayout(dialogId, next.id, placementsToUpdates(next), next.stageThings, next.stageSplitY)
+      void call
         .then(({ dialog, board }) => {
           if (mine !== epoch.current) return
           onUpdated(dialog, board)
@@ -311,15 +358,39 @@ export function FilmStillArrange({
   }
 
   const patchPlacement = (layerId: string, fn: (pl: FilmPlacement) => FilmPlacement) => {
-    const pl = layerIdToPlacement(local, layerId)
+    const pl = layerIdToPlacement(shown, layerId)
     if (!pl) return
     const nextPl = fn(pl)
+    dirty.current = true
     const next: FilmStoryboardPanel = {
-      ...local,
-      placements: local.placements.map((p) => (p === pl ? nextPl : p)),
+      ...shown,
+      placements: shown.placements.map((p) => (p === pl ? nextPl : p)),
     }
     setLocal(next)
     persist(next)
+  }
+
+  const chooseScope = (nextScope: 'scene' | 'panel') => {
+    setScope(nextScope)
+    scopeRef.current = nextScope
+    if (!interactive || !onUpdated || sceneSize < 2) return
+    void api.ai
+      .filmStageSceneLayout(
+        dialogId,
+        shown.id,
+        placementsToUpdates(shown),
+        nextScope,
+        shown.stageThings,
+        shown.stageSplitY,
+      )
+      .then((result) => {
+        const next = result.board.panels.find((item) => item.id === shown.id)
+        if (next) setLocal(next)
+        onUpdated(result.dialog, result.board)
+      })
+      .catch(() => {
+        /* die Frage bleibt sichtbar */
+      })
   }
 
   return (
@@ -376,10 +447,10 @@ export function FilmStillArrange({
             )
           }
         />
-        {interactive && (local.stageSplitY ?? 0) > 8 ? (
+        {interactive && (shown.stageSplitY ?? 0) > 8 ? (
           <div
             className="film-stage-edge"
-            style={{ top: `${local.stageSplitY}%` }}
+            style={{ top: `${shown.stageSplitY}%` }}
             title="Tischkante oder Sitzfläche ziehen"
             onPointerDown={(event) => {
               event.stopPropagation()
@@ -391,7 +462,8 @@ export function FilmStillArrange({
                 const rect = frame.getBoundingClientRect()
                 const y = ((ev.clientY - rect.top) / rect.height) * 100
                 const stageSplitY = Math.round(Math.min(85, Math.max(15, y)))
-                const next: FilmStoryboardPanel = { ...local, stageSplitY }
+                dirty.current = true
+                const next: FilmStoryboardPanel = { ...shown, stageSplitY }
                 setLocal(next)
                 persist(next)
               }
@@ -426,6 +498,29 @@ export function FilmStillArrange({
         )
       })()
         : null}
+      {interactive && sceneSize > 1 ? (
+        <fieldset className="film-scene-scope">
+          <legend>Ziehen gilt für</legend>
+          <label>
+            <input
+              type="radio"
+              name={`szene-${local.id}`}
+              checked={scope === 'scene'}
+              onChange={() => chooseScope('scene')}
+            />
+            Ganze Szene
+          </label>
+          <label>
+            <input
+              type="radio"
+              name={`szene-${local.id}`}
+              checked={scope === 'panel'}
+              onChange={() => chooseScope('panel')}
+            />
+            Nur dieses Bild
+          </label>
+        </fieldset>
+      ) : null}
       {interactive && places?.length ? (
         <div className="film-place-row">
           <label>
