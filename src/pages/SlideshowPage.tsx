@@ -33,7 +33,8 @@ import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
 import { roomStammUrl } from '../../shared/film-stage-rooms'
-import { resolveStagePlace, stageCatalog } from '../../shared/film-stage-places'
+import { stageCatalog, stagePlaceForPanel } from '../../shared/film-stage-places'
+import { scenePlanRows } from '../../shared/film-stage-plan'
 import type { DialogLine } from '../../shared/types'
 
 function waitMs(ms: number, cancelled: () => boolean): Promise<boolean> {
@@ -75,11 +76,13 @@ function pictureUrl(
   const ownBeautiful = panel.stageBeautifyUrl?.trim() || panel.stageBeautifyPendingUrl?.trim()
   if (ownBeautiful) return ownBeautiful
   const places = stageCatalog(dialog)
-  const key = resolveStagePlace(panel, places).key
+  const rows = scenePlanRows(dialog, board).rows
+  const planKey = (itemId: string) => rows.find((row) => row.panelId === itemId)?.placeKey
+  const key = stagePlaceForPanel(panel, places, planKey(panel.id)).key
   for (const other of board.panels) {
     const url = other.stageBeautifyUrl?.trim() || other.stageBeautifyPendingUrl?.trim()
     if (!url || other.id === panel.id) continue
-    if (resolveStagePlace(other, places).key === key) return url
+    if (stagePlaceForPanel(other, places, planKey(other.id)).key === key) return url
   }
   const stamm = roomStammUrl(dialog.stageRooms, key)
   if (stamm) return stamm

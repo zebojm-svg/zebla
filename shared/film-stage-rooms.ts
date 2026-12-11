@@ -139,6 +139,17 @@ export function roomStammUrl(rooms: StageRoomPlate[] | null | undefined, key: st
   return (rooms ?? []).find((room) => room.key === key)?.stammUrl?.trim() ?? ''
 }
 
+/** Stammbild, sonst das leere Bild dieses Ortes. Ohne beides ist der Ort nicht gezeichnet. */
+export function drawnRoomRef(
+  rooms: StageRoomPlate[] | null | undefined,
+  key: string,
+): { url: string; isStamm: boolean } {
+  const stamm = roomStammUrl(rooms, key)
+  if (stamm) return { url: stamm, isStamm: true }
+  const plate = roomPlateFor(rooms, key)?.imageUrl.trim() ?? ''
+  return { url: plate, isStamm: false }
+}
+
 export function stageRoomFor(
   rooms: StageRoomPlate[] | null | undefined,
   key: string,

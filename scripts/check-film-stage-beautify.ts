@@ -14,6 +14,7 @@ import {
   objectNotesForPicture,
   omitAbsentPeople,
   characterSheetPreface,
+  placeOrderLine,
   planBeautifyRefs,
   stageBeautifyParts,
   stageBeautifyPrompt,
@@ -93,6 +94,10 @@ if (two.some((ref) => ref.kind === 'style')) fail('bei zwei Personen und einem R
 if (two[0]?.preface !== STAGE_BEAUTIFY_ROOM_LINE) fail('Raum-Satz')
 if (two[1]?.preface !== characterSheetPreface('Ramo', 'olive-green')) fail('der ganze Bogen ist die Vorlage')
 if (!two[1]?.preface.includes('Ignore the layout of this sheet.')) fail('das Raster des Bogens zählt nicht')
+if (!two[1]?.preface.includes('Ignore the background of the character sheet.')) {
+  fail('der Bogen gilt nur für das Aussehen')
+}
+if (placeOrderLine('Im Park', 'Holzbank') !== 'Im Park, Holzbank') fail('der Auftrag nennt Ort und Gegenstand')
 
 const withStyle = planBeautifyRefs({
   roomUrl: 'https://example.com/room.png',
@@ -173,6 +178,22 @@ if (beautifyFn.indexOf('paintGeminiParts') < 0 || beautifyFn.indexOf('savePanelP
   fail('nach dem Malen das Board frisch laden')
 }
 if (!beautifyFn.includes('stageBeautifyPendingUrl: previewUrl')) fail('gespeichert wird der Vorschlag dieses Bildes')
+if (!beautifyFn.includes('STAGE_PLACE_MISSING') || beautifyFn.indexOf('STAGE_PLACE_MISSING') > beautifyFn.indexOf('paintGeminiParts')) {
+  fail('ohne gezeichneten Ort wird nicht gemalt')
+}
+const placeSrc = readFileSync(new URL('../shared/film-stage-places.ts', import.meta.url), 'utf8')
+if (!placeSrc.includes('Für dieses Bild ist kein Ort gezeichnet.')) fail('die Meldung fehlt')
+if (!beautifySrc.includes('placeOrderLine') || !beautifyFn.includes('place.label')) {
+  fail('der Ortsname aus dem Plan geht in den Auftrag')
+}
+const api = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
+const beautifyRoute = api.slice(
+  api.indexOf("route === 'film-stage-beautify'"),
+  api.indexOf("route === 'film-stage-beautify-accept'"),
+)
+if (beautifyRoute.indexOf('assertStagePlaceDrawn') < 0 || beautifyRoute.indexOf('assertStagePlaceDrawn') > beautifyRoute.indexOf('gateAi')) {
+  fail('ohne Ort wird kein KI-Punkt verbraucht')
+}
 if (!beautifySrc.includes('stageBeautifyLayout: stageLayoutKey')) fail('Übernehmen merkt sich die Lage')
 if (!beautifySrc.includes('objectNotesForPicture')) fail('Dinge kommen aus diesem Bild')
 

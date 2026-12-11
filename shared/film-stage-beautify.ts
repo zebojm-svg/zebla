@@ -23,7 +23,15 @@ export const STAGE_BEAUTIFY_LOOK_LINE =
 /** Der ganze Figurenbogen einer Person. Das Raster auf dem Blatt zählt nicht. */
 export function characterSheetPreface(name: string, colorName?: string): string {
   const who = colorName?.trim() ? `the ${colorName.trim()} figure` : 'the figure'
-  return `Character reference for ${name.trim()} (${who} on the stage): use ONLY the look of this person (face, hair, skin, clothes). Ignore the layout of this sheet.`
+  return `Character reference for ${name.trim()} (${who} on the stage): use ONLY the look of this person (face, hair, skin, clothes). Ignore the layout of this sheet. Ignore the background of the character sheet.`
+}
+
+/** Ortsname aus dem Plan, danach der Gegenstand. Zum Beispiel «Im Park, Holzbank». */
+export function placeOrderLine(label: string, things?: string): string {
+  const place = label.trim()
+  const extra = things?.trim() ?? ''
+  if (place && extra) return `${place}, ${extra}`
+  return place || extra
 }
 
 export const STAGE_BEAUTIFY_STYLE_LINE =

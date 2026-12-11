@@ -18,6 +18,7 @@ import {
 import {
   objectNotesForPicture,
   omitAbsentPeople,
+  placeOrderLine,
   planBeautifyRefs,
   stageBeautifyParts,
   stageBeautifyPrompt,
@@ -30,15 +31,14 @@ import { sameFigureName, shownPlacementAction } from '../shared/film-figure-shee
 import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { scenePlanRows } from '../shared/film-stage-plan.js'
-import { resolveStagePlace, stageCatalog } from '../shared/film-stage-places.js'
+import { STAGE_PLACE_MISSING, stageCatalog, stagePlaceForPanel } from '../shared/film-stage-places.js'
 import {
   clearRoomStamm,
   rememberRoomStamm,
   replaceRoomStamm,
-  roomPlateFor,
-  roomStammUrl,
+  drawnRoomRef,
+  panelWithPlace,
 } from '../shared/film-stage-rooms.js'
-import { withoutStockPlaceHint } from '../shared/film-place.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
 import type { Dialog } from '../shared/types.js'
 
@@ -212,15 +212,22 @@ function storyLineOf(dialog: Dialog, panel: FilmStoryboardPanel): string {
   return ''
 }
 
-function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryboardPanel): string {
+function planKeyFor(dialog: Dialog, board: FilmStoryboard, panelId: string): string {
+  return scenePlanRows(dialog, board).rows.find((row) => row.panelId === panelId)?.placeKey ?? ''
+}
+
+function placeOf(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
+  return stagePlaceForPanel(panel, stageCatalog(dialog), planKeyFor(dialog, board, panel.id))
+}
+
+function promptForPanel(
+  dialog: Dialog,
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  placeLabel: string,
+): string {
   const onStage = peopleOnThisStage(panel)
   const absent = absentPeople(dialog, board, onStage.names)
-  const room = omitAbsentPeople(
-    withoutStockPlaceHint(
-      [panel.settingHint, panel.background.hint].filter((part) => part?.trim()).join('. '),
-    ),
-    absent,
-  )
   const lineText = [panel.caption, panel.imageCue].filter((part) => part?.trim()).join('. ')
   const storyLine = storyLineOf(dialog, panel) || lineText
   const objectNotes = omitAbsentPeople(
@@ -231,6 +238,7 @@ function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryb
     }),
     absent,
   )
+  const room = omitAbsentPeople(placeOrderLine(placeLabel, objectNotes), absent)
   const ownSentence = dialog.stageStyleSentence?.trim()
   const actions = panel.placements
     .map((pl) => ({
@@ -356,6 +364,19 @@ async function savePanelPatch(
   return saveBoard(dialogId, userId, withPanel(board, panelId, patch(panel)), profile)
 }
 
+export async function assertStagePlaceDrawn(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<void> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const panel = board.panels.find((item) => item.id === panelId)
+  if (!panel) throw new Error('Dieses Bild gibt es nicht.')
+  const place = placeOf(dialog, board, panel)
+  if (!drawnRoomRef(dialog.stageRooms, place.key).url) throw new Error(STAGE_PLACE_MISSING)
+}
+
 export async function beautifyFilmStage(
   dialogId: string,
   userId: string,
@@ -365,20 +386,22 @@ export async function beautifyFilmStage(
   const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
   const panel = board.panels.find((item) => item.id === panelId)
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
-  const onStage = peopleOnThisStage(panel, dialog)
-  const stage = await renderStageMockup(panel, dialog, board)
-  const placeKey = resolveStagePlace(panel, stageCatalog(dialog)).key
-  const stamm = roomStammUrl(dialog.stageRooms, placeKey)
+  const place = placeOf(dialog, board, panel)
+  const room = drawnRoomRef(dialog.stageRooms, place.key)
+  if (!room.url) throw new Error(STAGE_PLACE_MISSING)
+  const staged = panel.stagePlaceKey === place.key ? panel : panelWithPlace(panel, place, dialog.stageRooms)
+  const onStage = peopleOnThisStage(staged, dialog)
+  const stage = await renderStageMockup(staged, dialog, board)
   const refs = await loadPlannedRefs(
     planBeautifyRefs({
-      roomUrl: stamm || roomPlateFor(dialog.stageRooms, placeKey)?.imageUrl,
-      roomIsStamm: Boolean(stamm),
+      roomUrl: room.url,
+      roomIsStamm: room.isStamm,
       people: onStage.people,
       styleUrl: dialog.stageStyleImageUrl ?? undefined,
     }),
   )
   const parts = stageBeautifyParts({
-    prompt: promptForPanel(dialog, board, panel),
+    prompt: promptForPanel(dialog, board, staged, place.label),
     refs,
     stage: { mimeType: 'image/png', data: stage.toString('base64') },
   })
@@ -392,9 +415,17 @@ export async function beautifyFilmStage(
     painted,
     `film-stills/${dialogId}/buehne-${panelId}-${randomUUID()}.png`,
   )
-  const saved = await savePanelPatch(dialogId, userId, panelId, profile, () => ({
-    stageBeautifyPendingUrl: previewUrl,
-  }))
+  const saved = await savePanelPatch(dialogId, userId, panelId, profile, (fresh) => {
+    const nextPlace = placeOf(dialog, board, fresh)
+    const patch: Partial<FilmStoryboardPanel> = { stageBeautifyPendingUrl: previewUrl }
+    if (fresh.stagePlaceKey !== nextPlace.key && nextPlace.label !== 'Ort') {
+      const placed = panelWithPlace(fresh, nextPlace, dialog.stageRooms)
+      patch.stagePlaceKey = placed.stagePlaceKey
+      patch.settingHint = placed.settingHint
+      patch.background = placed.background
+    }
+    return patch
+  })
   return { ...saved, previewUrl }
 }
 
@@ -409,7 +440,7 @@ export async function acceptFilmStageBeautify(
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
   const url = panel.stageBeautifyPendingUrl?.trim()
   if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
-  const place = resolveStagePlace(panel, stageCatalog(dialog))
+  const place = placeOf(dialog, board, panel)
   const next = withPanel(board, panelId, {
     stageBeautifyUrl: url,
     stageBeautifyPendingUrl: undefined,
@@ -461,7 +492,7 @@ export async function takeFilmStageStamm(
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
   const url = panel.stageBeautifyUrl?.trim()
   if (!url) throw new Error('Dieses Bild ist noch nicht übernommen.')
-  const place = resolveStagePlace(panel, stageCatalog(dialog))
+  const place = placeOf(dialog, board, panel)
   return saveStageRooms(dialogId, userId, replaceRoomStamm(dialog.stageRooms, place, url), profile)
 }
 

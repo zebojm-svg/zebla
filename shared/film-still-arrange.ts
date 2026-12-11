@@ -177,7 +177,60 @@ export function arrangeLayersFromPanel(
     if (color) layer.wearColor = color
     layers.push(layer)
   })
+  separatePuppets(layers, panel.placements, canvasW)
   return layers
+}
+
+function figureIndex(id: string): number {
+  const match = /^fig-(\d+)-/.exec(id)
+  return match ? Number(match[1]) : -1
+}
+
+/** Puppen nebeneinander. Wer sitzt, sitzt auf derselben Höhe. Von Hand gestellt bleibt. */
+function separatePuppets(
+  layers: ArrangeDrawLayer[],
+  placements: FilmPlacement[],
+  canvasW: number,
+): void {
+  const figs = layers.filter((layer) => layer.puppet && figureIndex(layer.id) >= 0)
+  if (figs.length < 2) return
+  const locked = (layer: ArrangeDrawLayer) => Boolean(placements[figureIndex(layer.id)]?.layoutLocked)
+  const feetOf = (layer: ArrangeDrawLayer) => layer.y + layer.height
+  const sitters = figs.filter((layer) => layer.puppet === 'sitzt')
+  if (sitters.length > 1) {
+    const anchor = sitters.find(locked) ?? sitters[0]
+    const feet = anchor ? feetOf(anchor) : 0
+    for (const layer of sitters) {
+      if (locked(layer)) continue
+      layer.y = feet - layer.height
+    }
+  }
+  const ordered = [...figs].sort((a, b) => a.x - b.x || figureIndex(a.id) - figureIndex(b.id))
+  const gap = 12
+  for (let i = 1; i < ordered.length; i++) {
+    const prev = ordered[i - 1]
+    const cur = ordered[i]
+    if (!prev || !cur) continue
+    const minX = prev.x + prev.width + gap
+    if (cur.x >= minX - 1) continue
+    if (locked(cur) && locked(prev)) continue
+    if (!locked(cur)) cur.x = minX
+    else prev.x = cur.x - gap - prev.width
+  }
+  const right = Math.max(...ordered.map((layer) => layer.x + layer.width))
+  const left = Math.min(...ordered.map((layer) => layer.x))
+  if (right > canvasW - 8) {
+    const shift = right - (canvasW - 8)
+    for (const layer of ordered) {
+      if (!locked(layer)) layer.x -= shift
+    }
+  }
+  if (left < 8) {
+    const shift = 8 - Math.min(...ordered.map((layer) => layer.x))
+    for (const layer of ordered) {
+      if (!locked(layer)) layer.x += shift
+    }
+  }
 }
 
 export function layerIdToPlacement(
@@ -187,6 +240,25 @@ export function layerIdToPlacement(
   const m = /^fig-(\d+)-/.exec(layerId)
   if (!m) return undefined
   return panel.placements[Number(m[1])]
+}
+
+/** Ziehen ab der gezeichneten Puppe, nicht ab der gespeicherten Mitte. */
+export function placementFromVisualMove(
+  pl: FilmPlacement,
+  layer: { x: number; y: number; width: number; height: number },
+  dx: number,
+  dy: number,
+  canvasW = ARRANGE_CANVAS.width,
+  canvasH = ARRANGE_CANVAS.height,
+): FilmPlacement {
+  const centerX = ((layer.x + dx + layer.width / 2) / canvasW) * 100
+  const feetY = ((layer.y + dy + layer.height) / canvasH) * 100
+  return {
+    ...pl,
+    x: clamp(centerX, 4, 96),
+    y: clamp(feetY, 18, 98),
+    layoutLocked: true,
+  }
 }
 
 export function movePlacementByPixels(

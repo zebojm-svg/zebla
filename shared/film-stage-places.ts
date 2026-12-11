@@ -138,25 +138,39 @@ export function resolveStagePlace(
   return { key: 'ort:leer', label: 'Ort' }
 }
 
-/** Was die Auswahl «Ort» zeigt. Gespeicherter Ort, sonst der Ort aus dem Plan. */
-export function shownPlaceKey(
-  panel: {
-    stagePlaceKey?: string
-    settingHint?: string
-    background?: { hint?: string }
-    sectionId?: string
-  },
+export const STAGE_PLACE_MISSING = 'Für dieses Bild ist kein Ort gezeichnet.'
+
+type PlacePanel = {
+  stagePlaceKey?: string
+  settingHint?: string
+  background?: { hint?: string }
+  sectionId?: string
+}
+
+function listedPlace(places: StagePlaceRef[], key: string): StagePlaceRef | undefined {
+  const found = places.find((place) => place.key === key)
+  if (!found || isStockPlaceHint(found.label) || found.label === 'Ort') return undefined
+  return found
+}
+
+/** Ein Ort für Bühne, Auswahl und Verschönern. Gespeichert, sonst der Plan. */
+export function stagePlaceForPanel(
+  panel: PlacePanel,
   places: StagePlaceRef[],
   planKey?: string,
-): string {
-  const known = (key: string) => Boolean(key) && places.some((place) => place.key === key)
-  const stored = panel.stagePlaceKey?.trim() ?? ''
-  if (known(stored)) return stored
-  const planned = planKey?.trim() ?? ''
-  if (known(planned)) return planned
+): StagePlaceRef {
+  const stored = listedPlace(places, panel.stagePlaceKey?.trim() ?? '')
+  if (stored) return stored
+  const planned = listedPlace(places, planKey?.trim() ?? '')
+  if (planned) return planned
   const resolved = resolveStagePlace(panel, places)
-  if (resolved.label !== 'Ort' && known(resolved.key)) return resolved.key
-  return ''
+  return listedPlace(places, resolved.key) ?? resolved
+}
+
+/** Was die Auswahl «Ort» zeigt. Dieselbe Regel wie die Bühne und das Verschönern. */
+export function shownPlaceKey(panel: PlacePanel, places: StagePlaceRef[], planKey?: string): string {
+  const place = stagePlaceForPanel(panel, places, planKey)
+  return listedPlace(places, place.key) ? place.key : ''
 }
 
 /** Vorschlag prüfen. Jeder Abschnitt bleibt drin. Nichts wird gespeichert. */
