@@ -32,6 +32,7 @@ import {
   speechTextDiffersFromLineText,
   storySpeaksGerman,
 } from '../../shared/line-speech'
+import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
 import { lineGermanText, lineTargetText } from '../../shared/film-dialog-native'
 import { inferDialogLineKind } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
@@ -479,19 +480,68 @@ export function SlideshowPage() {
     if (!dialog || !cloudTtsReady) return
     setAudioBusy(true)
     setAudioStatus('')
+    let current = dialog
+    const failedOnce = new Set<string>()
+    let followUp = false
+    const savedOf = (item: Dialog) =>
+      item.sections
+        .flatMap((section) => section.lines)
+        .filter((line) => line.audioUrl && lineSpeechText(line) && !speechTextDiffersFromLineText(line))
+        .length
+    const totalOf = (item: Dialog) => item.sections.reduce((n, section) => n + section.lines.length, 0)
+    const showSaved = (item: Dialog) => {
+      setAudioStatus(`${savedOf(item)}/${totalOf(item)} gespeichert`)
+    }
     try {
-      const { dialog: updated, generated, skipped } = await api.tts.ensureAll(
-        dialog.id,
-        rate,
-        { force },
-      )
-      setDialog(updated)
+      for (let round = 0; round < 40; round++) {
+        const queue = current.sections.flatMap((section) => section.lines).filter((line) => {
+          if (failedOnce.has(line.id)) return false
+          if (inferDialogLineKind(line) === 'action') return false
+          if (!lineSpeechText(line, current.targetLanguage, current.sourceLanguage).trim()) return false
+          if (!force && line.audioUrl && !speechTextDiffersFromLineText(line)) return false
+          return true
+        })
+        if (queue.length === 0) break
+        const lineIds = queue.slice(0, TTS_ENSURE_BATCH).map((line) => line.id)
+        const before = new Map(lineIds.map((id) => [id, queue.find((line) => line.id === id)?.audioUrl]))
+        const billed = followUp
+        followUp = true
+        try {
+          const result = await api.tts.ensureAll(current.id, rate, {
+            force,
+            lineIds,
+            followUp: billed,
+          })
+          current = result.dialog
+          setDialog(current)
+          showSaved(current)
+          for (const id of result.failedIds ?? []) failedOnce.add(id)
+        } catch {
+          let fresh = current
+          try {
+            fresh = (await api.dialogs.get(current.id)).dialog
+          } catch {
+            fresh = current
+          }
+          current = fresh
+          setDialog(current)
+          showSaved(current)
+          const progressed = lineIds.some((id) => {
+            const next = fresh.sections.flatMap((section) => section.lines).find((line) => line.id === id)
+            return Boolean(next?.audioUrl) && next?.audioUrl !== before.get(id)
+          })
+          if (!progressed) {
+            for (const id of lineIds) failedOnce.add(id)
+          }
+        }
+      }
+      const saved = savedOf(current)
+      const total = totalOf(current)
+      const missed = failedOnce.size
       setAudioStatus(
-        force
-          ? `${generated} Audiodatei${generated !== 1 ? 'en' : ''} neu erstellt.`
-          : generated > 0
-            ? `${generated} neue Audiodatei${generated !== 1 ? 'n' : ''} erstellt (${skipped} bereits vorhanden).`
-            : `Alle ${skipped} Zeilen hatten bereits Audio.`,
+        missed > 0
+          ? `${saved}/${total} gespeichert. ${missed} Zeile${missed === 1 ? '' : 'n'} nicht geschafft.`
+          : `${saved}/${total} gespeichert`,
       )
     } catch (err) {
       setAudioStatus(err instanceof Error ? err.message : 'Audio-Vorbereitung fehlgeschlagen')
