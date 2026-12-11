@@ -569,12 +569,25 @@ export function frameRect(
   return cropAroundBodies(layers.map(box), { above: false })
 }
 
+/** Nah, Halbnah oder ein Ding über fast das ganze Bild: das ist kein Ausschnitt, oft ein alter Schulter-Rahmen. */
+export function fullStoredFrame(frame: Pick<StageFrame, 'kind' | 'w' | 'h'> | undefined): boolean {
+  if (!frame || (frame.kind !== 'nah' && frame.kind !== 'halbnah')) return false
+  return frame.w >= 0.99 && frame.h >= 0.99
+}
+
 export function shownStageFrame(
   stored: StageFrame | undefined,
   suggestion: { kind: StageFrameKind; name?: string },
   rectFor: (kind: StageFrameKind, name?: string) => Pick<StageFrame, 'x' | 'y' | 'w' | 'h'>,
 ): StageFrame {
-  if (stored?.moved && stored.kind !== 'schulter' && stored.w > 0 && stored.h > 0) {
+  const picked = stored?.kind ? { kind: stored.kind, name: stored.name } : suggestion
+  const hand =
+    stored?.moved &&
+    stored.kind !== 'schulter' &&
+    stored.w > 0 &&
+    stored.h > 0 &&
+    !fullStoredFrame(stored)
+  if (hand && stored) {
     return {
       kind: stored.kind,
       name: stored.name,
@@ -585,7 +598,6 @@ export function shownStageFrame(
       moved: true,
     }
   }
-  const picked = stored?.kind ? { kind: stored.kind, name: stored.name } : suggestion
   return { kind: picked.kind, name: picked.name, ...rectFor(picked.kind, picked.name) }
 }
 
@@ -697,13 +709,25 @@ export function rectForPanel(
   kind: StageFrameKind,
   name?: string,
 ): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
-  const { posePanel, poses, boxes, things } = poseOf(dialog, board, panel)
+  const { posePanel, poses, boxes, things } = marksFor(dialog, board, panel)
   return frameRect(kind, name, posePanel, poses, boxes, things)
+}
+
+function marksFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
+  const pose = poseOf(dialog, board, panel)
+  if (pose.boxes.length || pose.things.length) return pose
+  const found = watchBase(dialog, board, panel.id)
+  if (!found) return pose
+  return {
+    ...pose,
+    boxes: found.holder.stagePeopleBoxes ?? [],
+    things: found.holder.stageThingBoxes ?? [],
+  }
 }
 
 /** Was dieses Bild aus dem Grundbild zeigt. */
 export function frameForPanel(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): StageFrame {
-  const { posePanel, poses, boxes, things } = poseOf(dialog, board, panel)
+  const { posePanel, poses, boxes, things } = marksFor(dialog, board, panel)
   return shownStageFrame(panel.stageFrame, suggestionFor(dialog, board, panel), (kind, name) =>
     frameRect(kind, name, posePanel, poses, boxes, things),
   )

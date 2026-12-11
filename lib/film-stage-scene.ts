@@ -107,7 +107,7 @@ function cleanFrame(raw: Partial<StageFrame> | null | undefined): StageFrame {
     y: full ? 0 : y,
     w: full ? 1 : w,
     h,
-    ...(raw?.moved && !full ? { moved: true } : {}),
+    ...(raw?.moved && !full && !(w >= 0.99 && h >= 0.99) ? { moved: true } : {}),
   }
 }
 

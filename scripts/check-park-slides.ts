@@ -8,12 +8,14 @@ import { readFileSync } from 'node:fs'
 import { PARK_KITCHEN_DIALOG_ID } from '../shared/film-stage-plan.ts'
 import { scenePlanRows } from '../shared/film-stage-plan.ts'
 import {
+  fullStoredFrame,
   sceneMaster,
   stageSceneGroups,
   watchBase,
   watchMove,
   watchPicture,
 } from '../shared/film-stage-scene.ts'
+import type { StageFrame } from '../shared/film-stage-scene.ts'
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard, type FilmStoryboardPanel } from '../shared/film-storyboard.ts'
 import type { Dialog } from '../shared/types.ts'
 
@@ -78,7 +80,30 @@ function report(title: string, dialog: SlideDialog, board: FilmStoryboard): Film
       `  Folie ${index + 1}  Ort ${place?.placeKey ?? '—'}  Plan ${planKey}  Master ${master?.id ?? '—'}  übernommen ${tail(master?.stageSceneBaseUrl)}  Vorschlag ${tail(master?.stageSceneBasePendingUrl)}  Abspielen ${tail(shot.url)}  ${frame}  ${sourceOf(shot.url, panel, found)}`,
     )
   })
+  console.log('  Vergleich Bild 4, 6 und 8')
+  for (const index of [3, 5, 7]) {
+    const panel = shown.panels[index]
+    if (!panel) {
+      console.log(`  Bild ${index + 1} fehlt`)
+      continue
+    }
+    const shot = watchPicture(dialog, shown, panel)
+    const master = sceneMaster(dialog, shown, panel.id)
+    const found = watchBase(dialog, shown, panel.id)
+    const names = (boxes: Array<{ name: string }> | undefined) => (boxes ?? []).map((item) => item.name).join(', ') || 'keine'
+    console.log(
+      `  Bild ${index + 1}  gespeichert ${storedText(panel.stageFrame)}  Köpfe am ersten Bild der Gruppe (${master?.id ?? '—'}): ${names(master?.stagePeopleBoxes)}  Köpfe am Grundbild (${found?.holder.id ?? '—'}): ${names(found?.holder.stagePeopleBoxes)}  Abspielen ${shot.frame.kind}${shot.frame.name ? ` ${shot.frame.name}` : ''} ${shot.frame.w.toFixed(2)}×${shot.frame.h.toFixed(2)}`,
+    )
+  }
   return shown
+}
+
+function storedText(frame: StageFrame | undefined): string {
+  if (!frame) return 'keiner'
+  const name = frame.name ? ` ${frame.name}` : ''
+  const moved = frame.moved ? ' bewegt' : ''
+  const bad = fullStoredFrame(frame) ? ' ungültig' : ''
+  return `${frame.kind}${name} x${frame.x.toFixed(2)} y${frame.y.toFixed(2)} ${frame.w.toFixed(2)}×${frame.h.toFixed(2)}${moved}${bad}`
 }
 
 function panel(id: string, place: string, lineId: string): FilmStoryboardPanel {
@@ -147,11 +172,19 @@ function example() {
     ...panels[3]!,
     stageBeautifyUrl: oldStill,
     stageBeautifyOwn: true,
-    stageFrame: { kind: 'nah', name: 'Schöme', x: 0, y: 0, w: 1, h: 1 },
+    stageFrame: { kind: 'nah', name: 'Schöme', x: 0, y: 0, w: 1, h: 1, moved: true },
   }
   panels[4] = {
     ...panels[4]!,
     stageFrame: { kind: 'schulter', name: 'Schöme', x: 0, y: 0, w: 1, h: 1 },
+  }
+  panels[5] = {
+    ...panels[5]!,
+    stageFrame: { kind: 'nah', name: 'Schöme', x: 0.12, y: 0.08, w: 0.36, h: 0.36, moved: true },
+  }
+  panels[7] = {
+    ...panels[7]!,
+    stageFrame: { kind: 'nah', name: 'Schöme', x: 0, y: 0, w: 1, h: 1, moved: true },
   }
   panels[8] = {
     ...panels[8]!,
@@ -181,8 +214,19 @@ function example() {
     if (shot.frame.kind === 'nah' && !(shot.frame.w < 1)) fail(`Folie ${index + 1} ist Nah, aber das ganze Bild`)
   })
   const four = watchPicture(dialog, shown, shown.panels[3]!)
-  if (four.url !== parkBase || four.frame.name !== 'Schöme' || !(four.frame.w < 1)) {
+  if (four.url !== parkBase || four.frame.name !== 'Schöme' || !(four.frame.w < 0.99)) {
     fail('Folie 4 muss Nah auf Schöme aus dem Park-Grundbild sein')
+  }
+  const eight = watchPicture(dialog, shown, shown.panels[7]!)
+  if (eight.url !== parkBase || eight.frame.name !== 'Schöme' || !(eight.frame.w < 0.99)) {
+    fail('Folie 8 muss Nah auf Schöme aus dem Park-Grundbild sein')
+  }
+  if (!fullStoredFrame(shown.panels[3]!.stageFrame) || !fullStoredFrame(shown.panels[7]!.stageFrame)) {
+    fail('Bild 4 und 8 tragen im Beispiel den alten vollen Rahmen')
+  }
+  const six = watchPicture(dialog, shown, shown.panels[5]!)
+  if (six.frame.name !== 'Schöme' || Math.abs(six.frame.w - 0.36) > 0.001) {
+    fail('Bild 6 behält den gespeicherten Ausschnitt')
   }
   const overShoulder = watchPicture(dialog, shown, shown.panels[2]!)
   if (overShoulder.url !== shoulderRamo || overShoulder.frame.kind !== 'schulter' || overShoulder.frame.w !== 1) {
