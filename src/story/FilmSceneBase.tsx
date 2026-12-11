@@ -108,6 +108,29 @@ export function FilmSceneBase({
   }
   saveFrameRef.current = saveFrame
 
+  const acceptBase = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const accepted = await api.ai.filmStageSceneBeautifyAccept(dialog.id, panel.id)
+      onUpdated(accepted.dialog, accepted.board)
+      try {
+        const found = await api.ai.filmStageScenePeople(dialog.id, panel.id)
+        onUpdated(found.dialog, found.board)
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Die Personen im Grundbild wurden nicht gefunden. Der Ausschnitt bleibt bei der Puppe.',
+        )
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Das Grundbild ist fehlgeschlagen.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const choose = (value: string) => {
     let next: StageFrame = { kind: 'totale', x: 0, y: 0, w: 1, h: 1 }
     if (value === 'halbnah') {
@@ -201,7 +224,7 @@ export function FilmSceneBase({
               <p className="muted">Vorschlag</p>
               <img src={pending} alt="Vorschlag für das Grundbild" />
               <div className="film-beautify-actions">
-                <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautifyAccept(dialog.id, panel.id))}>
+                <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void acceptBase()}>
                   Übernehmen
                 </button>
                 <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id))}>
@@ -218,6 +241,44 @@ export function FilmSceneBase({
       ) : (
         <p className="muted">Das Grundbild gilt für die ganze Szene.</p>
       )}
+      {error ? <p className="alert alert-error">{error}</p> : null}
+    </div>
+  )
+}
+
+export function FilmScenePeopleButton({
+  dialogId,
+  panelId,
+  disabled,
+  onUpdated,
+}: {
+  dialogId: string
+  panelId: string
+  disabled?: boolean
+  onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <div className="film-scene-people">
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={disabled || busy}
+        onClick={() => {
+          setBusy(true)
+          setError('')
+          void api.ai
+            .filmStageScenePeople(dialogId, panelId)
+            .then((result) => onUpdated(result.dialog, result.board))
+            .catch((err) =>
+              setError(err instanceof Error ? err.message : 'Die Personen im Grundbild wurden nicht gefunden.'),
+            )
+            .finally(() => setBusy(false))
+        }}
+      >
+        {busy ? 'Suche Personen …' : 'Personen im Grundbild neu finden'}
+      </button>
       {error ? <p className="alert alert-error">{error}</p> : null}
     </div>
   )

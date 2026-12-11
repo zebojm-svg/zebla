@@ -5140,6 +5140,10 @@ html[dir='rtl'] .slideshow-topbar {
   margin: 0.5rem 0.6rem 0.75rem;
 }
 
+.film-scene-people {
+  margin: 0.5rem 0;
+}
+
 .film-beautify {
   margin: 0.5rem 0.6rem 0.75rem;
 }

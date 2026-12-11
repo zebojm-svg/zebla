@@ -8,7 +8,13 @@ import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { scenePlanRows } from './film-stage-plan.js'
 import { stageCatalog, stagePlaceForPanel } from './film-stage-places.js'
 import { inferDialogLineKind, type Dialog } from './types.js'
-import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from './film-storyboard.js'
+import type {
+  FilmPlacement,
+  FilmStoryboard,
+  FilmStoryboardPanel,
+  StagePersonBox,
+  StagePersonBoxes,
+} from './film-storyboard.js'
 
 export type StageFrameKind = 'totale' | 'nah' | 'halbnah'
 
@@ -65,6 +71,7 @@ export function sharedPlacements(source: FilmPlacement[], target: FilmPlacement[
       scale: src.scale,
       flip: src.flip,
       layoutLocked: true,
+      action: prev?.action,
     }
   })
 }
@@ -98,17 +105,126 @@ export function fitFrame(cx: number, cy: number, size: number): Pick<StageFrame,
   }
 }
 
+function round4(n: number): number {
+  return Math.round(n * 10000) / 10000
+}
+
+/** box_2d von Gemini: [oben, links, unten, rechts], 0 bis 1000. Werte bis 1 gelten als Anteile. */
+export function boxFromBox2d(raw: unknown): StagePersonBox | undefined {
+  if (!Array.isArray(raw) || raw.length < 4) return undefined
+  const nums = raw.slice(0, 4).map((value) => (typeof value === 'number' ? value : Number(value)))
+  if (nums.some((value) => !Number.isFinite(value))) return undefined
+  const scale = Math.max(...nums.map((value) => Math.abs(value))) <= 1.5 ? 1 : 1000
+  let [top, left, bottom, right] = nums.map((value) => value / scale)
+  if (bottom < top) [top, bottom] = [bottom, top]
+  if (right < left) [left, right] = [right, left]
+  const x = clamp(left, 0, 1)
+  const y = clamp(top, 0, 1)
+  const w = clamp(right, 0, 1) - x
+  const h = clamp(bottom, 0, 1) - y
+  if (w < 0.01 || h < 0.01) return undefined
+  return { x: round4(x), y: round4(y), w: round4(w), h: round4(h) }
+}
+
+export function parsePersonBoxes(raw: unknown, names: string[]): StagePersonBoxes[] {
+  const rows = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { personen?: unknown }).personen)
+      ? (raw as { personen: unknown[] }).personen
+      : []
+  const out: StagePersonBoxes[] = []
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue
+    const item = row as { name?: unknown; kopf?: unknown; koerper?: unknown; body?: unknown; head?: unknown }
+    const written = typeof item.name === 'string' ? item.name.trim() : ''
+    const name = names.find((person) => sameFigureName(person, written))
+    if (!name || out.some((have) => sameFigureName(have.name, name))) continue
+    const head = boxFromBox2d(item.kopf ?? item.head)
+    const body = boxFromBox2d(item.koerper ?? item.body)
+    if (!head || !body) continue
+    out.push({ name, head, body })
+  }
+  return out
+}
+
+/**
+ * Nah: Mitte auf dem Kopf, Höhe etwa dreimal die Kopfhöhe, Kopf im oberen Drittel.
+ * Der Kopf wird oben nicht abgeschnitten.
+ */
+export function cropAroundHead(
+  head: StagePersonBox,
+  opts?: { minSize?: number; air?: number },
+): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
+  const headH = Math.max(head.h, 0.02)
+  const airRatio = opts?.air ?? 0.1
+  let size = clamp(Math.max(headH * 3.3, opts?.minSize ?? 0.22), 0.05, 1)
+  const room = 1 - head.y
+  if (size > room) size = Math.max(0.05, room)
+  const air = Math.min(headH * airRatio, size * 0.12)
+  let y = head.y - air
+  if (y < 0) y = 0
+  if (y > head.y) y = head.y
+  if (y + size > 1) y = Math.max(0, 1 - size)
+  if (y > head.y) {
+    y = head.y
+    size = Math.max(0.05, Math.min(size, 1 - y))
+  }
+  const headCx = head.x + head.w / 2
+  let x = headCx - size / 2
+  if (x > head.x) x = head.x
+  if (x + size < head.x + head.w) x = head.x + head.w - size
+  x = clamp(x, 0, Math.max(0, 1 - size))
+  return { x: round4(x), y: round4(y), w: round4(size), h: round4(size) }
+}
+
+/** Halbnah: alle Körper, mit Rand, im Seitenverhältnis des Grundbilds. */
+export function cropAroundBodies(
+  bodies: StagePersonBox[],
+  opts?: { above?: boolean },
+): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
+  if (!bodies.length) return { x: 0, y: 0, w: 1, h: 1 }
+  const left = Math.min(...bodies.map((box) => box.x))
+  const top = Math.min(...bodies.map((box) => box.y))
+  const right = Math.max(...bodies.map((box) => box.x + box.w))
+  const bottom = Math.max(...bodies.map((box) => box.y + box.h))
+  const pad = 0.05
+  const l = clamp(left - pad, 0, 1)
+  const t = clamp(top - (opts?.above === false ? 0 : pad), 0, 1)
+  const r = clamp(right + pad, 0, 1)
+  const b = clamp(bottom + pad, 0, 1)
+  let size = clamp(Math.max(r - l, b - t), 0.22, 1)
+  const cx = (Math.min(l, r) + Math.max(l, r)) / 2
+  const cy = (Math.min(t, b) + Math.max(t, b)) / 2
+  let x = cx - size / 2
+  let y = cy - size / 2
+  if (x > l) x = l
+  if (y > t) y = t
+  if (x + size < r) x = r - size
+  if (y + size < b) y = b - size
+  if (x < 0) x = 0
+  if (y < 0) y = 0
+  if (x + size > 1) x = Math.max(0, 1 - size)
+  if (y + size > 1) y = Math.max(0, 1 - size)
+  return { x: round4(x), y: round4(y), w: round4(size), h: round4(size) }
+}
+
 export function frameRect(
   kind: StageFrameKind,
   name: string | undefined,
   panel: FilmStoryboardPanel,
   poses: Array<{ name: string; pose: 'steht' | 'sitzt' }> = [],
+  boxes: StagePersonBoxes[] = [],
 ): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
   if (kind === 'totale') return { x: 0, y: 0, w: 1, h: 1 }
+  if (kind === 'nah') {
+    const found = boxes.find((item) => name && sameFigureName(item.name, name))
+    if (found) return cropAroundHead(found.head)
+  }
+  if (kind === 'halbnah' && boxes.length) return cropAroundBodies(boxes.map((item) => item.body))
   const layers = arrangeLayersFromPanel(panel, ARRANGE_CANVAS.width, ARRANGE_CANVAS.height, [], poses).filter(
     (layer) => layer.puppet,
   )
-  const box = (layer: (typeof layers)[number]) => ({
+  const box = (layer: (typeof layers)[number]): StagePersonBox => ({
     x: layer.x / ARRANGE_CANVAS.width,
     y: layer.y / ARRANGE_CANVAS.height,
     w: layer.width / ARRANGE_CANVAS.width,
@@ -118,16 +234,10 @@ export function frameRect(
     const layer = layers.find((item) => name && sameFigureName(item.puppetName ?? '', name))
     if (!layer) return { x: 0, y: 0, w: 1, h: 1 }
     const fig = box(layer)
-    return fitFrame(fig.x + fig.w / 2, fig.y + fig.h * 0.28, 0.36)
+    return cropAroundHead({ x: fig.x, y: fig.y, w: fig.w, h: Math.max(fig.h * 0.25, 0.02) }, { minSize: 0.36, air: 0 })
   }
   if (!layers.length) return fitFrame(0.5, 0.55, 0.7)
-  const figs = layers.map(box)
-  const left = Math.min(...figs.map((fig) => fig.x))
-  const right = Math.max(...figs.map((fig) => fig.x + fig.w))
-  const top = Math.min(...figs.map((fig) => fig.y))
-  const bottom = Math.max(...figs.map((fig) => fig.y + fig.h))
-  const size = clamp(Math.max(right - left, bottom - top) * 1.35, 0.55, 0.88)
-  return fitFrame((left + right) / 2, (top + bottom) / 2, size)
+  return cropAroundBodies(layers.map(box), { above: false })
 }
 
 export function shownStageFrame(
@@ -207,7 +317,8 @@ export function frameForPanel(dialog: SceneDialog, board: FilmStoryboard, panel:
     speaker: line?.speaker,
     people: posePanel.placements.map((item) => item.name),
   })
-  return shownStageFrame(panel.stageFrame, suggestion, (kind, name) => frameRect(kind, name, posePanel, poses))
+  const boxes = master?.stagePeopleBoxes ?? []
+  return shownStageFrame(panel.stageFrame, suggestion, (kind, name) => frameRect(kind, name, posePanel, poses, boxes))
 }
 
 export function sceneBaseUrl(dialog: SceneDialog, board: FilmStoryboard, panelId: string): string {

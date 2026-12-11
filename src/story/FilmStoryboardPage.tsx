@@ -25,9 +25,9 @@ import { stageCatalog } from '../../shared/film-stage-places'
 import { scenePlanRows, type ScenePlanRow } from '../../shared/film-stage-plan'
 import { FilmScenePlan } from './FilmScenePlan'
 import { FilmStillPicture } from './FilmStillArrange'
-import { FilmSceneBase } from './FilmSceneBase'
+import { FilmSceneBase, FilmScenePeopleButton } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
-import { stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
+import { sceneBaseUrl, stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
 import { FilmStageSetup } from './FilmStageSetup'
 import { useSceneStills } from './generateSceneStills'
 import type { Dialog } from '../types'
@@ -203,6 +203,14 @@ function PanelCard({
           <details className="film-more">
             <summary>Mehr</summary>
             <p className="muted">Ausnahme: nur dieses Bild, ein eigener KI-Aufruf.</p>
+            {sceneBaseUrl(dialog, board, panel.id) ? (
+              <FilmScenePeopleButton
+                dialogId={dialog.id}
+                panelId={panel.id}
+                disabled={busy}
+                onUpdated={onLayout}
+              />
+            ) : null}
             <FilmStageBeautify
               dialogId={dialog.id}
               panel={panel}

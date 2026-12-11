@@ -40,6 +40,15 @@ import {
   type StillPoseId,
 } from './story-stills.js'
 
+/** Kopf oder Körper im Grundbild. x, y, w, h sind Anteile von 0 bis 1. */
+export type StagePersonBox = { x: number; y: number; w: number; h: number }
+
+export type StagePersonBoxes = {
+  name: string
+  head: StagePersonBox
+  body: StagePersonBox
+}
+
 export type FilmMatchKind = 'reuse' | 'transform' | 'missing'
 export type FilmDepth = 'foreground' | 'mid' | 'background'
 export type FilmBoardSource = 'rules' | 'gemini'
@@ -126,6 +135,8 @@ export interface FilmStoryboardPanel {
   /** Schönes Bild der ganzen Szene. Liegt auf dem ersten Bild der Szene. */
   stageSceneBaseUrl?: string
   stageSceneBasePendingUrl?: string
+  /** Kopf und Körper im Grundbild, Anteile von 0 bis 1. Liegt auf dem ersten Bild der Szene. */
+  stagePeopleBoxes?: StagePersonBoxes[]
   /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
   stageBeautifyOwn?: boolean
   stillStyleId?: string
@@ -926,6 +937,7 @@ export function buildBoardFromDrafts(
       stageFrame: prev?.stageFrame,
       stageSceneBaseUrl: prev?.stageSceneBaseUrl,
       stageSceneBasePendingUrl: prev?.stageSceneBasePendingUrl,
+      stagePeopleBoxes: prev?.stagePeopleBoxes,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,

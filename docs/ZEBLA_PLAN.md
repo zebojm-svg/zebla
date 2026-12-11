@@ -60,6 +60,8 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Pro Szene eine Bühne und ein Grundbild. Bilder sind Ausschnitte daraus. Neue KI-Bilder nur für neue Szenen oder Ausnahmen.** Live. Eine Szene sind die Bilder hintereinander am selben Ort. Ziehen fragt «Ganze Szene» oder «Nur dieses Bild». Pro Szene ein Grundbild in der höchsten Auflösung. Einstellung: Totale, Nah auf eine Person, beide halbnah. Nah und halbnah sind Ausschnitte, ohne KI. Abspielen zoomt langsam. «Bild verschönern» bleibt unter «Mehr». Noch keine Blickwinkel über die Schulter.
 
+**Nah folgt dem Kopf im Grundbild.** Nach dem Übernehmen schaut die Text-KI einmal auf das Grundbild und merkt sich Kopf und Körper jeder Person. Nah ist Kopf und Schultern: der Kopf bleibt im Bild, im oberen Drittel. Halbnah zeigt beide Körper mit Rand. Ohne diese Markierung bleibt der Ausschnitt bei der Puppe, der Kopf im oberen Viertel, nicht darüber hinaus. Ein von Hand verschobener Ausschnitt bleibt. «Personen im Grundbild neu finden» steht unter Mehr. Jede Person behält ihre eigene Handlung aus dem Szenenplan.
+
 **Abspielen.** Live. Jede Folie zeigt das schöne Bild: das übernommene, sonst den Vorschlag, sonst dasselbe Bild vom selben Ort, sonst das Stammbild. Die Puppenbühne nur, wenn es noch kein schönes Bild gibt. Darunter Deutsch, Zielsprache, Birkenbihl und die Lautschrift. Play spricht nur die Zielsprache, nicht Deutsch. Eine Handlung wird nicht gesprochen.
 
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
