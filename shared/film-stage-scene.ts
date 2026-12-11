@@ -833,6 +833,19 @@ export function watchPicture(
   return { url: '', frame: { ...FULL_FRAME } }
 }
 
+/**
+ * Zoom nur bei Play, und nur wenn beide Folien dasselbe Bild zeigen.
+ * Ein anderes Bild schneidet hart auf den Ausschnitt. Weiter und Zurück auch.
+ */
+export function watchMove<T extends { url: string }>(
+  prev: { url: string } | null,
+  next: T,
+  paging: boolean,
+): T & { ride: boolean } {
+  const same = Boolean(prev?.url && prev.url === next.url)
+  return { ...next, ride: same && !paging }
+}
+
 /** Dieselbe Bildwahl für eine Dialogzeile. Export und Abspielen. */
 export function watchPictureForLine(
   dialog: SceneDialog & { filmStoryboard?: FilmStoryboard | null },
