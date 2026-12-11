@@ -21,6 +21,7 @@ import {
   placeOrderLine,
   planBeautifyRefs,
   planShoulderRefs,
+  shoulderHeadsSideBySide,
   shoulderParts,
   shoulderPrompt,
   stageBeautifyParts,
@@ -35,6 +36,7 @@ import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TIN
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { scenePlanRows } from '../shared/film-stage-plan.js'
 import {
+  acceptedShoulderUrl,
   namesOnStage,
   shoulderViews,
   stageSceneGroups,
@@ -643,6 +645,10 @@ export async function paintShoulderShot(
   const sheet = (name: string) => onStage.people.find((person) => sameFigureName(person.name, name))
   const face = sheet(view.faceName)
   const foreground = sheet(view.foregroundName)
+  const placeLabel = placeOrderLine(place.label, master.stageThings)
+  const sceneText = planSeatText(dialog, board, master)
+  const bench = `${placeLabel}\n${sceneText}`.toLowerCase().includes('bank')
+  const otherUrl = acceptedShoulderUrl(master.stageShoulderShots, view.foregroundName)
   const planned = planShoulderRefs({
     baseUrl,
     faceName: view.faceName,
@@ -651,6 +657,7 @@ export async function paintShoulderShot(
     foregroundName: view.foregroundName,
     foregroundUrl: foreground?.url,
     foregroundColor: foreground?.colorName,
+    reverseUrl: bench ? otherUrl : '',
   })
   const images: Array<{ preface: string; mimeType: string; data: string }> = []
   for (const ref of planned) {
@@ -666,9 +673,10 @@ export async function paintShoulderShot(
     prompt: shoulderPrompt({
       faceName: view.faceName,
       foregroundName: view.foregroundName,
-      placeLabel: placeOrderLine(place.label, master.stageThings),
-      sceneText: planSeatText(dialog, board, master),
+      placeLabel,
+      sceneText,
       foregroundOnLeft: view.foregroundOnLeft,
+      sideBySide: shoulderHeadsSideBySide(master.stagePeopleBoxes ?? []),
       facePose: poseOf(view.faceName),
       foregroundPose: poseOf(view.foregroundName),
     }),

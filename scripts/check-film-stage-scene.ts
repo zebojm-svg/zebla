@@ -6,9 +6,12 @@ import { readFileSync } from 'node:fs'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.ts'
 import {
   SHOULDER_BASE_PREFACE,
+  SHOULDER_REVERSE_PREFACE,
   SHOULDER_SAME_BENCH,
   SHOULDER_SAME_SEAT,
+  SHOULDER_SIDE_BY_SIDE_Y,
   planShoulderRefs,
+  shoulderHeadsSideBySide,
   shoulderParts,
   shoulderPrompt,
 } from '../shared/film-stage-beautify.ts'
@@ -312,7 +315,66 @@ const seated = shoulderPrompt({
   facePose: 'sitzt',
   foregroundPose: 'sitzt',
 })
-if (!seated.includes(SHOULDER_SAME_BENCH)) fail('zwei Sitzende auf einer Bank bleiben auf derselben Bank')
+if (seated.includes('ALONG the bench')) fail('ohne gleiche Höhe schaut die Kamera nicht die Bank entlang')
+if (!seated.includes('Same bench as in the wide picture. Do not add a second bench.')) {
+  fail('ohne gleiche Höhe bleibt es dieselbe Bank')
+}
+if (!seated.includes('The background is now the side that was behind the camera in the wide picture.')) {
+  fail('ohne gleiche Höhe bleibt der Blick von der anderen Seite')
+}
+const beside = shoulderPrompt({
+  faceName: 'Ramo',
+  foregroundName: 'Schöme',
+  placeLabel: 'Im Park, Holzbank',
+  foregroundOnLeft: true,
+  facePose: 'sitzt',
+  foregroundPose: 'sitzt',
+  sideBySide: true,
+})
+const along =
+  "In the wide picture both sit side by side on one bench, facing the viewer, turned slightly toward each other. Now the camera stands at the left end of the same bench, just behind Schöme's shoulder, and looks ALONG the bench toward Ramo, who sits on the same bench a little further away, turned toward Schöme. The bench runs diagonally from the foreground to Ramo. The background is what lies to the right of the wide picture, beyond Ramo; keep the same trees, path and light. Same bench: same wood, slats, armrests and colour as in the wide picture."
+if (!beside.includes(SHOULDER_SAME_BENCH)) fail('nebeneinander bleiben beide auf derselben Bank')
+if (!beside.includes(along)) fail('nebeneinander auf der Bank schaut die Kamera die Bank entlang')
+if (beside.includes('The background is now the side that was behind the camera in the wide picture.')) {
+  fail('nebeneinander gilt nicht der Blick von der anderen Seite')
+}
+if (beside.includes('looks towards the other')) fail('nebeneinander schauen sie nicht quer über den Tisch')
+const besideRight = shoulderPrompt({
+  faceName: 'Schöme',
+  foregroundName: 'Ramo',
+  placeLabel: 'Im Park, Holzbank',
+  foregroundOnLeft: false,
+  facePose: 'sitzt',
+  foregroundPose: 'sitzt',
+  sideBySide: true,
+})
+if (!besideRight.includes("at the right end of the same bench, just behind Ramo's shoulder")) {
+  fail('von rechts schaut die Kamera vom rechten Ende der Bank')
+}
+if (!besideRight.includes('what lies to the left of the wide picture, beyond Schöme')) {
+  fail('der Hintergrund liegt hinter der Person am anderen Ende')
+}
+const opposite = shoulderPrompt({
+  faceName: 'Ramo',
+  foregroundName: 'Schöme',
+  placeLabel: 'Küche',
+  sceneText: 'Sie sitzen sich gegenüber',
+  foregroundOnLeft: true,
+  facePose: 'sitzt',
+  foregroundPose: 'sitzt',
+  sideBySide: false,
+})
+if (!opposite.includes('The background is now the side that was behind the camera in the wide picture.')) {
+  fail('gegenübersitzen behält den Blick von der anderen Seite')
+}
+if (opposite.includes('ALONG the bench')) fail('am Tisch schaut die Kamera nicht die Bank entlang')
+const headAt = (y: number) => ({ head: { y, h: 0.1 } })
+if (!shoulderHeadsSideBySide([headAt(0.2), headAt(0.2 + SHOULDER_SIDE_BY_SIDE_Y)])) {
+  fail('Köpfe auf gleicher Höhe sitzen nebeneinander')
+}
+if (shoulderHeadsSideBySide([headAt(0.15), headAt(0.15 + SHOULDER_SIDE_BY_SIDE_Y + 0.02)])) {
+  fail('ein Kopf deutlich höher sitzt gegenüber')
+}
 const atTable = shoulderPrompt({
   faceName: 'Ramo',
   foregroundName: 'Schöme',
@@ -320,6 +382,7 @@ const atTable = shoulderPrompt({
   foregroundOnLeft: true,
   facePose: 'sitzt',
   foregroundPose: 'sitzt',
+  sideBySide: true,
 })
 if (!atTable.includes(SHOULDER_SAME_SEAT) || atTable.toLowerCase().includes('bench')) {
   fail('ohne Bank sitzen beide am selben Tisch oder Sitz')
@@ -332,8 +395,10 @@ const planBench = shoulderPrompt({
   foregroundOnLeft: true,
   facePose: 'sitzt',
   foregroundPose: 'sitzt',
+  sideBySide: true,
 })
 if (!planBench.includes(SHOULDER_SAME_BENCH)) fail('nennt der Plan eine Bank, bleibt es eine Bank')
+if (!planBench.includes('ALONG the bench')) fail('nennt der Plan eine Bank und sie sitzen nebeneinander, geht der Blick die Bank entlang')
 if (!seated.includes('Ramo sits (sitzt).') || !seated.includes('Schöme sits (sitzt).')) {
   fail('der Auftrag nennt die Pose beider Personen')
 }
@@ -364,6 +429,20 @@ if (refs[1]?.role !== 'face' || !refs[1]?.preface.includes('ONLY the look of thi
 }
 if (refs[2]?.role !== 'foreground' || !refs[2]?.preface.includes('Ignore the layout of this sheet')) {
   fail('der Bogen im Vordergrund zählt nur als Aussehen')
+}
+const withReverse = planShoulderRefs({
+  baseUrl: 'https://example.com/grund.png',
+  faceName: 'Ramo',
+  faceUrl: 'https://example.com/ramo.png',
+  foregroundName: 'Schöme',
+  foregroundUrl: 'https://example.com/schoeme.png',
+  reverseUrl: 'https://example.com/andere.png',
+})
+if (withReverse.length !== 4 || withReverse[3]?.role !== 'reverse' || withReverse[3]?.preface !== SHOULDER_REVERSE_PREFACE) {
+  fail('die übernommene andere Seite ist die vierte Vorlage')
+}
+if (!beautify.includes('reverseUrl') || !beautify.includes('sideBySide')) {
+  fail('der Schulter-Auftrag kennt die Lage und die andere Seite')
 }
 const parts = shoulderParts({
   prompt,

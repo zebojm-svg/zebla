@@ -64,7 +64,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Pro Szene höchstens 3 KI-Bilder: Grundbild + 2 Schulter-Blicke. Alles andere sind Ausschnitte.** Live.
 - Knopf «Blickwinkel über die Schulter malen (2 KI-Bilder)», erst wenn das Grundbild übernommen ist, nur bei zwei Personen. Daneben ein Knopf pro Blickwinkel, nur dieses eine Bild.
-- Links und rechts aus den Personen im Grundbild. Kamera hinter der einen, Gesicht der anderen. Ganzes Bild, höchste Auflösung, keine Prüfung. Pose beider Personen aus dem Szenenplan. Sitzen beide, bleiben sie beieinander wie im Grundbild. Bank nur, wenn Ort oder Szenenplan eine Bank nennt, sonst Tisch oder Sitz.
+- Links und rechts aus den Personen im Grundbild. Kamera hinter der einen, Gesicht der anderen. Ganzes Bild, höchste Auflösung, keine Prüfung. Pose beider Personen aus dem Szenenplan. Sitzen beide nebeneinander (Köpfe im Grundbild etwa auf gleicher Höhe) und der Ort nennt eine Bank, schaut die Kamera die Bank entlang, vom Ende der Bank. Dieselbe Bank, dasselbe Holz. Gegenübersitzen am Tisch bleibt der Blick von der anderen Seite. Ist die andere Schulter schon übernommen, geht dieses Bild als vierte Vorlage mit: dieselbe Bank, nicht derselbe Blickwinkel.
 - Ein übernommenes Schulter-Bild bleibt klein sichtbar, mit Nochmals und Entfernen.
 - Einstellung «Über die Schulter: Name». Fehlt das Bild: «noch nicht gemalt», gezeigt wird Nah.
 - Vorschlag, sobald die Schulter-Bilder da sind: erste Zeile Totale. Jede Person beim ersten Sprechen Schulter, beim nächsten Mal Nah, dann wieder Schulter. Erzähler und Handlung Totale. Von Hand gewählte Einstellungen bleiben.

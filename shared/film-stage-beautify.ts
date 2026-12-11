@@ -271,9 +271,28 @@ export function stageBeautifyParts(input: {
 export const SHOULDER_BASE_PREFACE =
   'Same place, same people, same clothes, same light. Only the camera moves.'
 
-/** Beide sitzen auf derselben Bank, wie im Grundbild. Nur wenn der Ort eine Bank nennt. */
+/** Beide sitzen nebeneinander auf derselben Bank. Nur wenn der Ort eine Bank nennt und die Köpfe auf einer Höhe liegen. */
 export const SHOULDER_SAME_BENCH =
-  'Both people sit side by side on the SAME bench, as in the master shot, turned toward each other. The foreground person is seated too, seen from behind at seated eye level, close to the camera; the bench continues from the foreground to the person facing us. Do not separate them, do not add a second bench.'
+  'Both sit side by side on the SAME bench, facing the viewer, turned slightly toward each other. Same bench: same wood, slats, armrests and colour as in the wide picture. Do not separate them, do not add a second bench, do not seat them opposite each other.'
+
+/** Die andere Seite ist schon übernommen. Dieselbe Bank, nicht derselbe Blickwinkel. */
+export const SHOULDER_REVERSE_PREFACE =
+  'Reverse angle of the same moment. Match the bench, clothes and light exactly. Do NOT copy its camera angle.'
+
+/** Köpfe gelten als nebeneinander, wenn ihre Mitte höchstens so weit auseinanderliegt. */
+export const SHOULDER_SIDE_BY_SIDE_Y = 0.15
+
+const SHOULDER_BEHIND_CAMERA =
+  'The background is now the side that was behind the camera in the wide picture.'
+
+/** true, wenn die beiden Köpfe im Grundbild etwa auf gleicher Höhe liegen. */
+export function shoulderHeadsSideBySide(
+  boxes: Array<{ head: { y: number; h: number } }>,
+): boolean {
+  if (boxes.length !== 2) return false
+  const mid = (box: { head: { y: number; h: number } }) => box.head.y + box.head.h / 2
+  return Math.abs(mid(boxes[0]!) - mid(boxes[1]!)) <= SHOULDER_SIDE_BY_SIDE_Y
+}
 
 /** Beide sitzen wie im Grundbild, ohne das Wort Bank. */
 export const SHOULDER_SAME_SEAT =
@@ -299,6 +318,8 @@ export function shoulderPrompt(input: {
   foregroundOnLeft: boolean
   facePose?: 'sitzt' | 'steht'
   foregroundPose?: 'sitzt' | 'steht'
+  /** Köpfe im Grundbild etwa auf gleicher Höhe. Dann schaut die Kamera die Bank entlang. */
+  sideBySide?: boolean
 }): string {
   const face = input.faceName.trim()
   const front = input.foregroundName.trim()
@@ -316,19 +337,28 @@ export function shoulderPrompt(input: {
       ? `the same place (${place}).`
       : 'the same place.'
   const bothSit = input.facePose === 'sitzt' && input.foregroundPose === 'sitzt'
+  const alongBench = bothSit && bench && input.sideBySide === true
   const facePose = poseWord(input.facePose)
   const frontPose = poseWord(input.foregroundPose)
+  const cameraEnd = input.foregroundOnLeft ? 'left' : 'right'
+  const beyond = input.foregroundOnLeft ? 'right' : 'left'
+  const alongLine = alongBench
+    ? `In the wide picture both sit side by side on one bench, facing the viewer, turned slightly toward each other. Now the camera stands at the ${cameraEnd} end of the same bench, just behind ${front}'s shoulder, and looks ALONG the bench toward ${face}, who sits on the same bench a little further away, turned toward ${front}. The bench runs diagonally from the foreground to ${face}. The background is what lies to the ${beyond} of the wide picture, beyond ${face}; keep the same trees, path and light. Same bench: same wood, slats, armrests and colour as in the wide picture.`
+    : ''
   return [
     bothSit ? 'Over-the-shoulder shot, seated eye level.' : 'Over-the-shoulder shot, eye level.',
-    'Keep the 180-degree rule: the camera stays on the same side of the line between the two people, so each still looks towards the other.',
+    alongBench
+      ? "Keep the 180-degree rule: the camera stays on the viewer's side of the bench and does not jump to the far side."
+      : 'Keep the 180-degree rule: the camera stays on the same side of the line between the two people, so each still looks towards the other.',
     SHOULDER_BASE_PREFACE,
     `The camera is behind ${front}, who is on the ${side} in the wide picture, looking over their shoulder at ${face}.`,
     `We see ${face}'s face. Of ${front} we see only the back of the head and one shoulder, soft and out of focus in the foreground.`,
     facePose ? `${face} ${facePose}.` : '',
     frontPose ? `${front} ${frontPose}.` : '',
-    bothSit ? (bench ? SHOULDER_SAME_BENCH : SHOULDER_SAME_SEAT) : '',
+    alongBench ? SHOULDER_SAME_BENCH : bothSit && !bench ? SHOULDER_SAME_SEAT : '',
+    bothSit && bench && !alongBench ? 'Same bench as in the wide picture. Do not add a second bench.' : '',
     place && place !== 'Ort' ? `Place: ${place}.` : '',
-    `${placeLine} The background is now the side that was behind the camera in the wide picture.`,
+    alongLine ? `${placeLine} ${alongLine}` : `${placeLine} ${SHOULDER_BEHIND_CAMERA}`,
     'Whole picture, no crop. No text, no speech bubbles.',
   ]
     .filter(Boolean)
@@ -336,7 +366,7 @@ export function shoulderPrompt(input: {
 }
 
 export type ShoulderRefPlan = {
-  role: 'base' | 'face' | 'foreground'
+  role: 'base' | 'face' | 'foreground' | 'reverse'
   preface: string
   url: string
 }
@@ -350,6 +380,8 @@ export function planShoulderRefs(input: {
   foregroundName: string
   foregroundUrl?: string
   foregroundColor?: string
+  /** Übernommene andere Seite. Kommt als letzte Vorlage, höchstens die vierte. */
+  reverseUrl?: string
 }): ShoulderRefPlan[] {
   const out: ShoulderRefPlan[] = []
   const push = (role: ShoulderRefPlan['role'], preface: string, url: string | undefined) => {
@@ -361,6 +393,7 @@ export function planShoulderRefs(input: {
   push('base', SHOULDER_BASE_PREFACE, input.baseUrl)
   push('face', characterSheetPreface(input.faceName, input.faceColor), input.faceUrl)
   push('foreground', characterSheetPreface(input.foregroundName, input.foregroundColor), input.foregroundUrl)
+  push('reverse', SHOULDER_REVERSE_PREFACE, input.reverseUrl)
   return out
 }
 
