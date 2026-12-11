@@ -56,7 +56,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Bühne = Puppen (wer, wo, wie gross, steht/sitzt). Aussehen = Figurenbogen als Vorlage beim Verschönern. Kein Zerschneiden.** Live. Die Pose kommt aus dem Szenenplan. Der ganze Bogen geht je Person mit, höchstens vier Vorlagen, die Bühne zuletzt. Mehr als zwei Personen: keine Stil-Vorlage. Ausschneiden, Raster und Einzelposen sind nur ausgeblendet.
 
-**Ein Ort für Bühne, Auswahl und Verschönern.** Gespeichert, sonst der Plan. Zeigt die Auswahl den Plan-Ort, wird er auf dem Bild gespeichert. Ohne Stammbild und ohne leeres Bild des Orts wird nicht verschönert: «Für dieses Bild ist kein Ort gezeichnet.» Im Auftrag steht der Ortsname, zum Beispiel «Im Park, Holzbank». Der Figurenbogen gilt nur für das Aussehen. Mehrere Puppen stehen nebeneinander. Wer sitzt, sitzt auf derselben Höhe.
+**Ein Ort für Bühne, Auswahl und Verschönern.** Live. Gespeichert, sonst der Plan. Zeigt die Auswahl den Plan-Ort, wird er auf dem Bild gespeichert. Ohne Stammbild und ohne leeres Bild des Orts wird nicht verschönert: «Für dieses Bild ist kein Ort gezeichnet.» Im Auftrag steht der Ortsname, zum Beispiel «Im Park, Holzbank». Der Figurenbogen gilt nur für das Aussehen. Mehrere Puppen stehen nebeneinander. Wer sitzt, sitzt auf derselben Höhe.
 
 **Abspielen.** Live. Jede Folie zeigt das schöne Bild: das übernommene, sonst den Vorschlag, sonst dasselbe Bild vom selben Ort, sonst das Stammbild. Die Puppenbühne nur, wenn es noch kein schönes Bild gibt. Darunter Deutsch, Zielsprache, Birkenbihl und die Lautschrift. Play spricht nur die Zielsprache, nicht Deutsch. Eine Handlung wird nicht gesprochen.
 
