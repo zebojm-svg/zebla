@@ -49,6 +49,14 @@ export type StagePersonBoxes = {
   body: StagePersonBox
 }
 
+/** Blick über die Schulter. faceName ist, wessen Gesicht man sieht. */
+export type StageShoulderShot = {
+  faceName: string
+  foregroundName: string
+  url?: string
+  pendingUrl?: string
+}
+
 export type FilmMatchKind = 'reuse' | 'transform' | 'missing'
 export type FilmDepth = 'foreground' | 'mid' | 'background'
 export type FilmBoardSource = 'rules' | 'gemini'
@@ -124,7 +132,7 @@ export interface FilmStoryboardPanel {
   stageLayoutOwn?: boolean
   /** Ausschnitt aus dem Grundbild. Totale ist das ganze Bild. */
   stageFrame?: {
-    kind: 'totale' | 'nah' | 'halbnah'
+    kind: 'totale' | 'nah' | 'halbnah' | 'schulter'
     name?: string
     x: number
     y: number
@@ -137,6 +145,8 @@ export interface FilmStoryboardPanel {
   stageSceneBasePendingUrl?: string
   /** Kopf und Körper im Grundbild, Anteile von 0 bis 1. Liegt auf dem ersten Bild der Szene. */
   stagePeopleBoxes?: StagePersonBoxes[]
+  /** Zwei Blickwinkel über die Schulter. Liegt auf dem ersten Bild der Szene. */
+  stageShoulderShots?: StageShoulderShot[]
   /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
   stageBeautifyOwn?: boolean
   stillStyleId?: string
@@ -938,6 +948,7 @@ export function buildBoardFromDrafts(
       stageSceneBaseUrl: prev?.stageSceneBaseUrl,
       stageSceneBasePendingUrl: prev?.stageSceneBasePendingUrl,
       stagePeopleBoxes: prev?.stagePeopleBoxes,
+      stageShoulderShots: prev?.stageShoulderShots,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,

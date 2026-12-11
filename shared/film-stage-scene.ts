@@ -14,9 +14,10 @@ import type {
   FilmStoryboardPanel,
   StagePersonBox,
   StagePersonBoxes,
+  StageShoulderShot,
 } from './film-storyboard.js'
 
-export type StageFrameKind = 'totale' | 'nah' | 'halbnah'
+export type StageFrameKind = 'totale' | 'nah' | 'halbnah' | 'schulter'
 
 export type StageFrame = {
   kind: StageFrameKind
@@ -87,6 +88,134 @@ export function suggestedStageFrame(input: {
   const hit = input.people.find((name) => sameFigureName(name, speaker))
   if (!hit) return { kind: 'totale' }
   return { kind: 'nah', name: hit }
+}
+
+export function namesOnStage(placements: Array<{ name: string }>): string[] {
+  const names: string[] = []
+  for (const person of placements) {
+    const name = person.name.trim()
+    if (!name || names.some((have) => sameFigureName(have, name))) continue
+    names.push(name)
+  }
+  return names
+}
+
+/** Links und rechts aus den Kopf-Mitten im Grundbild. Genau zwei Personen. */
+export function shoulderViews(
+  boxes: StagePersonBoxes[],
+): Array<{ faceName: string; foregroundName: string; foregroundOnLeft: boolean }> {
+  if (boxes.length !== 2) return []
+  const sorted = [...boxes].sort((a, b) => {
+    const ax = a.head.x + a.head.w / 2
+    const bx = b.head.x + b.head.w / 2
+    if (Math.abs(ax - bx) > 0.001) return ax - bx
+    const ab = a.body.x + a.body.w / 2
+    const bb = b.body.x + b.body.w / 2
+    if (Math.abs(ab - bb) > 0.001) return ab - bb
+    return a.name.localeCompare(b.name, 'de')
+  })
+  const left = sorted[0]!
+  const right = sorted[1]!
+  return [
+    { faceName: right.name, foregroundName: left.name, foregroundOnLeft: true },
+    { faceName: left.name, foregroundName: right.name, foregroundOnLeft: false },
+  ]
+}
+
+export function acceptedShoulderUrl(shots: StageShoulderShot[] | undefined, faceName: string | undefined): string {
+  if (!faceName?.trim()) return ''
+  const shot = (shots ?? []).find((item) => sameFigureName(item.faceName, faceName))
+  return shot?.url?.trim() || ''
+}
+
+/** Vorschlag behält eine übernommene Adresse und legt den neuen Vorschlag daneben. */
+export function writeShoulderShot(
+  shots: StageShoulderShot[] | undefined,
+  input: { faceName: string; foregroundName: string; pendingUrl?: string },
+  mode: 'pending' | 'accept' | 'discard',
+): StageShoulderShot[] {
+  const face = input.faceName.trim()
+  const prev = (shots ?? []).find((item) => sameFigureName(item.faceName, face))
+  const rest = (shots ?? []).filter((item) => !sameFigureName(item.faceName, face))
+  if (mode === 'discard') {
+    if (!prev?.url?.trim()) return rest
+    return [...rest, { faceName: prev.faceName, foregroundName: prev.foregroundName, url: prev.url }]
+  }
+  if (mode === 'accept') {
+    const url = prev?.pendingUrl?.trim() || ''
+    if (!url) return shots ?? []
+    return [
+      ...rest,
+      {
+        faceName: prev?.faceName || face,
+        foregroundName: input.foregroundName.trim() || prev?.foregroundName || '',
+        url,
+      },
+    ]
+  }
+  const pendingUrl = input.pendingUrl?.trim() || ''
+  return [
+    ...rest,
+    {
+      faceName: face,
+      foregroundName: input.foregroundName.trim() || prev?.foregroundName || '',
+      ...(prev?.url?.trim() ? { url: prev.url } : {}),
+      ...(pendingUrl ? { pendingUrl } : {}),
+    },
+  ]
+}
+
+/**
+ * Sobald ein Schulter-Bild übernommen ist: erste Zeile Totale,
+ * dann bei Sprecherwechsel abwechselnd Schulter und Nah auf den Sprecher.
+ * Ohne Schulter-Bild bleibt jede Sprechzeile Nah.
+ */
+export function suggestFramesForScene(input: {
+  panels: Array<{
+    id: string
+    isFirst: boolean
+    lineKind?: string
+    speaker?: string
+    people: string[]
+  }>
+  shoulderFaces: string[]
+}): Map<string, { kind: StageFrameKind; name?: string }> {
+  const ready = input.shoulderFaces.map((name) => name.trim()).filter(Boolean)
+  const useShoulder = ready.length > 0
+  const out = new Map<string, { kind: StageFrameKind; name?: string }>()
+  let alt: 'schulter' | 'nah' = 'schulter'
+  let lastSpeaker = ''
+  let lastSpeech: { kind: StageFrameKind; name?: string } | null = null
+  for (const panel of input.panels) {
+    const speaker = panel.speaker?.trim() ?? ''
+    const hit = panel.people.find((name) => sameFigureName(name, speaker))
+    const wide = panel.isFirst || panel.lineKind === 'narrator' || panel.lineKind === 'action' || !hit
+    if (wide) {
+      out.set(panel.id, { kind: 'totale' })
+      if (panel.isFirst && hit && panel.lineKind !== 'narrator' && panel.lineKind !== 'action') {
+        lastSpeaker = hit
+        lastSpeech = { kind: 'totale' }
+      }
+      continue
+    }
+    if (!useShoulder) {
+      out.set(panel.id, { kind: 'nah', name: hit })
+      continue
+    }
+    if (lastSpeech && sameFigureName(lastSpeaker, hit)) {
+      out.set(panel.id, { kind: lastSpeech.kind, name: hit })
+      continue
+    }
+    const canShoulder = alt === 'schulter' && ready.some((name) => sameFigureName(name, hit))
+    const hint = canShoulder
+      ? { kind: 'schulter' as const, name: hit }
+      : { kind: 'nah' as const, name: hit }
+    alt = alt === 'schulter' ? 'nah' : 'schulter'
+    lastSpeaker = hit
+    lastSpeech = hint
+    out.set(panel.id, hint)
+  }
+  return out
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -215,7 +344,7 @@ export function frameRect(
   poses: Array<{ name: string; pose: 'steht' | 'sitzt' }> = [],
   boxes: StagePersonBoxes[] = [],
 ): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
-  if (kind === 'totale') return { x: 0, y: 0, w: 1, h: 1 }
+  if (kind === 'totale' || kind === 'schulter') return { x: 0, y: 0, w: 1, h: 1 }
   if (kind === 'nah') {
     const found = boxes.find((item) => name && sameFigureName(item.name, name))
     if (found) return cropAroundHead(found.head)
@@ -245,7 +374,7 @@ export function shownStageFrame(
   suggestion: { kind: StageFrameKind; name?: string },
   rectFor: (kind: StageFrameKind, name?: string) => Pick<StageFrame, 'x' | 'y' | 'w' | 'h'>,
 ): StageFrame {
-  if (stored?.moved && stored.w > 0 && stored.h > 0) {
+  if (stored?.moved && stored.kind !== 'schulter' && stored.w > 0 && stored.h > 0) {
     return {
       kind: stored.kind,
       name: stored.name,
@@ -298,10 +427,8 @@ function lineOf(dialog: Pick<Dialog, 'sections'>, panel: FilmStoryboardPanel) {
   return undefined
 }
 
-/** Was dieses Bild aus dem Grundbild zeigt. */
-export function frameForPanel(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): StageFrame {
-  const groups = stageSceneGroups(dialog, board)
-  const group = stageSceneOf(groups, panel.id)
+function poseOf(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
+  const group = stageSceneOf(stageSceneGroups(dialog, board), panel.id)
   const master = board.panels.find((item) => item.id === group?.panelIds[0])
   const follow = Boolean(master && master.id !== panel.id && !panel.stageLayoutOwn)
   const posePanel: FilmStoryboardPanel = follow && master
@@ -310,19 +437,93 @@ export function frameForPanel(dialog: SceneDialog, board: FilmStoryboard, panel:
   const poseId = follow && master ? master.id : panel.id
   const row = scenePlanRows(dialog, board).rows.find((item) => item.panelId === poseId)
   const poses = (row?.people ?? []).map((person) => ({ name: person.name, pose: person.pose }))
-  const line = lineOf(dialog, panel)
-  const suggestion = suggestedStageFrame({
-    isFirst: group?.panelIds[0] === panel.id,
-    lineKind: line ? inferDialogLineKind(line) : 'action',
-    speaker: line?.speaker,
-    people: posePanel.placements.map((item) => item.name),
+  return { group, master, posePanel, poses, boxes: master?.stagePeopleBoxes ?? [] }
+}
+
+function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
+  const { group, master } = poseOf(dialog, board, panel)
+  const ids = group?.panelIds ?? [panel.id]
+  const described = ids.flatMap((id, index) => {
+    const item = board.panels.find((candidate) => candidate.id === id)
+    if (!item) return []
+    const line = lineOf(dialog, item)
+    const people = poseOf(dialog, board, item).posePanel.placements.map((person) => person.name)
+    return [
+      {
+        id,
+        isFirst: index === 0,
+        lineKind: line ? inferDialogLineKind(line) : 'action',
+        speaker: line?.speaker,
+        people,
+      },
+    ]
   })
-  const boxes = master?.stagePeopleBoxes ?? []
-  return shownStageFrame(panel.stageFrame, suggestion, (kind, name) => frameRect(kind, name, posePanel, poses, boxes))
+  const faces = (master?.stageShoulderShots ?? []).filter((shot) => shot.url?.trim()).map((shot) => shot.faceName)
+  return (
+    suggestFramesForScene({ panels: described, shoulderFaces: faces }).get(panel.id) ?? { kind: 'totale' as const }
+  )
+}
+
+/** Ausschnitt, den diese Einstellung aus dem Grundbild schneidet. Schulter ist das ganze Bild. */
+export function rectForPanel(
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  kind: StageFrameKind,
+  name?: string,
+): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
+  const { posePanel, poses, boxes } = poseOf(dialog, board, panel)
+  return frameRect(kind, name, posePanel, poses, boxes)
+}
+
+/** Was dieses Bild aus dem Grundbild zeigt. */
+export function frameForPanel(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): StageFrame {
+  const { posePanel, poses, boxes } = poseOf(dialog, board, panel)
+  return shownStageFrame(panel.stageFrame, suggestionFor(dialog, board, panel), (kind, name) =>
+    frameRect(kind, name, posePanel, poses, boxes),
+  )
+}
+
+export function sceneMaster(
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+  panelId: string,
+): FilmStoryboardPanel | undefined {
+  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
+  return board.panels.find((item) => item.id === group?.panelIds[0])
 }
 
 export function sceneBaseUrl(dialog: SceneDialog, board: FilmStoryboard, panelId: string): string {
-  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
-  const master = board.panels.find((item) => item.id === group?.panelIds[0])
+  const master = sceneMaster(dialog, board, panelId)
   return master?.stageSceneBaseUrl?.trim() || master?.stageSceneBasePendingUrl?.trim() || ''
+}
+
+/** Übernommenes Schulter-Bild, wenn die Einstellung darauf zeigt. */
+export function shoulderPictureUrl(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): string {
+  const setting = frameForPanel(dialog, board, panel)
+  if (setting.kind !== 'schulter' || !setting.name) return ''
+  const master = sceneMaster(dialog, board, panel.id)
+  return acceptedShoulderUrl(master?.stageShoulderShots, setting.name)
+}
+
+/**
+ * Abspielen: dasselbe Grundbild zoomt. Ein anderes Bild (andere Kameraseite) ist das ganze Bild.
+ * Fehlt der Schulter-Blick, wird Nah aus dem Grundbild gezeigt.
+ */
+export function watchFrame(
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  shownUrl: string,
+  setting: StageFrame = frameForPanel(dialog, board, panel),
+): StageFrame {
+  const base = sceneBaseUrl(dialog, board, panel.id)
+  if (shownUrl && base && shownUrl !== base) {
+    if (setting.kind === 'schulter') return { kind: 'schulter', name: setting.name, x: 0, y: 0, w: 1, h: 1 }
+    return { kind: 'totale', x: 0, y: 0, w: 1, h: 1 }
+  }
+  if (setting.kind === 'schulter' && setting.name) {
+    return { kind: 'nah', name: setting.name, ...rectForPanel(dialog, board, panel, 'nah', setting.name) }
+  }
+  return setting
 }

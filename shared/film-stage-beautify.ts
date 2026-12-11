@@ -267,3 +267,84 @@ export function stageBeautifyParts(input: {
   parts.push({ inlineData: { mimeType: input.stage.mimeType, data: input.stage.data } })
   return parts
 }
+
+export const SHOULDER_BASE_PREFACE =
+  'Same place, same people, same clothes, same light. Only the camera moves.'
+
+/** Auftrag für einen Blick über die Schulter. Kein zweites Bild, keine Prüfung. */
+export function shoulderPrompt(input: {
+  faceName: string
+  foregroundName: string
+  placeLabel: string
+  foregroundOnLeft: boolean
+}): string {
+  const face = input.faceName.trim()
+  const front = input.foregroundName.trim()
+  const side = input.foregroundOnLeft ? 'left' : 'right'
+  const place = input.placeLabel.trim()
+  const lower = place.toLowerCase()
+  const keep = [
+    lower.includes('bank') || lower.includes('park') ? 'the same bench' : '',
+    lower.includes('park') ? 'the same park' : '',
+  ].filter(Boolean)
+  const placeLine = keep.length
+    ? `${keep.join(', ')}.`
+    : place && place !== 'Ort'
+      ? `the same place (${place}).`
+      : 'the same place.'
+  return [
+    'Over-the-shoulder shot, eye level.',
+    'Keep the 180-degree rule: the camera stays on the same side of the line between the two people, so each still looks towards the other.',
+    SHOULDER_BASE_PREFACE,
+    `The camera is behind ${front}, who is on the ${side} in the wide picture, looking over their shoulder at ${face}.`,
+    `We see ${face}'s face. Of ${front} we see only the back of the head and one shoulder, soft and out of focus in the foreground.`,
+    place && place !== 'Ort' ? `Place: ${place}.` : '',
+    `${placeLine} The background is now the side that was behind the camera in the wide picture.`,
+    'Whole picture, no crop. No text, no speech bubbles.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+export type ShoulderRefPlan = {
+  role: 'base' | 'face' | 'foreground'
+  preface: string
+  url: string
+}
+
+/** Grundbild, dann der Bogen des Gesichts, dann der Bogen im Vordergrund. Höchstens 4. */
+export function planShoulderRefs(input: {
+  baseUrl: string
+  faceName: string
+  faceUrl?: string
+  faceColor?: string
+  foregroundName: string
+  foregroundUrl?: string
+  foregroundColor?: string
+}): ShoulderRefPlan[] {
+  const out: ShoulderRefPlan[] = []
+  const push = (role: ShoulderRefPlan['role'], preface: string, url: string | undefined) => {
+    const clean = url?.trim() ?? ''
+    if (!clean || out.length >= STAGE_BEAUTIFY_MAX_IMAGES) return
+    if (out.some((item) => item.url === clean)) return
+    out.push({ role, preface, url: clean })
+  }
+  push('base', SHOULDER_BASE_PREFACE, input.baseUrl)
+  push('face', characterSheetPreface(input.faceName, input.faceColor), input.faceUrl)
+  push('foreground', characterSheetPreface(input.foregroundName, input.foregroundColor), input.foregroundUrl)
+  return out
+}
+
+/** Zweck-Satz, dann die Vorlagen. Keine Bühne, kein Stil. */
+export function shoulderParts(input: {
+  prompt: string
+  images: Array<{ preface: string; mimeType: string; data: string }>
+}): BeautifyImagePart[] {
+  if (input.images.length > STAGE_BEAUTIFY_MAX_IMAGES) throw new Error('Höchstens 4 Vorlagen.')
+  const parts: BeautifyImagePart[] = [{ text: input.prompt }]
+  for (const image of input.images) {
+    parts.push({ text: image.preface })
+    parts.push({ inlineData: { mimeType: image.mimeType, data: image.data } })
+  }
+  return parts
+}

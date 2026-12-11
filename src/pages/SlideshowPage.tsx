@@ -34,7 +34,7 @@ import { dialogLinesOnPanel, isFilmStoryboard, panelForDialogLine } from '../../
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
 import { roomStammUrl } from '../../shared/film-stage-rooms'
 import { stageCatalog, stagePlaceForPanel } from '../../shared/film-stage-places'
-import { frameForPanel, frameViewPercents, sceneBaseUrl } from '../../shared/film-stage-scene'
+import { frameViewPercents, sceneBaseUrl, shoulderPictureUrl, watchFrame } from '../../shared/film-stage-scene'
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import type { DialogLine } from '../../shared/types'
 
@@ -78,6 +78,8 @@ function pictureUrl(
     const own = panel.stageBeautifyUrl?.trim() || panel.stageBeautifyPendingUrl?.trim()
     if (own) return own
   }
+  const shoulder = shoulderPictureUrl(dialog, board, panel)
+  if (shoulder) return shoulder
   const base = sceneBaseUrl(dialog, board, panel.id)
   if (base) return base
   const ownBeautiful = panel.stageBeautifyUrl?.trim() || panel.stageBeautifyPendingUrl?.trim()
@@ -778,11 +780,7 @@ export function SlideshowPage() {
             {pictures.length && picture && pictureUrl(picture, board!, dialog) ? (
               <SceneZoom
                 url={pictureUrl(picture, board!, dialog)}
-                frame={
-                  board && sceneBaseUrl(dialog, board, picture.id) === pictureUrl(picture, board, dialog)
-                    ? frameForPanel(dialog, board, picture)
-                    : { kind: 'totale', x: 0, y: 0, w: 1, h: 1 }
-                }
+                frame={watchFrame(dialog, board!, picture, pictureUrl(picture, board!, dialog))}
                 alt={picture.caption || 'Bild'}
               />
             ) : pictures.length && picture ? (

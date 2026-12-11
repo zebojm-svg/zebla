@@ -133,12 +133,16 @@ import { sanitizeRegiebuchEdit } from '../shared/film-continuity.js'
 import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, regenerateFilmScenes, commentFilmPanel, cueFilmPanel, noteFilmScene, insertFilmPanel, insertFilmScene, removeFilmScene, removeFilmPanel, saveFilmPack, writeFilmSceneDialog, sketchFilmPanel, stillFilmPanel, prepareFilmReferences, redrawRoomPlate, redrawSpeakerPortrait, regiebuchFilm, judgeFilmPanel, planFilmPanel, planFilmPanelStillEdit, saveFilmPlan, saveFilmPanelLayout, rematchFilmLibrary, reviewFilmScene, approveFilmSceneRefs } from '../lib/film-storyboard.js'
 import {
   acceptFilmStageBeautify,
+  acceptShoulderShot,
   acceptStageSceneBase,
+  assertShoulderReady,
   assertStagePlaceDrawn,
   beautifyFilmStage,
+  discardShoulderShot,
   discardStageSceneBase,
   clearFilmStageStamm,
   discardFilmStageBeautify,
+  paintShoulderShot,
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
 import { assertScenePeopleReady, findStageScenePeople, saveStageFrame, saveStageSceneLayout } from '../lib/film-stage-scene.js'
@@ -2851,7 +2855,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const body = req.body as {
         dialogId?: string
         panelId?: string
-        frame?: { kind?: 'totale' | 'nah' | 'halbnah'; name?: string; x?: number; y?: number; w?: number; h?: number; moved?: boolean }
+        frame?: { kind?: 'totale' | 'nah' | 'halbnah' | 'schulter'; name?: string; x?: number; y?: number; w?: number; h?: number; moved?: boolean }
       }
       if (!body.dialogId?.trim() || !body.panelId?.trim()) {
         res.status(400).json({ error: 'dialogId und panelId fehlen.' })
@@ -2873,6 +2877,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await assertScenePeopleReady(dialogId.trim(), user.uid, panelId.trim(), profile)
       await gateAi(user.uid)
       const result = await findStageScenePeople(dialogId.trim(), user.uid, panelId.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-shoulder' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, faceName } = req.body as { dialogId?: string; panelId?: string; faceName?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || !faceName?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und faceName fehlen.' })
+        return
+      }
+      await assertShoulderReady(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
+      await gateAi(user.uid)
+      const result = await paintShoulderShot(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-shoulder-accept' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, faceName } = req.body as { dialogId?: string; panelId?: string; faceName?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || !faceName?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und faceName fehlen.' })
+        return
+      }
+      const result = await acceptShoulderShot(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-shoulder-discard' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, faceName } = req.body as { dialogId?: string; panelId?: string; faceName?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || !faceName?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und faceName fehlen.' })
+        return
+      }
+      const result = await discardShoulderShot(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
       res.json(result)
       return
     }
