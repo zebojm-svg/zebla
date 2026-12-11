@@ -271,12 +271,24 @@ export function stageBeautifyParts(input: {
 export const SHOULDER_BASE_PREFACE =
   'Same place, same people, same clothes, same light. Only the camera moves.'
 
+/** Beide sitzen auf derselben Bank, wie im Grundbild. */
+export const SHOULDER_SAME_BENCH =
+  'Both people sit side by side on the SAME bench, as in the master shot, turned toward each other. The foreground person is seated too, seen from behind at seated eye level, close to the camera; the bench continues from the foreground to the person facing us. Do not separate them, do not add a second bench.'
+
+function poseWord(pose: 'sitzt' | 'steht' | undefined): string {
+  if (pose === 'sitzt') return 'sits (sitzt)'
+  if (pose === 'steht') return 'stands (steht)'
+  return ''
+}
+
 /** Auftrag für einen Blick über die Schulter. Kein zweites Bild, keine Prüfung. */
 export function shoulderPrompt(input: {
   faceName: string
   foregroundName: string
   placeLabel: string
   foregroundOnLeft: boolean
+  facePose?: 'sitzt' | 'steht'
+  foregroundPose?: 'sitzt' | 'steht'
 }): string {
   const face = input.faceName.trim()
   const front = input.foregroundName.trim()
@@ -292,12 +304,18 @@ export function shoulderPrompt(input: {
     : place && place !== 'Ort'
       ? `the same place (${place}).`
       : 'the same place.'
+  const bothSit = input.facePose === 'sitzt' && input.foregroundPose === 'sitzt'
+  const facePose = poseWord(input.facePose)
+  const frontPose = poseWord(input.foregroundPose)
   return [
-    'Over-the-shoulder shot, eye level.',
+    bothSit ? 'Over-the-shoulder shot, seated eye level.' : 'Over-the-shoulder shot, eye level.',
     'Keep the 180-degree rule: the camera stays on the same side of the line between the two people, so each still looks towards the other.',
     SHOULDER_BASE_PREFACE,
     `The camera is behind ${front}, who is on the ${side} in the wide picture, looking over their shoulder at ${face}.`,
     `We see ${face}'s face. Of ${front} we see only the back of the head and one shoulder, soft and out of focus in the foreground.`,
+    facePose ? `${face} ${facePose}.` : '',
+    frontPose ? `${front} ${frontPose}.` : '',
+    bothSit ? SHOULDER_SAME_BENCH : '',
     place && place !== 'Ort' ? `Place: ${place}.` : '',
     `${placeLine} The background is now the side that was behind the camera in the wide picture.`,
     'Whole picture, no crop. No text, no speech bubbles.',

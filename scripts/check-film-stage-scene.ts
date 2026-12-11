@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.ts'
 import {
   SHOULDER_BASE_PREFACE,
+  SHOULDER_SAME_BENCH,
   planShoulderRefs,
   shoulderParts,
   shoulderPrompt,
@@ -233,6 +234,8 @@ for (const label of [
   'Nah:',
   'Personen im Grundbild neu finden',
   'Blickwinkel über die Schulter malen (2 KI-Bilder)',
+  'malen (1 KI-Bild)',
+  'Entfernen',
   'Über die Schulter:',
   'noch nicht gemalt',
   'Übernehmen',
@@ -300,6 +303,31 @@ for (const bit of [
 ]) {
   if (!prompt.includes(bit)) fail(`Auftrag fehlt: ${bit}`)
 }
+const seated = shoulderPrompt({
+  faceName: 'Ramo',
+  foregroundName: 'Schöme',
+  placeLabel: 'Im Park, Holzbank',
+  foregroundOnLeft: true,
+  facePose: 'sitzt',
+  foregroundPose: 'sitzt',
+})
+if (!seated.includes(SHOULDER_SAME_BENCH)) fail('zwei Sitzende bleiben auf derselben Bank')
+if (!seated.includes('Ramo sits (sitzt).') || !seated.includes('Schöme sits (sitzt).')) {
+  fail('der Auftrag nennt die Pose beider Personen')
+}
+const standing = shoulderPrompt({
+  faceName: 'Ramo',
+  foregroundName: 'Schöme',
+  placeLabel: 'Küche',
+  foregroundOnLeft: false,
+  facePose: 'steht',
+  foregroundPose: 'sitzt',
+})
+if (standing.includes('SAME bench')) fail('eine stehende Person bekommt keine gemeinsame Bank')
+if (!standing.includes('Ramo stands (steht).') || !standing.includes('Schöme sits (sitzt).')) {
+  fail('gemischte Posen stehen im Auftrag')
+}
+if (!beautify.includes('foregroundPose')) fail('der Schulter-Auftrag nimmt die Pose aus dem Plan')
 const refs = planShoulderRefs({
   baseUrl: 'https://example.com/grund.png',
   faceName: 'Ramo',
@@ -344,6 +372,15 @@ const dropped = writeShoulderShot(
   'discard',
 )
 if (dropped[0]?.pendingUrl || dropped[0]?.url !== 'https://example.com/alt.png') fail('Verwerfen lässt das übernommene Bild')
+const removed = writeShoulderShot(
+  [
+    { faceName: 'Ramo', foregroundName: 'Schöme', url: 'https://example.com/alt.png' },
+    { faceName: 'Schöme', foregroundName: 'Ramo', url: 'https://example.com/schoeme.png' },
+  ],
+  { faceName: 'Ramo', foregroundName: 'Schöme' },
+  'remove',
+)
+if (removed.length !== 1 || removed[0]?.faceName !== 'Schöme') fail('Entfernen nimmt nur dieses Schulter-Bild weg')
 
 const talkDialog = {
   sections: [

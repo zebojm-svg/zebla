@@ -566,6 +566,22 @@ export async function acceptStageSceneBase(
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
 }
 
+function planPose(
+  dialog: Dialog,
+  board: FilmStoryboard,
+  master: FilmStoryboardPanel,
+  name: string,
+): 'sitzt' | 'steht' | undefined {
+  const rows = scenePlanRows(dialog, board).rows
+  const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(master.id))
+  const ids = [master.id, ...(group?.panelIds ?? []).filter((id) => id !== master.id)]
+  for (const id of ids) {
+    const hit = rows.find((row) => row.panelId === id)?.people.find((person) => sameFigureName(person.name, name))
+    if (hit?.pose === 'sitzt' || hit?.pose === 'steht') return hit.pose
+  }
+  return undefined
+}
+
 function sceneMasterOf(dialog: Dialog, board: FilmStoryboard, panelId: string) {
   const found = board.panels.find((item) => item.id === panelId)
   if (!found) return undefined
@@ -635,12 +651,15 @@ export async function paintShoulderShot(
     }
     images.push({ preface: ref.preface, mimeType: got.mimeType || 'image/png', data: got.buffer.toString('base64') })
   }
+  const poseOf = (name: string) => planPose(dialog, board, master, name)
   const parts = shoulderParts({
     prompt: shoulderPrompt({
       faceName: view.faceName,
       foregroundName: view.foregroundName,
       placeLabel: placeOrderLine(place.label, master.stageThings),
       foregroundOnLeft: view.foregroundOnLeft,
+      facePose: poseOf(view.faceName),
+      foregroundPose: poseOf(view.foregroundName),
     }),
     images,
   })
@@ -699,6 +718,27 @@ export async function discardShoulderShot(
       fresh.stageShoulderShots,
       { faceName: shot.faceName, foregroundName: shot.foregroundName },
       'discard',
+    ),
+  }))
+}
+
+export async function removeShoulderShot(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  faceName: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const master = sceneMasterOf(dialog, board, panelId)
+  if (!master) throw new Error('Dieses Bild gibt es nicht.')
+  const shot = (master.stageShoulderShots ?? []).find((item) => sameFigureName(item.faceName, faceName))
+  if (!shot?.url?.trim()) throw new Error('Dieses Schulter-Bild gibt es nicht.')
+  return savePanelPatch(dialogId, userId, master.id, profile, (fresh) => ({
+    stageShoulderShots: writeShoulderShot(
+      fresh.stageShoulderShots,
+      { faceName: shot.faceName, foregroundName: shot.foregroundName },
+      'remove',
     ),
   }))
 }

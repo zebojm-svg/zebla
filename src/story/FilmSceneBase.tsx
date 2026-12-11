@@ -313,61 +313,103 @@ export function FilmSceneBase({
           {accepted && !pending ? <p className="muted">Grundbild dieser Szene.</p> : null}
           {accepted && !pending && people.length === 2 ? (
             <>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={disabled || busy}
-                onClick={() => void paintShoulders()}
-              >
-                {busy ? 'Zeichne …' : 'Blickwinkel über die Schulter malen (2 KI-Bilder)'}
-              </button>
+              {views.some((item) => {
+                const shot = (master?.stageShoulderShots ?? []).find((entry) =>
+                  sameFigureName(entry.faceName, item.faceName),
+                )
+                return Boolean(shot?.url?.trim() || shot?.pendingUrl?.trim())
+              }) ? null : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={disabled || busy}
+                  onClick={() => void paintShoulders()}
+                >
+                  {busy ? 'Zeichne …' : 'Blickwinkel über die Schulter malen (2 KI-Bilder)'}
+                </button>
+              )}
               {views.map((item) => {
                 const shot = (master?.stageShoulderShots ?? []).find((entry) =>
                   sameFigureName(entry.faceName, item.faceName),
                 )
                 const proposal = shot?.pendingUrl?.trim() || ''
-                if (!proposal) {
-                  return shot?.url ? (
-                    <p key={item.faceName} className="muted">
-                      Über die Schulter: {item.faceName}
-                    </p>
-                  ) : null
+                const kept = shot?.url?.trim() || ''
+                if (proposal) {
+                  return (
+                    <div key={item.faceName} className="film-beautify-proposal">
+                      <p className="muted">Über die Schulter: {item.faceName}</p>
+                      <img src={proposal} alt={`Über die Schulter: ${item.faceName}`} />
+                      <div className="film-beautify-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={disabled || busy}
+                          onClick={() =>
+                            void run(() => api.ai.filmStageShoulderAccept(dialog.id, panel.id, item.faceName))
+                          }
+                        >
+                          Übernehmen
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={disabled || busy}
+                          onClick={() => void paintShoulders(item.faceName)}
+                        >
+                          Nochmals
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={disabled || busy}
+                          onClick={() =>
+                            void run(() => api.ai.filmStageShoulderDiscard(dialog.id, panel.id, item.faceName))
+                          }
+                        >
+                          Verwerfen
+                        </button>
+                      </div>
+                    </div>
+                  )
+                }
+                if (kept) {
+                  return (
+                    <div key={item.faceName} className="film-shoulder-kept">
+                      <p className="muted">Über die Schulter: {item.faceName}</p>
+                      <img src={kept} alt={`Über die Schulter: ${item.faceName}`} />
+                      <div className="film-beautify-actions">
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={disabled || busy}
+                          onClick={() => void paintShoulders(item.faceName)}
+                        >
+                          Nochmals
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={disabled || busy}
+                          onClick={() =>
+                            void run(() => api.ai.filmStageShoulderRemove(dialog.id, panel.id, item.faceName))
+                          }
+                        >
+                          Entfernen
+                        </button>
+                      </div>
+                    </div>
+                  )
                 }
                 return (
-                  <div key={item.faceName} className="film-beautify-proposal">
-                    <p className="muted">Über die Schulter: {item.faceName}</p>
-                    <img src={proposal} alt={`Über die Schulter: ${item.faceName}`} />
-                    <div className="film-beautify-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        disabled={disabled || busy}
-                        onClick={() =>
-                          void run(() => api.ai.filmStageShoulderAccept(dialog.id, panel.id, item.faceName))
-                        }
-                      >
-                        Übernehmen
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={disabled || busy}
-                        onClick={() => void paintShoulders(item.faceName)}
-                      >
-                        Nochmals
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={disabled || busy}
-                        onClick={() =>
-                          void run(() => api.ai.filmStageShoulderDiscard(dialog.id, panel.id, item.faceName))
-                        }
-                      >
-                        Verwerfen
-                      </button>
-                    </div>
-                  </div>
+                  <button
+                    key={item.faceName}
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={disabled || busy}
+                    onClick={() => void paintShoulders(item.faceName)}
+                  >
+                    {busy ? 'Zeichne …' : `Über die Schulter: ${item.faceName} malen (1 KI-Bild)`}
+                  </button>
                 )
               })}
             </>
