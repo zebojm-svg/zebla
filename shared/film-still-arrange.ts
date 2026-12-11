@@ -1,4 +1,5 @@
 import { sameFigureName } from './film-figure-sheet.js'
+import { puppetBox, puppetPoseOf, type PuppetPose } from './film-puppet.js'
 import {
   defaultPlacementY,
   type FilmPlacement,
@@ -28,6 +29,9 @@ export type ArrangeDrawLayer = {
   sourceCrop?: { top?: number; bottom?: number; left?: number; right?: number }
   /** Hauptfarbe der Kleidung aus dem Aussehen. Nur die Puppe, nicht der Raum. */
   wearColor?: string
+  /** Feste Form. Das Bild der Platzierung wird nicht gezeichnet. */
+  puppet?: PuppetPose
+  puppetName?: string
 }
 
 export function panelCanArrange(panel: FilmStoryboardPanel): boolean {
@@ -92,14 +96,14 @@ export function placementToLayer(
   index: number,
   canvasW = ARRANGE_CANVAS.width,
   canvasH = ARRANGE_CANVAS.height,
-): ArrangeDrawLayer | null {
-  const src = pl.imageUrl?.trim()
-  if (!src) return null
-  const { width, height } = figureLayerSize(pl.scale, canvasW)
+  planPose?: PuppetPose | null,
+): ArrangeDrawLayer {
+  const puppet = puppetPoseOf(pl, planPose)
+  const { width, height } = puppetBox(puppet, pl.scale, canvasW)
   const y = typeof pl.y === 'number' ? pl.y : defaultPlacementY(pl.depth)
   return {
     id: `fig-${index}-${pl.name}-${pl.poseId}`,
-    src,
+    src: '',
     x: (pl.x / 100) * canvasW - width / 2,
     y: (y / 100) * canvasH - height,
     width,
@@ -107,9 +111,10 @@ export function placementToLayer(
     flip: pl.flip,
     zIndex: pl.depth === 'foreground' ? 30 + index : pl.depth === 'background' ? 10 + index : 20 + index,
     draggable: true,
-    keyOutWhite: true,
     castShadow: true,
     eyeBlink: true,
+    puppet,
+    puppetName: pl.name,
   }
 }
 
@@ -134,6 +139,7 @@ export function arrangeLayersFromPanel(
   canvasW = ARRANGE_CANVAS.width,
   canvasH = ARRANGE_CANVAS.height,
   wear: Array<{ name: string; color: string }> = [],
+  poses: Array<{ name: string; pose: PuppetPose }> = [],
 ): ArrangeDrawLayer[] {
   const layers: ArrangeDrawLayer[] = []
   const bg = panel.background.imageUrl?.trim()
@@ -165,8 +171,8 @@ export function arrangeLayersFromPanel(
     }
   }
   panel.placements.forEach((pl, i) => {
-    const layer = placementToLayer(pl, i, canvasW, canvasH)
-    if (!layer) return
+    const planPose = poses.find((item) => sameFigureName(item.name, pl.name))?.pose
+    const layer = placementToLayer(pl, i, canvasW, canvasH, planPose)
     const color = wear.find((item) => sameFigureName(item.name, pl.name))?.color
     if (color) layer.wearColor = color
     layers.push(layer)

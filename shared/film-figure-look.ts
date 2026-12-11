@@ -32,23 +32,23 @@ const CLOTHES =
   /pulli|kapuze|hemd|pullunder|hose|jeans|jacke|mantel|kleid|rock|shirt|weste|bluse|anzug|schuh/i
 
 /** Längere Farbwörter zuerst, damit «hellblau» nicht zu «blau» wird. */
-const COLOR_WORDS: Array<{ re: RegExp; hex: string }> = [
-  { re: /olivgr[uü]n/i, hex: '#6a8f3a' },
-  { re: /hellblau/i, hex: '#7eb6d6' },
-  { re: /dunkelblau/i, hex: '#1e4b8a' },
-  { re: /hellgr[uü]n/i, hex: '#7dae45' },
-  { re: /dunkelgr[uü]n/i, hex: '#2f6b3a' },
-  { re: /gr[uü]n/i, hex: '#3d8c40' },
-  { re: /blau/i, hex: '#3b6ea5' },
-  { re: /orange/i, hex: '#d06a1f' },
-  { re: /gelb/i, hex: '#d4a017' },
-  { re: /braun/i, hex: '#8a5a32' },
-  { re: /schwarz/i, hex: '#2a2a2a' },
-  { re: /wei[sß]/i, hex: '#f4f4f4' },
-  { re: /grau/i, hex: '#8a8a8a' },
-  { re: /rosa/i, hex: '#d48aa0' },
-  { re: /lila/i, hex: '#7a5ea7' },
-  { re: /rot/i, hex: '#b33a3a' },
+const COLOR_WORDS: Array<{ re: RegExp; hex: string; en: string }> = [
+  { re: /olivgr[uü]n/i, hex: '#6a8f3a', en: 'olive-green' },
+  { re: /hellblau/i, hex: '#7eb6d6', en: 'light-blue' },
+  { re: /dunkelblau/i, hex: '#1e4b8a', en: 'dark-blue' },
+  { re: /hellgr[uü]n/i, hex: '#7dae45', en: 'light-green' },
+  { re: /dunkelgr[uü]n/i, hex: '#2f6b3a', en: 'dark-green' },
+  { re: /gr[uü]n/i, hex: '#3d8c40', en: 'green' },
+  { re: /blau/i, hex: '#3b6ea5', en: 'blue' },
+  { re: /orange/i, hex: '#d06a1f', en: 'orange' },
+  { re: /gelb/i, hex: '#d4a017', en: 'yellow' },
+  { re: /braun/i, hex: '#8a5a32', en: 'brown' },
+  { re: /schwarz/i, hex: '#2a2a2a', en: 'black' },
+  { re: /wei[sß]/i, hex: '#f4f4f4', en: 'white' },
+  { re: /grau/i, hex: '#8a8a8a', en: 'grey' },
+  { re: /rosa/i, hex: '#d48aa0', en: 'pink' },
+  { re: /lila/i, hex: '#7a5ea7', en: 'purple' },
+  { re: /rot/i, hex: '#b33a3a', en: 'red' },
 ]
 
 export function storedLook(
@@ -79,6 +79,12 @@ export function mainWearColor(text: string): string | undefined {
     }
   }
   return undefined
+}
+
+/** Englischer Farbname zur Puppe, für den Satz an die Bild-KI. */
+export function wearColorName(hex: string | undefined): string {
+  const key = hex?.trim().toLowerCase() ?? ''
+  return COLOR_WORDS.find((color) => color.hex === key)?.en ?? ''
 }
 
 export function wearColorsFor(

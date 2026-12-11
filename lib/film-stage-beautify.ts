@@ -27,7 +27,9 @@ import {
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
-import { appearanceText, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
+import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
+import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
+import { scenePlanRows } from '../shared/film-stage-plan.js'
 import { resolveStagePlace, stageCatalog } from '../shared/film-stage-places.js'
 import {
   clearRoomStamm,
@@ -103,13 +105,53 @@ async function tintWear(buffer: Buffer, hex: string): Promise<Buffer> {
     .toBuffer()
 }
 
-async function renderStageMockup(panel: FilmStoryboardPanel, dialog?: Dialog): Promise<Buffer> {
+async function svgPng(svg: string): Promise<Buffer> {
+  return sharp(Buffer.from(svg)).png().toBuffer()
+}
+
+async function renderStageMockup(
+  panel: FilmStoryboardPanel,
+  dialog?: Dialog,
+  board?: FilmStoryboard,
+): Promise<Buffer> {
   const wear = dialog ? wearColorsFor(dialog, panel.placements.map((pl) => pl.name)) : []
-  const layers = arrangeLayersFromPanel(panel, ARRANGE_CANVAS.width, ARRANGE_CANVAS.height, wear)
+  const poses =
+    dialog && board
+      ? (scenePlanRows(dialog, board).rows.find((row) => row.panelId === panel.id)?.people ?? []).map(
+          (person) => ({ name: person.name, pose: person.pose }),
+        )
+      : []
+  const layers = arrangeLayersFromPanel(panel, ARRANGE_CANVAS.width, ARRANGE_CANVAS.height, wear, poses)
   if (!layers.length) throw new Error('Die Bühne ist leer.')
   const pieces: StagePiece[] = []
   for (const layer of layers) {
-    const got = await fetchImageBuffer(layer.src, 15_000)
+    if (layer.puppet) {
+      const color = layer.wearColor || PUPPET_FALLBACK
+      let buffer = await svgPng(puppetSvg(layer.puppet, color, layer.width, layer.height))
+      if (layer.flip) buffer = await sharp(buffer).flop().png().toBuffer()
+      pieces.push({
+        buffer,
+        x: layer.x,
+        y: layer.y,
+        width: layer.width,
+        height: layer.height,
+        z: layer.zIndex,
+      })
+      const name = layer.puppetName?.trim()
+      if (name) {
+        const labelH = Math.max(18, Math.round(layer.width * 0.22))
+        pieces.push({
+          buffer: await svgPng(puppetLabelSvg(name, layer.width)),
+          x: layer.x,
+          y: Math.max(0, layer.y - labelH * 0.15),
+          width: layer.width,
+          height: labelH,
+          z: layer.zIndex + 1,
+        })
+      }
+      continue
+    }
+    const got = layer.src ? await fetchImageBuffer(layer.src, 15_000) : null
     if (!got) continue
     let buffer = got.buffer
     const meta = await sharp(buffer).metadata()
@@ -130,16 +172,24 @@ async function renderStageMockup(panel: FilmStoryboardPanel, dialog?: Dialog): P
   return compositeStagePng(pieces)
 }
 
-function peopleOnThisStage(panel: FilmStoryboardPanel): { names: string[]; urls: string[] } {
+function peopleOnThisStage(
+  panel: FilmStoryboardPanel,
+  dialog?: Dialog,
+): { names: string[]; people: Array<{ url: string; name: string; colorName?: string }> } {
   const names: string[] = []
-  const urls: string[] = []
+  const people: Array<{ url: string; name: string; colorName?: string }> = []
+  const seen = new Set<string>()
   for (const pl of panel.placements) {
-    const url = pl.imageUrl?.trim()
-    if (!url) continue
-    names.push(pl.name)
-    urls.push(url)
+    const name = pl.name.trim()
+    if (!name || seen.has(name.toLowerCase())) continue
+    seen.add(name.toLowerCase())
+    names.push(name)
+    const sheet = (dialog?.stageFigures ?? []).find((item) => sameFigureName(item.name, name))?.sheetUrl?.trim()
+    if (!sheet) continue
+    const colorName = wearColorName(dialog ? wearColorsFor(dialog, [name])[0]?.color : undefined)
+    people.push({ url: sheet, name, ...(colorName ? { colorName } : {}) })
   }
-  return { names: uniqueNames(names), urls }
+  return { names: uniqueNames(names), people }
 }
 
 function absentPeople(dialog: Dialog, board: FilmStoryboard, onStage: string[]): string[] {
@@ -183,7 +233,6 @@ function promptForPanel(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryb
   )
   const ownSentence = dialog.stageStyleSentence?.trim()
   const actions = panel.placements
-    .filter((pl) => pl.imageUrl?.trim())
     .map((pl) => ({
       name: pl.name,
       action: omitAbsentPeople(
@@ -316,15 +365,15 @@ export async function beautifyFilmStage(
   const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
   const panel = board.panels.find((item) => item.id === panelId)
   if (!panel) throw new Error('Dieses Bild gibt es nicht.')
-  const onStage = peopleOnThisStage(panel)
-  const stage = await renderStageMockup(panel, dialog)
+  const onStage = peopleOnThisStage(panel, dialog)
+  const stage = await renderStageMockup(panel, dialog, board)
   const placeKey = resolveStagePlace(panel, stageCatalog(dialog)).key
   const stamm = roomStammUrl(dialog.stageRooms, placeKey)
   const refs = await loadPlannedRefs(
     planBeautifyRefs({
       roomUrl: stamm || roomPlateFor(dialog.stageRooms, placeKey)?.imageUrl,
       roomIsStamm: Boolean(stamm),
-      peopleUrls: onStage.urls,
+      people: onStage.people,
       styleUrl: dialog.stageStyleImageUrl ?? undefined,
     }),
   )

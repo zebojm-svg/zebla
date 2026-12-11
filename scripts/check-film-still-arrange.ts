@@ -14,6 +14,7 @@ import {
   panelWatchUrl,
   scalePlacement,
 } from '../shared/film-still-arrange.ts'
+import { shownPlaceKey } from '../shared/film-stage-places.ts'
 import {
   dialogLinesOnPanel,
   panelForDialogLine,
@@ -95,6 +96,35 @@ if (arrangeLayersFromPanel({ ...panel, stageSplitY: 0 }).some((l) => l.id === 'b
   fail('ohne Kante bleibt der ganze Raum hinten')
 }
 if (layers.filter((l) => l.id.startsWith('fig-')).length !== 2) fail('Zwei Figuren-Lagen')
+if (layers.some((l) => l.id.startsWith('fig-') && l.src)) fail('die Bühne zeichnet keine Ausschnitte')
+if (!layers.some((l) => l.puppet === 'steht')) fail('ohne Sitz-Pose steht die Puppe')
+const bare = arrangeLayersFromPanel({
+  ...panel,
+  placements: [{ ...panel.placements[0]!, imageUrl: undefined, poseId: 'walking', poseHint: 'Gehen' }],
+})
+if (!bare.some((l) => l.puppet === 'steht')) fail('auch ohne Bild steht eine Puppe')
+const seated = arrangeLayersFromPanel(
+  panel,
+  undefined,
+  undefined,
+  [],
+  [
+    { name: 'Julien', pose: 'sitzt' },
+    { name: 'Tara', pose: 'sitzt' },
+  ],
+)
+const seat = seated.find((l) => l.puppetName === 'Julien')
+if (!seat || seat.puppet !== 'sitzt' || seat.height >= seat.width) fail('der Plan setzt beide auf sitzen')
+const places = [{ key: 'sec:park', label: 'Park' }]
+if (
+  shownPlaceKey(
+    { stagePlaceKey: 'alt', settingHint: 'Park', background: { hint: 'Park' } },
+    places,
+    'sec:park',
+  ) !== 'sec:park'
+) {
+  fail('die Ortsauswahl zeigt den Ort aus dem Plan')
+}
 if (!layers.some((l) => l.id.startsWith('fig-') && l.castShadow)) fail('Figuren brauchen Schatten')
 if (!layers.some((l) => l.id.startsWith('fig-') && l.eyeBlink)) fail('Figuren brauchen Augen-Blinzeln')
 if (layers[0]?.castShadow) fail('Hintergrund ohne Figur-Schatten')

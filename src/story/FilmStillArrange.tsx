@@ -6,7 +6,7 @@ import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { wearColorsFor } from '../../shared/film-figure-look'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
-import { resolveStagePlace, type StagePlaceRef } from '../../shared/film-stage-places'
+import { resolveStagePlace, shownPlaceKey, type StagePlaceRef } from '../../shared/film-stage-places'
 import type { ScenePlanRow } from '../../shared/film-stage-plan'
 import { stageSuggestionDe, suggestPeopleForLine } from '../../shared/film-stage-suggest'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -45,12 +45,14 @@ function toCanvasLayers(
   panel: FilmStoryboardPanel,
   dialogId: string,
   stageLooks: Dialog['stageLooks'],
+  planned?: ScenePlanRow,
 ): LayerImage[] {
   const wear = wearColorsFor(
     { id: dialogId, stageLooks },
     panel.placements.map((pl) => pl.name),
   )
-  return arrangeLayersFromPanel(panel, undefined, undefined, wear).map((l) => ({ ...l }))
+  const poses = (planned?.people ?? []).map((person) => ({ name: person.name, pose: person.pose }))
+  return arrangeLayersFromPanel(panel, undefined, undefined, wear, poses).map((l) => ({ ...l }))
 }
 
 export function FilmStillPicture({
@@ -85,6 +87,7 @@ export function FilmStillPicture({
           panel={panel}
           interactive={false}
           watch
+          planned={planned}
           stageLooks={stageLooks}
         />
       )
@@ -215,7 +218,10 @@ export function FilmStillArrange({
     void choosePlace({ placeKey: key })
   }, [interactive, local.id, local.stagePlaceKey, local.background.imageUrl, rooms])
 
-  const layers = useMemo(() => toCanvasLayers(local, dialogId, stageLooks), [local, dialogId, stageLooks])
+  const layers = useMemo(
+    () => toCanvasLayers(local, dialogId, stageLooks, planned),
+    [local, dialogId, stageLooks, planned],
+  )
   const animations = useMemo<LayerAnimation[]>(() => {
     if (interactive) return []
     return layers
@@ -399,9 +405,8 @@ export function FilmStillArrange({
           Füßen.
         </p>
       ) : null}
-      {watch
-        ? null
-        : (() => {
+      {false && !watch
+        ? (() => {
         const missing = local.placements.filter((pl) => !pl.imageUrl?.trim())
         if (!missing.length) return null
         const names = missing.map((pl) => pl.name).join(' und ')
@@ -411,13 +416,14 @@ export function FilmStillArrange({
             Figurenbogen neu schneiden.
           </p>
         )
-      })()}
+      })()
+        : null}
       {interactive && places?.length ? (
         <div className="film-place-row">
           <label>
             Ort
             <select
-              value={places.some((place) => place.key === local.stagePlaceKey) ? local.stagePlaceKey : ''}
+              value={shownPlaceKey(local, places, planned?.placeKey)}
               disabled={suggestBusy}
               aria-label="Ort"
               onChange={(event) => {
@@ -429,7 +435,7 @@ export function FilmStillArrange({
                 if (value) void choosePlace({ placeKey: value })
               }}
             >
-              {places.some((place) => place.key === local.stagePlaceKey) ? null : (
+              {shownPlaceKey(local, places, planned?.placeKey) ? null : (
                 <option value="">Ort wählen</option>
               )}
               {places.map((place) => (
