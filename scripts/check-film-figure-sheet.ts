@@ -349,9 +349,10 @@ if (!src.includes('STAGE_BEAUTIFY_STYLE_LINE') || !src.includes('STAGE_BEAUTIFY_
 }
 const drawAt = src.indexOf('export async function drawFigureSheet')
 const drawFn = src.slice(drawAt, src.indexOf('export async function recutFigureSheet'))
-if (!drawFn.includes('paintGeminiParts') || drawFn.indexOf('paintGeminiParts') > drawFn.indexOf('commitSheet')) {
-  fail('erst zeichnen, dann speichern')
+if (!drawFn.includes('paintGeminiParts') || drawFn.indexOf('paintGeminiParts') > drawFn.indexOf('saveWholeSheet')) {
+  fail('erst zeichnen, dann den ganzen Bogen speichern')
 }
+if (drawFn.includes('sliceSheet')) fail('zeichnen schneidet den Bogen nicht')
 if (!drawFn.includes('if (!appearance)')) fail('gefülltes Aussehen nimmt kein altes Bühnenbild')
 const page = readFileSync(new URL('../src/story/FilmStageSetup.tsx', import.meta.url), 'utf8')
 if (!page.includes('Figurenbogen zeichnen') || !page.includes('Ausschnitte neu schneiden')) fail('Knopf fehlt')

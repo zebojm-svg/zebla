@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { figureImageIsSheet } from '../../shared/film-figure-sheet'
 import { WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../../shared/film-figure-look'
+import { puppetMarks, PUPPET_FALLBACK, type PuppetPose } from '../../shared/film-puppet'
 import { keyOutLightBackground } from './image-key-out'
 
 export interface LayerImage {
@@ -34,6 +35,9 @@ export interface LayerImage {
   wearColor?: string
   /** Blinzeln nur über den Augen, nicht die ganze Figur ausblenden */
   eyeBlink?: boolean
+  /** Feste Puppe. Das Bild der Platzierung wird nicht gezeichnet. */
+  puppet?: PuppetPose
+  puppetName?: string
 }
 
 export interface LayerAnimation {
@@ -134,6 +138,53 @@ function drawLayerImage(
   ctx.drawImage(off, destX, destY)
 }
 
+function drawPuppet(
+  ctx: CanvasRenderingContext2D,
+  layer: LayerImage,
+  destX: number,
+  destY: number,
+) {
+  const pose = layer.puppet
+  if (!pose) return
+  const color = layer.wearColor || PUPPET_FALLBACK
+  for (const mark of puppetMarks(pose, color, layer.width, layer.height)) {
+    ctx.fillStyle = mark.fill
+    ctx.beginPath()
+    if (mark.kind === 'ellipse') {
+      ctx.ellipse(destX + mark.x, destY + mark.y, mark.w / 2, mark.h / 2, 0, 0, Math.PI * 2)
+    } else {
+      const x = destX + mark.x
+      const y = destY + mark.y
+      const r = Math.min(mark.rx, mark.w / 2, mark.h / 2)
+      ctx.roundRect(x, y, mark.w, mark.h, r)
+    }
+    ctx.fill()
+  }
+}
+
+function drawPuppetLabel(
+  ctx: CanvasRenderingContext2D,
+  layer: LayerImage,
+  destX: number,
+  destY: number,
+) {
+  const name = layer.puppetName?.trim()
+  if (!name) return
+  const height = Math.max(16, layer.width * 0.2)
+  const y = Math.max(2, destY - height * 0.2)
+  ctx.save()
+  ctx.fillStyle = '#1e293b'
+  ctx.beginPath()
+  ctx.roundRect(destX, y, layer.width, height, height / 3)
+  ctx.fill()
+  ctx.fillStyle = '#f8fafc'
+  ctx.font = `700 ${Math.max(11, Math.round(height * 0.55))}px sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(name, destX + layer.width / 2, y + height / 2, layer.width - 8)
+  ctx.restore()
+}
+
 function drawContactShadow(
   ctx: CanvasRenderingContext2D,
   layer: LayerImage,
@@ -203,6 +254,7 @@ export function CompositeCanvas({
   // Load images
   useEffect(() => {
     const toLoad = layers.filter((l) => {
+      if (l.puppet || !l.src) return false
       const cacheKey = l.keyOutWhite ? `key:${l.src}` : l.src
       return !images.has(cacheKey)
     })
@@ -360,8 +412,8 @@ export function CompositeCanvas({
 
     for (const layer of sorted) {
       const cacheKey = layer.keyOutWhite ? `key:${layer.src}` : layer.src
-      const img = images.get(cacheKey)
-      if (!img) continue
+      const img = layer.puppet ? null : images.get(cacheKey)
+      if (!layer.puppet && !img) continue
       if (img instanceof HTMLImageElement && (!img.complete || img.naturalWidth === 0)) continue
 
       const offset = state.offsets.get(layer.id)
@@ -402,13 +454,29 @@ export function CompositeCanvas({
         drawContactShadow(ctx, layer, finalX, finalY)
       }
 
+      if (layer.puppet) {
+        if (layer.flip) {
+          ctx.translate(finalX + layer.width, finalY)
+          ctx.scale(-1, 1)
+          drawPuppet(ctx, layer, 0, 0)
+        } else {
+          drawPuppet(ctx, layer, finalX, finalY)
+        }
+        if (layer.eyeBlink && offset?.blink) {
+          drawClosedEyes(ctx, layer, layer.flip ? 0 : finalX, layer.flip ? 0 : finalY)
+        }
+        ctx.restore()
+        drawPuppetLabel(ctx, layer, finalX, finalY)
+        continue
+      }
+
       if (layer.flip) {
         ctx.translate(finalX + layer.width, finalY)
         ctx.scale(-1, 1)
-        drawLayerImage(ctx, img, layer, 0, 0)
+        drawLayerImage(ctx, img!, layer, 0, 0)
         if (layer.eyeBlink && offset?.blink) drawClosedEyes(ctx, layer, 0, 0)
       } else {
-        drawLayerImage(ctx, img, layer, finalX, finalY)
+        drawLayerImage(ctx, img!, layer, finalX, finalY)
         if (layer.eyeBlink && offset?.blink) drawClosedEyes(ctx, layer, finalX, finalY)
       }
 

@@ -608,10 +608,9 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       </button>
       <h2>Figuren</h2>
       <p className="muted">
-        Zuerst «Posen aus der Geschichte». Stehen und Sitzen sind immer dabei, höchstens sechs.
-        Die Liste kannst du ändern, danach zeichnet der Bogen. «Pose dazu» zeichnet nur diese eine.
-        Unter dem Namen steht, wie die Person aussieht. Der nächste Figurenbogen nimmt diesen Text
-        und den Stil. Das alte Bild von der Bühne wird dann nicht kopiert.
+        Unter dem Namen steht, wie die Person aussieht. Der Figurenbogen bleibt ganz.
+        Beim Verschönern ist er die Vorlage für Gesicht, Haar und Kleidung.
+        Auf der Bühne stehen Puppen: steht oder sitzt, in der Farbe der Kleidung.
       </p>
       <div className="film-stage-rooms">
         {figures.map((name) => {
@@ -649,9 +648,9 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     onBlur={(event) => saveLook(name, event.target.value)}
                   />
                 </label>
-                {sheet?.poses.length ? (
+                {false && (sheet?.poses.length ?? 0) > 0 ? (
                   <div className="film-figure-poses">
-                    {sheet.poses.map((pose) => (
+                    {(sheet?.poses ?? []).map((pose) => (
                       <button
                         key={pose.id}
                         type="button"
@@ -706,7 +705,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                   >
                     {drawing ? 'Zeichne …' : sheet ? 'Figurenbogen nochmals' : 'Figurenbogen zeichnen'}
                   </button>
-                  {sheet ? (
+                  {false && sheet ? (
                     <button
                       type="button"
                       className="btn btn-secondary"
@@ -717,6 +716,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     </button>
                   ) : null}
                 </div>
+                {false ? (
                 <div className="film-pose-add">
                   <input
                     value={extraPose[name] ?? ''}
@@ -737,6 +737,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     {busy === `eine:${name}` ? 'Zeichne …' : 'Pose dazu'}
                   </button>
                 </div>
+                ) : null}
               </div>
             </div>
           )

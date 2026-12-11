@@ -231,6 +231,36 @@ async function commitSheet(
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
 }
 
+/** Der Bogen bleibt ganz. Die Posenliste bleibt, es wird nichts ausgeschnitten. */
+async function saveWholeSheet(
+  dialogId: string,
+  userId: string,
+  profile: UserProfile | null | undefined,
+  canonical: string,
+  sheetUrl: string,
+  posePlan: StagePoseLine[],
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const freshStart = await getDialog(dialogId, userId, profile)
+  if (!freshStart || !isFilmStoryboard(freshStart.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const existing = (freshStart.stageFigures ?? []).find((item) => sameFigureName(item.name, canonical))
+  const sheets = upsertSheet(freshStart.stageFigures, {
+    name: canonical,
+    sheetUrl,
+    poses: existing?.poses ?? [],
+  })
+  const plans = upsertPlan(freshStart.stageFigurePoses, { name: canonical, poses: posePlan })
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    { stageFigures: sheets, stageFigurePoses: plans },
+    profile,
+  )
+  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Der Figurenbogen konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
 export async function drawFigureSheet(
   dialogId: string,
   userId: string,
@@ -300,11 +330,7 @@ export async function drawFigureSheet(
     dialogId,
     `bogen-${canonical}`,
   )
-  const cells = await sliceSheet(painted, planned.length)
-  if (cells.length !== planned.length || cells.some((cell) => !cell)) throw new Error(SHEET_CUT_FAILED_DE)
-  const poses = await posesFromCells(userId, dialogId, canonical, cells, planned, prompt)
-  if (poses.length !== planned.length) throw new Error(SHEET_CUT_FAILED_DE)
-  return commitSheet(dialogId, userId, profile, canonical, sheetUrl, poses, 'sheet', planned)
+  return saveWholeSheet(dialogId, userId, profile, canonical, sheetUrl, planned)
 }
 
 /** Dasselbe Blatt noch einmal schneiden. Zeichnet nicht neu. */

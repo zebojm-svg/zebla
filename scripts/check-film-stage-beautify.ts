@@ -7,13 +7,13 @@ import sharp from 'sharp'
 import { compositeStagePng } from '../lib/film-stage-beautify.ts'
 import {
   STAGE_BEAUTIFY_BRIEF,
-  STAGE_BEAUTIFY_LOOK_LINE,
   STAGE_BEAUTIFY_ROOM_LINE,
   STAGE_BEAUTIFY_STAMM_LINE,
   STAGE_BEAUTIFY_STAGE_LINE,
   STAGE_BEAUTIFY_STYLE_LINE,
   objectNotesForPicture,
   omitAbsentPeople,
+  characterSheetPreface,
   planBeautifyRefs,
   stageBeautifyParts,
   stageBeautifyPrompt,
@@ -69,32 +69,49 @@ if (!withAct.includes('Lena: liest die Zeitung') || /Mama|kocht/.test(withAct)) 
 
 const tooMany = planBeautifyRefs({
   roomUrl: 'https://example.com/room.png',
-  peopleUrls: ['https://example.com/a.png', 'https://example.com/b.png', 'https://example.com/c.png'],
+  people: [
+    { url: 'https://example.com/a.png', name: 'Ramo' },
+    { url: 'https://example.com/b.png', name: 'Schöme' },
+    { url: 'https://example.com/c.png', name: 'Lena' },
+  ],
   styleUrl: 'https://example.com/style.png',
 })
-if (tooMany.some((ref) => ref.kind === 'people')) fail('zu viele Figuren dürfen nicht als Extra-Bild mit')
-if (tooMany.map((ref) => ref.kind).join(',') !== 'room,style') fail('Reihenfolge Raum, dann Stil')
+if (tooMany.some((ref) => ref.kind === 'style')) fail('mehr als zwei Personen: keine Stil-Vorlage')
+if (tooMany.map((ref) => ref.kind).join(',') !== 'room,people,people') fail('Raum und zwei Bögen, der dritte fällt weg')
 if (tooMany.length + 1 > 4) fail('mehr als 4 Vorlagen')
 
 const two = planBeautifyRefs({
   roomUrl: 'https://example.com/room.png',
-  peopleUrls: ['https://example.com/a.png', 'https://example.com/b.png'],
+  people: [
+    { url: 'https://example.com/a.png', name: 'Ramo', colorName: 'olive-green' },
+    { url: 'https://example.com/b.png', name: 'Schöme', colorName: 'light-blue' },
+  ],
+  styleUrl: 'https://example.com/style.png',
 })
 if (two.map((ref) => ref.kind).join(',') !== 'room,people,people') fail('zwei Figuren passen vor die Bühne')
+if (two.some((ref) => ref.kind === 'style')) fail('bei zwei Personen und einem Raum bleibt kein Platz für den Stil')
 if (two[0]?.preface !== STAGE_BEAUTIFY_ROOM_LINE) fail('Raum-Satz')
-if (two[1]?.preface !== STAGE_BEAUTIFY_LOOK_LINE) fail('Figuren-Satz')
+if (two[1]?.preface !== characterSheetPreface('Ramo', 'olive-green')) fail('der ganze Bogen ist die Vorlage')
+if (!two[1]?.preface.includes('Ignore the layout of this sheet.')) fail('das Raster des Bogens zählt nicht')
+
+const withStyle = planBeautifyRefs({
+  roomUrl: 'https://example.com/room.png',
+  people: [{ url: 'https://example.com/a.png', name: 'Ramo' }],
+  styleUrl: 'https://example.com/style.png',
+})
+if (withStyle.map((ref) => ref.kind).join(',') !== 'room,people,style') fail('eine Person lässt Platz für den Stil')
 
 const stammRef = planBeautifyRefs({
   roomUrl: 'https://example.com/schoen.png',
   roomIsStamm: true,
-  peopleUrls: [],
+  people: [],
 })
 if (stammRef[0]?.preface !== STAGE_BEAUTIFY_STAMM_LINE || stammRef[0]?.url !== 'https://example.com/schoen.png') {
   fail('das Stammbild gibt den Raum vor und kopiert keine Person')
 }
 if (stammRef[0]?.preface === STAGE_BEAUTIFY_ROOM_LINE) fail('das Stammbild ist nicht das leere Zimmer')
 
-const styleOnly = planBeautifyRefs({ peopleUrls: [], styleUrl: 'https://example.com/style.png' })
+const styleOnly = planBeautifyRefs({ people: [], styleUrl: 'https://example.com/style.png' })
 if (styleOnly[0]?.preface !== STAGE_BEAUTIFY_STYLE_LINE) fail('Stil-Satz')
 
 const parts = stageBeautifyParts({

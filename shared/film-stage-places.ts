@@ -138,6 +138,27 @@ export function resolveStagePlace(
   return { key: 'ort:leer', label: 'Ort' }
 }
 
+/** Was die Auswahl «Ort» zeigt. Gespeicherter Ort, sonst der Ort aus dem Plan. */
+export function shownPlaceKey(
+  panel: {
+    stagePlaceKey?: string
+    settingHint?: string
+    background?: { hint?: string }
+    sectionId?: string
+  },
+  places: StagePlaceRef[],
+  planKey?: string,
+): string {
+  const known = (key: string) => Boolean(key) && places.some((place) => place.key === key)
+  const stored = panel.stagePlaceKey?.trim() ?? ''
+  if (known(stored)) return stored
+  const planned = planKey?.trim() ?? ''
+  if (known(planned)) return planned
+  const resolved = resolveStagePlace(panel, places)
+  if (resolved.label !== 'Ort' && known(resolved.key)) return resolved.key
+  return ''
+}
+
 /** Vorschlag prüfen. Jeder Abschnitt bleibt drin. Nichts wird gespeichert. */
 export function normalizeProposal(
   raw: Array<{ name?: unknown; sectionIds?: unknown }> | undefined,

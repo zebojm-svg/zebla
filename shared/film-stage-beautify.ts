@@ -20,6 +20,12 @@ export const STAGE_BEAUTIFY_STAMM_LINE =
 export const STAGE_BEAUTIFY_LOOK_LINE =
   'ONLY the look of these people (faces, hair, skin, clothes). Ignore their background completely.'
 
+/** Der ganze Figurenbogen einer Person. Das Raster auf dem Blatt zählt nicht. */
+export function characterSheetPreface(name: string, colorName?: string): string {
+  const who = colorName?.trim() ? `the ${colorName.trim()} figure` : 'the figure'
+  return `Character reference for ${name.trim()} (${who} on the stage): use ONLY the look of this person (face, hair, skin, clothes). Ignore the layout of this sheet.`
+}
+
 export const STAGE_BEAUTIFY_STYLE_LINE =
   'Style reference ONLY: match exactly this drawing technique (outlines, washes, colours, level of detail). Do NOT copy its person, its place or its scene.'
 
@@ -43,43 +49,45 @@ function cleanUrl(url: string | undefined): string {
   return url?.trim() ?? ''
 }
 
-/** Raum, dann Figuren, dann Stil. Die Bühne kommt danach extra und zählt mit. */
+export type BeautifyPersonRef = { url: string; name: string; colorName?: string }
+
+/** Raum, dann die ganzen Figurenbögen, dann Stil, wenn noch Platz ist. Die Bühne kommt danach und zählt mit. Mehr als zwei Personen: keine Stil-Vorlage. */
 export function planBeautifyRefs(input: {
   roomUrl?: string
   /** Das erste schöne Bild dieses Orts. Personen darauf nicht mitkopieren. */
   roomIsStamm?: boolean
-  peopleUrls: string[]
+  people?: BeautifyPersonRef[]
   styleUrl?: string
 }): PlannedBeautifyRef[] {
   const room = cleanUrl(input.roomUrl)
-  const style = cleanUrl(input.styleUrl)
-  const people: string[] = []
+  const people: BeautifyPersonRef[] = []
   const seen = new Set<string>()
-  for (const raw of input.peopleUrls) {
-    const url = cleanUrl(raw)
-    if (!url || seen.has(url)) continue
+  for (const person of input.people ?? []) {
+    const url = cleanUrl(person.url)
+    const name = person.name.trim()
+    if (!url || !name || seen.has(url)) continue
     seen.add(url)
-    people.push(url)
+    people.push({ url, name, colorName: person.colorName })
   }
-
-  const slotsBeforeStage = STAGE_BEAUTIFY_MAX_IMAGES - 1
-  const reserved = (room ? 1 : 0) + (style ? 1 : 0)
-  const peopleSlots = slotsBeforeStage - reserved
-  const takePeople = people.length > 0 && people.length <= peopleSlots
-
-  const out: PlannedBeautifyRef[] = []
+  const style = people.length > 2 ? '' : cleanUrl(input.styleUrl)
+  const slots = STAGE_BEAUTIFY_MAX_IMAGES - 1
+  const queue: PlannedBeautifyRef[] = []
   if (room) {
-    out.push({
+    queue.push({
       kind: 'room',
       url: room,
       preface: input.roomIsStamm ? STAGE_BEAUTIFY_STAMM_LINE : PREFACE.room,
     })
   }
-  if (takePeople) {
-    for (const url of people) out.push({ kind: 'people', url, preface: PREFACE.people })
+  for (const person of people) {
+    queue.push({
+      kind: 'people',
+      url: person.url,
+      preface: characterSheetPreface(person.name, person.colorName),
+    })
   }
-  if (style) out.push({ kind: 'style', url: style, preface: PREFACE.style })
-  return out
+  if (style) queue.push({ kind: 'style', url: style, preface: PREFACE.style })
+  return queue.slice(0, slots)
 }
 
 /** Lage der Bühne, damit man sieht, ob sie nach dem Übernehmen noch dieselbe ist. */
