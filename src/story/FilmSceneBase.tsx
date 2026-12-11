@@ -213,7 +213,12 @@ export function FilmSceneBase({
               Nah: {name}
             </option>
           ))}
-          {people.length > 1 ? <option value="halbnah">Beide halbnah</option> : null}
+          {(master?.stageThingBoxes ?? []).map((item) => (
+            <option key={`ding-${item.name}`} value={`nah:${item.name}`}>
+              Nah: {item.name}
+            </option>
+          ))}
+          <option value="halbnah">{people.length > 1 ? 'Beide halbnah' : 'Halbnah'}</option>
           {people.length === 2
             ? people.map((name) => {
                 const ready = Boolean(acceptedShoulderUrl(master?.stageShoulderShots, name))
@@ -454,7 +459,7 @@ export function FilmScenePeopleButton({
             .finally(() => setBusy(false))
         }}
       >
-        {busy ? 'Suche Personen …' : 'Personen im Grundbild neu finden'}
+        {busy ? 'Suche Personen und Dinge …' : 'Personen und Dinge im Grundbild neu finden'}
       </button>
       {error ? <p className="alert alert-error">{error}</p> : null}
     </div>

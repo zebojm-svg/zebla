@@ -34,7 +34,7 @@ import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
 import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
-import { scenePlanRows } from '../shared/film-stage-plan.js'
+import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import {
   acceptedShoulderUrl,
   namesOnStage,
@@ -251,12 +251,13 @@ function promptForPanel(
   )
   const room = omitAbsentPeople(placeOrderLine(placeLabel, objectNotes), absent)
   const ownSentence = dialog.stageStyleSentence?.trim()
+  const planned = scenePlanRows(dialog, board).rows.find((row) => row.panelId === panel.id)?.people ?? []
   const actions = panel.placements
     .map((pl) => ({
       name: pl.name,
       action: omitAbsentPeople(
         shownPlacementAction({
-          action: pl.action,
+          action: personFieldAction(planned, pl.name, pl.action),
           poseId: pl.poseId,
           poseHint: pl.poseHint,
           poseTexts: poseTextsFor(dialog, pl.name),

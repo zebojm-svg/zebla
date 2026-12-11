@@ -11,8 +11,11 @@ import { applyPanelLayout, type ArrangeLayerUpdate } from '../shared/film-still-
 import { appearanceText } from '../shared/film-figure-look.js'
 import { sameFigureName } from '../shared/film-figure-sheet.js'
 import { scenePlanRows } from '../shared/film-stage-plan.js'
+import { lineStoryText } from '../shared/film-dialog-native.js'
 import {
+  insertThingNames,
   parsePersonBoxes,
+  parseThingBoxes,
   sceneBaseUrl,
   stageSceneOf,
   stageSceneGroups,
@@ -159,12 +162,39 @@ export async function assertScenePeopleReady(
   if (!scenePeople(dialog, board, panelId).length) throw new Error('In dieser Szene ist niemand auf der Bühne.')
 }
 
-const FIND_PEOPLE = `Schau dieses eine Bild an. Finde jede genannte Person. Der Aussehen-Text sagt, wer wer ist.
+const FIND_PEOPLE = `Schau dieses eine Bild an. Finde jede genannte Person und jedes genannte Ding.
 Antworte nur mit JSON:
-{"personen":[{"name":"Name","kopf":[oben,links,unten,rechts],"koerper":[oben,links,unten,rechts]}]}
+{"personen":[{"name":"Name","kopf":[oben,links,unten,rechts],"koerper":[oben,links,unten,rechts]}],"dinge":[{"name":"Ding","kasten":[oben,links,unten,rechts]}]}
 Die Zahlen gehen von 0 bis 1000. Reihenfolge: oben, links, unten, rechts.
 kopf ist nur der Kopf. koerper ist der ganze Körper vom Kopf bis zu den Füssen.
-Jede genannte Person, die du siehst, genau einmal. Niemand sonst. Kein zweites Bild.`
+kasten ist das Ding, ganz, mit etwas Rand.
+Jede genannte Person, die du siehst, genau einmal. Niemand sonst.
+Jedes genannte Ding, das du siehst, genau einmal. Fehlt ein Ding, lass es weg. Kein zweites Bild.`
+
+function sceneThingNames(dialog: Dialog, board: FilmStoryboard, panelId: string): string[] {
+  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
+  const ids = new Set(group?.panelIds ?? [panelId])
+  const chunks: string[] = []
+  const extras: string[] = []
+  for (const panel of board.panels) {
+    if (!ids.has(panel.id)) continue
+    chunks.push(panel.caption, panel.imageCue, panel.soundCue, panel.stageThings ?? '')
+    for (const part of (panel.stageThings ?? '').split(/[,;\n]+/)) extras.push(part)
+  }
+  for (const section of dialog.sections ?? []) {
+    for (const line of section.lines ?? []) {
+      const onPanel = board.panels.some((panel) => ids.has(panel.id) && panel.lineIds?.includes(line.id))
+      if (!onPanel) continue
+      chunks.push(lineStoryText(line))
+    }
+  }
+  for (const row of scenePlanRows(dialog, board).rows) {
+    if (!ids.has(row.panelId)) continue
+    for (const person of row.people) chunks.push(person.action)
+  }
+  for (const prop of dialog.filmInventory?.props ?? []) extras.push(prop.nameDe)
+  return insertThingNames(chunks.filter(Boolean).join('\n'), extras)
+}
 
 /** Ein Blick auf das Grundbild. Kopf und Körper je Person, gespeichert am ersten Bild der Szene. */
 export async function findStageScenePeople(
@@ -192,18 +222,23 @@ export async function findStageScenePeople(
       return look ? `- ${name}: ${look}` : `- ${name}`
     })
     .join('\n')
-  const parsed = await chatJsonWithImages<{ personen?: unknown }>(
-    'Du markierst Personen in einem Bild. Nur JSON, kein neues Bild.',
-    `${FIND_PEOPLE}\n\nPersonen:\n${who}`,
+  const things = sceneThingNames(dialog, board, panelId)
+  const thingBlock = things.length ? `\n\nDinge:\n${things.map((name) => `- ${name}`).join('\n')}` : '\n\nDinge: keine.'
+  const parsed = await chatJsonWithImages<{ personen?: unknown; dinge?: unknown }>(
+    'Du markierst Personen und Dinge in einem Bild. Nur JSON, kein neues Bild.',
+    `${FIND_PEOPLE}\n\nPersonen:\n${who}${thingBlock}`,
     [{ mimeType: 'image/jpeg', data: small.toString('base64') }],
     { temperature: 0.1, timeoutMs: 90_000, timeoutMessage: 'Die Personen im Grundbild wurden nicht gefunden.' },
   )
   const boxes = parsePersonBoxes(parsed, names)
   if (!boxes.length) throw new Error('Die Personen im Grundbild wurden nicht gefunden.')
+  const thingBoxes = parseThingBoxes(parsed, things)
   const next: FilmStoryboard = {
     ...board,
     updatedAt: new Date().toISOString(),
-    panels: board.panels.map((panel) => (panel.id === master.id ? { ...panel, stagePeopleBoxes: boxes } : panel)),
+    panels: board.panels.map((panel) =>
+      panel.id === master.id ? { ...panel, stagePeopleBoxes: boxes, stageThingBoxes: thingBoxes } : panel,
+    ),
   }
   return saveBoard(dialogId, userId, next, profile)
 }

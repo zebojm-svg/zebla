@@ -145,6 +145,8 @@ export interface FilmStoryboardPanel {
   stageSceneBasePendingUrl?: string
   /** Kopf und Körper im Grundbild, Anteile von 0 bis 1. Liegt auf dem ersten Bild der Szene. */
   stagePeopleBoxes?: StagePersonBoxes[]
+  /** Dinge im Grundbild, zum Beispiel Kessel oder Herd. Liegt auf dem ersten Bild der Szene. */
+  stageThingBoxes?: Array<{ name: string; box: StagePersonBox }>
   /** Zwei Blickwinkel über die Schulter. Liegt auf dem ersten Bild der Szene. */
   stageShoulderShots?: StageShoulderShot[]
   /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
@@ -948,6 +950,7 @@ export function buildBoardFromDrafts(
       stageSceneBaseUrl: prev?.stageSceneBaseUrl,
       stageSceneBasePendingUrl: prev?.stageSceneBasePendingUrl,
       stagePeopleBoxes: prev?.stagePeopleBoxes,
+      stageThingBoxes: prev?.stageThingBoxes,
       stageShoulderShots: prev?.stageShoulderShots,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,

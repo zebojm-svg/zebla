@@ -118,6 +118,15 @@ const shownField = personFieldAction(
   'sitzt. Ramo hört zu und wendet sich Schöme zu',
 )
 if (shownField.includes('hört')) fail('das Feld zeigt Schöme nicht Ramos Satz')
+const ramoCalls = personFieldAction(
+  [
+    { name: 'Ramo', pose: 'steht', action: 'dreht sich zu Schöme und ruft ihm zu' },
+    { name: 'Schöme', pose: 'steht', action: 'lehnt in der Tür und hört zu' },
+  ],
+  'Ramo',
+  'steht',
+)
+if (ramoCalls !== 'dreht sich zu Schöme und ruft ihm zu') fail('die Handlung aus dem Plan kommt auf die Bühne')
 
 if (leaves[1]?.people.some((person) => person.name === 'Schöme')) fail('wer geht, ist weg')
 if (!leaves[1]?.people.some((person) => person.name === 'Ramo')) fail('wer bleibt, bleibt')

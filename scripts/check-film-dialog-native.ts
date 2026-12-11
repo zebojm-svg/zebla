@@ -525,8 +525,11 @@ const oneBad = linesPendingAudio(audioLines, {
 if (oneBad.batch.length !== 3 || oneBad.batch.some((line) => line.id === 'z6')) {
   fail('auch eine Liste wird auf 3 Zeilen gekürzt')
 }
-if (!slideshowPage.includes('gespeichert') || !slideshowPage.includes('TTS_ENSURE_BATCH')) {
-  fail('Abspielen zeigt den Stand und holt die Zeilen in Paketen')
+if (!slideshowPage.includes('Sprachzeilen gespeichert') || !slideshowPage.includes('Alles bereit') || !slideshowPage.includes('TTS_ENSURE_BATCH')) {
+  fail('Abspielen zählt Sprachzeilen und holt sie in Paketen')
+}
+if (!slideshowCss.includes('min-aspect-ratio: 13/10') || !slideshowCss.includes('flex: 0 0 60%')) {
+  fail('bei einem breiten Fenster steht der Text rechts neben dem Bild')
 }
 const audioRoute = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 if (!audioRoute.includes('followUp') || !audioRoute.includes('failedIds') && !readFileSync(new URL('../lib/dialog-audio.ts', import.meta.url), 'utf8').includes('failedIds')) {

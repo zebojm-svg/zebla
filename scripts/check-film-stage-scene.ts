@@ -21,9 +21,11 @@ import {
   boxFromBox2d,
   cropAroundBodies,
   cropAroundHead,
+  cropAroundThing,
   frameRect,
   frameViewPercents,
   parsePersonBoxes,
+  parseThingBoxes,
   sceneBaseUrl,
   sharedPlacements,
   shoulderPictureUrl,
@@ -211,7 +213,10 @@ const finder = readFileSync(new URL('../lib/film-stage-scene.ts', import.meta.ur
 if (finder.includes('paintGemini') || !finder.includes('chatJsonWithImages')) {
   fail('Personen finden ist ein Text-Aufruf, kein neues Bild')
 }
-if (!finder.includes('stagePeopleBoxes')) fail('die Markierung liegt am ersten Bild der Szene')
+if (!finder.includes('stagePeopleBoxes') || !finder.includes('stageThingBoxes')) {
+  fail('die Markierung von Personen und Dingen liegt am ersten Bild der Szene')
+}
+if (finder.split('await chatJsonWithImages').length - 1 !== 1) fail('Personen und Dinge sind ein Aufruf')
 const route = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 const peopleRoute = route.slice(route.indexOf("route === 'film-stage-scene-people'"), route.indexOf("route === 'film-stage-beautify-accept'"))
 if (peopleRoute.indexOf('assertScenePeopleReady') < 0 || peopleRoute.indexOf('assertScenePeopleReady') > peopleRoute.indexOf('gateAi')) {
@@ -236,7 +241,7 @@ for (const label of [
   'Beide halbnah',
   'Grundbild dieser Szene',
   'Nah:',
-  'Personen im Grundbild neu finden',
+  'Personen und Dinge im Grundbild neu finden',
   'Blickwinkel über die Schulter malen (2 KI-Bilder)',
   'malen (1 KI-Bild)',
   'Entfernen',
@@ -521,9 +526,10 @@ const hints = suggestFramesForScene({
   ],
   shoulderFaces: ['Schöme', 'Ramo'],
 })
-if (hints.get('1')?.kind !== 'totale' || hints.get('4')?.kind !== 'totale' || hints.get('7')?.kind !== 'totale') {
-  fail('erste Zeile, Erzähler und Handlung bleiben Totale')
+if (hints.get('1')?.kind !== 'totale' || hints.get('4')?.kind !== 'totale') {
+  fail('erste Zeile und Erzähler bleiben Totale')
 }
+if (hints.get('7')?.kind !== 'halbnah') fail('eine Handlung ohne Ding und ohne Person wird halbnah')
 if (hints.get('2')?.kind !== 'schulter' || hints.get('2')?.name !== 'Schöme') fail('Schöme spricht zuerst über die Schulter')
 if (hints.get('3')?.kind !== 'schulter' || hints.get('3')?.name !== 'Ramo') fail('Ramo spricht zuerst auch über die Schulter')
 if (hints.get('5')?.kind !== 'nah' || hints.get('5')?.name !== 'Schöme') fail('Schöme ist beim nächsten Mal Nah')
@@ -576,5 +582,47 @@ if (!(fallback.kind === 'nah' && fallback.name === 'Schöme' && fallback.w < 1))
   fail('ohne gemaltes Bild wird Nah gezeigt')
 }
 if (frameRect('schulter', 'Schöme', talkBoard.panels[1]!).w !== 1) fail('Schulter ist kein Ausschnitt')
+
+const kettle = suggestFramesForScene({
+  panels: [
+    { id: '9', isFirst: true, lineKind: 'action', people: ['Ramo', 'Schöme'], lineText: 'Ramo holt am Herd Tassen' },
+    { id: '10', isFirst: false, lineKind: 'action', people: ['Ramo', 'Schöme'], lineText: 'füllt den Kessel an der Spüle' },
+    { id: '11', isFirst: false, lineKind: 'action', people: ['Ramo', 'Schöme'], lineText: 'stellt den Kessel auf den Herd' },
+    { id: '12', isFirst: false, lineKind: 'action', people: ['Ramo', 'Schöme'], lineText: 'Kessel pfeift' },
+  ],
+  shoulderFaces: [],
+  foundThings: ['Kessel', 'Herd', 'Spüle', 'Tassen'],
+})
+if (kettle.get('9')?.kind !== 'totale') fail('die erste Zeile der Küche bleibt Totale')
+if (kettle.get('10')?.kind !== 'nah' || kettle.get('10')?.name !== 'Kessel') fail('der Kessel an der Spüle wird Nah')
+if (kettle.get('11')?.kind !== 'nah' || kettle.get('11')?.name !== 'Herd') fail('dieselbe Einstellung kommt nicht zweimal hintereinander')
+if (kettle.get('12')?.kind !== 'nah' || kettle.get('12')?.name !== 'Kessel') fail('der pfeifende Kessel wird wieder Nah')
+const heldKettle = suggestFramesForScene({
+  panels: [
+    { id: 'a', isFirst: true, lineKind: 'action', people: ['Ramo'], lineText: '' },
+    {
+      id: 'b',
+      isFirst: false,
+      lineKind: 'action',
+      people: ['Ramo'],
+      lineText: 'Kessel',
+      chosen: { kind: 'nah', name: 'Kessel' },
+    },
+    { id: 'c', isFirst: false, lineKind: 'action', people: ['Ramo'], lineText: 'Kessel pfeift' },
+  ],
+  shoulderFaces: [],
+  foundThings: ['Kessel'],
+})
+if (heldKettle.get('b')?.kind !== 'nah' || heldKettle.get('b')?.name !== 'Kessel') {
+  fail('eine von Hand gewählte Einstellung bleibt, auch wenn sie gleich ist')
+}
+if (heldKettle.get('c')?.name === 'Kessel') fail('die nächste Zeile weicht von der Handwahl ab')
+const marked = parseThingBoxes({ dinge: [{ name: 'kessel', kasten: [400, 300, 620, 520] }] }, ['Kessel'])
+if (marked.length !== 1 || marked[0]?.name !== 'Kessel') fail('ein gefundenes Ding behält den Namen aus der Liste')
+const thingCrop = cropAroundThing(marked[0]!.box)
+if (!(thingCrop.w < 1 && thingCrop.h < 1 && thingCrop.w >= marked[0]!.box.w)) {
+  fail('Nah auf ein Ding ist ein Ausschnitt, das Ding bleibt drin')
+}
+if (!beautify.includes('personFieldAction')) fail('die Handlung aus dem Plan kommt ins gemalte Bild')
 
 console.log('OK stage-scene')

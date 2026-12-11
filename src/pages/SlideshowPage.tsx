@@ -453,11 +453,22 @@ export function SlideshowPage() {
       )
 
   const allLines = dialog?.sections.flatMap((s) => s.lines) ?? []
+  const speechLines = allLines.filter(
+    (l) => inferDialogLineKind(l) !== 'action' && Boolean(lineSpeechText(l).trim()),
+  )
+  const soundLineCount = allLines.length - speechLines.length
   const lineNeedsAudio = (l: (typeof allLines)[number]) =>
     Boolean(lineSpeechText(l)) && (!l.audioUrl || speechTextDiffersFromLineText(l))
-  const audioReadyCount = allLines.filter(
+  const audioReadyCount = speechLines.filter(
     (l) => l.audioUrl && !speechTextDiffersFromLineText(l),
   ).length
+  const audioLine =
+    speechLines.length > 0
+      ? `${audioReadyCount}/${speechLines.length} Sprachzeilen gespeichert${
+          soundLineCount > 0 ? ` (${soundLineCount} Geräuschzeilen ohne Stimme)` : ''
+        }`
+      : ''
+  const audioComplete = speechLines.length === 0 || audioReadyCount >= speechLines.length
   const hasStoredAudio = allLines.some((l) => l.audioUrl)
   const exportError = useMemo(() => {
     if (!dialog) return null
@@ -483,14 +494,20 @@ export function SlideshowPage() {
     let current = dialog
     const failedOnce = new Set<string>()
     let followUp = false
-    const savedOf = (item: Dialog) =>
-      item.sections
-        .flatMap((section) => section.lines)
-        .filter((line) => line.audioUrl && lineSpeechText(line) && !speechTextDiffersFromLineText(line))
-        .length
-    const totalOf = (item: Dialog) => item.sections.reduce((n, section) => n + section.lines.length, 0)
+    const savedLine = (item: Dialog) => {
+      const lines = item.sections.flatMap((section) => section.lines)
+      const speech = lines.filter(
+        (line) => inferDialogLineKind(line) !== 'action' && Boolean(lineSpeechText(line).trim()),
+      )
+      const saved = speech.filter(
+        (line) => line.audioUrl && lineSpeechText(line) && !speechTextDiffersFromLineText(line),
+      ).length
+      const sounds = lines.length - speech.length
+      const extra = sounds > 0 ? ` (${sounds} Geräuschzeilen ohne Stimme)` : ''
+      return `${saved}/${speech.length} Sprachzeilen gespeichert${extra}`
+    }
     const showSaved = (item: Dialog) => {
-      setAudioStatus(`${savedOf(item)}/${totalOf(item)} gespeichert`)
+      setAudioStatus(savedLine(item))
     }
     try {
       for (let round = 0; round < 40; round++) {
@@ -535,13 +552,10 @@ export function SlideshowPage() {
           }
         }
       }
-      const saved = savedOf(current)
-      const total = totalOf(current)
       const missed = failedOnce.size
+      const ready = savedLine(current)
       setAudioStatus(
-        missed > 0
-          ? `${saved}/${total} gespeichert. ${missed} Zeile${missed === 1 ? '' : 'n'} nicht geschafft.`
-          : `${saved}/${total} gespeichert`,
+        missed > 0 ? `${ready}. ${missed} Zeile${missed === 1 ? '' : 'n'} nicht geschafft.` : ready,
       )
     } catch (err) {
       setAudioStatus(err instanceof Error ? err.message : 'Audio-Vorbereitung fehlgeschlagen')
@@ -554,7 +568,7 @@ export function SlideshowPage() {
     if (!dialog || !cloudTtsReady) return
     const missing = allLines.filter((l) => lineNeedsAudio(l)).length
     if (missing === 0) {
-      setAudioStatus('Alle Zeilen haben bereits gespeichertes Audio – Abspielen kostet nichts.')
+      setAudioStatus(audioLine || 'Alles bereit')
       return
     }
     if (!(await confirmCost(estimateMissingTts(dialog)))) return
@@ -722,19 +736,13 @@ export function SlideshowPage() {
         <div className="slideshow-cloud-tts">
           {t('slideshow.cloudTts')}
           {dialog.targetLanguage.startsWith('fa') ? ' (Gemini)' : ' (Google)'}
-          {audioReadyCount > 0 && (
-            <span className="slideshow-audio-count">
-              {' '}
-              {t('slideshow.audioReady', {
-                ready: audioReadyCount,
-                total: allLines.length,
-              })}
-            </span>
-          )}
+          {audioLine && <span className="slideshow-audio-count"> {audioLine}</span>}
         </div>
       )}
 
-      {audioStatus && !isPublic && <div className="alert alert-warn slideshow-tts-hint">{audioStatus}</div>}
+      {audioStatus && audioStatus !== audioLine && !isPublic && (
+        <div className="alert alert-warn slideshow-tts-hint">{audioStatus}</div>
+      )}
 
       {!isPublic && useCloudTts && cloudTtsReady && !ttsError && (
         <div className="slideshow-export-block">
@@ -742,10 +750,10 @@ export function SlideshowPage() {
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              disabled={audioBusy || speaking || exportBusy}
+              disabled={audioBusy || speaking || exportBusy || audioComplete}
               onClick={() => void handleEnsureAudio()}
             >
-              {audioBusy ? t('slideshow.audioBusy') : t('slideshow.prepareAudio')}
+              {audioBusy ? t('slideshow.audioBusy') : audioComplete ? 'Alles bereit' : t('slideshow.prepareAudio')}
             </button>
             {hasStoredAudio && (
               <button
