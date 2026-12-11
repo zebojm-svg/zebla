@@ -147,6 +147,7 @@ import {
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
 import { assertScenePeopleReady, findStageScenePeople, saveStageFrame, saveStageSceneLayout } from '../lib/film-stage-scene.js'
+import { watchPictureForLine } from '../shared/film-stage-scene.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
 import {
@@ -1611,8 +1612,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           res.status(404).json({ error: 'Zeile nicht gefunden.' })
           return
         }
+        const watched = watchPictureForLine(dialog, lineId)
         const imageUrl =
-          found.line.imageUrl ?? found.section.imageUrl ?? null
+          watched?.url || found.line.imageUrl || found.section.imageUrl || null
         if (!imageUrl) {
           res.status(404).json({ error: 'Kein Bild für diese Zeile.' })
           return

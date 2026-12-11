@@ -9,6 +9,7 @@ import {
   drawPortraitKenBurns,
   KEN_BURNS_EXPORT_FRAMES,
 } from '../lib/kenBurns'
+import { watchPictureForLine } from '../../shared/film-stage-scene'
 
 const FPS = 30
 const GAP_SEC = 0.4
@@ -43,6 +44,7 @@ export interface ExportSlide {
   speaker: string
   line: DialogLine
   imageUrl: string | null
+  frame?: { x: number; y: number; w: number; h: number }
   sectionTitle: string
   durationSec: number
 }
@@ -76,11 +78,13 @@ export function buildExportSlides(dialog: Dialog): ExportSlide[] {
     const sectionImage = section.imageUrl ?? null
     for (const line of section.lines) {
       if (!lineSpeechText(line)) continue
+      const shot = watchPictureForLine(dialog, line.id)
       slides.push({
         lineId: line.id,
         speaker: line.speaker,
         line,
-        imageUrl: line.imageUrl ?? sectionImage,
+        imageUrl: shot?.url || line.imageUrl || sectionImage,
+        ...(shot ? { frame: shot.frame } : {}),
         sectionTitle: section.title,
         durationSec: 0,
       })
@@ -198,6 +202,31 @@ async function loadSlideBitmap(
   }
 }
 
+function drawExportStill(
+  ctx: CanvasRenderingContext2D,
+  bitmap: ImageBitmap,
+  frame: ExportSlide['frame'],
+  destX: number,
+  destY: number,
+  destW: number,
+  destH: number,
+  progress: number,
+) {
+  const cropped = frame && (frame.w < 0.999 || frame.h < 0.999 || frame.x > 0.001 || frame.y > 0.001)
+  if (!cropped) {
+    drawPortraitKenBurns(ctx, bitmap, destX, destY, destW, destH, progress)
+    return
+  }
+  const sx = frame.x * bitmap.width
+  const sy = frame.y * bitmap.height
+  const sw = Math.max(1, frame.w * bitmap.width)
+  const sh = Math.max(1, frame.h * bitmap.height)
+  const fit = Math.min(destW / sw, destH / sh)
+  const drawW = sw * fit
+  const drawH = sh * fit
+  ctx.drawImage(bitmap, sx, sy, sw, sh, destX + (destW - drawW) / 2, destY + (destH - drawH) / 2, drawW, drawH)
+}
+
 function drawSlide(
   ctx: CanvasRenderingContext2D,
   slide: ExportSlide,
@@ -215,7 +244,7 @@ function drawSlide(
 
   const imgH = Math.floor(height * 0.55)
   if (bitmap) {
-    drawPortraitKenBurns(ctx, bitmap, 0, 0, width, imgH, kenBurnsProgress)
+    drawExportStill(ctx, bitmap, slide.frame, 0, 0, width, imgH, kenBurnsProgress)
   } else {
     ctx.fillStyle = '#1e293b'
     ctx.fillRect(0, 0, width, imgH)

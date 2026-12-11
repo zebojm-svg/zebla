@@ -40,10 +40,7 @@ import { FilmProjectNav } from '../story/FilmProjectNav'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
-import { roomStammUrl } from '../../shared/film-stage-rooms'
-import { stageCatalog, stagePlaceForPanel } from '../../shared/film-stage-places'
-import { frameViewPercents, sceneBaseUrl, shoulderPictureUrl, watchFrame } from '../../shared/film-stage-scene'
-import { scenePlanRows } from '../../shared/film-stage-plan'
+import { frameViewPercents, watchPicture } from '../../shared/film-stage-scene'
 import type { DialogLine } from '../../shared/types'
 
 function waitMs(ms: number, cancelled: () => boolean): Promise<boolean> {
@@ -76,34 +73,13 @@ function pictureLines(
   return dialogLinesOnPanel(panel, dialog, peers, scene?.title)
 }
 
-/** Schönes Bild dieser Folie: Ausnahme, sonst das Grundbild der Szene, sonst das alte Bild. */
-function pictureUrl(
+/** Grundbild mit Ausschnitt, sonst das übernommene Einzelbild, sonst Stammbild. */
+function pictureShot(
   panel: NonNullable<Dialog['filmStoryboard']>['panels'][number],
   board: NonNullable<Dialog['filmStoryboard']>,
   dialog: Dialog,
-): string {
-  if (panel.stageBeautifyOwn) {
-    const own = panel.stageBeautifyUrl?.trim() || panel.stageBeautifyPendingUrl?.trim()
-    if (own) return own
-  }
-  const shoulder = shoulderPictureUrl(dialog, board, panel)
-  if (shoulder) return shoulder
-  const base = sceneBaseUrl(dialog, board, panel.id)
-  if (base) return base
-  const ownBeautiful = panel.stageBeautifyUrl?.trim() || panel.stageBeautifyPendingUrl?.trim()
-  if (ownBeautiful) return ownBeautiful
-  const places = stageCatalog(dialog)
-  const rows = scenePlanRows(dialog, board).rows
-  const planKey = (itemId: string) => rows.find((row) => row.panelId === itemId)?.placeKey
-  const key = stagePlaceForPanel(panel, places, planKey(panel.id)).key
-  for (const other of board.panels) {
-    const url = other.stageBeautifyUrl?.trim() || other.stageBeautifyPendingUrl?.trim()
-    if (!url || other.id === panel.id) continue
-    if (stagePlaceForPanel(other, places, planKey(other.id)).key === key) return url
-  }
-  const stamm = roomStammUrl(dialog.stageRooms, key)
-  if (stamm) return stamm
-  return panel.stillUrl?.trim() || ''
+) {
+  return watchPicture(dialog, board, panel)
 }
 
 function SceneZoom({
@@ -261,7 +237,7 @@ export function SlideshowPage() {
   const pictures =
     dialog && board
       ? board.panels.filter(
-          (panel) => pictureUrl(panel, board, dialog) || panelHasStagePicture(panel),
+          (panel) => pictureShot(panel, board, dialog).url || panelHasStagePicture(panel),
         )
       : []
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
@@ -871,10 +847,10 @@ export function SlideshowPage() {
       <div className="slideshow-stage">
         <div className="slideshow-image-wrap">
           <PinchZoomSurface className="slideshow-image-zoom">
-            {pictures.length && picture && pictureUrl(picture, board!, dialog) ? (
+            {pictures.length && picture && pictureShot(picture, board!, dialog).url ? (
               <SceneZoom
-                url={pictureUrl(picture, board!, dialog)}
-                frame={watchFrame(dialog, board!, picture, pictureUrl(picture, board!, dialog))}
+                url={pictureShot(picture, board!, dialog).url}
+                frame={pictureShot(picture, board!, dialog).frame}
                 alt={picture.caption || 'Bild'}
               />
             ) : pictures.length && picture ? (

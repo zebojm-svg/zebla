@@ -24,7 +24,7 @@ import { FilmScenePreviewPlayer } from './FilmScenePreview'
 import { stageCatalog } from '../../shared/film-stage-places'
 import { scenePlanRows, type ScenePlanRow } from '../../shared/film-stage-plan'
 import { FilmScenePlan } from './FilmScenePlan'
-import { FilmStillPicture } from './FilmStillArrange'
+import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
 import { FilmSceneBase, FilmScenePeopleButton } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
 import { sceneBaseUrl, stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
@@ -160,6 +160,7 @@ function PanelCard({
         packNumber={stillPackNumber(board, panel)}
         picture={
           <>
+            <FilmWatchStill dialog={dialog} board={board} panel={panel} />
             <FilmStillPicture
               dialogId={dialog.id}
               panel={panel}
