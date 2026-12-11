@@ -346,15 +346,30 @@ export const api = {
         },
         timeoutMs,
       ),
-    ensureAll: (dialogId: string, rate?: number, options?: { force?: boolean }) =>
+    ensureAll: (
+      dialogId: string,
+      rate?: number,
+      options?: { force?: boolean; lineIds?: string[]; followUp?: boolean },
+    ) =>
       request<{
         dialog: import('../types').Dialog
         generated: number
         skipped: number
-      }>('/dialog-ensure-audio', {
-        method: 'POST',
-        body: JSON.stringify({ dialogId, rate, force: options?.force === true }),
-      }),
+        failedIds: string[]
+      }>(
+        '/dialog-ensure-audio',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            dialogId,
+            rate,
+            force: options?.force === true,
+            lineIds: options?.lineIds?.slice(0, 3),
+            followUp: options?.followUp === true,
+          }),
+        },
+        50_000,
+      ),
     regenerateSpeaker: (dialogId: string, speaker: string) =>
       request<{ dialog: import('../types').Dialog; generated: number }>(
         '/dialog-regenerate-speaker-audio',

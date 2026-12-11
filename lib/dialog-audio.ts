@@ -6,7 +6,8 @@ import {
   spokenSpeakerName,
   uniqueSpeakersInDialog,
 } from '../shared/speakers.js'
-import { linePlaybackSpeech, lineSpeechText, speechTextDiffersFromLineText } from '../shared/line-speech.js'
+import { linePlaybackSpeech, lineSpeechText } from '../shared/line-speech.js'
+import { linesPendingAudio, TTS_ENSURE_BATCH } from '../shared/tts-batch.js'
 import { getDialog, updateDialog } from './firestore.js'
 import { uploadLineAudio } from './audio-storage.js'
 import { synthesizeSpeech } from './tts.js'
@@ -178,39 +179,32 @@ export async function ensureDialogAudio(
   dialogId: string,
   userId: string,
   rate: number,
-  options?: { force?: boolean },
-): Promise<{ dialog: Dialog; generated: number; skipped: number }> {
+  options?: { force?: boolean; lineIds?: string[]; limit?: number },
+): Promise<{ dialog: Dialog; generated: number; skipped: number; failedIds: string[] }> {
   const force = options?.force === true
   let dialog = await getDialog(dialogId, userId)
   if (!dialog) throw new Error('Dialog nicht gefunden.')
 
   dialog = await ensureSpeakerVoicesOnDialog(dialogId, userId, dialog)
 
+  const all = dialog.sections.flatMap((section) => section.lines)
+  const picked = linesPendingAudio(all, {
+    targetLanguage: dialog.targetLanguage,
+    sourceLanguage: dialog.sourceLanguage,
+    force,
+    lineIds: options?.lineIds,
+    limit: options?.limit ?? TTS_ENSURE_BATCH,
+  })
   let generated = 0
-  let skipped = 0
+  const failedIds: string[] = []
 
-  for (const section of dialog.sections) {
-    for (const line of section.lines) {
-      if (inferDialogLineKind(line) === 'action') continue
-      const speechText = linePlaybackSpeech(line, dialog.targetLanguage, dialog.sourceLanguage)
-      if (!speechText) continue
-      const readySpeech = lineSpeechText(line, dialog.targetLanguage, dialog.sourceLanguage).trim()
-      if (!force && line.audioUrl && readySpeech && !speechTextDiffersFromLineText(line)) {
-        skipped++
-        continue
-      }
-
-      if (force) {
-        const sections = dialog.sections.map((sec) => ({
-          ...sec,
-          lines: sec.lines.map((l) =>
-            l.id === line.id ? { ...l, audioUrl: undefined } : l,
-          ),
-        }))
-        const cleared = await updateDialog(dialogId, userId, { sections })
-        if (cleared) dialog = cleared
-      }
-
+  for (const line of picked.batch) {
+    const speechText = linePlaybackSpeech(line, dialog.targetLanguage, dialog.sourceLanguage).trim()
+    if (!speechText) {
+      failedIds.push(line.id)
+      continue
+    }
+    try {
       const who = voiceSpeaker(line)
       const speakerIdx = speakerSlot(dialog, who)
       const voice = getSpeakerVoice(dialog, who)
@@ -227,17 +221,18 @@ export async function ensureDialogAudio(
       })
       const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, line.id)
       generated++
-
       const sections = dialog.sections.map((sec) => ({
         ...sec,
         lines: sec.lines.map((l) => (l.id === line.id ? { ...l, audioUrl } : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
+    } catch {
+      failedIds.push(line.id)
     }
   }
 
-  return { dialog, generated, skipped }
+  return { dialog, generated, skipped: picked.skipped, failedIds }
 }
 
 /** Ersetzt Audio nur für einen Sprecher (z. B. nach Stimm-/Geschlechtsänderung). */

@@ -37,6 +37,7 @@ import {
   slideHoldMs,
   storySpeaksGerman,
 } from '../shared/line-speech.ts'
+import { audioBatchLimit, linesPendingAudio, TTS_ENSURE_BATCH } from '../shared/tts-batch.ts'
 import type { Dialog, DialogLine, DialogSection } from '../shared/types.ts'
 
 function fail(msg: string): never {
@@ -483,8 +484,14 @@ if (!slideshowPage.includes('linePlaybackSpeech')) {
   fail('mit Zielsprache spricht Abspielen weiter nur die Zielsprache')
 }
 const slideshowCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
-if (!slideshowCss.includes('max-height: 60%')) {
-  fail('das Bild im Abspielen bleibt höchstens etwa 60 % der Höhe')
+if (!slideshowCss.includes('min-height: 45vh') || !slideshowCss.includes('max-height: 60vh')) {
+  fail('das Bild im Abspielen bleibt zwischen 45 und 60 Prozent der Höhe')
+}
+if (!slideshowCss.includes('flex: 0 1 58vh')) {
+  fail('das Bild ist etwa 55 bis 60 Prozent der Fensterhöhe')
+}
+if (!/\.slideshow-preview \{[\s\S]*?overflow: auto/.test(slideshowCss)) {
+  fail('bei wenig Platz scrollt der Text, nicht das Bild')
 }
 if (slideshowCss.includes('62vh') || slideshowCss.includes('38vh')) {
   fail('das Bild darf den Text darunter nicht mehr abschneiden')
@@ -494,6 +501,40 @@ if (!slideshowCss.includes('.slideshow-preview .line-lang-text') || !slideshowCs
 }
 if (!slideshowCss.includes('.slideshow-preview-line.is-active')) {
   fail('die gesprochene Zeile wird hervorgehoben')
+}
+if (TTS_ENSURE_BATCH !== 3 || audioBatchLimit(9) !== 3 || audioBatchLimit(0) !== 3) {
+  fail('Audio vorbereiten holt höchstens 3 Zeilen')
+}
+const audioLines = Array.from({ length: 11 }, (_, i) => ({
+  id: `z${i}`,
+  speaker: 'Ramo',
+  kind: 'speech' as const,
+  text: 'خوش',
+  nativeText: `Satz ${i}`,
+  audioUrl: i < 3 ? 'https://example.com/a.mp3' : undefined,
+}))
+const pending = linesPendingAudio(audioLines, { targetLanguage: 'fa', sourceLanguage: 'de' })
+if (pending.batch.length !== 3 || pending.batch[0]?.id !== 'z3' || pending.skipped !== 3) {
+  fail('fertig gespeicherte Zeilen bleiben, das Paket sind die nächsten 3')
+}
+const oneBad = linesPendingAudio(audioLines, {
+  targetLanguage: 'fa',
+  sourceLanguage: 'de',
+  lineIds: ['z3', 'z4', 'z5', 'z6'],
+})
+if (oneBad.batch.length !== 3 || oneBad.batch.some((line) => line.id === 'z6')) {
+  fail('auch eine Liste wird auf 3 Zeilen gekürzt')
+}
+if (!slideshowPage.includes('gespeichert') || !slideshowPage.includes('TTS_ENSURE_BATCH')) {
+  fail('Abspielen zeigt den Stand und holt die Zeilen in Paketen')
+}
+const audioRoute = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
+if (!audioRoute.includes('followUp') || !audioRoute.includes('failedIds') && !readFileSync(new URL('../lib/dialog-audio.ts', import.meta.url), 'utf8').includes('failedIds')) {
+  fail('ein Fehler in einer Zeile stoppt die anderen nicht')
+}
+const audioLib = readFileSync(new URL('../lib/dialog-audio.ts', import.meta.url), 'utf8')
+if (!audioLib.includes('failedIds') || !audioLib.includes('linesPendingAudio')) {
+  fail('Audio speichert Zeile für Zeile und merkt sich Fehler')
 }
 if (
   linePlaybackSpeech(
