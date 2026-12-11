@@ -1,5 +1,9 @@
 import { inferDialogLineKind, type DialogLine } from './types.js'
-import { lineTargetText, spokenLooksLikeSourceLanguage } from './film-dialog-native.js'
+import {
+  lineGermanText,
+  lineTargetText,
+  spokenLooksLikeSourceLanguage,
+} from './film-dialog-native.js'
 
 function normSpeech(s: string): string {
   return s.replace(/\s+/g, ' ').trim()
@@ -40,6 +44,39 @@ export function linePlaybackSpeech(
     .join(' ')
   if (!words || spokenLooksLikeSourceLanguage(words, sourceLanguage, targetLanguage)) return ''
   return words
+}
+
+type SpeechLine = Pick<
+  DialogLine,
+  'text' | 'nativeText' | 'birkenbihl' | 'kind' | 'speaker' | 'cueImage'
+>
+
+/**
+ * Die ganze Geschichte hat noch keine Zielsprache.
+ * Dann spricht Abspielen Deutsch, sonst nur die Zielsprache.
+ */
+export function storySpeaksGerman(
+  lines: SpeechLine[],
+  targetLanguage?: string,
+  sourceLanguage?: string,
+): boolean {
+  let speech = 0
+  for (const line of lines) {
+    if (inferDialogLineKind(line) === 'action') continue
+    speech += 1
+    if (lineSpeechText(line, targetLanguage, sourceLanguage).trim()) return false
+  }
+  return speech > 0
+}
+
+/** Deutscher Satz fürs Abspielen. Handlung bleibt still. */
+export function lineGermanPlayback(
+  line: SpeechLine,
+  targetLanguage?: string,
+  sourceLanguage?: string,
+): string {
+  if (inferDialogLineKind(line) === 'action') return ''
+  return lineGermanText(line, targetLanguage, sourceLanguage).trim()
 }
 
 /** Text für Sprachausgabe: nur Zielsprache, und erst nach «Zielsprache machen». */

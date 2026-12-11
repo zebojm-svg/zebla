@@ -30,7 +30,13 @@ import {
   lineNeedsTargetBirkenbihl,
 } from '../shared/film-dialog-native.ts'
 import { dialogNeedsNativeTranslation, planBoardWithoutAi } from '../shared/film-storyboard.ts'
-import { linePlaybackSpeech, lineSpeechText, slideHoldMs } from '../shared/line-speech.ts'
+import {
+  lineGermanPlayback,
+  linePlaybackSpeech,
+  lineSpeechText,
+  slideHoldMs,
+  storySpeaksGerman,
+} from '../shared/line-speech.ts'
 import type { Dialog, DialogLine, DialogSection } from '../shared/types.ts'
 
 function fail(msg: string): never {
@@ -428,6 +434,66 @@ if (lineSpeechText(germanOnlyInText, 'fa', 'de')) {
 }
 if (linePlaybackSpeech(germanOnlyInText, 'fa', 'de')) {
   fail('ohne Zielwörter spricht Abspielen nicht Deutsch')
+}
+if (lineGermanPlayback(germanOnlyInText, 'fa', 'de') !== 'Setz dich bitte.') {
+  fail('fehlt die Zielsprache, spricht Abspielen den deutschen Satz')
+}
+if (
+  lineGermanPlayback(
+    { id: 'act', speaker: '', kind: 'action', text: 'setzt sich', cueImage: 'Ramo setzt sich' },
+    'fa',
+    'de',
+  )
+) {
+  fail('Handlung bleibt auch ohne Zielsprache still')
+}
+const germanStory = [
+  germanOnlyInText,
+  { ...germanOnlyInText, id: 'schoeme', speaker: 'Schöme', text: 'Danke.' },
+]
+if (!storySpeaksGerman(germanStory, 'fa', 'de')) {
+  fail('ohne Zielsprache in der ganzen Geschichte spricht Play Deutsch')
+}
+if (
+  storySpeaksGerman(
+    [
+      ...germanStory,
+      {
+        id: 'ziel',
+        speaker: 'Ramo',
+        kind: 'speech' as const,
+        text: 'خوش آمدید',
+        nativeText: 'Willkommen.',
+      },
+    ],
+    'fa',
+    'de',
+  )
+) {
+  fail('eine Zeile mit Zielsprache reicht: Play spricht nur die Zielsprache')
+}
+const slideshowPage = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
+if (!slideshowPage.includes('Noch keine Zielsprache – Play spricht Deutsch.')) {
+  fail('Abspielen zeigt den Hinweis, wenn die Zielsprache fehlt')
+}
+if (!slideshowPage.includes('Zielsprache machen') || !slideshowPage.includes('playbackText')) {
+  fail('Abspielen verlinkt Zielsprache machen und spricht den deutschen Satz')
+}
+if (!slideshowPage.includes('linePlaybackSpeech')) {
+  fail('mit Zielsprache spricht Abspielen weiter nur die Zielsprache')
+}
+const slideshowCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+if (!slideshowCss.includes('max-height: 60%')) {
+  fail('das Bild im Abspielen bleibt höchstens etwa 60 % der Höhe')
+}
+if (slideshowCss.includes('62vh') || slideshowCss.includes('38vh')) {
+  fail('das Bild darf den Text darunter nicht mehr abschneiden')
+}
+if (!slideshowCss.includes('.slideshow-preview .line-lang-text') || !slideshowCss.includes('#f8fafc')) {
+  fail('Deutsch und Zielsprache sind hell auf dem dunklen Grund')
+}
+if (!slideshowCss.includes('.slideshow-preview-line.is-active')) {
+  fail('die gesprochene Zeile wird hervorgehoben')
 }
 if (
   linePlaybackSpeech(
