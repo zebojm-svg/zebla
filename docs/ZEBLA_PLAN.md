@@ -70,7 +70,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 - Vorschlag, sobald die Schulter-Bilder da sind: erste Zeile Totale. Jede Person beim ersten Sprechen Schulter, beim nächsten Mal Nah, dann wieder Schulter. Erzähler und Handlung Totale. Von Hand gewählte Einstellungen bleiben.
 - Abspielen schneidet, wenn die Kamera die Seite wechselt.
 
-**Abspielen.** Live. Jede Folie zeigt das schöne Bild: das übernommene, sonst den Vorschlag, sonst dasselbe Bild vom selben Ort, sonst das Stammbild. Die Puppenbühne nur, wenn es noch kein schönes Bild gibt. Darunter Deutsch, Zielsprache, Birkenbihl und die Lautschrift. Play spricht nur die Zielsprache, nicht Deutsch. Eine Handlung wird nicht gesprochen.
+**Abspielen.** Live. Jede Folie zeigt das schöne Bild: das übernommene, sonst den Vorschlag, sonst dasselbe Bild vom selben Ort, sonst das Stammbild. Die Puppenbühne nur, wenn es noch kein schönes Bild gibt. Darunter Deutsch und Zielsprache gross, Birkenbihl und die Lautschrift kleiner, hell auf dem dunklen Grund. Das Bild bleibt höchstens etwa 60 % der Höhe, der Text darunter ist ganz zu sehen. Play spricht die Zielsprache. Fehlt sie in der ganzen Geschichte, steht «Noch keine Zielsprache – Play spricht Deutsch. Zielsprache machen», und Play spricht die deutschen Sätze (Erzähler mit Erzählerstimme, Personen mit ihrer Stimme). Die Zeile, die gerade gesprochen wird, ist hervorgehoben. Eine Handlung wird nicht gesprochen.
 
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
 

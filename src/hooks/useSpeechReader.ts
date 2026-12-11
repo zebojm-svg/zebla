@@ -82,6 +82,10 @@ export interface SpeakLine {
   nativeText?: string
   kind?: 'speech' | 'action' | 'narrator'
   cueImage?: string
+  /** Gesprochener Text, wenn die Zielsprache in der ganzen Geschichte fehlt. */
+  playbackText?: string
+  /** Sprache dieser Stimme, z. B. Deutsch statt der Zielsprache. */
+  playbackLang?: string
 }
 
 function normalizeVoiceLang(lang: string): string {
@@ -349,6 +353,7 @@ export function useSpeechReader(
   const [ttsError, setTtsError] = useState<string | null>(null)
   const stoppedRef = useRef(false)
   const speakerVoicesRef = useRef<Map<string, SpeechSynthesisVoice>>(new Map())
+  const speakerVoiceLangRef = useRef('')
   const speakerPitchRef = useRef<Map<string, number>>(new Map())
   const voicesRef = useRef<SpeechSynthesisVoice[]>([])
   const cloudAudioRef = useRef<HTMLAudioElement | null>(null)
@@ -433,18 +438,25 @@ export function useSpeechReader(
   }, [])
 
   const ensureSpeakerVoices = useCallback(
-    (lines: SpeakLine[], speakerIndexMap: Map<string, number>) => {
-      const speakers = [...new Set(lines.map((l) => l.speaker))]
+    (lines: SpeakLine[], speakerIndexMap: Map<string, number>, voiceLang?: string) => {
+      const want = voiceLang || languageCode
+      const speakers =
+        voiceLang && speakerIndexMap.size > 0
+          ? [...speakerIndexMap.keys()]
+          : [...new Set(lines.map((l) => l.speaker))]
       const missing = speakers.some((s) => !speakerVoicesRef.current.has(s))
-      if (!missing && speakerVoicesRef.current.size > 0) return
+      if (!missing && speakerVoicesRef.current.size > 0 && speakerVoiceLangRef.current === want) {
+        return
+      }
 
       const picked = pickVoicesForSpeakers(
         voicesRef.current,
         speakers,
         speakerIndexMap,
-        languageCode,
+        want,
       )
       speakerVoicesRef.current = picked
+      speakerVoiceLangRef.current = want
 
       const uniqueNames = new Set([...picked.values()].map((v) => v.name))
       if (uniqueNames.size === 1 && speakers.length > 1) {
@@ -555,7 +567,9 @@ export function useSpeechReader(
     ): Promise<void> => {
       if (stoppedRef.current) return
 
-      const text = lineSpeechText(line, languageCode, sourceLanguage).trim()
+      const override = line.playbackText?.trim() ?? ''
+      const text = override || lineSpeechText(line, languageCode, sourceLanguage).trim()
+      const speakLang = override && line.playbackLang ? line.playbackLang : languageCode
       if (!text) {
         const hold = slideHoldMs(line, rate, languageCode, sourceLanguage)
         setActiveLineId(line.id)
@@ -569,9 +583,9 @@ export function useSpeechReader(
         return
       }
 
-      ensureSpeakerVoices(allLines, speakerIndexMap)
+      ensureSpeakerVoices(allLines, speakerIndexMap, override ? speakLang : undefined)
 
-      if (useCloudTts && cloudTtsReady) {
+      if (!override && useCloudTts && cloudTtsReady) {
         try {
           const ok = await speakCloud(line, rate)
           if (ok) {
@@ -587,12 +601,12 @@ export function useSpeechReader(
       }
 
       const assignedVoice = getVoiceForSpeaker(line.speaker)
-      const targetPrefix = langPrefix(languageCode)
+      const targetPrefix = langPrefix(speakLang)
       const assignedLang = assignedVoice ? normalizeVoiceLang(assignedVoice.lang).toLowerCase() : ''
       const assignedMatchesTarget = Boolean(assignedLang.startsWith(targetPrefix))
       const locales = [
         ...(assignedMatchesTarget && assignedVoice ? [normalizeVoiceLang(assignedVoice.lang)] : []),
-        ...speechLocalesForLanguage(languageCode),
+        ...speechLocalesForLanguage(speakLang),
       ]
       const uniqueLocales = [...new Set(locales)]
 

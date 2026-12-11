@@ -24,7 +24,14 @@ import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { estimateMissingTts, estimateRegenerateTts } from '../lib/costEstimates'
 import { exportDialogJson, exportDialogText } from '../utils/exportDialog'
-import { linePlaybackSpeech, lineSpeechText, slideHoldMs, speechTextDiffersFromLineText } from '../../shared/line-speech'
+import {
+  lineGermanPlayback,
+  linePlaybackSpeech,
+  lineSpeechText,
+  slideHoldMs,
+  speechTextDiffersFromLineText,
+  storySpeaksGerman,
+} from '../../shared/line-speech'
 import { lineGermanText, lineTargetText } from '../../shared/film-dialog-native'
 import { inferDialogLineKind } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
@@ -259,6 +266,13 @@ export function SlideshowPage() {
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
+  const speaksGerman = dialog
+    ? storySpeaksGerman(
+        dialog.sections.flatMap((section) => section.lines),
+        dialog.targetLanguage,
+        dialog.sourceLanguage,
+      )
+    : false
   const watchPanel =
     board && displayLine ? panelForDialogLine(board, displayLine.id, dialog) : undefined
   const watchUrl = watchPanel ? panelWatchUrl(watchPanel) : ''
@@ -267,20 +281,33 @@ export function SlideshowPage() {
 
   const playContinuous = async (fromSection: number, fromLine: number) => {
     if (!dialog) return
+    const langs = { target: dialog.targetLanguage, source: dialog.sourceLanguage }
+    const german = storySpeaksGerman(
+      dialog.sections.flatMap((section) => section.lines),
+      langs.target,
+      langs.source,
+    )
+    const map = buildSpeakerIndexMap(dialog.sections.flatMap((section) => section.lines))
     for (let si = fromSection; si < dialog.sections.length; si++) {
       const sec = dialog.sections[si]
-      const map = buildSpeakerIndexMap(sec.lines)
       const startLi = si === fromSection ? fromLine : 0
       setSlideIndex(si)
       setLineIndex(startLi)
-      const stopped = await speakFrom(
-        sec.lines,
-        map,
-        startLi,
-        rate,
-        highlightWords,
-        setLineIndex,
-      )
+      const lines = german
+        ? sec.lines.map((line) => {
+            const speech = lineGermanPlayback(line, langs.target, langs.source)
+            if (!speech) return line
+            return {
+              ...line,
+              text: speech,
+              birkenbihl: undefined,
+              audioUrl: undefined,
+              playbackText: speech,
+              playbackLang: langs.source || 'de',
+            }
+          })
+        : sec.lines
+      const stopped = await speakFrom(lines, map, startLi, rate, highlightWords, setLineIndex)
       if (stopped) break
     }
   }
@@ -296,6 +323,13 @@ export function SlideshowPage() {
     if (!dialog || !board || pictures.length === 0) return
     const run = ++playRun.current
     setPlayingPictures(true)
+    const langs = { target: dialog.targetLanguage, source: dialog.sourceLanguage }
+    const german = storySpeaksGerman(
+      dialog.sections.flatMap((section) => section.lines),
+      langs.target,
+      langs.source,
+    )
+    const speakerMap = buildSpeakerIndexMap(dialog.sections.flatMap((section) => section.lines))
     try {
       for (let i = from; i < pictures.length; i++) {
         if (playRun.current !== run) return
@@ -311,10 +345,6 @@ export function SlideshowPage() {
         for (const line of lines) {
           if (playRun.current !== run) return
           setSpokenLineId(line.id)
-          const langs = {
-            target: dialog.targetLanguage,
-            source: dialog.sourceLanguage,
-          }
           if (inferDialogLineKind(line) === 'action') {
             const stopped = await waitMs(
               slideHoldMs(line, rate, langs.target, langs.source),
@@ -324,7 +354,11 @@ export function SlideshowPage() {
             continue
           }
           const ready = lineSpeechText(line, langs.target, langs.source).trim()
-          const speech = linePlaybackSpeech(line, langs.target, langs.source).trim()
+          const speech = (
+            german
+              ? lineGermanPlayback(line, langs.target, langs.source)
+              : linePlaybackSpeech(line, langs.target, langs.source)
+          ).trim()
           if (!speech) {
             const stopped = await waitMs(
               slideHoldMs(line, rate, langs.target, langs.source),
@@ -339,10 +373,12 @@ export function SlideshowPage() {
                 ...line,
                 text: speech,
                 birkenbihl: undefined,
-                audioUrl: ready ? line.audioUrl : undefined,
+                audioUrl: german || !ready ? undefined : line.audioUrl,
+                playbackText: german ? speech : undefined,
+                playbackLang: german ? langs.source || 'de' : undefined,
               },
             ],
-            buildSpeakerIndexMap([line]),
+            speakerMap,
             0,
             rate,
             highlightWords,
@@ -816,6 +852,16 @@ export function SlideshowPage() {
         </div>
 
         <PinchZoomSurface className="slideshow-preview">
+          {speaksGerman ? (
+            <p className="slideshow-german-fallback">
+              Noch keine Zielsprache – Play spricht Deutsch.{' '}
+              {!isPublic ? (
+                <Link to={`/dialog/${dialog.id}`} className="btn btn-primary">
+                  Zielsprache machen
+                </Link>
+              ) : null}
+            </p>
+          ) : null}
           {pictures.length ? (
             shownLines.length > 0 ? (
               shownLines.map((line) => (
