@@ -2737,9 +2737,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-stage-plan-apply' && req.method === 'POST') {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
-      const { dialogId, includeTouched, rows } = req.body as {
+      const { dialogId, includeTouched, rows, panelIds } = req.body as {
         dialogId?: string
         includeTouched?: boolean
+        panelIds?: string[]
         rows?: Array<{
           panelId?: string
           placeKey?: string
@@ -2764,6 +2765,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           })),
         })),
         includeTouched === true,
+        Array.isArray(panelIds) ? panelIds.filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()) : undefined,
       )
       res.json(result)
       return

@@ -1220,13 +1220,19 @@ export const api = {
         people: Array<{ name: string; pose: 'steht' | 'sitzt'; action: string }>
       }>,
       includeTouched: boolean,
+      panelIds?: string[],
     ) =>
       request<{
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
       }>('/film-stage-plan-apply', {
         method: 'POST',
-        body: JSON.stringify({ dialogId, rows, includeTouched }),
+        body: JSON.stringify({
+          dialogId,
+          rows,
+          includeTouched,
+          ...(panelIds?.length ? { panelIds } : {}),
+        }),
       }),
     filmPanelLayout: (
       dialogId: string,

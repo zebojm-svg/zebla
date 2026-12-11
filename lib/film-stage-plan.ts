@@ -5,6 +5,8 @@
 
 import { chatJson } from './ai.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
+import { lineStoryText } from '../shared/film-dialog-native.js'
+import { inferDialogLineKind } from '../shared/types.js'
 import { cutsFor } from './film-stage-suggest.js'
 import {
   SCENE_PLAN_RULES,
@@ -28,6 +30,18 @@ const SYSTEM = [
   'pose ist nur sitzt oder steht. handlung ist ein kurzer deutscher Satz, was die Person auf diesem Bild tut.',
   SCENE_PLAN_RULES,
 ].join('\n')
+
+function speechTexts(dialog: Pick<Dialog, 'sections'>): string[] {
+  const out: string[] = []
+  for (const section of dialog.sections ?? []) {
+    for (const line of section.lines ?? []) {
+      if (inferDialogLineKind(line) !== 'speech') continue
+      const text = lineStoryText(line).trim()
+      if (text) out.push(text)
+    }
+  }
+  return out
+}
 
 function boardOf(dialog: Dialog): FilmStoryboard {
   if (!isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
@@ -91,7 +105,7 @@ export async function readFilmScenePlan(
   }
   const plan: ScenePlan = {
     source: 'gelesen',
-    rows: normalizeScenePlan(raw, rows, places, cast),
+    rows: normalizeScenePlan(raw, rows, places, cast, speechTexts(dialog)),
   }
   return savePlan(dialogId, userId, profile, plan)
 }
@@ -109,7 +123,7 @@ export async function saveFilmScenePlan(
   const { places, cast, rows: rule } = ruleOf(dialog, board)
   const plan: ScenePlan = {
     source: source === 'gelesen' ? 'gelesen' : 'regel',
-    rows: normalizeScenePlan({ bilder: rows.map((row) => ({ id: row.panelId, ort: row.placeKey, personen: row.people.map((person) => ({ name: person.name, pose: person.pose, handlung: person.action })) })) }, rule, places, cast),
+    rows: normalizeScenePlan({ bilder: rows.map((row) => ({ id: row.panelId, ort: row.placeKey, personen: row.people.map((person) => ({ name: person.name, pose: person.pose, handlung: person.action })) })) }, rule, places, cast, speechTexts(dialog)),
   }
   return savePlan(dialogId, userId, profile, plan)
 }
@@ -121,6 +135,7 @@ export async function applyFilmScenePlan(
   profile: UserProfile | null | undefined,
   rows: ScenePlanRow[],
   includeTouched: boolean,
+  onlyPanelIds?: string[],
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog) throw new Error('Kein Storyboard.')
@@ -137,10 +152,12 @@ export async function applyFilmScenePlan(
     rule,
     places,
     cast,
+    speechTexts(dialog),
   )
   const source = dialog.stageScenePlan?.source === 'gelesen' ? 'gelesen' : 'regel'
   const panels = applyPlanToBoard(board.panels, planRows, places, dialog.stageRooms, (name) => cutsFor(dialog, name), {
     includeTouched,
+    ...(onlyPanelIds?.length ? { onlyPanelIds } : {}),
   })
   return savePlan(dialogId, userId, profile, { source, rows: planRows }, { ...board, panels })
 }

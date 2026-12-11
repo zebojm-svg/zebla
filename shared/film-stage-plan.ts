@@ -14,7 +14,10 @@ import { lineForFilmPanel, type FilmStoryboard, type FilmStoryboardPanel } from 
 import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog } from './types.js'
 
 export const SCENE_PLAN_RULES =
-  'Wer in einer Szene da ist, bleibt da, bis der Text sagt, dass er geht, oder der Ort wechselt. Auch wer gerade nicht spricht, ist auf dem Bild. Der Ort gilt für den ganzen Abschnitt, bis ein Erzählersatz oder ein neuer Abschnitt einen anderen Ort nennt. Nur Figuren der Geschichte, keine erfundenen.'
+  'Wer in einer Szene da ist, bleibt da, bis der Text sagt, dass er geht, oder der Ort wechselt. Wer in einer Zeile spricht oder angesprochen wird, ist auf dem Bild, oder in der Nähe, zum Beispiel an der Tür. Wer in der Szene vorkommt, ist vom ersten Bild der Szene an da. Auch wer gerade nicht spricht, ist auf dem Bild. Ein gesprochener Satz ist nie eine Handlung. Der Ort gilt für den ganzen Abschnitt, bis ein Erzählersatz oder ein neuer Abschnitt einen anderen Ort nennt. Nur Figuren der Geschichte, keine erfundenen.'
+
+/** Die Park-Geschichte. Bilder 9–14 sind die Küche, mit dem festen Plan unten. */
+export const PARK_KITCHEN_DIALOG_ID = 'wCV13vbBCiQLjaEHTeki'
 
 export type ScenePlanPerson = {
   name: string
@@ -92,8 +95,15 @@ function mentioned(line: PlanLine, cast: string[]): string[] {
   return names
 }
 
+/** Gesprochener Text ist keine Haltung und keine Handlung. */
+function directedLine(line: PlanLine): PlanLine {
+  if (line.kind !== 'speech') return line
+  return { ...line, lineText: '' }
+}
+
 function poseFromText(name: string, line: PlanLine, cast: string[]): 'steht' | 'sitzt' | null {
-  const sentences = sentencesOf(line.lineText, line.actionText)
+  const told = directedLine(line)
+  const sentences = sentencesOf(told.lineText, told.actionText)
   const about = sentences.filter((sentence) => nameInText(sentence, name))
   if (about.some((sentence) => SITTING.test(sentence))) return 'sitzt'
   if (about.some((sentence) => /steh/i.test(sentence))) return 'steht'
@@ -139,7 +149,8 @@ export function sentenceSubjects(sentence: string, cast: string[]): string[] {
 }
 
 function actionFromText(name: string, line: PlanLine, cast: string[]): string {
-  const mine = sentencesOf(line.lineText, line.actionText).filter((sentence) =>
+  const told = directedLine(line)
+  const mine = sentencesOf(told.lineText, told.actionText).filter((sentence) =>
     sentenceSubjects(sentence, cast).some((owner) => sameFigureName(owner, name)),
   )
   return mine.join('. ').replace(/\s+/g, ' ').trim().slice(0, 120)
@@ -317,18 +328,67 @@ export function ruleScenePlan(input: {
       people: [...present.values()].map((person) => ({ ...person })),
     })
   }
-  return rows
+  return fillSceneFromStart(rows, input.lines, cast)
 }
 
-function cleanPerson(raw: { name?: string; pose?: string; handlung?: string }, cast: string[]): ScenePlanPerson | null {
+/** Wer später in derselben Szene vorkommt, ist schon auf dem ersten Bild da. */
+function fillSceneFromStart(rows: ScenePlanRow[], lines: PlanLine[], cast: string[]): ScenePlanRow[] {
+  const out = rows.map((row) => ({ ...row, people: row.people.map((person) => ({ ...person })) }))
+  let start = 0
+  while (start < out.length) {
+    let end = start + 1
+    while (end < out.length && out[end]!.placeKey === out[start]!.placeKey) end += 1
+    const firstSeen = new Map<string, ScenePlanPerson>()
+    for (let index = start; index < end; index += 1) {
+      for (const person of out[index]!.people) {
+        if (!firstSeen.has(person.name)) firstSeen.set(person.name, person)
+      }
+    }
+    const gone = new Set<string>()
+    for (let index = start; index < end; index += 1) {
+      const line = lines[index]
+      if (line) {
+        for (const name of cast) {
+          if (personLeaves(line, name)) gone.add(name)
+        }
+      }
+      const row = out[index]!
+      for (const person of firstSeen.values()) {
+        if (gone.has(person.name)) continue
+        if (row.people.some((have) => sameFigureName(have.name, person.name))) continue
+        row.people.push({ name: person.name, pose: person.pose, action: person.pose })
+      }
+    }
+    start = end
+  }
+  return out
+}
+
+function speechMatchesAction(action: string, speeches: string[]): boolean {
+  const text = action.replace(/\s+/g, ' ').trim().toLowerCase()
+  if (text.length < 12) return false
+  return speeches.some((speech) => {
+    const said = speech.replace(/\s+/g, ' ').trim().toLowerCase()
+    if (said.length < 12) return false
+    return said.startsWith(text) || text.startsWith(said)
+  })
+}
+
+function cleanPerson(
+  raw: { name?: string; pose?: string; handlung?: string },
+  cast: string[],
+  speeches: string[],
+): ScenePlanPerson | null {
   const written = (raw.name ?? '').trim()
   const name = cast.find((person) => sameFigureName(person, written))
   if (!name) return null
   const poseText = (raw.pose ?? '').trim()
-  const action = ((raw.handlung ?? '').trim() || (poseText && !/^(steht|sitzt)$/i.test(poseText) ? poseText : ''))
-    .replace(/\s+/g, ' ')
-    .slice(0, 120)
+  const handed = (raw.handlung ?? '').trim()
+  const fromPose = poseText && !/^(steht|sitzt)$/i.test(poseText) ? poseText : ''
+  const longer = handed && /^(steht|sitzt)$/i.test(handed) && fromPose.length > handed.length ? fromPose : handed
+  let action = (longer || fromPose).replace(/\s+/g, ' ').trim().slice(0, 120)
   const pose = SITTING.test(`${poseText} ${action}`) ? 'sitzt' : 'steht'
+  if (speechMatchesAction(action, speeches)) action = ''
   return { name, pose, action: action || pose }
 }
 
@@ -349,6 +409,7 @@ export function normalizeScenePlan(
   rule: ScenePlanRow[],
   places: StagePlaceRef[],
   cast: string[],
+  speeches: string[] = [],
 ): ScenePlanRow[] {
   const bilder = Array.isArray(raw?.bilder) ? raw.bilder : []
   return rule.map((ruleRow, index) => {
@@ -364,7 +425,7 @@ export function normalizeScenePlan(
     if (Array.isArray(found.personen)) {
       for (const item of found.personen) {
         if (!item || typeof item !== 'object') continue
-        const person = cleanPerson(item as { name?: string; pose?: string; handlung?: string }, cast)
+        const person = cleanPerson(item as { name?: string; pose?: string; handlung?: string }, cast, speeches)
         if (!person || people.some((have) => sameFigureName(have.name, person.name))) continue
         people.push(person)
       }
@@ -405,15 +466,60 @@ export function parsePlanPeople(who: string, actions: string, cast: string[]): S
     names.push(name)
   }
   const written = new Map<string, string>()
+  let current = ''
+  const addPiece = (name: string, piece: string) => {
+    const key = name.toLowerCase()
+    const prev = written.get(key) ?? ''
+    written.set(key, `${prev} ${piece}`.trim())
+  }
   for (const line of actions.split('\n')) {
-    const match = /^(.*?):\s*(.*)$/.exec(line.trim())
-    if (!match) continue
-    written.set(match[1].trim().toLowerCase(), match[2].trim())
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    const match = /^(.*?):\s*(.*)$/.exec(trimmed)
+    const known = match ? cast.find((person) => sameFigureName(person, match[1].trim())) : undefined
+    if (known && match) {
+      current = known
+      addPiece(known, match[2])
+      continue
+    }
+    if (current) {
+      addPiece(current, trimmed)
+      continue
+    }
+    if (names.length === 1) {
+      current = names[0]!
+      addPiece(current, trimmed)
+    }
   }
   return names.map((name) => {
-    const action = (written.get(name.toLowerCase()) ?? '').replace(/\s+/g, ' ').slice(0, 120)
-    return { name, pose: SITTING.test(action) ? 'sitzt' : 'steht', action: action || 'steht' }
+    const action = (written.get(name.toLowerCase()) ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)
+    const pose = SITTING.test(action) ? 'sitzt' : 'steht'
+    return { name, pose, action: action || pose }
   })
+}
+
+export function samePlanDraft(
+  a: { placeKey: string; who: string; actions: string },
+  b: { placeKey: string; who: string; actions: string },
+): boolean {
+  return a.placeKey === b.placeKey && a.who === b.who && a.actions === b.actions
+}
+
+/** Gerade offene oder noch nicht gespeicherte Zeilen bleiben. Der Rest kommt vom Server. */
+export function mergePlanDrafts<T extends { placeKey: string; who: string; actions: string }>(
+  fresh: Record<string, T>,
+  local: Record<string, T>,
+  previous: Record<string, T>,
+  focusId: string,
+): Record<string, T> {
+  const next = { ...fresh }
+  for (const [id, mine] of Object.entries(local)) {
+    const before = previous[id]
+    const editing = focusId === id
+    const unsaved = Boolean(before && !samePlanDraft(mine, before))
+    if (editing || unsaved) next[id] = mine
+  }
+  return next
 }
 
 /** Schon verschönert, von Hand gezogen, oder der Ort wurde anders gewählt. */
@@ -468,17 +574,41 @@ export function applyPlanToPanel<T extends FilmStoryboardPanel>(
   }
 }
 
+/** Erstes Bild der Szene: alle Personen dieser Szene, auch wenn die Zeile weniger nennt. */
+function rowsForMaster(rows: ScenePlanRow[]): ScenePlanRow[] {
+  const out = rows.map((row) => ({ ...row, people: row.people.map((person) => ({ ...person })) }))
+  let start = 0
+  while (start < out.length) {
+    const place = out[start]!.placeKey
+    let end = start + 1
+    while (end < out.length && out[end]!.placeKey === place) end += 1
+    if (place && place !== 'ort:leer') {
+      const first = out[start]!
+      for (let index = start + 1; index < end; index += 1) {
+        for (const person of out[index]!.people) {
+          if (first.people.some((have) => sameFigureName(have.name, person.name))) continue
+          first.people.push({ ...person })
+        }
+      }
+    }
+    start = end
+  }
+  return out
+}
+
 export function applyPlanToBoard<T extends FilmStoryboardPanel>(
   panels: T[],
   rows: ScenePlanRow[],
   places: StagePlaceRef[],
   rooms: StageRoomPlate[] | null | undefined,
   cutsFor: (name: string) => { name: string; steht?: PoseCut; sitzt?: PoseCut },
-  opts: { onlyPanelId?: string; skipLocked?: boolean; includeTouched?: boolean },
+  opts: { onlyPanelId?: string; onlyPanelIds?: string[]; skipLocked?: boolean; includeTouched?: boolean },
 ): T[] {
+  const stageRows = rowsForMaster(rows)
   return panels.map((panel) => {
     if (opts.onlyPanelId && panel.id !== opts.onlyPanelId) return panel
-    const row = rows.find((item) => item.panelId === panel.id)
+    if (opts.onlyPanelIds && !opts.onlyPanelIds.includes(panel.id)) return panel
+    const row = stageRows.find((item) => item.panelId === panel.id)
     if (!row) return panel
     if (opts.skipLocked && !panelShouldTakeSuggestion(panel, false)) return panel
     if (opts.includeTouched === false && stageWasTouched(panel, row.placeKey)) return panel
@@ -487,20 +617,110 @@ export function applyPlanToBoard<T extends FilmStoryboardPanel>(
   })
 }
 
+const PARK_KITCHEN: Record<number, { ramo: string; schoeme: string }> = {
+  9: { ramo: 'holt am Herd Tassen und Teedose hervor', schoeme: 'lehnt in der Küchentür und schaut zu' },
+  10: { ramo: 'füllt den Kessel an der Spüle', schoeme: 'lehnt in der Küchentür und schaut zu' },
+  11: { ramo: 'stellt den Kessel auf den Herd', schoeme: 'lehnt in der Küchentür und schaut zu' },
+  12: { ramo: 'nimmt den pfeifenden Kessel vom Herd', schoeme: 'lehnt in der Küchentür und schaut zu' },
+  13: { ramo: 'dreht sich zu Schöme und ruft ihm zu', schoeme: 'lehnt in der Tür und hört zu' },
+  14: { ramo: 'giesst Tee auf', schoeme: 'winkt lächelnd ab und geht Richtung Wohnzimmer' },
+}
+
+function kitchenPlace(places: StagePlaceRef[], panelIds: string[], rows: ScenePlanRow[]): StagePlaceRef | undefined {
+  const named = places.find((place) => /küche|kueche/i.test(`${place.label} ${place.key}`))
+  if (named) return named
+  const counts = new Map<string, number>()
+  for (const id of panelIds.slice(9, 14)) {
+    const row = rows.find((item) => item.panelId === id)
+    if (!row?.placeKey || row.placeKey === 'ort:leer') continue
+    counts.set(row.placeKey, (counts.get(row.placeKey) ?? 0) + 1)
+  }
+  let best = ''
+  let count = 0
+  for (const [key, n] of counts) {
+    if (n > count) {
+      best = key
+      count = n
+    }
+  }
+  const found = places.find((place) => place.key === best)
+  if (!found || (/park/i.test(found.label) && !/küche|kueche/i.test(found.label))) return undefined
+  return found
+}
+
+function kitchenRowBroken(row: ScenePlanRow, placeKey: string, ramo: string, schoeme: string): boolean {
+  if (row.placeKey !== placeKey) return true
+  const has = (name: string) => row.people.some((person) => sameFigureName(person.name, name))
+  if (!has(ramo) || !has(schoeme)) return true
+  return row.people.some((person) => /setz dich/i.test(person.action))
+}
+
+/** Bilder 9–14 der Park-Geschichte, solange der gespeicherte Plan die Küche falsch hat. */
+export function withParkKitchen(
+  dialogId: string | undefined,
+  rows: ScenePlanRow[],
+  places: StagePlaceRef[],
+  cast: string[],
+  panelIds: string[],
+): ScenePlanRow[] {
+  if (dialogId !== PARK_KITCHEN_DIALOG_ID) return rows
+  const kitchen = kitchenPlace(places, panelIds, rows)
+  const ramo = cast.find((name) => sameFigureName(name, 'Ramo'))
+  const schoeme = cast.find((name) => sameFigureName(name, 'Schöme'))
+  if (!kitchen || !ramo || !schoeme) return rows
+  const byNumber = new Map<number, ScenePlanRow>()
+  panelIds.forEach((id, index) => {
+    const row = rows.find((item) => item.panelId === id)
+    if (row) byNumber.set(index + 1, row)
+  })
+  const numbers = [9, 10, 11, 12, 13, 14]
+  if (numbers.some((n) => !byNumber.has(n))) return rows
+  if (!numbers.some((n) => kitchenRowBroken(byNumber.get(n)!, kitchen.key, ramo, schoeme))) return rows
+  return rows.map((row) => {
+    const number = panelIds.indexOf(row.panelId) + 1
+    const text = PARK_KITCHEN[number]
+    if (!text) return row
+    return {
+      panelId: row.panelId,
+      placeKey: kitchen.key,
+      people: [
+        { name: ramo, pose: 'steht', action: text.ramo },
+        { name: schoeme, pose: 'steht', action: text.schoeme },
+      ],
+    }
+  })
+}
+
 export function scenePlanRows(
-  dialog: Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan'>,
+  dialog: Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan'> & { id?: string },
   board: FilmStoryboard,
 ): { source: 'regel' | 'gelesen'; rows: ScenePlanRow[] } {
   const places = stageCatalog(dialog)
+  const cast = stageStoryCast(dialog, board)
   const rule = ruleScenePlan({
     lines: planLinesFromBoard(dialog, board),
     places,
-    cast: stageStoryCast(dialog, board),
+    cast,
   })
+  const rows = rowsForBoard(dialog.stageScenePlan, rule)
   return {
     source: dialog.stageScenePlan?.source === 'gelesen' ? 'gelesen' : 'regel',
-    rows: rowsForBoard(dialog.stageScenePlan, rule),
+    rows: withParkKitchen(dialog.id, rows, places, cast, board.panels.map((panel) => panel.id)),
   }
+}
+
+export function parkKitchenPending(
+  dialog: Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan'> & { id?: string },
+  board: FilmStoryboard,
+): boolean {
+  const places = stageCatalog(dialog)
+  const cast = stageStoryCast(dialog, board)
+  const saved = rowsForBoard(
+    dialog.stageScenePlan,
+    ruleScenePlan({ lines: planLinesFromBoard(dialog, board), places, cast }),
+  )
+  const next = withParkKitchen(dialog.id, saved, places, cast, board.panels.map((panel) => panel.id))
+  return next !== saved
 }
 
 /** Satz für die Rückfrage, leer wenn nichts verschönert oder von Hand ist. */

@@ -5,6 +5,9 @@ import { stageCatalog } from '../../shared/film-stage-places'
 import {
   formatPlanActions,
   formatPlanWho,
+  mergePlanDrafts,
+  PARK_KITCHEN_DIALOG_ID,
+  parkKitchenPending,
   parsePlanPeople,
   scenePlanRows,
   stageStoryCast,
@@ -62,6 +65,9 @@ export function FilmScenePlan({
   const serverKey = JSON.stringify(dialog.stageScenePlan ?? null)
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => draftsFrom(planned.rows))
   const draftsRef = useRef(drafts)
+  const serverDraftsRef = useRef(drafts)
+  const focusRef = useRef('')
+  const kitchenOnce = useRef(false)
   const [source, setSource] = useState(planned.source)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -87,10 +93,36 @@ export function FilmScenePlan({
   useEffect(() => {
     const next = scenePlanRows(dialog, board)
     const fresh = draftsFrom(next.rows)
-    draftsRef.current = fresh
-    setDrafts(fresh)
+    const merged = mergePlanDrafts(fresh, draftsRef.current, serverDraftsRef.current, focusRef.current)
+    serverDraftsRef.current = fresh
+    if (JSON.stringify(merged) !== JSON.stringify(draftsRef.current)) {
+      draftsRef.current = merged
+      setDrafts(merged)
+    }
     setSource(next.source)
   }, [serverKey, panelKey, dialog, board])
+
+  useEffect(() => {
+    if (disabled || dialog.id !== PARK_KITCHEN_DIALOG_ID || kitchenOnce.current || focusRef.current) return
+    if (!parkKitchenPending(dialog, board)) return
+    const ids = board.panels.slice(8, 14).map((panel) => panel.id)
+    if (ids.length < 6) return
+    kitchenOnce.current = true
+    const rows = scenePlanRows(dialog, board).rows
+    void enqueue(async () => {
+      setBusy('anwenden')
+      setError('')
+      try {
+        const result = await api.ai.filmStagePlanApply(dialog.id, rows, true, ids)
+        onUpdated(result.dialog, result.board)
+      } catch (err) {
+        kitchenOnce.current = false
+        setError(err instanceof Error ? err.message : 'Der Plan konnte nicht auf die Bühnen.')
+      } finally {
+        setBusy('')
+      }
+    })
+  }, [dialog, board, disabled, serverKey])
 
   const liveRows = () => rowsFromDrafts(planned.rows, draftsRef.current, cast)
 
@@ -156,7 +188,7 @@ export function FilmScenePlan({
       <p className="muted">
         {source === 'gelesen'
           ? 'Die Geschichte ist einmal gelesen. Du kannst jede Zelle ändern.'
-          : 'Noch die einfache Regel: wer da ist, bleibt da, und der Ort gilt bis zum nächsten Abschnitt. «Geschichte einmal lesen» schaut den ganzen Dialog an.'}{' '}
+          : 'Noch die einfache Regel: wer in der Szene vorkommt, ist von Anfang an da. Ein gesprochener Satz ist keine Handlung. «Geschichte einmal lesen» schaut den ganzen Dialog an.'}{' '}
         Ein Text-Aufruf, kein Bild.
       </p>
       <div className="film-scene-plan-scroll">
@@ -186,8 +218,12 @@ export function FilmScenePlan({
                       aria-label={`Ort von Bild ${number}`}
                       value={places.some((place) => place.key === draft.placeKey) ? draft.placeKey : ''}
                       disabled={disabled || busy !== ''}
+                      onFocus={() => {
+                        focusRef.current = row.panelId
+                      }}
                       onChange={(event) => putDraft(row.panelId, { ...draft, placeKey: event.target.value })}
                       onBlur={() => {
+                        if (focusRef.current === row.panelId) focusRef.current = ''
                         void save(liveRows(), source).catch((err) =>
                           setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.'),
                         )
@@ -206,8 +242,12 @@ export function FilmScenePlan({
                       aria-label={`Wer auf Bild ${number}`}
                       value={draft.who}
                       disabled={disabled || busy !== ''}
+                      onFocus={() => {
+                        focusRef.current = row.panelId
+                      }}
                       onChange={(event) => putDraft(row.panelId, { ...draft, who: event.target.value })}
                       onBlur={() => {
+                        if (focusRef.current === row.panelId) focusRef.current = ''
                         const current = draftsRef.current[row.panelId] ?? draft
                         const people = parsePlanPeople(current.who, current.actions, cast)
                         const typed = current.who.split(/[,;\n]+/).filter((part) => part.trim()).length
@@ -229,8 +269,12 @@ export function FilmScenePlan({
                       rows={Math.max(2, row.people.length || 2)}
                       value={draft.actions}
                       disabled={disabled || busy !== ''}
+                      onFocus={() => {
+                        focusRef.current = row.panelId
+                      }}
                       onChange={(event) => putDraft(row.panelId, { ...draft, actions: event.target.value })}
                       onBlur={() => {
+                        if (focusRef.current === row.panelId) focusRef.current = ''
                         void save(liveRows(), source).catch((err) =>
                           setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.'),
                         )
