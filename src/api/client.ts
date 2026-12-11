@@ -1053,6 +1053,14 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, panelId, faceName }),
       }),
+    filmStageShoulderRemove: (dialogId: string, panelId: string, faceName: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-shoulder-remove', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId, faceName }),
+      }),
     filmStageFrame: (
       dialogId: string,
       panelId: string,

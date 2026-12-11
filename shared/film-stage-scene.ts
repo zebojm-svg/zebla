@@ -132,11 +132,12 @@ export function acceptedShoulderUrl(shots: StageShoulderShot[] | undefined, face
 export function writeShoulderShot(
   shots: StageShoulderShot[] | undefined,
   input: { faceName: string; foregroundName: string; pendingUrl?: string },
-  mode: 'pending' | 'accept' | 'discard',
+  mode: 'pending' | 'accept' | 'discard' | 'remove',
 ): StageShoulderShot[] {
   const face = input.faceName.trim()
   const prev = (shots ?? []).find((item) => sameFigureName(item.faceName, face))
   const rest = (shots ?? []).filter((item) => !sameFigureName(item.faceName, face))
+  if (mode === 'remove') return rest
   if (mode === 'discard') {
     if (!prev?.url?.trim()) return rest
     return [...rest, { faceName: prev.faceName, foregroundName: prev.foregroundName, url: prev.url }]

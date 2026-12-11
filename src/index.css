@@ -5163,6 +5163,15 @@ html[dir='rtl'] .slideshow-topbar {
   margin-top: 0.5rem;
 }
 
+.film-shoulder-kept img {
+  display: block;
+  width: min(100%, 16rem);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
 .film-still-flat img {
   display: block;
   width: 100%;

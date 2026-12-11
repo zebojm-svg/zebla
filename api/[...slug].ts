@@ -139,6 +139,7 @@ import {
   assertStagePlaceDrawn,
   beautifyFilmStage,
   discardShoulderShot,
+  removeShoulderShot,
   discardStageSceneBase,
   clearFilmStageStamm,
   discardFilmStageBeautify,
@@ -2918,6 +2919,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await discardShoulderShot(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-shoulder-remove' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, faceName } = req.body as { dialogId?: string; panelId?: string; faceName?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || !faceName?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und faceName fehlen.' })
+        return
+      }
+      const result = await removeShoulderShot(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
       res.json(result)
       return
     }
