@@ -258,6 +258,7 @@ for (const label of [
   if (!baseUi.includes(label)) fail(`Einstellung fehlt: ${label}`)
 }
 if (!baseUi.includes('people.length === 2')) fail('der Schulter-Knopf gilt nur bei zwei Personen')
+if (!baseUi.includes('saveFrame(fresh)')) fail('Wechsel der Einstellung verwirft den alten Rahmen')
 const page = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
 if (!page.includes('>Mehr<') || !page.includes('FilmStageBeautify')) fail('Bild verschönern bleibt unter Mehr')
 const play = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
@@ -555,6 +556,13 @@ if (firstTalk.kind !== 'totale') fail('mit Schulter-Bildern bleibt die erste Zei
 const schoemeTalk = frameForPanel(talkDialog, talkBoard, talkBoard.panels[1]!)
 if (schoemeTalk.kind !== 'schulter' || schoemeTalk.name !== 'Schöme' || schoemeTalk.w !== 1) {
   fail('der Vorschlag zeigt Schöme ganz, ohne Ausschnitt')
+}
+const staleFull = frameForPanel(talkDialog, talkBoard, {
+  ...talkBoard.panels[1]!,
+  stageFrame: { kind: 'nah', name: 'Schöme', x: 0, y: 0, w: 1, h: 1, moved: true },
+})
+if (staleFull.w >= 0.99 || staleFull.h >= 0.99 || staleFull.name !== 'Schöme') {
+  fail('ein voller Nah-Rahmen gilt nicht, die Box aus dem Grundbild gilt')
 }
 if (shoulderPictureUrl(talkDialog, talkBoard, talkBoard.panels[1]!) !== 'https://example.com/schoeme-schulter.png') {
   fail('Abspielen nimmt das Schulter-Bild')

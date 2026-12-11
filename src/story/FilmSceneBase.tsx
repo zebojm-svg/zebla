@@ -162,8 +162,16 @@ export function FilmSceneBase({
       const name = value.slice('schulter:'.length)
       next = { kind: 'schulter', name, x: 0, y: 0, w: 1, h: 1 }
     }
-    setLive(next)
-    saveFrame(next)
+    const fresh: StageFrame = {
+      kind: next.kind,
+      ...(next.name ? { name: next.name } : {}),
+      x: next.x,
+      y: next.y,
+      w: next.w,
+      h: next.h,
+    }
+    setLive(fresh)
+    saveFrame(fresh)
   }
 
   const paintShoulders = async (only?: string) => {
