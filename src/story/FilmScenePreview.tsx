@@ -5,8 +5,10 @@ import type { FilmScene, FilmStoryboardPanel } from '../../shared/film-storyboar
 import { scenePlayBeats } from '../../shared/film-storyboard'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
 import { foleyDurationMs, foleyFlagsFromNote, SCENE_ESTABLISHING_MS } from '../../shared/film-scene-foley'
-import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
-import { FilmStillPicture } from './FilmStillArrange'
+import { panelHasStagePicture } from '../../shared/film-still-arrange'
+import { watchPicture } from '../../shared/film-stage-scene'
+import { isFilmStoryboard } from '../../shared/film-storyboard'
+import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
 import { createSceneBedMusic } from './sceneBedMusic'
 import { api, FILM_PLAN_TIMEOUT_MS } from '../api/client'
 
@@ -30,7 +32,10 @@ export function FilmScenePreviewPlayer({
   onDialogUpdated,
 }: Props) {
   const beats = scenePlayBeats(panels, dialog, scene.title)
-  const hasPicture = panels.some((panel) => Boolean(panelWatchUrl(panel) || panelHasStagePicture(panel)))
+  const board = isFilmStoryboard(dialog.filmStoryboard) ? dialog.filmStoryboard : null
+  const hasPicture = panels.some(
+    (panel) => Boolean((board && watchPicture(dialog, board, panel).url) || panelHasStagePicture(panel)),
+  )
   const {
     speakFrom,
     stop,
@@ -278,7 +283,9 @@ export function FilmScenePreviewPlayer({
         <p className="alert alert-warn">Kein Dialog in dieser Szene — deshalb spricht niemand.</p>
       ) : null}
       <div className="film-scene-player-frame">
-        {shownPanel && (panelWatchUrl(shownPanel) || panelHasStagePicture(shownPanel)) ? (
+        {shownPanel && board && watchPicture(dialog, board, shownPanel).url ? (
+          <FilmWatchStill dialog={dialog} board={board} panel={shownPanel} />
+        ) : shownPanel && panelHasStagePicture(shownPanel) ? (
           <FilmStillPicture
             dialogId={dialogId}
             panel={shownPanel}
@@ -292,20 +299,29 @@ export function FilmScenePreviewPlayer({
           <div className="film-still-placeholder">Noch kein gemaltes Bild</div>
         )}
       </div>
-      {pictureBeats.some((b) => b.stillUrl) ? (
+      {pictureBeats.some((beat) => {
+        const panel = panels.find((item) => item.id === beat.panelId)
+        return Boolean((panel && board && watchPicture(dialog, board, panel).url) || beat.stillUrl)
+      }) ? (
         <ol className="film-play-stills">
-          {pictureBeats.map((beat) => (
-            <li
-              key={beat.panelId}
-              className={current?.panelId === beat.panelId ? 'is-now' : undefined}
-            >
-              {beat.stillUrl ? (
-                <img src={beat.stillUrl} alt={beat.caption || 'Standbild'} />
-              ) : (
-                <span className="film-still-placeholder">–</span>
-              )}
-            </li>
-          ))}
+          {pictureBeats.map((beat) => {
+            const panel = panels.find((item) => item.id === beat.panelId)
+            const shot = panel && board ? watchPicture(dialog, board, panel) : null
+            return (
+              <li
+                key={beat.panelId}
+                className={current?.panelId === beat.panelId ? 'is-now' : undefined}
+              >
+                {panel && board && shot?.url ? (
+                  <FilmWatchStill dialog={dialog} board={board} panel={panel} />
+                ) : beat.stillUrl ? (
+                  <img src={beat.stillUrl} alt={beat.caption || 'Standbild'} />
+                ) : (
+                  <span className="film-still-placeholder">–</span>
+                )}
+              </li>
+            )
+          })}
         </ol>
       ) : null}
       <p className="film-scene-player-count">

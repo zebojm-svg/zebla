@@ -169,7 +169,8 @@ Die Zahlen gehen von 0 bis 1000. Reihenfolge: oben, links, unten, rechts.
 kopf ist nur der Kopf. koerper ist der ganze Körper vom Kopf bis zu den Füssen.
 kasten ist das Ding, ganz, mit etwas Rand.
 Jede genannte Person, die du siehst, genau einmal. Niemand sonst.
-Jedes genannte Ding, das du siehst, genau einmal. Fehlt ein Ding, lass es weg. Kein zweites Bild.`
+Jedes genannte Ding, das du siehst, genau einmal. Fehlt ein Ding, lass es weg. Kein zweites Bild.
+Teekessel und Wasserkessel sind der Kessel, meist auf dem Herd. Die Teekanne ist ein anderes Ding, nicht der Kessel.`
 
 function sceneThingNames(dialog: Dialog, board: FilmStoryboard, panelId: string): string[] {
   const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)

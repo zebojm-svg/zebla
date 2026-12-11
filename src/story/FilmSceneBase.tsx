@@ -14,6 +14,8 @@ import {
   shoulderViews,
   stageSceneGroups,
   stageSceneOf,
+  canonicalThingName,
+  thingNamesOnMaster,
   watchFrame,
   zoomFrame,
   type StageFrame,
@@ -191,7 +193,7 @@ export function FilmSceneBase({
 
   const value =
     frame.kind === 'nah' && frame.name
-      ? `nah:${frame.name}`
+      ? `nah:${canonicalThingName(frame.name)}`
       : frame.kind === 'schulter' && frame.name
         ? `schulter:${frame.name}`
         : frame.kind
@@ -213,9 +215,9 @@ export function FilmSceneBase({
               Nah: {name}
             </option>
           ))}
-          {(master?.stageThingBoxes ?? []).map((item) => (
-            <option key={`ding-${item.name}`} value={`nah:${item.name}`}>
-              Nah: {item.name}
+          {thingNamesOnMaster(master?.stageThingBoxes ?? []).map((name) => (
+            <option key={`ding-${name}`} value={`nah:${name}`}>
+              Nah: {name}
             </option>
           ))}
           <option value="halbnah">{people.length > 1 ? 'Beide halbnah' : 'Halbnah'}</option>

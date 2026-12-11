@@ -7,14 +7,18 @@ import { sameFigureName } from './film-figure-sheet.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { scenePlanRows } from './film-stage-plan.js'
 import { stageCatalog, stagePlaceForPanel } from './film-stage-places.js'
+import { roomStammUrl } from './film-stage-rooms.js'
 import { inferDialogLineKind, type Dialog } from './types.js'
-import type {
-  FilmPlacement,
-  FilmStoryboard,
-  FilmStoryboardPanel,
-  StagePersonBox,
-  StagePersonBoxes,
-  StageShoulderShot,
+import {
+  isFilmStoryboard,
+  normalizeFilmStoryboard,
+  panelForDialogLine,
+  type FilmPlacement,
+  type FilmStoryboard,
+  type FilmStoryboardPanel,
+  type StagePersonBox,
+  type StagePersonBoxes,
+  type StageShoulderShot,
 } from './film-storyboard.js'
 
 export type StageFrameKind = 'totale' | 'nah' | 'halbnah' | 'schulter'
@@ -34,7 +38,7 @@ export type StageSceneGroup = {
   panelIds: string[]
 }
 
-type SceneDialog = Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan'>
+type SceneDialog = Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan' | 'stageRooms'>
 
 export function stageSceneGroups(dialog: SceneDialog, board: FilmStoryboard): StageSceneGroup[] {
   const places = stageCatalog(dialog)
@@ -180,9 +184,41 @@ function thingAt(text: string, name: string): number {
   return match ? match.index : -1
 }
 
+/** Teekessel und Wasserkessel sind der Kessel. Die Teekanne ist ein anderes Ding. */
+const THING_SAME: Array<{ name: string; words: string[] }> = [
+  { name: 'Kessel', words: ['Kessel', 'Teekessel', 'Wasserkessel'] },
+]
+
+export function canonicalThingName(name: string): string {
+  const key = name.trim().toLowerCase()
+  const group = THING_SAME.find((item) => item.words.some((word) => word.toLowerCase() === key))
+  return group?.name ?? name.trim()
+}
+
+/** Ein Eintrag pro Ding. Teekessel erscheint als Kessel, die Teekanne bleibt. */
+export function thingNamesOnMaster(boxes: Array<{ name: string }>): string[] {
+  const ordered = [...boxes].sort((a, b) => {
+    const exact = (item: { name: string }) =>
+      item.name.toLowerCase() === canonicalThingName(item.name).toLowerCase() ? 0 : 1
+    return exact(a) - exact(b)
+  })
+  const out: string[] = []
+  for (const item of ordered) {
+    const name = canonicalThingName(item.name)
+    if (!name || out.some((have) => have.toLowerCase() === name.toLowerCase())) continue
+    out.push(name)
+  }
+  return out
+}
+
+function sameThingName(a: string, b: string): boolean {
+  return canonicalThingName(a).toLowerCase() === canonicalThingName(b).toLowerCase()
+}
+
 /** Gegenstände, die der Text nennt. Die Liste und eingetragene Dinge. */
 const INSERT_THINGS = [
   'Kessel',
+  'Teekanne',
   'Herd',
   'Spüle',
   'Tassen',
@@ -211,22 +247,29 @@ export function insertThingNames(text: string, extras: string[] = []): string[] 
   const hits: Array<{ name: string; index: number }> = []
   const seen = new Set<string>()
   for (const raw of names) {
-    const name = raw.trim()
-    const key = name.toLowerCase()
-    if (seen.has(key)) continue
-    const index = thingAt(text, name)
+    const group = THING_SAME.find((item) => item.words.some((word) => word.toLowerCase() === raw.trim().toLowerCase()))
+    const canon = group?.name ?? canonicalThingName(raw)
+    const key = canon.toLowerCase()
+    if (!canon || seen.has(key)) continue
+    const words = group ? group.words : [raw.trim()]
+    let index = -1
+    for (const word of words) {
+      const at = thingAt(text, word)
+      if (at >= 0 && (index < 0 || at < index)) index = at
+    }
     if (index < 0) continue
     seen.add(key)
     const known = INSERT_THINGS.find((word) => word.toLowerCase() === key)
-    hits.push({ name: known ?? name, index })
+    hits.push({ name: known ?? canon, index })
   }
   hits.sort((a, b) => a.index - b.index || b.name.length - a.name.length)
   return hits.map((item) => item.name)
 }
 
-/** Gefundene Dinge in der Reihenfolge, wie die Zeile sie nennt. */
+/** Gefundene Dinge in der Reihenfolge, wie die Zeile sie nennt. Teekessel zählt als Kessel. */
 export function thingsNamedIn(text: string, found: string[]): string[] {
-  return insertThingNames(text, found).filter((name) => found.some((item) => item.toLowerCase() === name.toLowerCase()))
+  const canon = [...new Set(found.map((name) => canonicalThingName(name)))]
+  return insertThingNames(text, canon).filter((name) => canon.some((item) => item.toLowerCase() === name.toLowerCase()))
 }
 
 function personNamedIn(text: string, people: string[]): string {
@@ -387,16 +430,27 @@ export function parseThingBoxes(raw: unknown, names: string[]): Array<{ name: st
     : raw && typeof raw === 'object' && Array.isArray((raw as { dinge?: unknown }).dinge)
       ? (raw as { dinge: unknown[] }).dinge
       : []
-  const out: Array<{ name: string; box: StagePersonBox }> = []
+  const found: Array<{ name: string; box: StagePersonBox; exact: boolean }> = []
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue
     const item = row as { name?: unknown; kasten?: unknown; box?: unknown }
     const written = typeof item.name === 'string' ? item.name.trim() : ''
-    const name = names.find((thing) => thing.toLowerCase() === written.toLowerCase())
-    if (!name || out.some((have) => have.name.toLowerCase() === name.toLowerCase())) continue
+    const exact = names.find((thing) => thing.toLowerCase() === written.toLowerCase())
+    const aliased = names.find((thing) => sameThingName(thing, written))
+    const name = canonicalThingName(exact ?? aliased ?? '')
+    if (!name || !names.some((thing) => sameThingName(thing, name))) continue
     const box = boxFromBox2d(item.kasten ?? item.box)
     if (!box) continue
-    out.push({ name, box })
+    found.push({ name, box, exact: Boolean(exact) || written.toLowerCase() === name.toLowerCase() })
+  }
+  const out: Array<{ name: string; box: StagePersonBox }> = []
+  for (const item of found) {
+    const have = out.find((entry) => entry.name.toLowerCase() === item.name.toLowerCase())
+    if (!have) {
+      out.push({ name: item.name, box: item.box })
+      continue
+    }
+    if (item.exact) have.box = item.box
   }
   return out
 }
@@ -488,7 +542,9 @@ export function frameRect(
 ): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
   if (kind === 'totale' || kind === 'schulter') return { x: 0, y: 0, w: 1, h: 1 }
   if (kind === 'nah' && name) {
-    const thing = things.find((item) => item.name.toLowerCase() === name.toLowerCase())
+    const matches = things.filter((item) => sameThingName(item.name, name))
+    const thing =
+      matches.find((item) => item.name.toLowerCase() === canonicalThingName(name).toLowerCase()) ?? matches[0]
     if (thing) return cropAroundThing(thing.box)
     const found = boxes.find((item) => sameFigureName(item.name, name))
     if (found) return cropAroundHead(found.head)
@@ -602,7 +658,9 @@ function panelLineText(dialog: Pick<Dialog, 'sections'>, board: FilmStoryboard, 
 function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
   const { group, master } = poseOf(dialog, board, panel)
   const ids = group?.panelIds ?? [panel.id]
-  const foundThings = (master?.stageThingBoxes ?? []).map((item) => item.name)
+  const foundThings = [
+    ...new Set((master?.stageThingBoxes ?? []).map((item) => canonicalThingName(item.name))),
+  ]
   const described = ids.flatMap((id, index) => {
     const item = board.panels.find((candidate) => candidate.id === id)
     if (!item) return []
@@ -693,4 +751,55 @@ export function watchFrame(
     return { kind: 'nah', name: setting.name, ...rectForPanel(dialog, board, panel, 'nah', setting.name) }
   }
   return setting
+}
+
+const FULL_FRAME: StageFrame = { kind: 'totale', x: 0, y: 0, w: 1, h: 1 }
+
+/** Nur das übernommene Grundbild, nicht der Vorschlag. */
+export function acceptedSceneBaseUrl(dialog: SceneDialog, board: FilmStoryboard, panelId: string): string {
+  return sceneMaster(dialog, board, panelId)?.stageSceneBaseUrl?.trim() || ''
+}
+
+/**
+ * Folie, Comic-Zeile und Export:
+ * 1. Grundbild mit Ausschnitt, oder das Schulter-Bild, sobald ein Grundbild übernommen ist.
+ * 2. Sonst das übernommene Einzelbild.
+ * 3. Sonst Stammbild, sonst das alte Standbild. Die Bühne zeigt der Aufrufer, wenn die Adresse leer ist.
+ */
+export function watchPicture(
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+): { url: string; frame: StageFrame } {
+  const setting = frameForPanel(dialog, board, panel)
+  const base = acceptedSceneBaseUrl(dialog, board, panel.id)
+  if (base) {
+    if (setting.kind === 'schulter' && setting.name) {
+      const shoulder = acceptedShoulderUrl(sceneMaster(dialog, board, panel.id)?.stageShoulderShots, setting.name)
+      if (shoulder) return { url: shoulder, frame: { kind: 'schulter', name: setting.name, x: 0, y: 0, w: 1, h: 1 } }
+    }
+    return { url: base, frame: watchFrame(dialog, board, panel, base, setting) }
+  }
+  const own = panel.stageBeautifyUrl?.trim() || ''
+  if (own) return { url: own, frame: { ...FULL_FRAME } }
+  const places = stageCatalog(dialog)
+  const planKey = scenePlanRows(dialog, board).rows.find((row) => row.panelId === panel.id)?.placeKey
+  const stamm = roomStammUrl(dialog.stageRooms, stagePlaceForPanel(panel, places, planKey).key)
+  if (stamm) return { url: stamm, frame: { ...FULL_FRAME } }
+  const still = panel.stillUrl?.trim() || ''
+  if (still) return { url: still, frame: { ...FULL_FRAME } }
+  return { url: '', frame: { ...FULL_FRAME } }
+}
+
+/** Dieselbe Bildwahl für eine Dialogzeile. Export und Abspielen. */
+export function watchPictureForLine(
+  dialog: SceneDialog & { filmStoryboard?: FilmStoryboard | null },
+  lineId: string,
+): { url: string; frame: StageFrame } | null {
+  if (!isFilmStoryboard(dialog.filmStoryboard)) return null
+  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const panel = panelForDialogLine(board, lineId, dialog)
+  if (!panel) return null
+  const shot = watchPicture(dialog, board, panel)
+  return shot.url ? shot : null
 }

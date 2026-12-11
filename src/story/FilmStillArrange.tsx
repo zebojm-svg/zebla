@@ -6,7 +6,7 @@ import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import { sameFigureName, shownPlacementAction, type StageFigurePosePlan } from '../../shared/film-figure-sheet'
 import { wearColorsFor } from '../../shared/film-figure-look'
 import { personFieldAction } from '../../shared/film-stage-plan'
-import { sharedPlacements } from '../../shared/film-stage-scene'
+import { frameViewPercents, sharedPlacements, watchPicture } from '../../shared/film-stage-scene'
 import { objectNotesForPicture } from '../../shared/film-stage-beautify'
 import { resolveStagePlace, shownPlaceKey, type StagePlaceRef } from '../../shared/film-stage-places'
 import type { ScenePlanRow } from '../../shared/film-stage-plan'
@@ -60,6 +60,30 @@ function toCanvasLayers(
   )
   const poses = (planned?.people ?? []).map((person) => ({ name: person.name, pose: person.pose }))
   return arrangeLayersFromPanel(panel, undefined, undefined, wear, poses).map((l) => ({ ...l }))
+}
+
+/** Was Abspielen zeigt: Grundbild mit Ausschnitt, Schulter-Bild, oder das Einzelbild. */
+export function FilmWatchStill({
+  dialog,
+  board,
+  panel,
+}: {
+  dialog: Dialog
+  board: FilmStoryboard
+  panel: FilmStoryboardPanel
+}) {
+  const shot = watchPicture(dialog, board, panel)
+  if (!shot.url) return null
+  const box = frameViewPercents(shot.frame)
+  return (
+    <div className="stage-frame">
+      <img
+        src={shot.url}
+        alt={panel.caption || 'Bild'}
+        style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}
+      />
+    </div>
+  )
 }
 
 export function FilmStillPicture({

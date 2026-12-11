@@ -33,6 +33,8 @@ import {
   stageSceneGroups,
   suggestFramesForScene,
   suggestedStageFrame,
+  thingsNamedIn,
+  watchPicture,
   watchFrame,
   writeShoulderShot,
 } from '../shared/film-stage-scene.ts'
@@ -258,7 +260,7 @@ const page = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.
 if (!page.includes('>Mehr<') || !page.includes('FilmStageBeautify')) fail('Bild verschönern bleibt unter Mehr')
 const play = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
-if (!play.includes('SceneZoom') || !play.includes('key={url}') || !play.includes('watchFrame') || !css.includes('transition: left 1.1s ease')) {
+if (!play.includes('SceneZoom') || !play.includes('key={url}') || !play.includes('watchPicture') || !css.includes('transition: left 1.1s ease')) {
   fail('Abspielen zoomt im selben Bild und schneidet, wenn das Bild wechselt')
 }
 const plan = readFileSync(new URL('../docs/ZEBLA_PLAN.md', import.meta.url), 'utf8')
@@ -624,5 +626,57 @@ if (!(thingCrop.w < 1 && thingCrop.h < 1 && thingCrop.w >= marked[0]!.box.w)) {
   fail('Nah auf ein Ding ist ein Ausschnitt, das Ding bleibt drin')
 }
 if (!beautify.includes('personFieldAction')) fail('die Handlung aus dem Plan kommt ins gemalte Bild')
+const teaNames = thingsNamedIn('Der Teekessel pfeift', ['Kessel', 'Teekessel', 'Herd'])
+if (teaNames[0] !== 'Kessel' || teaNames.includes('Teekessel')) fail('Teekessel und Kessel sind dasselbe Ding')
+if (thingsNamedIn('Die Teekanne steht am Fenster', ['Kessel', 'Teekanne']).includes('Kessel')) {
+  fail('die Teekanne ist nicht der Kessel')
+}
+const bothKettles = parseThingBoxes(
+  {
+    dinge: [
+      { name: 'Teekessel', kasten: [80, 80, 180, 180] },
+      { name: 'Kessel', kasten: [400, 400, 700, 700] },
+    ],
+  },
+  ['Kessel'],
+)
+if (bothKettles.length !== 1 || bothKettles[0]?.name !== 'Kessel') fail('ein Teekessel-Kasten wird zum Kessel')
+const kettleCrop = frameRect('nah', 'Kessel', talkBoard.panels[0]!, [], [], [
+  { name: 'Teekessel', box: { x: 0.02, y: 0.02, w: 0.12, h: 0.12 } },
+  { name: 'Kessel', box: { x: 0.55, y: 0.5, w: 0.2, h: 0.2 } },
+])
+if (kettleCrop.x < 0.3) fail('Nah Kessel nimmt den Kessel auf dem Herd')
+const oldStill = {
+  ...talkBoard.panels[1]!,
+  stageBeautifyOwn: true,
+  stageBeautifyUrl: 'https://example.com/buehne-alt.png',
+  stageFrame: { kind: 'nah' as const, name: 'Schöme', x: 0, y: 0, w: 1, h: 1 },
+}
+const withMaster = watchPicture(talkDialog, talkBoard, oldStill)
+if (withMaster.url !== 'https://example.com/grund.png' || !(withMaster.frame.w < 1)) {
+  fail('mit Grundbild zeigt Abspielen den Ausschnitt, nicht das alte Einzelbild')
+}
+const shoulderShot = watchPicture(talkDialog, talkBoard, talkBoard.panels[1]!)
+if (shoulderShot.url !== 'https://example.com/schoeme-schulter.png' || shoulderShot.frame.w !== 1) {
+  fail('das Schulter-Bild bleibt das ganze Bild')
+}
+const noMaster: FilmStoryboard = {
+  ...talkBoard,
+  panels: talkBoard.panels.map((item) => ({ ...item, stageSceneBaseUrl: undefined })),
+}
+const alone = watchPicture(talkDialog, noMaster, {
+  ...noMaster.panels[1]!,
+  stageBeautifyUrl: 'https://example.com/buehne-alt.png',
+  stageBeautifyOwn: true,
+})
+if (alone.url !== 'https://example.com/buehne-alt.png' || alone.frame.w !== 1) {
+  fail('ohne Grundbild bleibt das übernommene Einzelbild')
+}
+const preview = readFileSync(new URL('../src/story/FilmScenePreview.tsx', import.meta.url), 'utf8')
+const comic = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
+const media = readFileSync(new URL('../src/utils/exportDialogMedia.ts', import.meta.url), 'utf8')
+if (!preview.includes('FilmWatchStill') || !comic.includes('FilmWatchStill') || !media.includes('watchPictureForLine')) {
+  fail('Vorschau, Comic-Zeile und Export nehmen dieselbe Bildwahl')
+}
 
 console.log('OK stage-scene')
