@@ -8,13 +8,16 @@ import {
   applyPlanToBoard,
   applyPlanToPanel,
   formatPlanActions,
+  mergePlanDrafts,
   normalizeScenePlan,
+  PARK_KITCHEN_DIALOG_ID,
   parsePlanPeople,
   personFieldAction,
   planLinesFromBoard,
   ruleScenePlan,
   stageWasTouched,
   touchedPlanQuestion,
+  withParkKitchen,
   type PlanLine,
 } from '../shared/film-stage-plan.ts'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.ts'
@@ -93,7 +96,7 @@ const listen = ruleScenePlan({
     {
       panelId: 'b2',
       sectionId: 'park',
-      kind: 'speech',
+      kind: 'action',
       lineText: 'Ramo hört zu und wendet sich Schöme zu.',
       actionText: '',
       speaker: 'Ramo',
@@ -162,6 +165,141 @@ const parsed = parsePlanPeople('Ramo', shown, cast)
 if (parsed[0]?.pose !== 'sitzt' || !parsed[0]?.action.includes('schaut zu Schöme')) {
   fail('Pose und Handlung bleiben in der Tabelle')
 }
+for (const written of [
+  'Ramo: steht am Herd und holt Tassen hervor',
+  'Ramo: steht. Ramo steht am Herd und holt Tassen hervor',
+  'steht am Herd und holt Tassen hervor',
+  'Ramo: steht\nam Herd und holt Tassen hervor',
+]) {
+  const people = parsePlanPeople('Ramo', written, cast)
+  const again = formatPlanActions(people)
+  if (!people[0]?.action.includes('Herd') || !people[0]?.action.includes('Tassen') || people[0]?.pose !== 'steht') {
+    fail(`die Handlung bleibt ganz: ${written} → ${people[0]?.action}`)
+  }
+  if (!again.includes('Herd') || again.trim() === 'Ramo: steht') fail(`die Tabelle zeigt nur steht: ${again}`)
+}
+
+const kitchen = ruleScenePlan({
+  lines: [
+    {
+      panelId: 'k1',
+      sectionId: 'kueche',
+      kind: 'narrator',
+      lineText: 'In der Küche.',
+      actionText: '',
+      speaker: '',
+    },
+    {
+      panelId: 'k2',
+      sectionId: 'kueche',
+      kind: 'action',
+      lineText: 'Ramo steht am Herd und holt Tassen hervor.',
+      actionText: '',
+      speaker: '',
+    },
+    {
+      panelId: 'k3',
+      sectionId: 'kueche',
+      kind: 'speech',
+      lineText: 'Schöme, setz dich schon ins Wohnzimmer.',
+      actionText: '',
+      speaker: 'Ramo',
+    },
+    {
+      panelId: 'k4',
+      sectionId: 'kueche',
+      kind: 'speech',
+      lineText: 'Gleich.',
+      actionText: '',
+      speaker: 'Schöme',
+    },
+  ],
+  places,
+  cast,
+})
+const kitchenWho = (id: string) =>
+  kitchen
+    .find((row) => row.panelId === id)
+    ?.people.map((person) => person.name)
+    .join('|')
+if (kitchenWho('k1') !== 'Ramo|Schöme' || kitchenWho('k2') !== 'Ramo|Schöme') {
+  fail(`beide sind von Anfang an in der Küche, es ist ${kitchenWho('k1')} / ${kitchenWho('k2')}`)
+}
+const quote = kitchen.flatMap((row) => row.people.map((person) => person.action)).join(' ')
+if (/setz dich/i.test(quote) || quote.includes('Gleich')) fail('ein Dialogsatz ist keine Handlung')
+const ramoK2 = kitchen.find((row) => row.panelId === 'k2')?.people.find((person) => person.name === 'Ramo')
+if (!ramoK2?.action.includes('Herd') || !ramoK2.action.includes('Tassen')) {
+  fail(`Ramos Handlung am Herd bleibt, es ist ${ramoK2?.action}`)
+}
+const spoken = normalizeScenePlan(
+  {
+    bilder: [
+      {
+        id: 'b1',
+        ort: 'In der Küche',
+        personen: [{ name: 'Schöme', pose: 'steht', handlung: 'Setz dich schon ins Wohnzimmer' }],
+      },
+    ],
+  },
+  plan,
+  places,
+  cast,
+  ['Setz dich schon ins Wohnzimmer.'],
+)
+if (/setz dich/i.test(spoken[0]?.people[0]?.action ?? '')) fail('die gelesene Handlung ist kein Dialogsatz')
+const keptHerd = normalizeScenePlan(
+  {
+    bilder: [
+      {
+        id: 'b1',
+        ort: 'Park',
+        personen: [{ name: 'Ramo', pose: 'steht', handlung: 'steht am Herd und holt Tassen hervor' }],
+      },
+    ],
+  },
+  plan,
+  places,
+  cast,
+)
+if (!keptHerd[0]?.people[0]?.action.includes('Tassen')) fail('steht am Anfang frisst die Handlung nicht')
+
+const ids = Array.from({ length: 14 }, (_, index) => `p${index + 1}`)
+const broken = ids.map((id, index) => ({
+  panelId: id,
+  placeKey: index >= 8 ? 'sec:kueche' : 'sec:park',
+  people:
+    index === 8
+      ? []
+      : index >= 9 && index <= 11
+        ? [{ name: 'Ramo', pose: 'steht' as const, action: 'steht' }]
+        : index === 12
+          ? [{ name: 'Schöme', pose: 'steht' as const, action: 'Setz dich schon ins Wohnzimmer' }]
+          : index === 13
+            ? [{ name: 'Ramo', pose: 'steht' as const, action: 'steht' }]
+            : [{ name: 'Ramo', pose: 'sitzt' as const, action: 'sitzt auf der Bank' }],
+}))
+const fixed = withParkKitchen(PARK_KITCHEN_DIALOG_ID, broken, places, cast, ids)
+const picture = (n: number) => fixed.find((row) => row.panelId === `p${n}`)
+const nine = picture(9)
+if (nine?.placeKey !== 'sec:kueche' || nine.people.map((person) => person.name).join('|') !== 'Ramo|Schöme') {
+  fail('Bild 9 ist die Küche mit beiden')
+}
+if (nine?.people[0]?.action !== 'holt am Herd Tassen und Teedose hervor') fail('Ramo holt auf Bild 9 die Tassen')
+if (picture(12)?.people[1]?.action !== 'lehnt in der Küchentür und schaut zu') fail('Schöme bleibt bis Bild 12 in der Tür')
+if (picture(13)?.people[1]?.action !== 'lehnt in der Tür und hört zu') fail('Schöme hört auf Bild 13 zu')
+if (!picture(14)?.people[1]?.action.includes('Wohnzimmer')) fail('Schöme geht auf Bild 14 Richtung Wohnzimmer')
+if (picture(1)?.people[0]?.action !== 'sitzt auf der Bank') fail('der Park bleibt unverändert')
+if (withParkKitchen('andere', broken, places, cast, ids) === broken) {
+  /* andere Geschichten bleiben */
+} else fail('nur die Park-Geschichte bekommt die Küche')
+const same = withParkKitchen(PARK_KITCHEN_DIALOG_ID, fixed, places, cast, ids)
+if (same !== fixed) fail('eine schon gesetzte Küche wird nicht überschrieben')
+
+const open = { placeKey: 'sec:kueche', who: 'Ramo', actions: 'Ramo: steht am Herd und holt Tassen hervor' }
+const savedDraft = { placeKey: 'sec:kueche', who: 'Ramo', actions: 'Ramo: steht' }
+const merged = mergePlanDrafts({ a: savedDraft, b: savedDraft }, { a: open, b: savedDraft }, { a: savedDraft, b: savedDraft }, 'b')
+if (merged.a?.actions !== open.actions) fail('eine ungespeicherte Zeile bleibt')
+if (merged.b?.actions !== savedDraft.actions) fail('eine unveränderte Zeile lädt neu')
 
 const read = normalizeScenePlan(
   {
@@ -336,8 +474,48 @@ const changed = applyPlanToBoard(
 if (changed[0]?.stagePlaceKey !== 'sec:park' || changed[0]?.stageBeautifyUrl !== 'schon.png') {
   fail('nach der Rückfrage wechselt die Bühne, das schöne Bild bleibt')
 }
+const master = applyPlanToBoard(
+  [bare('g1'), bare('g2')],
+  [
+    { panelId: 'g1', placeKey: 'sec:kueche', people: [] },
+    {
+      panelId: 'g2',
+      placeKey: 'sec:kueche',
+      people: [
+        { name: 'Ramo', pose: 'steht', action: 'füllt den Kessel an der Spüle' },
+        { name: 'Schöme', pose: 'steht', action: 'lehnt in der Küchentür und schaut zu' },
+      ],
+    },
+  ],
+  places,
+  rooms,
+  (name) => ({ name }),
+  { includeTouched: true },
+)
+if (master[0]?.placements.map((person) => person.name).join('|') !== 'Ramo|Schöme') {
+  fail('das Grundbild bekommt alle Personen der Szene')
+}
+const onlyLater = applyPlanToBoard(
+  [bare('g1'), bare('g2')],
+  [
+    { panelId: 'g1', placeKey: 'sec:kueche', people: [{ name: 'Ramo', pose: 'steht', action: 'steht' }] },
+    { panelId: 'g2', placeKey: 'sec:kueche', people: [{ name: 'Schöme', pose: 'steht', action: 'steht' }] },
+  ],
+  places,
+  rooms,
+  (name) => ({ name }),
+  { includeTouched: true, onlyPanelIds: ['g2'] },
+)
+if (onlyLater[0]?.placements.length !== 0 || onlyLater[1]?.placements[0]?.name !== 'Schöme') {
+  fail('nur die genannten Bilder wechseln')
+}
 
-if (!SCENE_PLAN_RULES.includes('bleibt da') || !SCENE_PLAN_RULES.includes('Ort gilt')) {
+if (
+  !SCENE_PLAN_RULES.includes('bleibt da') ||
+  !SCENE_PLAN_RULES.includes('Ort gilt') ||
+  !SCENE_PLAN_RULES.includes('nie eine Handlung') ||
+  !SCENE_PLAN_RULES.includes('ersten Bild')
+) {
   fail('die Regel steht im Auftrag')
 }
 const lib = readFileSync(new URL('../lib/film-stage-plan.ts', import.meta.url), 'utf8')
@@ -360,6 +538,10 @@ if (api.slice(saveAt, applyAt).includes('gateAi') || api.slice(applyAt, afterApp
 }
 const page = readFileSync(new URL('../src/story/FilmScenePlan.tsx', import.meta.url), 'utf8')
 if (!page.includes('Auf alle Bühnen anwenden') || !page.includes('Geschichte einmal lesen')) fail('die Knöpfe fehlen')
+if (!page.includes('mergePlanDrafts') || !page.includes('onFocus') || !page.includes('onBlur')) {
+  fail('Entwürfe bleiben, gespeichert wird beim Verlassen')
+}
+if (!page.includes('parkKitchenPending')) fail('die Küche wird auf die Bühnen gelegt')
 if (!page.includes('Auch diese ändern') || !page.includes('Diese behalten')) fail('die Rückfrage fehlt')
 const planDoc = readFileSync(new URL('../docs/ZEBLA_PLAN.md', import.meta.url), 'utf8')
 if (!planDoc.includes('Szenenplan') || !planDoc.includes('Prüfschleife')) fail('der Plan nennt den Szenenplan')
