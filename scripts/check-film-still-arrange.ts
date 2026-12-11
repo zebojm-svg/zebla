@@ -14,7 +14,7 @@ import {
   panelWatchUrl,
   scalePlacement,
 } from '../shared/film-still-arrange.ts'
-import { shownPlaceKey } from '../shared/film-stage-places.ts'
+import { shownPlaceKey, stagePlaceForPanel } from '../shared/film-stage-places.ts'
 import {
   dialogLinesOnPanel,
   panelForDialogLine,
@@ -115,6 +115,33 @@ const seated = arrangeLayersFromPanel(
 )
 const seat = seated.find((l) => l.puppetName === 'Julien')
 if (!seat || seat.puppet !== 'sitzt' || seat.height >= seat.width) fail('der Plan setzt beide auf sitzen')
+const stacked = arrangeLayersFromPanel(
+  {
+    ...panel,
+    placements: panel.placements.map((pl) => ({ ...pl, x: 50, y: 82 })),
+  },
+  undefined,
+  undefined,
+  [],
+  [
+    { name: 'Julien', pose: 'sitzt' },
+    { name: 'Tara', pose: 'sitzt' },
+  ],
+)
+const leftSeat = stacked.find((l) => l.puppetName === 'Julien')
+const rightSeat = stacked.find((l) => l.puppetName === 'Tara')
+if (!leftSeat || !rightSeat) fail('beide Puppen sind da')
+if (Math.abs(leftSeat.y + leftSeat.height - (rightSeat.y + rightSeat.height)) > 1) {
+  fail('wer sitzt, sitzt auf derselben Höhe')
+}
+if (leftSeat.x + leftSeat.width > rightSeat.x) fail('Puppen stehen nebeneinander')
+const held = arrangeLayersFromPanel({
+  ...panel,
+  placements: panel.placements.map((pl) => ({ ...pl, x: 50, y: 82, layoutLocked: true })),
+})
+const heldA = held.find((l) => l.puppetName === 'Julien')
+const heldB = held.find((l) => l.puppetName === 'Tara')
+if (!heldA || !heldB || Math.abs(heldA.x - heldB.x) > 1) fail('von Hand übereinander bleibt')
 const places = [{ key: 'sec:park', label: 'Park' }]
 if (
   shownPlaceKey(
@@ -124,6 +151,16 @@ if (
   ) !== 'sec:park'
 ) {
   fail('die Ortsauswahl zeigt den Ort aus dem Plan')
+}
+const bothPlaces = [
+  { key: 'sec:park', label: 'Im Park' },
+  { key: 'sec:stube', label: 'Stube' },
+]
+if (stagePlaceForPanel({ stagePlaceKey: 'sec:stube' }, bothPlaces, 'sec:park').key !== 'sec:stube') {
+  fail('ein gespeicherter Ort gilt')
+}
+if (stagePlaceForPanel({ stagePlaceKey: 'alt' }, bothPlaces, 'sec:park').label !== 'Im Park') {
+  fail('ohne gespeicherten Ort gilt der Plan')
 }
 if (!layers.some((l) => l.id.startsWith('fig-') && l.castShadow)) fail('Figuren brauchen Schatten')
 if (!layers.some((l) => l.id.startsWith('fig-') && l.eyeBlink)) fail('Figuren brauchen Augen-Blinzeln')

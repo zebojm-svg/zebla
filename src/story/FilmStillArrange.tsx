@@ -13,6 +13,7 @@ import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../s
 import {
   ARRANGE_CANVAS,
   arrangeLayersFromPanel,
+  placementFromVisualMove,
   arrangeShouldTakeServer,
   layerIdToPlacement,
   movePlacementByPixels,
@@ -208,15 +209,19 @@ export function FilmStillArrange({
   }, [panel])
 
   useEffect(() => {
-    const key = local.stagePlaceKey?.trim() ?? ''
-    if (!interactive || !key) return
+    if (!interactive) return
+    const key = shownPlaceKey(local, places ?? [], planned?.placeKey)
+    if (!key) return
+    const stored = local.stagePlaceKey?.trim() ?? ''
     const plate = (rooms ?? []).find((room) => room.key === key)?.imageUrl?.trim() ?? ''
-    if (!plate || local.background.imageUrl === plate) return
+    const needsKey = stored !== key
+    const needsPlate = Boolean(plate) && local.background.imageUrl !== plate
+    if (!needsKey && !needsPlate) return
     const mark = `${local.id}|${key}|${plate}`
     if (placeSynced.current === mark) return
     placeSynced.current = mark
     void choosePlace({ placeKey: key })
-  }, [interactive, local.id, local.stagePlaceKey, local.background.imageUrl, rooms])
+  }, [interactive, local.id, local.stagePlaceKey, local.background.imageUrl, rooms, places, planned?.placeKey])
 
   const layers = useMemo(
     () => toCanvasLayers(local, dialogId, stageLooks, planned),
@@ -351,7 +356,10 @@ export function FilmStillArrange({
           onDragLayer={
             interactive
               ? (layerId, dx, dy) => {
-                  patchPlacement(layerId, (pl) => movePlacementByPixels(pl, dx, dy))
+                  const layer = layers.find((item) => item.id === layerId)
+                  patchPlacement(layerId, (pl) =>
+                    layer ? placementFromVisualMove(pl, layer, dx, dy) : movePlacementByPixels(pl, dx, dy),
+                  )
                 }
               : undefined
           }

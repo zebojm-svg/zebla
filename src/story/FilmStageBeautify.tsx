@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import { arrangeLayersFromPanel } from '../../shared/film-still-arrange'
 import { stageLayoutKey } from '../../shared/film-stage-beautify'
-import { resolveStagePlace, type StagePlaceRef } from '../../shared/film-stage-places'
-import { roomStammUrl } from '../../shared/film-stage-rooms'
+import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
+import { drawnRoomRef, roomStammUrl } from '../../shared/film-stage-rooms'
 import type { Dialog } from '../types'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 
@@ -12,11 +12,12 @@ type Props = {
   panel: FilmStoryboardPanel
   stageRooms?: Dialog['stageRooms']
   places?: StagePlaceRef[]
+  planKey?: string
   disabled?: boolean
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
-export function FilmStageBeautify({ dialogId, panel, stageRooms, places, disabled, onUpdated }: Props) {
+export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey, disabled, onUpdated }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const hasStage = arrangeLayersFromPanel(panel).length > 0
@@ -31,7 +32,9 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, disable
     splitY: panel.stageSplitY,
   })
   const stageMoved = Boolean(accepted && panel.stageBeautifyLayout && panel.stageBeautifyLayout !== layoutNow)
-  const stamm = roomStammUrl(stageRooms, resolveStagePlace(panel, places ?? []).key)
+  const place = stagePlaceForPanel(panel, places ?? [], planKey)
+  const drawn = drawnRoomRef(stageRooms, place.key)
+  const stamm = roomStammUrl(stageRooms, place.key)
   const isStamm = Boolean(accepted && stamm && accepted === stamm)
 
   const run = async (task: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>) => {
@@ -53,7 +56,13 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, disable
         type="button"
         className="btn btn-primary"
         disabled={disabled || busy}
-        onClick={() => void run(() => api.ai.filmStageBeautify(dialogId, panel.id))}
+        onClick={() => {
+          if (!drawn.url) {
+            setError(STAGE_PLACE_MISSING)
+            return
+          }
+          void run(() => api.ai.filmStageBeautify(dialogId, panel.id))
+        }}
       >
         {busy ? 'Verschönere …' : 'Bild verschönern'}
       </button>
@@ -82,7 +91,13 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, disable
               type="button"
               className="btn btn-secondary"
               disabled={disabled || busy}
-              onClick={() => void run(() => api.ai.filmStageBeautify(dialogId, panel.id))}
+              onClick={() => {
+                if (!drawn.url) {
+                  setError(STAGE_PLACE_MISSING)
+                  return
+                }
+                void run(() => api.ai.filmStageBeautify(dialogId, panel.id))
+              }}
             >
               Nochmals
             </button>

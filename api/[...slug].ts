@@ -133,6 +133,7 @@ import { sanitizeRegiebuchEdit } from '../shared/film-continuity.js'
 import { planFilmStoryboard, resetFilmStoryboardFromDialog, tweakFilmPanel, regenerateFilmScenes, commentFilmPanel, cueFilmPanel, noteFilmScene, insertFilmPanel, insertFilmScene, removeFilmScene, removeFilmPanel, saveFilmPack, writeFilmSceneDialog, sketchFilmPanel, stillFilmPanel, prepareFilmReferences, redrawRoomPlate, redrawSpeakerPortrait, regiebuchFilm, judgeFilmPanel, planFilmPanel, planFilmPanelStillEdit, saveFilmPlan, saveFilmPanelLayout, rematchFilmLibrary, reviewFilmScene, approveFilmSceneRefs } from '../lib/film-storyboard.js'
 import {
   acceptFilmStageBeautify,
+  assertStagePlaceDrawn,
   beautifyFilmStage,
   clearFilmStageStamm,
   discardFilmStageBeautify,
@@ -2751,12 +2752,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-stage-beautify' && req.method === 'POST') {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
-      await gateAi(user.uid)
       const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
       if (!dialogId?.trim() || !panelId?.trim()) {
         res.status(400).json({ error: 'dialogId und panelId fehlen.' })
         return
       }
+      await assertStagePlaceDrawn(dialogId.trim(), user.uid, panelId.trim(), profile)
+      await gateAi(user.uid)
       const result = await beautifyFilmStage(dialogId.trim(), user.uid, panelId.trim(), profile)
       res.json(result)
       return

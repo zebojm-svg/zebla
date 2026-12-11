@@ -181,6 +181,7 @@ function PanelCard({
               panel={panel}
               stageRooms={dialog.stageRooms}
               places={stageCatalog(dialog)}
+              planKey={planned?.placeKey}
               disabled={busy}
               onUpdated={onLayout}
             />

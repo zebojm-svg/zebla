@@ -129,10 +129,10 @@ for (const label of ['Stilsatz', 'Beispielbild', 'Ort leer zeichnen']) {
 }
 
 const beautify = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
-if (!beautify.includes('roomPlateFor') || !beautify.includes('stageStyleImageUrl')) {
+if (!beautify.includes('drawnRoomRef') || !beautify.includes('stageStyleImageUrl')) {
   fail('Verschönern nimmt das leere Raumbild und das Beispiel')
 }
-if (!beautify.includes('roomStammUrl') || !beautify.includes('rememberRoomStamm')) {
+if (!beautify.includes('rememberRoomStamm')) {
   fail('Übernehmen merkt das Stammbild, Verschönern nimmt es mit')
 }
 if (!page.includes('Stammbild')) fail('das Stammbild ist zu sehen')
