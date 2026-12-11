@@ -166,10 +166,98 @@ export function writeShoulderShot(
   ]
 }
 
+type FrameHint = { kind: StageFrameKind; name?: string }
+
+function escapeThing(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function thingAt(text: string, name: string): number {
+  const trimmed = name.trim()
+  if (trimmed.length < 3) return -1
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeThing(trimmed)}(?![\\p{L}\\p{N}])`, 'iu')
+  const match = re.exec(text)
+  return match ? match.index : -1
+}
+
+/** Gegenstände, die der Text nennt. Die Liste und eingetragene Dinge. */
+const INSERT_THINGS = [
+  'Kessel',
+  'Herd',
+  'Spüle',
+  'Tassen',
+  'Tasse',
+  'Teedose',
+  'Kanne',
+  'Pfanne',
+  'Topf',
+  'Teller',
+  'Tisch',
+  'Stuhl',
+  'Bank',
+  'Tür',
+  'Fenster',
+  'Wasserhahn',
+  'Wasser',
+  'Schrank',
+  'Sofa',
+  'Kissen',
+  'Zeitung',
+  'Gitarre',
+]
+
+export function insertThingNames(text: string, extras: string[] = []): string[] {
+  const names = [...extras, ...INSERT_THINGS]
+  const hits: Array<{ name: string; index: number }> = []
+  const seen = new Set<string>()
+  for (const raw of names) {
+    const name = raw.trim()
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    const index = thingAt(text, name)
+    if (index < 0) continue
+    seen.add(key)
+    const known = INSERT_THINGS.find((word) => word.toLowerCase() === key)
+    hits.push({ name: known ?? name, index })
+  }
+  hits.sort((a, b) => a.index - b.index || b.name.length - a.name.length)
+  return hits.map((item) => item.name)
+}
+
+/** Gefundene Dinge in der Reihenfolge, wie die Zeile sie nennt. */
+export function thingsNamedIn(text: string, found: string[]): string[] {
+  return insertThingNames(text, found).filter((name) => found.some((item) => item.toLowerCase() === name.toLowerCase()))
+}
+
+function personNamedIn(text: string, people: string[]): string {
+  let best = ''
+  let at = Number.POSITIVE_INFINITY
+  for (const name of people) {
+    const index = thingAt(text, name)
+    if (index < 0 || index >= at) continue
+    const before = text.slice(0, index).trim()
+    if (/\b(zu|zur|zum|an|am|auf|mit|von|vom|für|gegen|nach|bei|beim|hinter|vor|neben|über|unter|in|im|aus)\s*$/iu.test(before)) {
+      continue
+    }
+    best = name
+    at = index
+  }
+  return best
+}
+
+function sameHint(a: FrameHint, b: FrameHint | undefined): boolean {
+  if (!b) return false
+  return a.kind === b.kind && (a.name ?? '') === (b.name ?? '')
+}
+
+function firstOther(options: FrameHint[], previous: FrameHint | undefined): FrameHint {
+  return options.find((item) => !sameHint(item, previous)) ?? options[0]!
+}
+
 /**
- * Sobald ein Schulter-Bild übernommen ist: erste Zeile Totale.
- * Jede Person beim ersten Sprechen Schulter, beim nächsten Mal Nah, dann wieder Schulter.
- * Erzähler und Handlung bleiben Totale. Ohne Schulter-Bild bleibt jede Sprechzeile Nah.
+ * Erste Zeile Totale. Sprechen wechselt Schulter und Nah.
+ * Eine Handlung auf ein gefundenes Ding wird Nah auf das Ding, eine Handlung einer Person Nah auf die Person, sonst halbnah.
+ * Dieselbe Einstellung kommt nicht zweimal direkt hintereinander, ausser sie wurde von Hand gewählt.
  */
 export function suggestFramesForScene(input: {
   panels: Array<{
@@ -178,30 +266,59 @@ export function suggestFramesForScene(input: {
     lineKind?: string
     speaker?: string
     people: string[]
+    lineText?: string
+    chosen?: FrameHint
   }>
   shoulderFaces: string[]
-}): Map<string, { kind: StageFrameKind; name?: string }> {
+  foundThings?: string[]
+}): Map<string, FrameHint> {
   const ready = input.shoulderFaces.map((name) => name.trim()).filter(Boolean)
   const useShoulder = ready.length > 0
-  const out = new Map<string, { kind: StageFrameKind; name?: string }>()
+  const found = input.foundThings ?? []
+  const out = new Map<string, FrameHint>()
   const spoken = new Map<string, number>()
+  let previous: FrameHint | undefined
   for (const panel of input.panels) {
+    if (panel.chosen?.kind) {
+      const chosen: FrameHint = { kind: panel.chosen.kind, ...(panel.chosen.name ? { name: panel.chosen.name } : {}) }
+      out.set(panel.id, chosen)
+      previous = chosen
+      continue
+    }
     const speaker = panel.speaker?.trim() ?? ''
     const hit = panel.people.find((name) => sameFigureName(name, speaker))
-    const wide = panel.isFirst || panel.lineKind === 'narrator' || panel.lineKind === 'action' || !hit
-    if (wide || !hit) {
-      out.set(panel.id, { kind: 'totale' })
-      continue
+    let options: FrameHint[]
+    if (panel.isFirst) {
+      options = [{ kind: 'totale' }]
+    } else if ((panel.lineKind === 'speech' || !panel.lineKind) && hit) {
+      const key = [...spoken.keys()].find((name) => sameFigureName(name, hit)) ?? hit
+      const turn = spoken.get(key) ?? 0
+      spoken.set(key, turn + 1)
+      const canShoulder = useShoulder && turn % 2 === 0 && ready.some((name) => sameFigureName(name, hit))
+      const preferred: FrameHint = canShoulder ? { kind: 'schulter', name: hit } : { kind: 'nah', name: hit }
+      const swap: FrameHint =
+        preferred.kind === 'schulter'
+          ? { kind: 'nah', name: hit }
+          : useShoulder
+            ? { kind: 'schulter', name: hit }
+            : { kind: 'halbnah' }
+      options = [preferred, swap, { kind: 'halbnah' }, { kind: 'totale' }]
+    } else if (panel.lineKind === 'narrator' || panel.lineKind === 'speech' || !panel.lineKind) {
+      options = [{ kind: 'totale' }, { kind: 'halbnah' }]
+    } else {
+      const text = panel.lineText ?? ''
+      const things = thingsNamedIn(text, found)
+      const actor = personNamedIn(text, panel.people)
+      options = [
+        ...things.map((name) => ({ kind: 'nah' as const, name })),
+        ...(actor ? [{ kind: 'nah' as const, name: actor }] : []),
+        { kind: 'halbnah' },
+        { kind: 'totale' },
+      ]
     }
-    if (!useShoulder) {
-      out.set(panel.id, { kind: 'nah', name: hit })
-      continue
-    }
-    const key = [...spoken.keys()].find((name) => sameFigureName(name, hit)) ?? hit
-    const turn = spoken.get(key) ?? 0
-    spoken.set(key, turn + 1)
-    const canShoulder = turn % 2 === 0 && ready.some((name) => sameFigureName(name, hit))
-    out.set(panel.id, canShoulder ? { kind: 'schulter', name: hit } : { kind: 'nah', name: hit })
+    const picked = panel.isFirst ? options[0]! : firstOther(options, previous)
+    out.set(panel.id, picked)
+    previous = picked
   }
   return out
 }
@@ -262,6 +379,42 @@ export function parsePersonBoxes(raw: unknown, names: string[]): StagePersonBoxe
     out.push({ name, head, body })
   }
   return out
+}
+
+export function parseThingBoxes(raw: unknown, names: string[]): Array<{ name: string; box: StagePersonBox }> {
+  const rows = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { dinge?: unknown }).dinge)
+      ? (raw as { dinge: unknown[] }).dinge
+      : []
+  const out: Array<{ name: string; box: StagePersonBox }> = []
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue
+    const item = row as { name?: unknown; kasten?: unknown; box?: unknown }
+    const written = typeof item.name === 'string' ? item.name.trim() : ''
+    const name = names.find((thing) => thing.toLowerCase() === written.toLowerCase())
+    if (!name || out.some((have) => have.name.toLowerCase() === name.toLowerCase())) continue
+    const box = boxFromBox2d(item.kasten ?? item.box)
+    if (!box) continue
+    out.push({ name, box })
+  }
+  return out
+}
+
+/** Nah auf ein Ding: der Gegenstand bleibt ganz im Ausschnitt, mit etwas Rand. */
+export function cropAroundThing(box: StagePersonBox): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
+  const pad = 0.06
+  let size = clamp(Math.max(box.w, box.h) + pad * 2, 0.22, 1)
+  let x = clamp(box.x + box.w / 2 - size / 2, 0, Math.max(0, 1 - size))
+  let y = clamp(box.y + box.h / 2 - size / 2, 0, Math.max(0, 1 - size))
+  const covers =
+    x <= box.x + 0.001 && y <= box.y + 0.001 && x + size >= box.x + box.w - 0.001 && y + size >= box.y + box.h - 0.001
+  if (!covers) {
+    size = clamp(Math.max(box.w, box.h, size), 0.22, 1)
+    x = clamp(Math.min(box.x, box.x + box.w - size), 0, Math.max(0, 1 - size))
+    y = clamp(Math.min(box.y, box.y + box.h - size), 0, Math.max(0, 1 - size))
+  }
+  return { x: round4(x), y: round4(y), w: round4(size), h: round4(size) }
 }
 
 /**
@@ -331,10 +484,13 @@ export function frameRect(
   panel: FilmStoryboardPanel,
   poses: Array<{ name: string; pose: 'steht' | 'sitzt' }> = [],
   boxes: StagePersonBoxes[] = [],
+  things: Array<{ name: string; box: StagePersonBox }> = [],
 ): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
   if (kind === 'totale' || kind === 'schulter') return { x: 0, y: 0, w: 1, h: 1 }
-  if (kind === 'nah') {
-    const found = boxes.find((item) => name && sameFigureName(item.name, name))
+  if (kind === 'nah' && name) {
+    const thing = things.find((item) => item.name.toLowerCase() === name.toLowerCase())
+    if (thing) return cropAroundThing(thing.box)
+    const found = boxes.find((item) => sameFigureName(item.name, name))
     if (found) return cropAroundHead(found.head)
   }
   if (kind === 'halbnah' && boxes.length) return cropAroundBodies(boxes.map((item) => item.body))
@@ -425,17 +581,36 @@ function poseOf(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboar
   const poseId = follow && master ? master.id : panel.id
   const row = scenePlanRows(dialog, board).rows.find((item) => item.panelId === poseId)
   const poses = (row?.people ?? []).map((person) => ({ name: person.name, pose: person.pose }))
-  return { group, master, posePanel, poses, boxes: master?.stagePeopleBoxes ?? [] }
+  return {
+    group,
+    master,
+    posePanel,
+    poses,
+    boxes: master?.stagePeopleBoxes ?? [],
+    things: master?.stageThingBoxes ?? [],
+  }
+}
+
+function panelLineText(dialog: Pick<Dialog, 'sections'>, board: FilmStoryboard, panel: FilmStoryboardPanel): string {
+  const line = lineOf(dialog, panel)
+  const story = line ? `${line.nativeText ?? ''} ${line.text ?? ''}` : ''
+  const row = scenePlanRows(dialog, board).rows.find((item) => item.panelId === panel.id)
+  const actions = (row?.people ?? []).map((person) => person.action).join('. ')
+  return [story, panel.caption, panel.imageCue, panel.soundCue, panel.stageThings, actions].filter((part) => part?.trim()).join('. ')
 }
 
 function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
   const { group, master } = poseOf(dialog, board, panel)
   const ids = group?.panelIds ?? [panel.id]
+  const foundThings = (master?.stageThingBoxes ?? []).map((item) => item.name)
   const described = ids.flatMap((id, index) => {
     const item = board.panels.find((candidate) => candidate.id === id)
     if (!item) return []
     const line = lineOf(dialog, item)
     const people = poseOf(dialog, board, item).posePanel.placements.map((person) => person.name)
+    const chosen = item.stageFrame?.kind
+      ? { kind: item.stageFrame.kind, ...(item.stageFrame.name ? { name: item.stageFrame.name } : {}) }
+      : undefined
     return [
       {
         id,
@@ -443,12 +618,16 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
         lineKind: line ? inferDialogLineKind(line) : 'action',
         speaker: line?.speaker,
         people,
+        lineText: panelLineText(dialog, board, item),
+        ...(chosen ? { chosen } : {}),
       },
     ]
   })
   const faces = (master?.stageShoulderShots ?? []).filter((shot) => shot.url?.trim()).map((shot) => shot.faceName)
   return (
-    suggestFramesForScene({ panels: described, shoulderFaces: faces }).get(panel.id) ?? { kind: 'totale' as const }
+    suggestFramesForScene({ panels: described, shoulderFaces: faces, foundThings }).get(panel.id) ?? {
+      kind: 'totale' as const,
+    }
   )
 }
 
@@ -460,15 +639,15 @@ export function rectForPanel(
   kind: StageFrameKind,
   name?: string,
 ): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
-  const { posePanel, poses, boxes } = poseOf(dialog, board, panel)
-  return frameRect(kind, name, posePanel, poses, boxes)
+  const { posePanel, poses, boxes, things } = poseOf(dialog, board, panel)
+  return frameRect(kind, name, posePanel, poses, boxes, things)
 }
 
 /** Was dieses Bild aus dem Grundbild zeigt. */
 export function frameForPanel(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): StageFrame {
-  const { posePanel, poses, boxes } = poseOf(dialog, board, panel)
+  const { posePanel, poses, boxes, things } = poseOf(dialog, board, panel)
   return shownStageFrame(panel.stageFrame, suggestionFor(dialog, board, panel), (kind, name) =>
-    frameRect(kind, name, posePanel, poses, boxes),
+    frameRect(kind, name, posePanel, poses, boxes, things),
   )
 }
 

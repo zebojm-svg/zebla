@@ -129,14 +129,23 @@ function nameIndex(text: string, name: string): number {
   return match ? match.index : -1
 }
 
+/** «zu Schöme» nennt Schöme, macht ihn aber nicht zum Satz. */
+function nameIsObject(sentence: string, index: number): boolean {
+  const before = sentence.slice(0, index).trim()
+  return /\b(zu|zur|zum|an|am|auf|mit|von|vom|für|gegen|nach|bei|beim|hinter|vor|neben|über|unter|in|im|aus)\s*$/iu.test(
+    before,
+  )
+}
+
 /** Wer der Satz ist. «Ramo und Schöme sitzen» gilt für beide. «Ramo wendet sich Schöme zu» nur für Ramo. */
 export function sentenceSubjects(sentence: string, cast: string[]): string[] {
   const named = cast
     .map((name) => ({ name, index: nameIndex(sentence, name) }))
     .filter((item) => item.index >= 0)
     .sort((a, b) => a.index - b.index || b.name.length - a.name.length)
-  if (!named.length) return []
-  const first = named[0]!
+  const subject = named.find((item) => !nameIsObject(sentence, item.index))
+  if (!subject) return []
+  const first = subject
   const after = sentence.slice(first.index + first.name.length).trim()
   if (/^und\b/iu.test(after)) {
     const second = named.find((item) => item.index > first.index)
@@ -164,14 +173,8 @@ function textIsAboutSomeoneElse(text: string, name: string, cast: string[]): boo
   return other && !mine
 }
 
-function ownedText(text: string, name: string, cast: string[]): string {
-  const sentences = splitSentences(text)
-  const mine = sentences.filter((sentence) =>
-    sentenceSubjects(sentence, cast).some((owner) => sameFigureName(owner, name)),
-  )
-  if (mine.length) return mine.join('. ')
-  if (sentences.some((sentence) => sentenceSubjects(sentence, cast).length > 0)) return ''
-  return text.replace(/\s+/g, ' ').trim()
+function barePose(text: string): boolean {
+  return !text || /^(steht|sitzt)$/i.test(text)
 }
 
 /** Die Handlung dieser Person. Ein Satz über jemand anderen bleibt nicht an ihr hängen. */
@@ -179,12 +182,18 @@ export function personFieldAction(people: ScenePlanPerson[], name: string, store
   const cast = people.map((person) => person.name)
   const storedText = (stored ?? '').replace(/\s+/g, ' ').trim()
   const mine = people.find((person) => sameFigureName(person.name, name))
-  const otherHasIt = people.some(
-    (person) => !sameFigureName(person.name, name) && person.action.replace(/\s+/g, ' ').trim() === storedText && storedText,
-  )
-  if (storedText && !otherHasIt && !textIsAboutSomeoneElse(storedText, name, cast)) return storedText
-  if (!mine) return storedText
-  return ownedText(mine.action, name, cast) || mine.pose
+  const plan = (mine?.action ?? '').replace(/\s+/g, ' ').trim()
+  const blocked = (text: string) => {
+    if (barePose(text)) return true
+    const otherHasIt = people.some(
+      (person) => !sameFigureName(person.name, name) && person.action.replace(/\s+/g, ' ').trim() === text,
+    )
+    return otherHasIt || textIsAboutSomeoneElse(text, name, cast)
+  }
+  if (!blocked(plan) && (barePose(storedText) || storedText === plan)) return plan
+  if (!blocked(storedText)) return storedText
+  if (!blocked(plan)) return plan
+  return mine?.pose || storedText || 'steht'
 }
 
 function significantWord(label: string): string {
