@@ -4,12 +4,14 @@
  * Mit Firebase-Zugangsdaten zusätzlich die echte Geschichte.
  * Aufruf: npx tsx scripts/check-park-slides.ts
  */
+import { readFileSync } from 'node:fs'
 import { PARK_KITCHEN_DIALOG_ID } from '../shared/film-stage-plan.ts'
 import { scenePlanRows } from '../shared/film-stage-plan.ts'
 import {
   sceneMaster,
   stageSceneGroups,
   watchBase,
+  watchMove,
   watchPicture,
 } from '../shared/film-stage-scene.ts'
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard, type FilmStoryboardPanel } from '../shared/film-storyboard.ts'
@@ -121,6 +123,7 @@ function example() {
   const parkBase = 'https://files.example/film-stills/demo/park-grund.png'
   const kitchenBase = 'https://files.example/film-stills/demo/kueche-grund.png'
   const shoulder = 'https://files.example/film-stills/demo/schulter-schoeme.png'
+  const shoulderRamo = 'https://files.example/film-stills/demo/schulter-ramo.png'
   const panels = Array.from({ length: 14 }, (_, index) =>
     panel(`bild-${index + 1}`, index < 8 ? 'sec:park' : 'sec:kueche', `z${index + 1}`),
   )
@@ -131,7 +134,14 @@ function example() {
       { name: 'Schöme', head: { x: 0.2, y: 0.15, w: 0.1, h: 0.12 }, body: { x: 0.16, y: 0.15, w: 0.18, h: 0.55 } },
       { name: 'Ramo', head: { x: 0.62, y: 0.15, w: 0.1, h: 0.12 }, body: { x: 0.58, y: 0.15, w: 0.18, h: 0.55 } },
     ],
-    stageShoulderShots: [{ faceName: 'Schöme', foregroundName: 'Ramo', url: shoulder }],
+    stageShoulderShots: [
+      { faceName: 'Schöme', foregroundName: 'Ramo', url: shoulder },
+      { faceName: 'Ramo', foregroundName: 'Schöme', url: shoulderRamo },
+    ],
+  }
+  panels[2] = {
+    ...panels[2]!,
+    stageFrame: { kind: 'schulter', name: 'Ramo', x: 0, y: 0, w: 1, h: 1 },
   }
   panels[3] = {
     ...panels[3]!,
@@ -164,7 +174,7 @@ function example() {
     const shot = watchPicture(dialog, shown, item)
     const name = tail(shot.url)
     if (name.startsWith('buehne-')) fail(`Folie ${index + 1} zeigt das alte Einzelbild ${name}`)
-    if (index < 8 && shot.url !== parkBase && shot.url !== shoulder) {
+    if (index < 8 && shot.url !== parkBase && shot.url !== shoulder && shot.url !== shoulderRamo) {
       fail(`Folie ${index + 1} ist nicht das Park-Grundbild und nicht die Schulter`)
     }
     if (index >= 8 && shot.url !== kitchenBase) fail(`Folie ${index + 1} ist nicht das Küchen-Grundbild`)
@@ -174,7 +184,26 @@ function example() {
   if (four.url !== parkBase || four.frame.name !== 'Schöme' || !(four.frame.w < 1)) {
     fail('Folie 4 muss Nah auf Schöme aus dem Park-Grundbild sein')
   }
-  console.log('Beispiel in Ordnung: 1–8 Park oder Schulter, 9–14 Küche, nie das alte Einzelbild.')
+  const overShoulder = watchPicture(dialog, shown, shown.panels[2]!)
+  if (overShoulder.url !== shoulderRamo || overShoulder.frame.kind !== 'schulter' || overShoulder.frame.w !== 1) {
+    fail('Folie 3 ist das Schulter-Bild von Ramo')
+  }
+  const cut = watchMove(overShoulder, four, false)
+  if (cut.ride || cut.url !== parkBase || !(cut.frame.w < 1)) {
+    fail('Schulter dann Nah schneidet auf den Ausschnitt, auch bei Play')
+  }
+  const paged = watchMove(overShoulder, four, true)
+  if (paged.ride || !(paged.frame.w < 1)) fail('Weiter nach der Schulter zeigt den Ausschnitt sofort')
+  const earlier = watchPicture(dialog, shown, shown.panels[0]!)
+  const ride = watchMove(earlier, four, false)
+  if (!ride.ride || !(ride.frame.w < 1)) fail('dasselbe Grundbild zoomt beim Abspielen auf den Ausschnitt')
+  const jumped = watchMove(earlier, four, true)
+  if (jumped.ride || !(jumped.frame.w < 1)) fail('Weiter zeigt den Ausschnitt sofort')
+  const page = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
+  if (!page.includes('watchMove') || !page.includes("transition: 'none'") || !page.includes('playing={playingPictures}')) {
+    fail('ein anderes Bild schneidet, Weiter zeigt den Ausschnitt sofort')
+  }
+  console.log('Beispiel in Ordnung: 1–8 Park oder Schulter, 9–14 Küche, Schulter dann Nah ist der Ausschnitt.')
 }
 
 async function live() {
@@ -205,6 +234,7 @@ async function live() {
   const parkKey = stageSceneGroups(dialog, shown).find((group) => group.panelIds.includes(shown.panels[0]!.id))?.placeKey
   const kitchenKey = stageSceneGroups(dialog, shown).find((group) => group.panelIds.includes(shown.panels[8]!.id))?.placeKey
   if (!parkKey || !kitchenKey || parkKey === kitchenKey) fail('Folie 1–8 und 9–14 sind nicht zwei Orte')
+  let prevShot: { url: string; frame: { w: number } } | null = null
   shown.panels.slice(0, 14).forEach((item, index) => {
     const shot = watchPicture(dialog, shown, item)
     const found = watchBase(dialog, shown, item.id)
@@ -220,6 +250,17 @@ async function live() {
     if ((shot.frame.kind === 'nah' || shot.frame.kind === 'halbnah') && !(shot.frame.w < 1)) {
       fail(`Folie ${index + 1} ist ${shot.frame.kind}, aber das ganze Bild`)
     }
+    if (prevShot && prevShot.url !== shot.url) {
+      const move = watchMove(prevShot, shot, false)
+      if (move.ride) fail(`Folie ${index + 1} zoomt, obwohl das Bild wechselt`)
+      if ((shot.frame.kind === 'nah' || shot.frame.kind === 'halbnah') && !(move.frame.w < 1)) {
+        fail(`Folie ${index + 1} kommt von einem anderen Bild und bleibt die Totale`)
+      }
+    }
+    if (prevShot && prevShot.url === shot.url && watchMove(prevShot, shot, true).ride) {
+      fail(`Folie ${index + 1} fährt auch beim Blättern`)
+    }
+    prevShot = shot
   })
   console.log('Park-Geschichte in Ordnung.')
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { BirkenbihlLine } from '../components/BirkenbihlLine'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
@@ -40,7 +40,7 @@ import { FilmProjectNav } from '../story/FilmProjectNav'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
-import { frameViewPercents, watchPicture } from '../../shared/film-stage-scene'
+import { frameViewPercents, watchMove, watchPicture } from '../../shared/film-stage-scene'
 import type { DialogLine } from '../../shared/types'
 
 function waitMs(ms: number, cancelled: () => boolean): Promise<boolean> {
@@ -86,12 +86,19 @@ function SceneZoom({
   url,
   frame,
   alt,
+  playing,
 }: {
   url: string
   frame: { x: number; y: number; w: number; h: number; kind?: string }
   alt: string
+  playing: boolean
 }) {
   const box = frameViewPercents(frame)
+  const prevUrl = useRef<string | null>(null)
+  const ride = watchMove(prevUrl.current ? { url: prevUrl.current } : null, { url, frame }, !playing).ride
+  useLayoutEffect(() => {
+    prevUrl.current = url
+  })
   return (
     <div className="slideshow-frame">
       <img
@@ -104,6 +111,7 @@ function SceneZoom({
           top: `${box.top}%`,
           width: `${box.width}%`,
           height: `${box.height}%`,
+          ...(ride ? {} : { transition: 'none' }),
         }}
       />
     </div>
@@ -852,6 +860,7 @@ export function SlideshowPage() {
                 url={pictureShot(picture, board!, dialog).url}
                 frame={pictureShot(picture, board!, dialog).frame}
                 alt={picture.caption || 'Bild'}
+                playing={playingPictures}
               />
             ) : pictures.length && picture ? (
               <FilmStillPicture
