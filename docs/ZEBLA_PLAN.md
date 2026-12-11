@@ -62,7 +62,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Nah folgt dem Kopf im Grundbild.** Nach dem Übernehmen schaut die Text-KI einmal auf das Grundbild und merkt sich Kopf und Körper jeder Person. Nah ist Kopf und Schultern: der Kopf bleibt im Bild, im oberen Drittel. Halbnah zeigt beide Körper mit Rand. Ohne diese Markierung bleibt der Ausschnitt bei der Puppe, der Kopf im oberen Viertel, nicht darüber hinaus. Ein von Hand verschobener Ausschnitt bleibt. «Personen im Grundbild neu finden» steht unter Mehr. Jede Person behält ihre eigene Handlung aus dem Szenenplan.
 
-**Pro Szene höchstens 3 KI-Bilder: Grundbild + 2 Schulter-Blicke. Alles andere sind Ausschnitte.**
+**Pro Szene höchstens 3 KI-Bilder: Grundbild + 2 Schulter-Blicke. Alles andere sind Ausschnitte.** Live.
 - Knopf «Blickwinkel über die Schulter malen (2 KI-Bilder)», erst wenn das Grundbild übernommen ist, nur bei zwei Personen.
 - Links und rechts aus den Personen im Grundbild. Kamera hinter der einen, Gesicht der anderen. Ganzes Bild, höchste Auflösung, keine Prüfung.
 - Einstellung «Über die Schulter: Name». Fehlt das Bild: «noch nicht gemalt», gezeigt wird Nah.
