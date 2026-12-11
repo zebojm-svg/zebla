@@ -88,22 +88,23 @@ export async function saveStageSceneLayout(
 }
 
 function cleanFrame(raw: Partial<StageFrame> | null | undefined): StageFrame {
-  const kind = raw?.kind === 'nah' || raw?.kind === 'halbnah' ? raw.kind : 'totale'
+  const kind = raw?.kind === 'nah' || raw?.kind === 'halbnah' || raw?.kind === 'schulter' ? raw.kind : 'totale'
+  const full = kind === 'totale' || kind === 'schulter'
   const num = (value: unknown, fallback: number) =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback
   const w = Math.min(1, Math.max(0.22, num(raw?.w, 1)))
-  const h = kind === 'totale' ? 1 : w
-  const x = Math.min(1 - (kind === 'totale' ? 1 : w), Math.max(0, num(raw?.x, 0)))
+  const h = full ? 1 : w
+  const x = Math.min(1 - (full ? 1 : w), Math.max(0, num(raw?.x, 0)))
   const y = Math.min(1 - h, Math.max(0, num(raw?.y, 0)))
   const name = typeof raw?.name === 'string' ? raw.name.trim().slice(0, 80) : ''
   return {
     kind,
     ...(name ? { name } : {}),
-    x: kind === 'totale' ? 0 : x,
-    y: kind === 'totale' ? 0 : y,
-    w: kind === 'totale' ? 1 : w,
-    h: kind === 'totale' ? 1 : h,
-    ...(raw?.moved ? { moved: true } : {}),
+    x: full ? 0 : x,
+    y: full ? 0 : y,
+    w: full ? 1 : w,
+    h,
+    ...(raw?.moved && !full ? { moved: true } : {}),
   }
 }
 

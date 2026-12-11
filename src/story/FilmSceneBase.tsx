@@ -2,14 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Dialog } from '../types'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
+import { sameFigureName } from '../../shared/film-figure-sheet'
 import {
+  acceptedShoulderUrl,
   frameForPanel,
   frameViewPercents,
+  namesOnStage,
   panFrame,
   sceneBaseUrl,
   sharedPlacements,
+  shoulderViews,
   stageSceneGroups,
   stageSceneOf,
+  watchFrame,
   zoomFrame,
   type StageFrame,
 } from '../../shared/film-stage-scene'
@@ -53,7 +58,18 @@ export function FilmSceneBase({
     master && master.id !== panel.id && !panel.stageLayoutOwn
       ? sharedPlacements(master.placements, panel.placements)
       : panel.placements
-  const people = onStage.map((item) => item.name.trim()).filter(Boolean)
+  const people = namesOnStage(onStage)
+  const boxes = master?.stagePeopleBoxes ?? []
+  const views = people.length === 2 ? shoulderViews(boxes) : []
+  const shotUrl =
+    frame.kind === 'schulter' && frame.name ? acceptedShoulderUrl(master?.stageShoulderShots, frame.name) : ''
+  const showUrl = shotUrl || url
+  const showFrame =
+    frame.kind === 'schulter' && !shotUrl && frame.name
+      ? watchFrame(dialog, board, panel, url, frame)
+      : frame.kind === 'schulter'
+        ? { ...frame, x: 0, y: 0, w: 1, h: 1 }
+        : frame
   const saveTimer = useRef<number | null>(null)
   const cropRef = useRef<HTMLDivElement | null>(null)
   const frameRef = useRef(frame)
@@ -73,7 +89,7 @@ export function FilmSceneBase({
     if (!node) return
     const onWheel = (event: WheelEvent) => {
       const current = frameRef.current
-      if (current.kind === 'totale') return
+      if (current.kind === 'totale' || current.kind === 'schulter') return
       event.preventDefault()
       const next = zoomFrame(current, event.deltaY > 0 ? 1.06 : 0.94)
       setLive(next)
@@ -140,13 +156,46 @@ export function FilmSceneBase({
       const name = value.slice(4)
       const marked = { ...panel, stageFrame: { kind: 'nah' as const, name, x: 0, y: 0, w: 1, h: 1 } }
       next = frameForPanel(dialog, { ...board, panels: board.panels.map((item) => (item.id === panel.id ? marked : item)) }, marked)
+    } else if (value.startsWith('schulter:')) {
+      const name = value.slice('schulter:'.length)
+      next = { kind: 'schulter', name, x: 0, y: 0, w: 1, h: 1 }
     }
     setLive(next)
     saveFrame(next)
   }
 
-  const value = frame.kind === 'nah' && frame.name ? `nah:${frame.name}` : frame.kind
-  const view = frameViewPercents(frame)
+  const paintShoulders = async (only?: string) => {
+    if (people.length !== 2) {
+      setError('Blickwinkel über die Schulter gibt es bei zwei Personen.')
+      return
+    }
+    const pair = shoulderViews(master?.stagePeopleBoxes ?? [])
+    if (pair.length !== 2) {
+      setError('Zuerst unter Mehr die Personen im Grundbild finden.')
+      return
+    }
+    const faces = only ? pair.filter((view) => sameFigureName(view.faceName, only)) : pair
+    setBusy(true)
+    setError('')
+    try {
+      for (const view of faces) {
+        const result = await api.ai.filmStageShoulder(dialog.id, panel.id, view.faceName)
+        onUpdated(result.dialog, result.board)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Der Blickwinkel ist fehlgeschlagen.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const value =
+    frame.kind === 'nah' && frame.name
+      ? `nah:${frame.name}`
+      : frame.kind === 'schulter' && frame.name
+        ? `schulter:${frame.name}`
+        : frame.kind
+  const view = frameViewPercents(showFrame)
 
   return (
     <div className="film-scene-base">
@@ -165,15 +214,34 @@ export function FilmSceneBase({
             </option>
           ))}
           {people.length > 1 ? <option value="halbnah">Beide halbnah</option> : null}
+          {people.length === 2
+            ? people.map((name) => {
+                const ready = Boolean(acceptedShoulderUrl(master?.stageShoulderShots, name))
+                return (
+                  <option key={`schulter:${name}`} value={`schulter:${name}`}>
+                    {`Über die Schulter: ${name}${ready ? '' : ' (noch nicht gemalt)'}`}
+                  </option>
+                )
+              })
+            : null}
         </select>
       </label>
-      {url ? (
+      {frame.kind === 'schulter' && !shotUrl ? <p className="muted">noch nicht gemalt</p> : null}
+      {showUrl ? (
         <div
           ref={cropRef}
           className="stage-frame"
-          title={frame.kind === 'totale' ? 'Totale' : 'Ausschnitt ziehen, Mausrad vergrössert'}
+          title={
+            frame.kind === 'schulter'
+              ? shotUrl
+                ? `Über die Schulter: ${frame.name ?? ''}`
+                : 'noch nicht gemalt'
+              : frame.kind === 'totale'
+                ? 'Totale'
+                : 'Ausschnitt ziehen, Mausrad vergrössert'
+          }
           onPointerDown={(event) => {
-            if (frame.kind === 'totale') return
+            if (frame.kind === 'totale' || frame.kind === 'schulter') return
             const box = event.currentTarget.getBoundingClientRect()
             const startX = event.clientX
             const startY = event.clientY
@@ -194,8 +262,14 @@ export function FilmSceneBase({
           }}
         >
           <img
-            src={url}
-            alt={frame.kind === 'totale' ? 'Totale' : 'Ausschnitt'}
+            src={showUrl}
+            alt={
+              frame.kind === 'schulter'
+                ? `Über die Schulter: ${frame.name ?? ''}`
+                : frame.kind === 'totale'
+                  ? 'Totale'
+                  : 'Ausschnitt'
+            }
             style={{ left: `${view.left}%`, top: `${view.top}%`, width: `${view.width}%`, height: `${view.height}%` }}
           />
         </div>
@@ -237,6 +311,67 @@ export function FilmSceneBase({
             </div>
           ) : null}
           {accepted && !pending ? <p className="muted">Grundbild dieser Szene.</p> : null}
+          {accepted && !pending && people.length === 2 ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={disabled || busy}
+                onClick={() => void paintShoulders()}
+              >
+                {busy ? 'Zeichne …' : 'Blickwinkel über die Schulter malen (2 KI-Bilder)'}
+              </button>
+              {views.map((item) => {
+                const shot = (master?.stageShoulderShots ?? []).find((entry) =>
+                  sameFigureName(entry.faceName, item.faceName),
+                )
+                const proposal = shot?.pendingUrl?.trim() || ''
+                if (!proposal) {
+                  return shot?.url ? (
+                    <p key={item.faceName} className="muted">
+                      Über die Schulter: {item.faceName}
+                    </p>
+                  ) : null
+                }
+                return (
+                  <div key={item.faceName} className="film-beautify-proposal">
+                    <p className="muted">Über die Schulter: {item.faceName}</p>
+                    <img src={proposal} alt={`Über die Schulter: ${item.faceName}`} />
+                    <div className="film-beautify-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={disabled || busy}
+                        onClick={() =>
+                          void run(() => api.ai.filmStageShoulderAccept(dialog.id, panel.id, item.faceName))
+                        }
+                      >
+                        Übernehmen
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={disabled || busy}
+                        onClick={() => void paintShoulders(item.faceName)}
+                      >
+                        Nochmals
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={disabled || busy}
+                        onClick={() =>
+                          void run(() => api.ai.filmStageShoulderDiscard(dialog.id, panel.id, item.faceName))
+                        }
+                      >
+                        Verwerfen
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </>
+          ) : null}
         </>
       ) : (
         <p className="muted">Das Grundbild gilt für die ganze Szene.</p>

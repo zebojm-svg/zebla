@@ -1027,11 +1027,37 @@ export const api = {
           ...(typeof stageSplitY === 'number' ? { stageSplitY } : {}),
         }),
       }),
+    filmStageShoulder: (dialogId: string, panelId: string, faceName: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        previewUrl: string
+      }>(
+        '/film-stage-shoulder',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, faceName }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageShoulderAccept: (dialogId: string, panelId: string, faceName: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-shoulder-accept', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId, faceName }),
+      }),
+    filmStageShoulderDiscard: (dialogId: string, panelId: string, faceName: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-shoulder-discard', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, panelId, faceName }),
+      }),
     filmStageFrame: (
       dialogId: string,
       panelId: string,
       frame: {
-        kind: 'totale' | 'nah' | 'halbnah'
+        kind: 'totale' | 'nah' | 'halbnah' | 'schulter'
         name?: string
         x: number
         y: number

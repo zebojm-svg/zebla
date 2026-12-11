@@ -20,6 +20,9 @@ import {
   omitAbsentPeople,
   placeOrderLine,
   planBeautifyRefs,
+  planShoulderRefs,
+  shoulderParts,
+  shoulderPrompt,
   stageBeautifyParts,
   stageBeautifyPrompt,
   stageLayoutKey,
@@ -31,7 +34,12 @@ import { sameFigureName, shownPlacementAction } from '../shared/film-figure-shee
 import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { scenePlanRows } from '../shared/film-stage-plan.js'
-import { stageSceneGroups } from '../shared/film-stage-scene.js'
+import {
+  namesOnStage,
+  shoulderViews,
+  stageSceneGroups,
+  writeShoulderShot,
+} from '../shared/film-stage-scene.js'
 import { STAGE_PLACE_MISSING, stageCatalog, stagePlaceForPanel } from '../shared/film-stage-places.js'
 import {
   clearRoomStamm,
@@ -556,6 +564,143 @@ export async function acceptStageSceneBase(
     throw new Error('Das Grundbild konnte nicht gespeichert werden.')
   }
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
+function sceneMasterOf(dialog: Dialog, board: FilmStoryboard, panelId: string) {
+  const found = board.panels.find((item) => item.id === panelId)
+  if (!found) return undefined
+  const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(found.id))
+  return board.panels.find((item) => item.id === group?.panelIds[0]) ?? found
+}
+
+export async function assertShoulderReady(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  faceName: string,
+  profile?: UserProfile | null,
+): Promise<void> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const master = sceneMasterOf(dialog, board, panelId)
+  if (!master) throw new Error('Dieses Bild gibt es nicht.')
+  if (!master.stageSceneBaseUrl?.trim()) throw new Error('Zuerst das Grundbild übernehmen.')
+  if (namesOnStage(master.placements).length !== 2) {
+    throw new Error('Blickwinkel über die Schulter gibt es bei zwei Personen.')
+  }
+  const views = shoulderViews(master.stagePeopleBoxes ?? [])
+  if (views.length !== 2) throw new Error('Zuerst unter Mehr die Personen im Grundbild finden.')
+  if (!views.some((view) => sameFigureName(view.faceName, faceName))) {
+    throw new Error('Blickwinkel über die Schulter gibt es bei zwei Personen.')
+  }
+}
+
+export async function paintShoulderShot(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  faceName: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const master = sceneMasterOf(dialog, board, panelId)
+  if (!master) throw new Error('Dieses Bild gibt es nicht.')
+  const baseUrl = master.stageSceneBaseUrl?.trim() || ''
+  if (!baseUrl) throw new Error('Zuerst das Grundbild übernehmen.')
+  if (namesOnStage(master.placements).length !== 2) {
+    throw new Error('Blickwinkel über die Schulter gibt es bei zwei Personen.')
+  }
+  const views = shoulderViews(master.stagePeopleBoxes ?? [])
+  const view = views.find((item) => sameFigureName(item.faceName, faceName))
+  if (!view || views.length !== 2) throw new Error('Zuerst unter Mehr die Personen im Grundbild finden.')
+  const place = placeOf(dialog, board, master)
+  const onStage = peopleOnThisStage(master, dialog)
+  const sheet = (name: string) => onStage.people.find((person) => sameFigureName(person.name, name))
+  const face = sheet(view.faceName)
+  const foreground = sheet(view.foregroundName)
+  const planned = planShoulderRefs({
+    baseUrl,
+    faceName: view.faceName,
+    faceUrl: face?.url,
+    faceColor: face?.colorName,
+    foregroundName: view.foregroundName,
+    foregroundUrl: foreground?.url,
+    foregroundColor: foreground?.colorName,
+  })
+  const images: Array<{ preface: string; mimeType: string; data: string }> = []
+  for (const ref of planned) {
+    const got = await fetchImageBuffer(ref.url, 15_000)
+    if (!got) {
+      if (ref.role === 'base') throw new Error('Das Grundbild lässt sich nicht lesen.')
+      continue
+    }
+    images.push({ preface: ref.preface, mimeType: got.mimeType || 'image/png', data: got.buffer.toString('base64') })
+  }
+  const parts = shoulderParts({
+    prompt: shoulderPrompt({
+      faceName: view.faceName,
+      foregroundName: view.foregroundName,
+      placeLabel: placeOrderLine(place.label, master.stageThings),
+      foregroundOnLeft: view.foregroundOnLeft,
+    }),
+    images,
+  })
+  let painted: Buffer
+  try {
+    painted = await paintGeminiParts(parts, '4K')
+  } catch (err) {
+    throw new Error(stillEditImageErrorDe(err))
+  }
+  const previewUrl = await uploadPng(painted, `film-stills/${dialogId}/schulter-${randomUUID()}.png`)
+  const saved = await savePanelPatch(dialogId, userId, master.id, profile, (fresh) => ({
+    stageShoulderShots: writeShoulderShot(
+      fresh.stageShoulderShots,
+      { faceName: view.faceName, foregroundName: view.foregroundName, pendingUrl: previewUrl },
+      'pending',
+    ),
+  }))
+  return { ...saved, previewUrl }
+}
+
+export async function acceptShoulderShot(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  faceName: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const master = sceneMasterOf(dialog, board, panelId)
+  if (!master) throw new Error('Dieses Bild gibt es nicht.')
+  const shot = (master.stageShoulderShots ?? []).find((item) => sameFigureName(item.faceName, faceName))
+  if (!shot?.pendingUrl?.trim()) throw new Error('Kein Vorschlag zum Übernehmen.')
+  return savePanelPatch(dialogId, userId, master.id, profile, (fresh) => ({
+    stageShoulderShots: writeShoulderShot(
+      fresh.stageShoulderShots,
+      { faceName: shot.faceName, foregroundName: shot.foregroundName },
+      'accept',
+    ),
+  }))
+}
+
+export async function discardShoulderShot(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  faceName: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const master = sceneMasterOf(dialog, board, panelId)
+  if (!master) throw new Error('Dieses Bild gibt es nicht.')
+  const shot = (master.stageShoulderShots ?? []).find((item) => sameFigureName(item.faceName, faceName))
+  if (!shot) throw new Error('Dieses Schulter-Bild gibt es nicht.')
+  return savePanelPatch(dialogId, userId, master.id, profile, (fresh) => ({
+    stageShoulderShots: writeShoulderShot(
+      fresh.stageShoulderShots,
+      { faceName: shot.faceName, foregroundName: shot.foregroundName },
+      'discard',
+    ),
+  }))
 }
 
 export async function discardStageSceneBase(

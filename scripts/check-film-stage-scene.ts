@@ -5,6 +5,12 @@
 import { readFileSync } from 'node:fs'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.ts'
 import {
+  SHOULDER_BASE_PREFACE,
+  planShoulderRefs,
+  shoulderParts,
+  shoulderPrompt,
+} from '../shared/film-stage-beautify.ts'
+import {
   fitFrame,
   frameForPanel,
   boxFromBox2d,
@@ -15,8 +21,13 @@ import {
   parsePersonBoxes,
   sceneBaseUrl,
   sharedPlacements,
+  shoulderPictureUrl,
+  shoulderViews,
   stageSceneGroups,
+  suggestFramesForScene,
   suggestedStageFrame,
+  watchFrame,
+  writeShoulderShot,
 } from '../shared/film-stage-scene.ts'
 
 function fail(msg: string): never {
@@ -189,7 +200,8 @@ const fitted = fitFrame(0.5, 0.5, 2)
 if (fitted.w !== 1 || fitted.x !== 0) fail('ein Ausschnitt bleibt im Bild')
 
 const beautify = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
-if (!beautify.includes("sceneBase ? '4K' : undefined")) fail('nur das Grundbild nimmt die höchste Auflösung')
+if (!beautify.includes("sceneBase ? '4K' : undefined")) fail('das Grundbild nimmt die höchste Auflösung')
+if (!beautify.includes("paintGeminiParts(parts, '4K')")) fail('die Schulter-Bilder nehmen dieselbe Auflösung wie das Grundbild')
 const finder = readFileSync(new URL('../lib/film-stage-scene.ts', import.meta.url), 'utf8')
 if (finder.includes('paintGemini') || !finder.includes('chatJsonWithImages')) {
   fail('Personen finden ist ein Text-Aufruf, kein neues Bild')
@@ -214,20 +226,217 @@ for (const label of ['Ganze Szene', 'Nur dieses Bild']) {
   if (!arrange.includes(label)) fail(`Frage fehlt: ${label}`)
 }
 const baseUi = readFileSync(new URL('../src/story/FilmSceneBase.tsx', import.meta.url), 'utf8')
-for (const label of ['Totale', 'Beide halbnah', 'Grundbild dieser Szene', 'Nah:', 'Personen im Grundbild neu finden']) {
+for (const label of [
+  'Totale',
+  'Beide halbnah',
+  'Grundbild dieser Szene',
+  'Nah:',
+  'Personen im Grundbild neu finden',
+  'Blickwinkel über die Schulter malen (2 KI-Bilder)',
+  'Über die Schulter:',
+  'noch nicht gemalt',
+  'Übernehmen',
+  'Nochmals',
+  'Verwerfen',
+]) {
   if (!baseUi.includes(label)) fail(`Einstellung fehlt: ${label}`)
 }
+if (!baseUi.includes('people.length === 2')) fail('der Schulter-Knopf gilt nur bei zwei Personen')
 const page = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
 if (!page.includes('>Mehr<') || !page.includes('FilmStageBeautify')) fail('Bild verschönern bleibt unter Mehr')
 const play = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
-if (!play.includes('SceneZoom') || !css.includes('transition: left 1.1s ease')) {
-  fail('Abspielen zoomt zwischen Totale und Ausschnitt')
+if (!play.includes('SceneZoom') || !play.includes('key={url}') || !play.includes('watchFrame') || !css.includes('transition: left 1.1s ease')) {
+  fail('Abspielen zoomt im selben Bild und schneidet, wenn das Bild wechselt')
 }
 const plan = readFileSync(new URL('../docs/ZEBLA_PLAN.md', import.meta.url), 'utf8')
 if (!plan.includes('Pro Szene eine Bühne und ein Grundbild. Bilder sind Ausschnitte daraus. Neue KI-Bilder nur für neue Szenen oder Ausnahmen.')) {
   fail('der Plan nennt die Regel')
 }
 if (!plan.includes('Nah folgt dem Kopf im Grundbild.')) fail('der Plan nennt die Köpfe')
+if (!plan.includes('Pro Szene höchstens 3 KI-Bilder: Grundbild + 2 Schulter-Blicke. Alles andere sind Ausschnitte.')) {
+  fail('der Plan nennt die drei Bilder')
+}
+const shoulderRoute = route.slice(
+  route.indexOf("route === 'film-stage-shoulder'"),
+  route.indexOf("route === 'film-stage-shoulder-accept'"),
+)
+if (shoulderRoute.indexOf('assertShoulderReady') < 0 || shoulderRoute.indexOf('assertShoulderReady') > shoulderRoute.indexOf('gateAi')) {
+  fail('ohne Grundbild wird für den Schulter-Blick kein KI-Punkt verbraucht')
+}
+
+const headBox = (name: string, x: number) => ({
+  name,
+  head: { x, y: 0.2, w: 0.1, h: 0.12 },
+  body: { x, y: 0.2, w: 0.2, h: 0.6 },
+})
+const pair = shoulderViews([headBox('Schöme', 0.15), headBox('Ramo', 0.62)])
+if (pair.length !== 2) fail('zwei Personen ergeben zwei Blickwinkel')
+if (pair[0]?.foregroundName !== 'Schöme' || pair[0]?.faceName !== 'Ramo' || !pair[0]?.foregroundOnLeft) {
+  fail('hinter der linken Person sieht man das Gesicht der rechten')
+}
+if (pair[1]?.foregroundName !== 'Ramo' || pair[1]?.faceName !== 'Schöme' || pair[1]?.foregroundOnLeft) {
+  fail('der zweite Blickwinkel ist umgekehrt')
+}
+if (shoulderViews([headBox('Ramo', 0.2)]).length !== 0) fail('eine Person ergibt keinen Schulter-Blick')
+
+const prompt = shoulderPrompt({
+  faceName: 'Ramo',
+  foregroundName: 'Schöme',
+  placeLabel: 'Im Park, Holzbank',
+  foregroundOnLeft: true,
+})
+for (const bit of [
+  'Over-the-shoulder shot',
+  'eye level',
+  '180-degree rule',
+  SHOULDER_BASE_PREFACE,
+  'the same bench',
+  'the same park',
+  'Im Park, Holzbank',
+  'The background is now the side that was behind the camera in the wide picture.',
+  'behind Schöme',
+  "Ramo's face",
+]) {
+  if (!prompt.includes(bit)) fail(`Auftrag fehlt: ${bit}`)
+}
+const refs = planShoulderRefs({
+  baseUrl: 'https://example.com/grund.png',
+  faceName: 'Ramo',
+  faceUrl: 'https://example.com/ramo.png',
+  foregroundName: 'Schöme',
+  foregroundUrl: 'https://example.com/schoeme.png',
+})
+if (refs.length !== 3 || refs.length > 4) fail('höchstens vier Vorlagen, hier drei')
+if (refs[0]?.role !== 'base' || refs[0]?.preface !== SHOULDER_BASE_PREFACE) fail('das Grundbild sagt: nur die Kamera bewegt sich')
+if (refs[1]?.role !== 'face' || !refs[1]?.preface.includes('ONLY the look of this person')) {
+  fail('der Bogen gilt nur für das Aussehen der Person, deren Gesicht man sieht')
+}
+if (refs[2]?.role !== 'foreground' || !refs[2]?.preface.includes('Ignore the layout of this sheet')) {
+  fail('der Bogen im Vordergrund zählt nur als Aussehen')
+}
+const parts = shoulderParts({
+  prompt,
+  images: refs.map((ref) => ({ preface: ref.preface, mimeType: 'image/png', data: 'aa' })),
+})
+if (parts.filter((part) => part.inlineData).length !== 3) fail('der Auftrag schickt die drei Bilder')
+let tooMany = false
+try {
+  shoulderParts({ prompt, images: [1, 2, 3, 4, 5].map(() => ({ preface: 'x', mimeType: 'image/png', data: 'aa' })) })
+} catch {
+  tooMany = true
+}
+if (!tooMany) fail('mehr als vier Vorlagen werden abgelehnt')
+
+const kept = writeShoulderShot(
+  [{ faceName: 'Ramo', foregroundName: 'Schöme', url: 'https://example.com/alt.png' }],
+  { faceName: 'Ramo', foregroundName: 'Schöme', pendingUrl: 'https://example.com/neu.png' },
+  'pending',
+)
+if (kept[0]?.url !== 'https://example.com/alt.png' || kept[0]?.pendingUrl !== 'https://example.com/neu.png') {
+  fail('ein neuer Vorschlag löscht das übernommene Bild nicht')
+}
+const taken = writeShoulderShot(kept, { faceName: 'Ramo', foregroundName: 'Schöme' }, 'accept')
+if (taken[0]?.url !== 'https://example.com/neu.png' || taken[0]?.pendingUrl) fail('Übernehmen macht den Vorschlag zum Bild')
+const dropped = writeShoulderShot(
+  [{ faceName: 'Ramo', foregroundName: 'Schöme', url: 'https://example.com/alt.png', pendingUrl: 'https://example.com/neu.png' }],
+  { faceName: 'Ramo', foregroundName: 'Schöme' },
+  'discard',
+)
+if (dropped[0]?.pendingUrl || dropped[0]?.url !== 'https://example.com/alt.png') fail('Verwerfen lässt das übernommene Bild')
+
+const talkDialog = {
+  sections: [
+    {
+      id: 'park',
+      title: 'Im Park',
+      lines: [
+        { id: 'n1', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Sie sitzen.', nativeText: 'Sie sitzen.' },
+        { id: 's1', speaker: 'Schöme', kind: 'speech' as const, text: 'Hallo.', nativeText: 'Hallo.' },
+        { id: 's2', speaker: 'Ramo', kind: 'speech' as const, text: 'Hallo.', nativeText: 'Hallo.' },
+        { id: 'n2', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Der Wind.', nativeText: 'Der Wind.' },
+        { id: 's3', speaker: 'Schöme', kind: 'speech' as const, text: 'Noch.', nativeText: 'Noch.' },
+        { id: 's4', speaker: 'Schöme', kind: 'speech' as const, text: 'Weiter.', nativeText: 'Weiter.' },
+      ],
+    },
+  ],
+  stagePlaces: [{ key: 'sec:park', label: 'Im Park' }],
+}
+const talkBoard: FilmStoryboard = {
+  version: 1,
+  source: 'rules',
+  scenes: [],
+  updatedAt: '',
+  panels: ['n1', 's1', 's2', 'n2', 's3', 's4'].map((lineId, index) =>
+    panel(`t${index + 1}`, 'sec:park', lineId, 18),
+  ),
+}
+const hints = suggestFramesForScene({
+  panels: [
+    { id: '1', isFirst: true, lineKind: 'narrator', speaker: 'Erzähler', people: ['Ramo', 'Schöme'] },
+    { id: '2', isFirst: false, lineKind: 'speech', speaker: 'Schöme', people: ['Ramo', 'Schöme'] },
+    { id: '3', isFirst: false, lineKind: 'speech', speaker: 'Ramo', people: ['Ramo', 'Schöme'] },
+    { id: '4', isFirst: false, lineKind: 'narrator', speaker: 'Erzähler', people: ['Ramo', 'Schöme'] },
+    { id: '5', isFirst: false, lineKind: 'speech', speaker: 'Schöme', people: ['Ramo', 'Schöme'] },
+    { id: '6', isFirst: false, lineKind: 'speech', speaker: 'Schöme', people: ['Ramo', 'Schöme'] },
+    { id: '7', isFirst: false, lineKind: 'action', speaker: '', people: ['Ramo', 'Schöme'] },
+  ],
+  shoulderFaces: ['Schöme', 'Ramo'],
+})
+if (hints.get('1')?.kind !== 'totale' || hints.get('4')?.kind !== 'totale' || hints.get('7')?.kind !== 'totale') {
+  fail('erste Zeile, Erzähler und Handlung bleiben Totale')
+}
+if (hints.get('2')?.kind !== 'schulter' || hints.get('2')?.name !== 'Schöme') fail('der erste Sprecher ist über die Schulter')
+if (hints.get('3')?.kind !== 'nah' || hints.get('3')?.name !== 'Ramo') fail('der nächste Sprecher ist Nah')
+if (hints.get('5')?.kind !== 'schulter' || hints.get('5')?.name !== 'Schöme') fail('der übernächste Sprecher ist wieder Schulter')
+if (hints.get('6')?.kind !== 'schulter' || hints.get('6')?.name !== 'Schöme') fail('derselbe Sprecher behält die Einstellung')
+const without = suggestFramesForScene({
+  panels: [{ id: '2', isFirst: false, lineKind: 'speech', speaker: 'Schöme', people: ['Schöme'] }],
+  shoulderFaces: [],
+})
+if (without.get('2')?.kind !== 'nah') fail('ohne Schulter-Bild bleibt die Sprechzeile Nah')
+
+talkBoard.panels[0]!.stageSceneBaseUrl = 'https://example.com/grund.png'
+talkBoard.panels[0]!.stagePeopleBoxes = [headBox('Schöme', 0.15), headBox('Ramo', 0.62)]
+talkBoard.panels[0]!.stageShoulderShots = [
+  { faceName: 'Schöme', foregroundName: 'Ramo', url: 'https://example.com/schoeme-schulter.png' },
+  { faceName: 'Ramo', foregroundName: 'Schöme', url: 'https://example.com/ramo-schulter.png' },
+]
+const firstTalk = frameForPanel(talkDialog, talkBoard, talkBoard.panels[0]!)
+if (firstTalk.kind !== 'totale') fail('mit Schulter-Bildern bleibt die erste Zeile Totale')
+const schoemeTalk = frameForPanel(talkDialog, talkBoard, talkBoard.panels[1]!)
+if (schoemeTalk.kind !== 'schulter' || schoemeTalk.name !== 'Schöme' || schoemeTalk.w !== 1) {
+  fail('der Vorschlag zeigt Schöme ganz, ohne Ausschnitt')
+}
+if (shoulderPictureUrl(talkDialog, talkBoard, talkBoard.panels[1]!) !== 'https://example.com/schoeme-schulter.png') {
+  fail('Abspielen nimmt das Schulter-Bild')
+}
+const cut = watchFrame(talkDialog, talkBoard, talkBoard.panels[1]!, 'https://example.com/schoeme-schulter.png')
+if (cut.w !== 1 || cut.h !== 1) fail('das Schulter-Bild ist das ganze Bild')
+const ramoTalk = frameForPanel(talkDialog, talkBoard, talkBoard.panels[2]!)
+if (ramoTalk.kind !== 'nah' || ramoTalk.name !== 'Ramo') fail('danach Nah auf Ramo')
+const heldTotale = frameForPanel(talkDialog, talkBoard, {
+  ...talkBoard.panels[1]!,
+  stageFrame: { kind: 'totale', x: 0, y: 0, w: 1, h: 1 },
+})
+if (heldTotale.kind !== 'totale') fail('eine von Hand gewählte Totale bleibt')
+const missingBoard: FilmStoryboard = {
+  ...talkBoard,
+  panels: talkBoard.panels.map((item, index) =>
+    index === 0
+      ? { ...item, stageShoulderShots: [{ faceName: 'Ramo', foregroundName: 'Schöme', url: 'https://example.com/ramo-schulter.png' }] }
+      : item,
+  ),
+}
+const missing = frameForPanel(missingBoard ? talkDialog : talkDialog, missingBoard, {
+  ...missingBoard.panels[1]!,
+  stageFrame: { kind: 'schulter', name: 'Schöme', x: 0, y: 0, w: 1, h: 1 },
+})
+if (missing.kind !== 'schulter') fail('die Wahl Über die Schulter bleibt, auch wenn das Bild fehlt')
+const fallback = watchFrame(talkDialog, missingBoard, missingBoard.panels[1]!, 'https://example.com/grund.png', missing)
+if (!(fallback.kind === 'nah' && fallback.name === 'Schöme' && fallback.w < 1)) {
+  fail('ohne gemaltes Bild wird Nah gezeigt')
+}
+if (frameRect('schulter', 'Schöme', talkBoard.panels[1]!).w !== 1) fail('Schulter ist kein Ausschnitt')
 
 console.log('OK stage-scene')
