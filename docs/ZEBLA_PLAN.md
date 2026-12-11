@@ -64,10 +64,10 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Pro Szene höchstens 3 KI-Bilder: Grundbild + 2 Schulter-Blicke. Alles andere sind Ausschnitte.** Live.
 - Knopf «Blickwinkel über die Schulter malen (2 KI-Bilder)», erst wenn das Grundbild übernommen ist, nur bei zwei Personen. Daneben ein Knopf pro Blickwinkel, nur dieses eine Bild.
-- Links und rechts aus den Personen im Grundbild. Kamera hinter der einen, Gesicht der anderen. Ganzes Bild, höchste Auflösung, keine Prüfung. Pose beider Personen aus dem Szenenplan. Sitzen beide, bleiben sie auf derselben Bank.
+- Links und rechts aus den Personen im Grundbild. Kamera hinter der einen, Gesicht der anderen. Ganzes Bild, höchste Auflösung, keine Prüfung. Pose beider Personen aus dem Szenenplan. Sitzen beide, bleiben sie beieinander wie im Grundbild. Bank nur, wenn Ort oder Szenenplan eine Bank nennt, sonst Tisch oder Sitz.
 - Ein übernommenes Schulter-Bild bleibt klein sichtbar, mit Nochmals und Entfernen.
 - Einstellung «Über die Schulter: Name». Fehlt das Bild: «noch nicht gemalt», gezeigt wird Nah.
-- Vorschlag, sobald die Schulter-Bilder da sind: erste Zeile Totale, dann bei Sprecherwechsel abwechselnd Schulter und Nah auf den Sprecher. Erzähler und Handlung Totale. Von Hand gewählte Einstellungen bleiben.
+- Vorschlag, sobald die Schulter-Bilder da sind: erste Zeile Totale. Jede Person beim ersten Sprechen Schulter, beim nächsten Mal Nah, dann wieder Schulter. Erzähler und Handlung Totale. Von Hand gewählte Einstellungen bleiben.
 - Abspielen schneidet, wenn die Kamera die Seite wechselt.
 
 **Abspielen.** Live. Jede Folie zeigt das schöne Bild: das übernommene, sonst den Vorschlag, sonst dasselbe Bild vom selben Ort, sonst das Stammbild. Die Puppenbühne nur, wenn es noch kein schönes Bild gibt. Darunter Deutsch, Zielsprache, Birkenbihl und die Lautschrift. Play spricht nur die Zielsprache, nicht Deutsch. Eine Handlung wird nicht gesprochen.

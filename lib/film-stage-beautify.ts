@@ -566,6 +566,16 @@ export async function acceptStageSceneBase(
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
 }
 
+function planSeatText(dialog: Dialog, board: FilmStoryboard, master: FilmStoryboardPanel): string {
+  const rows = scenePlanRows(dialog, board).rows
+  const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(master.id))
+  const ids = new Set(group?.panelIds ?? [master.id])
+  return rows
+    .filter((row) => ids.has(row.panelId))
+    .flatMap((row) => row.people.map((person) => person.action))
+    .join(' ')
+}
+
 function planPose(
   dialog: Dialog,
   board: FilmStoryboard,
@@ -657,6 +667,7 @@ export async function paintShoulderShot(
       faceName: view.faceName,
       foregroundName: view.foregroundName,
       placeLabel: placeOrderLine(place.label, master.stageThings),
+      sceneText: planSeatText(dialog, board, master),
       foregroundOnLeft: view.foregroundOnLeft,
       facePose: poseOf(view.faceName),
       foregroundPose: poseOf(view.foregroundName),

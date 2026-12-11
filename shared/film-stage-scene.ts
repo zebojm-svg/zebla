@@ -167,9 +167,9 @@ export function writeShoulderShot(
 }
 
 /**
- * Sobald ein Schulter-Bild übernommen ist: erste Zeile Totale,
- * dann bei Sprecherwechsel abwechselnd Schulter und Nah auf den Sprecher.
- * Ohne Schulter-Bild bleibt jede Sprechzeile Nah.
+ * Sobald ein Schulter-Bild übernommen ist: erste Zeile Totale.
+ * Jede Person beim ersten Sprechen Schulter, beim nächsten Mal Nah, dann wieder Schulter.
+ * Erzähler und Handlung bleiben Totale. Ohne Schulter-Bild bleibt jede Sprechzeile Nah.
  */
 export function suggestFramesForScene(input: {
   panels: Array<{
@@ -184,37 +184,24 @@ export function suggestFramesForScene(input: {
   const ready = input.shoulderFaces.map((name) => name.trim()).filter(Boolean)
   const useShoulder = ready.length > 0
   const out = new Map<string, { kind: StageFrameKind; name?: string }>()
-  let alt: 'schulter' | 'nah' = 'schulter'
-  let lastSpeaker = ''
-  let lastSpeech: { kind: StageFrameKind; name?: string } | null = null
+  const spoken = new Map<string, number>()
   for (const panel of input.panels) {
     const speaker = panel.speaker?.trim() ?? ''
     const hit = panel.people.find((name) => sameFigureName(name, speaker))
     const wide = panel.isFirst || panel.lineKind === 'narrator' || panel.lineKind === 'action' || !hit
-    if (wide) {
+    if (wide || !hit) {
       out.set(panel.id, { kind: 'totale' })
-      if (panel.isFirst && hit && panel.lineKind !== 'narrator' && panel.lineKind !== 'action') {
-        lastSpeaker = hit
-        lastSpeech = { kind: 'totale' }
-      }
       continue
     }
     if (!useShoulder) {
       out.set(panel.id, { kind: 'nah', name: hit })
       continue
     }
-    if (lastSpeech && sameFigureName(lastSpeaker, hit)) {
-      out.set(panel.id, { kind: lastSpeech.kind, name: hit })
-      continue
-    }
-    const canShoulder = alt === 'schulter' && ready.some((name) => sameFigureName(name, hit))
-    const hint = canShoulder
-      ? { kind: 'schulter' as const, name: hit }
-      : { kind: 'nah' as const, name: hit }
-    alt = alt === 'schulter' ? 'nah' : 'schulter'
-    lastSpeaker = hit
-    lastSpeech = hint
-    out.set(panel.id, hint)
+    const key = [...spoken.keys()].find((name) => sameFigureName(name, hit)) ?? hit
+    const turn = spoken.get(key) ?? 0
+    spoken.set(key, turn + 1)
+    const canShoulder = turn % 2 === 0 && ready.some((name) => sameFigureName(name, hit))
+    out.set(panel.id, canShoulder ? { kind: 'schulter', name: hit } : { kind: 'nah', name: hit })
   }
   return out
 }
