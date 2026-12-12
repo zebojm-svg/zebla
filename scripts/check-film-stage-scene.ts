@@ -224,7 +224,7 @@ if (!finder.includes('stagePeopleBoxes') || !finder.includes('stageThingBoxes'))
   fail('die Markierung von Personen und Dingen liegt am ersten Bild der Szene')
 }
 if (finder.split('await chatJsonWithImages').length - 1 !== 1) fail('Personen und Dinge sind ein Aufruf')
-if (!finder.includes('storyThingWords')) fail('Handlung und Erzähler liefern die Dinge, Tiere eingeschlossen')
+if (!finder.includes('sceneAskedThings')) fail('Handlung und Erzähler liefern die Dinge, Tiere eingeschlossen')
 const findFn = finder.split('export async function findStageScenePeople')[1]?.split('export async function')[0] ?? ''
 if ((findFn.match(/await loadBoard\(/g) ?? []).length < 2) {
   fail('speichern liest die Bühne noch einmal, damit ein anderer Klick nicht überschrieben wird')
@@ -676,6 +676,69 @@ if (matchAskedThing('Decke', ['rote Decke']) !== 'rote Decke') fail('Decke bleib
 if (matchAskedThing('Enten', ['Ente']) !== 'Ente') fail('Enten bleibt die Ente')
 if (matchAskedThing('Sandwich', ['Sandwiches']) !== 'Sandwiches') fail('Sandwich bleibt Sandwiches')
 if (matchAskedThing('Teekanne', ['Kessel']) !== '') fail('die Teekanne wird nicht zum Kessel')
+if (matchAskedThing('fünf Enten', ['Ente', 'Sandwich']) !== 'Ente') fail('fünf Enten bleiben die Ente')
+if (matchAskedThing('großer Picknickkorb', ['Picknickkorb']) !== 'Picknickkorb') {
+  fail('ein grosser Picknickkorb bleibt der Picknickkorb')
+}
+if (matchAskedThing('Korb', ['Picknickkorb', 'Sandwiches']) !== 'Picknickkorb') fail('Korb bleibt der Picknickkorb')
+const ducks = parseThingBoxes(
+  { dinge: [{ name: 'fünf Enten', box_2d: [400, 20, 700, 400] }] },
+  ['Ente', 'rote Decke'],
+)
+if (ducks.length !== 1 || ducks[0]?.name !== 'Ente') fail('fünf Enten werden als Ente gespeichert')
+const places = storyThingWords('Mia und Opa sitzen am See auf der Wiese.', ['Mia', 'Opa'])
+if (places.some((name) => name === 'See' || name === 'Wiese')) fail('See und Wiese sind keine Dinge')
+const duckSpeech = suggestFramesForScene({
+  panels: [
+    { id: '7', isFirst: true, lineKind: 'narrator', people: ['Mia', 'Opa'], lineText: 'Mia und Opa sitzen am See.' },
+    {
+      id: '12',
+      isFirst: false,
+      lineKind: 'speech',
+      speaker: 'Mia',
+      people: ['Mia', 'Opa'],
+      lineText: 'Mia schaut.',
+      lineSentence: 'Eine Ente schnappt sich ein ganzes Sandwich.',
+      actionText: 'Mia sitzt',
+    },
+  ],
+  shoulderFaces: [],
+  foundThings: ['Ente', 'Sandwich', 'See'],
+})
+if (duckSpeech.get('12')?.kind !== 'nah' || duckSpeech.get('12')?.name !== 'Ente') {
+  fail('Bild 12 wird Nah auf die Ente, auch wenn Mia spricht')
+}
+const basket = suggestFramesForScene({
+  panels: [
+    { id: '1', isFirst: true, lineKind: 'speech', speaker: 'Mia', people: ['Mia', 'Opa'], lineText: 'Guten Morgen.' },
+    {
+      id: '2',
+      isFirst: false,
+      lineKind: 'speech',
+      speaker: 'Opa',
+      people: ['Mia', 'Opa'],
+      lineSentence: 'Wir packen.',
+      stageThings: 'Picknickkorb',
+      actionText: 'Opa steht',
+    },
+    {
+      id: '3',
+      isFirst: false,
+      lineKind: 'action',
+      people: ['Mia', 'Opa'],
+      lineSentence: 'Die Sandwiches liegen im Kühlschrank.',
+      stageThings: 'Sandwiches',
+    },
+  ],
+  shoulderFaces: [],
+  foundThings: ['Picknickkorb', 'Sandwiches', 'Kühlschrank'],
+})
+if (basket.get('2')?.kind !== 'nah' || basket.get('2')?.name !== 'Picknickkorb') {
+  fail('Bild 2 wird Nah auf den Picknickkorb')
+}
+if (basket.get('3')?.kind !== 'nah' || (basket.get('3')?.name !== 'Sandwiches' && basket.get('3')?.name !== 'Kühlschrank')) {
+  fail('Bild 3 wird Nah auf die Sandwiches oder den Kühlschrank')
+}
 const blanket = parseThingBoxes({ dinge: [{ name: 'Decke', kasten: [100, 100, 400, 500] }] }, ['rote Decke'])
 if (blanket.length !== 1 || blanket[0]?.name !== 'rote Decke') fail('die Antwort Decke wird als rote Decke gespeichert')
 if (thingsNamedIn('Die Decke liegt auf dem Gras.', ['rote Decke'])[0] !== 'rote Decke') {

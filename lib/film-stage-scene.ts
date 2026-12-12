@@ -11,15 +11,12 @@ import { applyPanelLayout, type ArrangeLayerUpdate } from '../shared/film-still-
 import { appearanceText } from '../shared/film-figure-look.js'
 import { sameFigureName } from '../shared/film-figure-sheet.js'
 import { scenePlanRows } from '../shared/film-stage-plan.js'
-import { lineStoryText } from '../shared/film-dialog-native.js'
 import {
-  isAnimalName,
-  listedThingNames,
   parsePersonBoxes,
   parseThingBoxes,
+  sceneAskedThings,
   sceneBaseUrl,
   stageSceneOf,
-  storyThingWords,
   stageSceneGroups,
   sharedPlacements,
   type StageFrame,
@@ -30,7 +27,7 @@ import {
   type FilmStoryboard,
   type FilmStoryboardPanel,
 } from '../shared/film-storyboard.js'
-import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog } from '../shared/types.js'
+import { isNarratorName, isStageSpeaker, type Dialog } from '../shared/types.js'
 
 async function loadBoard(
   dialogId: string,
@@ -178,42 +175,11 @@ Die Zahlen gehen von 0 bis 1000. Reihenfolge: oben, links, unten, rechts.
 kopf ist nur der Kopf. koerper ist der ganze Körper vom Kopf bis zu den Füssen.
 kasten ist das Ding, ganz, mit etwas Rand.
 Jede genannte Person, die du siehst, genau einmal. Niemand sonst.
-Jedes genannte Ding, das du siehst, genau einmal. Den Namen genau so schreiben wie in der Liste. Fehlt ein Ding, lass es weg. Kein zweites Bild.
+Jedes genannte Ding, das du siehst, genau einmal. Den Namen genau so schreiben wie in der Liste. Fünf Enten heissen Ente. Ein grosser Picknickkorb heisst Picknickkorb, nicht Korb. Fehlt ein Ding, lass es weg. Kein zweites Bild.
 Teekessel und Wasserkessel sind der Kessel, meist auf dem Herd. Die Teekanne ist ein anderes Ding, nicht der Kessel.`
 
 function sceneThingNames(dialog: Dialog, board: FilmStoryboard, panelId: string): string[] {
-  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
-  const ids = new Set(group?.panelIds ?? [panelId])
-  const stageThings: string[] = []
-  const storyTexts: string[] = []
-  const people = scenePeople(dialog, board, panelId)
-  for (const panel of board.panels) {
-    if (!ids.has(panel.id)) continue
-    if (panel.stageThings?.trim()) stageThings.push(panel.stageThings)
-    storyTexts.push(panel.caption, panel.imageCue, panel.soundCue)
-  }
-  for (const section of dialog.sections ?? []) {
-    for (const line of section.lines ?? []) {
-      const onPanel = board.panels.some((panel) => ids.has(panel.id) && panel.lineIds?.includes(line.id))
-      if (!onPanel) continue
-      const told = lineStoryText(line)
-      const kind = inferDialogLineKind(line)
-      const words = storyThingWords(told, people)
-      if (kind === 'action' || kind === 'narrator' || words.some((word) => isAnimalName(word))) {
-        storyTexts.push(told)
-      }
-    }
-  }
-  for (const row of scenePlanRows(dialog, board).rows) {
-    if (!ids.has(row.panelId)) continue
-    for (const person of row.people) {
-      if (person.action.trim()) storyTexts.push(person.action)
-    }
-  }
-  for (const prop of dialog.filmInventory?.props ?? []) {
-    if (prop.nameDe.trim()) storyTexts.push(prop.nameDe)
-  }
-  return listedThingNames({ stageThings, storyTexts, people })
+  return sceneAskedThings(dialog, board, panelId)
 }
 
 /** Ein Blick auf das Grundbild. Kopf und Körper je Person, gespeichert am ersten Bild der Szene. */
@@ -259,14 +225,14 @@ export async function findStageScenePeople(
     fresh.board.panels.find((panel) => panel.id === freshGroup?.panelIds[0]) ??
     fresh.board.panels.find((panel) => panel.id === master.id)
   if (!freshMaster) throw new Error('Dieses Bild gibt es nicht.')
-  const kept = new Map((freshMaster.stageThingBoxes ?? []).map((item) => [item.name.toLowerCase(), item]))
-  for (const item of thingBoxes) kept.set(item.name.toLowerCase(), item)
+  const previous = freshMaster.stageThingBoxes ?? []
+  const nextThings = thingBoxes.length ? thingBoxes : previous
   const next: FilmStoryboard = {
     ...fresh.board,
     updatedAt: new Date().toISOString(),
     panels: fresh.board.panels.map((panel) =>
       panel.id === freshMaster.id
-        ? { ...panel, stagePeopleBoxes: boxes, stageThingBoxes: [...kept.values()] }
+        ? { ...panel, stagePeopleBoxes: boxes, stageThingBoxes: nextThings }
         : panel,
     ),
   }
