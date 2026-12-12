@@ -24,27 +24,39 @@ export function RedoFix({ value, disabled, onChange }: FieldProps) {
 
 type StripProps = {
   disabled?: boolean
-  onRedo: (note: string) => Promise<void>
+  onRedo: (note: string, onStart: () => void) => Promise<void>
 }
 
-/** «Nochmals» und das Feld, für eine Figur oder einen Ort in der Reihe. */
+/** «Nochmals» und das Feld. Ein zweiter Klick wartet, die Meldung steht unter dem Knopf. */
 export function StripRedo({ disabled, onRedo }: StripProps) {
   const [note, setNote] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'wait' | 'run'>('idle')
+  const [fault, setFault] = useState('')
   return (
     <div className="redo-fix">
       <button
         type="button"
         className="btn btn-secondary btn-sm"
-        disabled={disabled || busy}
+        disabled={disabled || phase !== 'idle'}
         onClick={() => {
-          setBusy(true)
-          void onRedo(note).finally(() => setBusy(false))
+          const text = note
+          setFault('')
+          setPhase('wait')
+          void onRedo(text, () => setPhase('run'))
+            .then(() => {
+              setNote('')
+              setPhase('idle')
+            })
+            .catch((err) => {
+              setFault(err instanceof Error ? err.message : 'Das Bild konnte nicht nochmals gemalt werden.')
+              setPhase('idle')
+            })
         }}
       >
-        Nochmals
+        {phase === 'wait' ? 'wartet' : 'Nochmals'}
       </button>
-      <RedoFix value={note} disabled={disabled || busy} onChange={setNote} />
+      {fault ? <p className="redo-fix-error">{fault}</p> : null}
+      <RedoFix value={note} disabled={disabled || phase !== 'idle'} onChange={setNote} />
     </div>
   )
 }

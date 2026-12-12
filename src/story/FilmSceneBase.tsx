@@ -114,8 +114,10 @@ export function FilmSceneBase({
     try {
       const result = await task()
       onUpdated(result.dialog, result.board)
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Das Grundbild ist fehlgeschlagen.')
+      return false
     } finally {
       setBusy(false)
     }
@@ -203,6 +205,7 @@ export function FilmSceneBase({
           shoulderNotes[view.faceName],
         )
         onUpdated(result.dialog, result.board)
+        setShoulderNotes((prev) => ({ ...prev, [view.faceName]: '' }))
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Der Blickwinkel ist fehlgeschlagen.')
@@ -329,7 +332,7 @@ export function FilmSceneBase({
                   Übernehmen
                 </button>
                 <div className="redo-fix">
-                  <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote))}>
+                  <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}>
                     Nochmals
                   </button>
                   <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
@@ -348,7 +351,7 @@ export function FilmSceneBase({
                   type="button"
                   className="btn btn-secondary"
                   disabled={disabled || busy}
-                  onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote))}
+                  onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
                 >
                   Nochmals
                 </button>
