@@ -38,7 +38,6 @@ import { sameFigureName } from '../../shared/film-figure-sheet'
 import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { useI18n } from '../i18n/I18nContext'
-import { FilmProjectNav } from '../story/FilmProjectNav'
 import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
@@ -157,8 +156,9 @@ function SceneZoom({
   mouthOpen?: boolean
 }) {
   const box = frameViewPercents(frame)
-  const prevUrl = useRef<string | null>(null)
-  const ride = watchMove(prevUrl.current ? { url: prevUrl.current } : null, { url, frame }, !playing).ride
+  const prevShot = useRef<{ url: string; frame: typeof frame } | null>(null)
+  const [step, setStep] = useState<'ride' | 'fade' | 'still' | 'cut'>('cut')
+  const [ghost, setGhost] = useState<{ url: string; frame: typeof frame } | null>(null)
   const [blink, setBlink] = useState(false)
   useEffect(() => {
     if (!alive || !eyesUrl) return
@@ -185,19 +185,51 @@ function SceneZoom({
     }
   }, [alive, eyesUrl])
   useLayoutEffect(() => {
-    prevUrl.current = url
-  })
+    const prev = prevShot.current
+    const sameAsPrev =
+      prev?.url === url &&
+      prev.frame.x === frame.x &&
+      prev.frame.y === frame.y &&
+      prev.frame.w === frame.w &&
+      prev.frame.h === frame.h
+    const move = watchMove(prev, { url, frame }, !playing)
+    prevShot.current = { url, frame }
+    if (sameAsPrev) return
+    setStep(move.step)
+    if (move.step !== 'fade' || !prev) {
+      setGhost(null)
+      return
+    }
+    setGhost(prev)
+    const timer = window.setTimeout(() => setGhost(null), 300)
+    return () => window.clearTimeout(timer)
+  }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
   const src =
     alive && blink && eyesUrl
       ? eyesUrl
       : alive && mouthUrl && mouthOpen === false
         ? mouthUrl
         : url
+  const ghostBox = ghost ? frameViewPercents(ghost.frame) : null
   return (
     <div className={`slideshow-frame${alive ? ' living-breath' : ''}`}>
+      {ghost && ghostBox ? (
+        <img
+          className="slideshow-watch-picture slideshow-watch-fade-out"
+          src={ghost.url}
+          alt=""
+          style={{
+            left: `${ghostBox.left}%`,
+            top: `${ghostBox.top}%`,
+            width: `${ghostBox.width}%`,
+            height: `${ghostBox.height}%`,
+            transition: 'none',
+          }}
+        />
+      ) : null}
       <img
         key={url}
-        className="slideshow-watch-picture"
+        className={`slideshow-watch-picture${step === 'fade' ? ' slideshow-watch-fade-in' : ''}`}
         src={src}
         alt={alt}
         style={{
@@ -205,7 +237,7 @@ function SceneZoom({
           top: `${box.top}%`,
           width: `${box.width}%`,
           height: `${box.height}%`,
-          ...(ride ? {} : { transition: 'none' }),
+          ...(step === 'ride' ? {} : { transition: 'none' }),
         }}
       />
     </div>
@@ -238,6 +270,7 @@ export function SlideshowPage() {
   const [exportStatus, setExportStatus] = useState('')
   const [audioStatus, setAudioStatus] = useState('')
   const [phoneticNote, setPhoneticNote] = useState('')
+  const [toolsOpen, setToolsOpen] = useState(false)
   const [useCloudTts, setUseCloudTtsState] = useState(true)
   const [showTargetText, setShowTargetTextState] = useState(true)
   const [showRomanization, setShowRomanizationState] = useState(true)
@@ -714,29 +747,41 @@ export function SlideshowPage() {
 
   return (
     <div className="slideshow-page">
-      {!isPublic ? <FilmProjectNav dialogId={dialog.id} compact /> : null}
       <div className="slideshow-topbar">
         <Link to={backHref} className="btn btn-ghost slideshow-back">
           {isPublic ? '← Zurück' : t('nav.edit')}
         </Link>
         <span className="slideshow-title">{dialog.title}</span>
-        <div className="slideshow-topbar-end">
-          {!isPublic && <LanguageSwitcher className="lang-switcher--slideshow" />}
-          <span className="slideshow-counter">
-            {pictures.length
-              ? `Bild ${safePicture + 1} von ${pictures.length}`
-              : t('slideshow.section', {
-                  current: slideIndex + 1,
-                  total: dialog.sections.length,
-                })}
-          </span>
-        </div>
+        <span className="slideshow-counter">
+          {pictures.length
+            ? `Bild ${safePicture + 1} von ${pictures.length}`
+            : t('slideshow.section', {
+                current: slideIndex + 1,
+                total: dialog.sections.length,
+              })}
+        </span>
+        <button
+          type="button"
+          className="slideshow-gear"
+          aria-label="Einstellungen"
+          title="Einstellungen"
+          aria-expanded={toolsOpen}
+          onClick={() => setToolsOpen((open) => !open)}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M19.4 13.5a7.4 7.4 0 0 0 .1-1.5 7.4 7.4 0 0 0-.1-1.5l2-1.6a.5.5 0 0 0 .1-.6l-1.9-3.3a.5.5 0 0 0-.6-.2l-2.4 1a7.2 7.2 0 0 0-2.6-1.5l-.4-2.5a.5.5 0 0 0-.5-.4h-3.8a.5.5 0 0 0-.5.4l-.4 2.5a7.2 7.2 0 0 0-2.6 1.5l-2.4-1a.5.5 0 0 0-.6.2L2.4 8.3a.5.5 0 0 0 .1.6l2 1.6a7.4 7.4 0 0 0 0 3l-2 1.6a.5.5 0 0 0-.1.6l1.9 3.3a.5.5 0 0 0 .6.2l2.4-1a7.2 7.2 0 0 0 2.6 1.5l.4 2.5a.5.5 0 0 0 .5.4h3.8a.5.5 0 0 0 .5-.4l.4-2.5a7.2 7.2 0 0 0 2.6-1.5l2.4 1a.5.5 0 0 0 .6-.2l1.9-3.3a.5.5 0 0 0-.1-.6l-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"
+            />
+          </svg>
+        </button>
       </div>
 
       {ttsHint && <div className="alert alert-warn slideshow-tts-hint">{ttsHint}</div>}
 
-      <details className="slideshow-tools panel" open={isPublic}>
-        <summary className="slideshow-tools-summary">{t('slideshow.tools')}</summary>
+      {toolsOpen ? (
+      <div className="slideshow-tools panel">
+      {!isPublic ? <LanguageSwitcher className="lang-switcher--slideshow" /> : null}
       <div className="slideshow-settings panel">
         {!isPublic && (
         <label className="checkbox-label slideshow-setting">
@@ -972,7 +1017,8 @@ export function SlideshowPage() {
           onStatus={setAudioStatus}
         />
       )}
-      </details>
+      </div>
+      ) : null}
 
       {costPending && !isPublic && (
         <CostConfirmDialog
@@ -981,8 +1027,6 @@ export function SlideshowPage() {
           onCancel={() => closeCost(false)}
         />
       )}
-
-      <p className="muted slideshow-zoom-hint">{t('slideshow.zoomHint')}</p>
 
       <div className="slideshow-body">
       <div className="slideshow-stage">
@@ -1087,6 +1131,7 @@ export function SlideshowPage() {
           ) : null}
         </PinchZoomSurface>
         {!isPublic &&
+        needsRomanization(dialog.targetLanguage) &&
         dialog.sections.some((section) =>
           section.lines.some(
             (line) => inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),

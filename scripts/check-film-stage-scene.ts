@@ -42,6 +42,7 @@ import {
   shoulderViews,
   stageSceneGroups,
   watchBase,
+  frameForAbsentSpeaker,
   suggestFramesForScene,
   storyThingWords,
   suggestedStageFrame,
@@ -770,6 +771,40 @@ const duckSpeech = suggestFramesForScene({
 if (duckSpeech.get('12')?.kind !== 'nah' || duckSpeech.get('12')?.name !== 'Ente') {
   fail('Bild 12 wird Nah auf die Ente, auch wenn Mia spricht')
 }
+const phone = suggestFramesForScene({
+  panels: [
+    { id: '14', isFirst: true, lineKind: 'narrator', people: ['Sami'], lineText: 'Sami telefoniert.' },
+    {
+      id: '15',
+      isFirst: false,
+      lineKind: 'speech',
+      speaker: 'Frau Keller',
+      people: ['Sami'],
+      lineSentence: 'Der Tisch ist gedeckt.',
+      stageThings: 'Tisch',
+    },
+  ],
+  shoulderFaces: [],
+  foundThings: ['Tisch'],
+})
+if (phone.get('15')?.name === 'Tisch') fail('Frau Keller ist nicht im Bild, nicht Nah auf den Tisch')
+if (phone.get('15')?.kind !== 'nah' || phone.get('15')?.name !== 'Sami') {
+  fail('spricht jemand ausserhalb, ist Nah auf den Zuhörer')
+}
+const absent = frameForAbsentSpeaker({
+  speaker: 'Frau Keller',
+  people: ['Sami'],
+  lineKind: 'speech',
+  frame: { kind: 'nah', name: 'Tisch' },
+})
+if (absent?.kind !== 'nah' || absent?.name !== 'Sami') fail('eine gespeicherte Nah auf den Tisch wird Nah auf Sami')
+const present = frameForAbsentSpeaker({
+  speaker: 'Mia',
+  people: ['Mia', 'Opa'],
+  lineKind: 'speech',
+  frame: { kind: 'nah', name: 'Ente' },
+})
+if (present) fail('steht der Sprecher im Bild, bleibt Nah auf das Ding')
 const basket = suggestFramesForScene({
   panels: [
     { id: '1', isFirst: true, lineKind: 'speech', speaker: 'Mia', people: ['Mia', 'Opa'], lineText: 'Guten Morgen.' },
