@@ -42,6 +42,27 @@ export const GEMINI_TTS_VOICE_NAMES = {
   male: ['Charon', 'Puck', 'Fenrir'] as const,
 }
 
+/** Zwei Männer sollen nicht gleich klingen: tief gegen hell. */
+export const GEMINI_MALE_TIMBRE: Record<string, 'tief' | 'hell'> = {
+  Charon: 'tief',
+  Fenrir: 'tief',
+  Puck: 'hell',
+}
+
+/** Nächste Männerstimme mit anderem Klang als die schon vergebenen. */
+export function nextDistinctMaleVoice(used: string[]): string {
+  const names = GEMINI_TTS_VOICE_NAMES.male
+  const usedTimbres = new Set(
+    used.map((name) => GEMINI_MALE_TIMBRE[name]).filter((timbre): timbre is 'tief' | 'hell' => Boolean(timbre)),
+  )
+  const opposite = names.find((name) => {
+    const timbre = GEMINI_MALE_TIMBRE[name]
+    return timbre && !used.includes(name) && !usedTimbres.has(timbre)
+  })
+  if (opposite) return opposite
+  return names.find((name) => !used.includes(name)) ?? names[0]
+}
+
 export function isGeminiTtsVoiceName(name: string | undefined): boolean {
   if (!name) return false
   const short = name.includes('/') ? name.split('/').pop()! : name

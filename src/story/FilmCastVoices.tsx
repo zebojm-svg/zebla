@@ -234,7 +234,7 @@ export function FilmCastVoices({ dialog, disabled, onDialogUpdated }: Props) {
                     selected && void playPreview(speaker, selected.name, selected.gender)
                   }
                 >
-                  {busy === `probe-${speaker}` ? '…' : 'Probe'}
+                  {busy === `probe-${speaker}` ? '…' : 'Probe hören'}
                 </button>
               </div>
             </article>

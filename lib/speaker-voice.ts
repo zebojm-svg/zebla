@@ -8,8 +8,10 @@ import { genderFromKnownName, guessSpeakerGenderFromName } from './speaker-gende
 import {
   GEMINI_TTS_VOICE_NAMES,
   isGeminiTtsVoiceName,
+  nextDistinctMaleVoice,
   usesGeminiTts,
 } from '../shared/tts-routing.js'
+import { stableVoicePrompt } from '../shared/voice-stamp.js'
 
 export interface SpeakerVoiceProfile {
   gender: 'male' | 'female'
@@ -148,9 +150,14 @@ function speakerIndexMap(dialog: Dialog): Map<string, number> {
   return map
 }
 
-function pickGeminiVoice(gender: 'male' | 'female', genderSlot: number): string {
+function pickGeminiVoice(
+  gender: 'male' | 'female',
+  genderSlot: number,
+  usedMale: string[] = [],
+): string {
+  if (gender === 'male' && usedMale.length > 0) return nextDistinctMaleVoice(usedMale)
   const list = GEMINI_VOICES[gender]
-  return list[genderSlot % list.length]
+  return list[genderSlot % list.length] ?? list[0]
 }
 
 function pickClassicVoice(
@@ -190,25 +197,29 @@ export function buildSpeakerVoiceProfiles(dialog: Dialog): Record<string, Speake
     const speakerIdx = indices.get(speaker) ?? 0
     const gender = resolveSpeakerGender(speaker, speakerIdx, bible, dialog.speakerProfiles)
     const genderSlot = gender === 'male' ? maleSlot++ : femaleSlot++
-    let voiceName =
-      userProfile?.voiceName ??
-      (gemini
+    const usedMale = Object.values(profiles)
+      .filter((profile) => profile.gender === 'male')
+      .map((profile) => profile.voiceName)
+    let voiceName = userProfile?.voiceName
+    if (!voiceName && gender === 'male' && usedMale.length > 0) {
+      voiceName = nextDistinctMaleVoice(usedMale)
+    } else if (!voiceName) {
+      voiceName = gemini
         ? pickGeminiVoice(gender, genderSlot)
         : pickClassicVoice(dialog.targetLanguage, gender, genderSlot) ??
-          (gender === 'male' ? 'Charon' : 'Kore'))
-    // Alte Neural2-Namen nach Gemini-Umstellung ersetzen
+          (gender === 'male' ? 'Charon' : 'Kore')
+    }
     if (gemini && !isGeminiTtsVoiceName(voiceName)) {
-      voiceName = pickGeminiVoice(gender, genderSlot)
+      voiceName = pickGeminiVoice(gender, genderSlot, usedMale)
     }
     if (gender === 'male' && /kore|aoede|leda/i.test(voiceName)) {
-      voiceName = pickGeminiVoice('male', genderSlot)
+      voiceName = pickGeminiVoice('male', genderSlot, usedMale)
     }
 
-    const delivery = ttsDeliveryForSpeaker(dialog, speaker)
     profiles[speaker] = {
       gender,
       voiceName,
-      voicePrompt: userProfile?.voicePrompt?.trim() || delivery.stylePrompt,
+      voicePrompt: stableVoicePrompt(gender, userProfile?.voicePrompt),
     }
   }
   return profiles
@@ -242,8 +253,9 @@ export function getSpeakerVoice(
   if (gender === 'male' && /kore|aoede|leda/i.test(voiceName)) {
     voiceName = pickGeminiVoice('male', 0)
   }
-  const delivery = ttsDeliveryForSpeaker(dialog, speaker)
-  const voicePrompt = user?.voicePrompt?.trim() || base?.voicePrompt || delivery.stylePrompt
+  const stored = base ?? user
+  const promptGender = (stored?.gender ?? gender) === 'female' ? 'female' : 'male'
+  const voicePrompt = stableVoicePrompt(promptGender, stored?.voicePrompt)
   return { gender, voiceName, voicePrompt }
 }
 

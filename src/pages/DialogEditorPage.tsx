@@ -26,6 +26,7 @@ import {
 } from '../lib/translateTarget'
 import { VisualBriefPanel } from '../components/VisualBriefPanel'
 import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../story/FilmProjectNav'
+import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStyleTabs } from '../story/FilmSceneGenerate'
 import {
   DEFAULT_STORY_ART_STYLE,
@@ -507,6 +508,7 @@ export function DialogEditorPage() {
 
       <section className="panel dialog-meta-panel">
         <h2>Text</h2>
+        <VoiceAlignButton dialog={dialog} disabled={!!busy} onDialog={setDialog} />
         <label className="dialog-meta-block">
           <span className="dialog-meta-label">Was geschieht</span>
           <textarea

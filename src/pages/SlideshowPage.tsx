@@ -37,6 +37,7 @@ import { lineGermanText, lineTargetText } from '../../shared/film-dialog-native'
 import { inferDialogLineKind } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmProjectNav } from '../story/FilmProjectNav'
+import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
@@ -727,6 +728,14 @@ export function SlideshowPage() {
       {audioStatus && audioStatus !== audioLine && !isPublic && (
         <div className="alert alert-warn slideshow-tts-hint">{audioStatus}</div>
       )}
+
+      {!isPublic ? (
+        <VoiceAlignButton
+          dialog={dialog}
+          disabled={audioBusy || speaking || exportBusy}
+          onDialog={setDialog}
+        />
+      ) : null}
 
       {!isPublic && useCloudTts && cloudTtsReady && !ttsError && (
         <div className="slideshow-export-block">

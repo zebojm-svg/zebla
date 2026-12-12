@@ -592,12 +592,12 @@ export function useSpeechReader(
             setTtsError(null)
             return
           }
-          setTtsError('Audio konnte nicht abgespielt werden.')
+          setTtsError('Diese Zeile hat noch keine Stimme.')
         } catch (err) {
-          setTtsError(err instanceof Error ? err.message : 'Cloud-Sprachausgabe fehlgeschlagen')
+          setTtsError(err instanceof Error ? err.message : 'Diese Zeile hat noch keine Stimme.')
         }
-        window.speechSynthesis.cancel()
-        await sleep(80)
+        if (!stoppedRef.current) await sleep(900)
+        return
       }
 
       const assignedVoice = getVoiceForSpeaker(line.speaker)
