@@ -131,6 +131,24 @@ export function wordWeights(words: Array<Pick<BirkenbihlWord, 'romanization'>>):
   return words.map((word) => wordWeight(word))
 }
 
+/**
+ * Der Ton dieser Zeile ist noch nicht zu Ende.
+ * Ein frühes «ended» bei currentTime mitten in der Datei zählt nicht.
+ */
+export function toneStillPlaying(state: {
+  started: boolean
+  ended: boolean
+  paused: boolean
+  currentTime: number
+  duration: number
+}): boolean {
+  if (!state.started) return true
+  const dur = state.duration
+  if (!Number.isFinite(dur) || dur <= 0) return !state.ended
+  if (state.currentTime < dur - 0.25) return true
+  return !state.ended && !state.paused
+}
+
 /** Welches Wort gerade gesprochen wird. Die Zeiten teilen die Datei nach dem Gewicht. */
 export function glowIndexAt(weights: number[], timeSec: number, durationSec: number): number {
   if (!weights.length) return 0
