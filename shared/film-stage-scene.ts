@@ -215,6 +215,37 @@ function sameThingName(a: string, b: string): boolean {
   return canonicalThingName(a).toLowerCase() === canonicalThingName(b).toLowerCase()
 }
 
+function sameLooseThing(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase()
+  const y = b.trim().toLowerCase()
+  if (!x || !y) return false
+  if (x === y || sameThingName(x, y)) return true
+  const longer = x.length >= y.length ? x : y
+  const shorter = x.length >= y.length ? y : x
+  return (
+    longer === `${shorter}s` ||
+    longer === `${shorter}es` ||
+    longer === `${shorter}n` ||
+    longer === `${shorter}en`
+  )
+}
+
+/** Der Name aus der Liste, auch wenn die KI «Decke» statt «rote Decke» oder «Enten» statt «Ente» schreibt. */
+export function matchAskedThing(written: string, names: string[]): string {
+  const text = written.trim()
+  if (!text) return ''
+  const exact = names.find((thing) => thing.toLowerCase() === text.toLowerCase())
+  if (exact) return canonicalThingName(exact)
+  const aliased = names.find((thing) => sameThingName(thing, text))
+  if (aliased) return canonicalThingName(aliased)
+  const loose = names.find((thing) => sameLooseThing(thing, text))
+  if (loose) return canonicalThingName(loose)
+  const hits = names.filter((thing) =>
+    thing.split(/\s+/).some((word) => word.length >= 4 && sameLooseThing(word, text)),
+  )
+  return hits.length === 1 ? canonicalThingName(hits[0]!) : ''
+}
+
 /** Gegenstände, die der Text nennt. Die Liste und eingetragene Dinge. */
 /** Tiere. Mehrzahl wird zum einen Namen, den das Bild suchen soll. */
 const ANIMAL_WORDS: Array<{ name: string; words: string[] }> = [
@@ -323,10 +354,49 @@ export function insertThingNames(text: string, extras: string[] = []): string[] 
   return hits.map((item) => item.name)
 }
 
+/**
+ * Was der Aufruf suchen soll.
+ * Zuerst die Felder «Dinge auf diesem Bild», dann Tiere und Dinge aus den Zeilen.
+ */
+export function listedThingNames(input: {
+  stageThings: string[]
+  storyTexts: string[]
+  people?: string[]
+}): string[] {
+  const people = input.people ?? []
+  const forced: string[] = []
+  for (const raw of input.stageThings) {
+    for (const part of raw.split(/[,;\n]+/)) {
+      const bit = part.replace(/\s+/g, ' ').trim()
+      if (bit.length >= 3) forced.push(bit)
+    }
+  }
+  const story = input.storyTexts.flatMap((text) => storyThingWords(text, people))
+  const blob = [...input.stageThings, ...input.storyTexts].filter((part) => part.trim()).join('\n')
+  const scanned = insertThingNames(blob, [...forced, ...story])
+  const out: string[] = []
+  const add = (name: string) => {
+    const clean = canonicalThingName(name).replace(/\s+/g, ' ').trim()
+    if (clean.length < 3) return
+    if (people.some((person) => sameFigureName(person, clean))) return
+    if (out.some((have) => sameThingName(have, clean) || sameLooseThing(have, clean))) return
+    out.push(clean)
+  }
+  for (const name of [...forced, ...story, ...scanned]) add(name)
+  return out
+}
+
 /** Gefundene Dinge in der Reihenfolge, wie die Zeile sie nennt. Teekessel zählt als Kessel. */
 export function thingsNamedIn(text: string, found: string[]): string[] {
   const canon = [...new Set(found.map((name) => canonicalThingName(name)))]
-  return insertThingNames(text, canon).filter((name) => canon.some((item) => item.toLowerCase() === name.toLowerCase()))
+  const named = insertThingNames(text, canon).filter((name) =>
+    canon.some((item) => sameThingName(item, name) || item.toLowerCase() === name.toLowerCase()),
+  )
+  const rest = canon.filter((name) => {
+    if (named.some((item) => sameThingName(item, name))) return false
+    return name.split(/\s+/).some((word) => word.length >= 4 && thingAt(text, word) >= 0)
+  })
+  return [...named, ...rest]
 }
 
 function personNamedIn(text: string, people: string[]): string {
@@ -502,10 +572,9 @@ export function parseThingBoxes(raw: unknown, names: string[]): Array<{ name: st
     if (!row || typeof row !== 'object') continue
     const item = row as { name?: unknown; kasten?: unknown; box?: unknown }
     const written = typeof item.name === 'string' ? item.name.trim() : ''
+    const name = matchAskedThing(written, names)
     const exact = names.find((thing) => thing.toLowerCase() === written.toLowerCase())
-    const aliased = names.find((thing) => sameThingName(thing, written))
-    const name = canonicalThingName(exact ?? aliased ?? '')
-    if (!name || !names.some((thing) => sameThingName(thing, name))) continue
+    if (!name || !names.some((thing) => sameThingName(thing, name) || thing.toLowerCase() === name.toLowerCase())) continue
     const box = boxFromBox2d(item.kasten ?? item.box)
     if (!box) continue
     found.push({ name, box, exact: Boolean(exact) || written.toLowerCase() === name.toLowerCase() })

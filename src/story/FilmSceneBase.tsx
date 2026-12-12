@@ -438,6 +438,14 @@ export function FilmSceneBase({
   )
 }
 
+const peopleFindListeners = new Set<(busy: boolean) => void>()
+let peopleFindBusy = false
+
+function setPeopleFindBusy(next: boolean) {
+  peopleFindBusy = next
+  for (const listen of peopleFindListeners) listen(next)
+}
+
 export function FilmScenePeopleButton({
   dialogId,
   panelId,
@@ -450,14 +458,23 @@ export function FilmScenePeopleButton({
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }) {
   const [busy, setBusy] = useState(false)
+  const [others, setOthers] = useState(peopleFindBusy)
   const [error, setError] = useState('')
+  useEffect(() => {
+    peopleFindListeners.add(setOthers)
+    return () => {
+      peopleFindListeners.delete(setOthers)
+    }
+  }, [])
   return (
     <div className="film-scene-people">
       <button
         type="button"
         className="btn btn-secondary"
-        disabled={disabled || busy}
+        disabled={disabled || busy || others}
         onClick={() => {
+          if (peopleFindBusy || disabled) return
+          setPeopleFindBusy(true)
           setBusy(true)
           setError('')
           void api.ai
@@ -466,7 +483,10 @@ export function FilmScenePeopleButton({
             .catch((err) =>
               setError(err instanceof Error ? err.message : 'Die Personen im Grundbild wurden nicht gefunden.'),
             )
-            .finally(() => setBusy(false))
+            .finally(() => {
+              setBusy(false)
+              setPeopleFindBusy(false)
+            })
         }}
       >
         {busy ? 'Suche Personen und Dinge …' : 'Personen und Dinge im Grundbild neu finden'}

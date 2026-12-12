@@ -204,7 +204,7 @@ function PanelCard({
           <details className="film-more">
             <summary>Mehr</summary>
             <p className="muted">Ausnahme: nur dieses Bild, ein eigener KI-Aufruf.</p>
-            {sceneBaseUrl(dialog, board, panel.id) ? (
+            {sceneBaseUrl(dialog, board, panel.id) && (!sceneMaster || sceneMaster.id === panel.id) ? (
               <FilmScenePeopleButton
                 dialogId={dialog.id}
                 panelId={panel.id}
