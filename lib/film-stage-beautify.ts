@@ -38,8 +38,12 @@ import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TIN
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import {
+  isLivingTry,
+  livingEyesPrompt,
+  livingMouthPrompt,
   mimicCropFractions,
   mimicPrompt,
+  writeMimicLiving,
   writeMimicShot,
   type MimicMood,
 } from '../shared/film-mimic.js'
@@ -802,6 +806,58 @@ export async function paintMimicShot(
       fresh.stageMimicShots,
       { name, mood, url: previewUrl },
       'save',
+      sameFigureName,
+    ),
+  }))
+  return { ...saved, previewUrl }
+}
+
+/** Ein kleines Edit der Nahaufnahme «spricht»: Mund zu oder Augen zu. Nur Ramo in der Park-Geschichte. */
+export async function paintLivingEdit(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  name: string,
+  part: 'mouth' | 'eyes',
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
+  if (!isLivingTry(dialogId, name)) {
+    throw new Error('Zuerst nur Ramo in der Park-Geschichte.')
+  }
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const master = sceneMasterOf(dialog, board, panelId)
+  if (!master) throw new Error('Dieses Bild gibt es nicht.')
+  const shot = (master.stageMimicShots ?? []).find(
+    (item) => item.mood === 'spricht' && sameFigureName(item.name, name) && item.url?.trim(),
+  )
+  const source = shot?.url?.trim() || ''
+  if (!source) throw new Error('Zuerst «Mimik malen» für Ramo, Stimmung spricht.')
+  const got = await fetchImageBuffer(source, 15_000)
+  if (!got) throw new Error('Die Nahaufnahme lässt sich nicht lesen.')
+  const parts = shoulderParts({
+    prompt: part === 'mouth' ? livingMouthPrompt(name) : livingEyesPrompt(name),
+    images: [
+      {
+        preface: 'This is the close-up to edit. Keep every pixel except the one change named below.',
+        mimeType: got.mimeType || 'image/png',
+        data: got.buffer.toString('base64'),
+      },
+    ],
+  })
+  let painted: Buffer
+  try {
+    painted = await paintGeminiParts(parts, '4K')
+  } catch (err) {
+    throw new Error(stillEditImageErrorDe(err))
+  }
+  const previewUrl = await uploadPng(
+    painted,
+    `film-stills/${dialogId}/lebendig-${part}-${randomUUID()}.png`,
+  )
+  const saved = await savePanelPatch(dialogId, userId, master.id, profile, (fresh) => ({
+    stageMimicShots: writeMimicLiving(
+      fresh.stageMimicShots,
+      part === 'mouth' ? { name, mouthUrl: previewUrl } : { name, eyesUrl: previewUrl },
       sameFigureName,
     ),
   }))

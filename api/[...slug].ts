@@ -144,6 +144,7 @@ import {
   discardStageSceneBase,
   clearFilmStageStamm,
   discardFilmStageBeautify,
+  paintLivingEdit,
   paintMimicShot,
   paintShoulderShot,
   takeFilmStageStamm,
@@ -2983,6 +2984,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       await gateAi(user.uid)
       const result = await paintMimicShot(dialogId.trim(), user.uid, panelId.trim(), name.trim(), mood, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-living' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, name, part } = req.body as {
+        dialogId?: string
+        panelId?: string
+        name?: string
+        part?: string
+      }
+      if (!dialogId?.trim() || !panelId?.trim() || !name?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und name fehlen.' })
+        return
+      }
+      if (part !== 'mouth' && part !== 'eyes') {
+        res.status(400).json({ error: 'Mund oder Augen fehlen.' })
+        return
+      }
+      await gateAi(user.uid)
+      const result = await paintLivingEdit(dialogId.trim(), user.uid, panelId.trim(), name.trim(), part, profile)
       res.json(result)
       return
     }

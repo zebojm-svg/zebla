@@ -26,6 +26,8 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Sprachtempo.** Live. Nach jedem Gemini-Sprechen wird die Dauer geprüft. Liegt die Zeile unter 0,6 mal dem Median dieser Sprache oder unter 5 Zeichen pro Sekunde, spricht sie sofort noch einmal. Bleibt sie langsam, heisst es «Zeile N klingt zu lang». «Stimmen angleichen» zählt diese Zeilen mit. Die erste Zeile der Park-Geschichte wird dabei neu gesprochen.
 
+**Lebendig, nur Ramo.** Versuch. Für Ramos Nahaufnahme «spricht» in der Park-Geschichte zwei kleine Edits derselben Vorlage: Mund zu und Augen zu. Knopf «Lebendig machen (N KI-Bilder)» in der Szenen-Karte, N ist 2 pro solcher Nahaufnahme. Im Abspielen der Schalter «Lebendig»: der Mund wechselt mit der Lautstärke der mp3, die Augen gehen alle paar Sekunden kurz zu, das Bild atmet ganz leicht. Andere Personen noch nicht.
+
 **Abspielen lesbar.** Live. Der ganze Text steht unter dem Bild, das Bild schrumpft dafür. Die Knöpfe sind eine schmale Leiste rechts. Oben in der Wortspalte steht die Lautschrift, nie Dari. Fehlt sie pro Wort, verteilt Abspielen eine vorhandene Lautschrift-Zeile (gleiche Wortzahl). Sonst der Knopf «Lautschrift pro Wort nachholen», ein Text-Aufruf für die ganze Geschichte, gespeichert.
 
 **Handlung im Abspielen.** Live. Eine Zeile mit dem Sprecher «Handlung» zeigt keinen grossen Text. Stattdessen das passende Geräusch (Wasser, Pfeifen, Plätschern, Klopfen), und das Bild bleibt so lange stehen, mindestens 3 Sekunden. Der Satz nur klein und kursiv, über den Schalter «Deutsch». Gibt es kein passendes Geräusch, bleibt das Bild 3 Sekunden mit leiser Raum-Atmo.

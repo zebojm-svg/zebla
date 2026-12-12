@@ -26,7 +26,7 @@ import {
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
-import { acceptedMimicUrl, MIMIC_MOODS, mimicMoodLabel } from '../../shared/film-mimic'
+import { acceptedMimicUrl, isLivingTry, livingEditCount, MIMIC_MOODS, mimicMoodLabel } from '../../shared/film-mimic'
 import { RedoFix } from './RedoFix'
 
 type Props = {
@@ -263,6 +263,28 @@ export function FilmSceneBase({
     }
   }
 
+  const livingN = livingEditCount(dialog.id, master?.stageMimicShots)
+  const paintLiving = async () => {
+    if (!isLivingTry(dialog.id, 'Ramo') || livingN < 2) return
+    setBusy(true)
+    setError('')
+    try {
+      for (const part of ['mouth', 'eyes'] as const) {
+        const result = await api.ai.filmStageLiving(dialog.id, panel.id, 'Ramo', part)
+        onUpdated(result.dialog, result.board)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Die lebendige Nahaufnahme ist fehlgeschlagen.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const livingButton = livingN > 0 ? (
+    <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintLiving()}>
+      {busy ? 'Zeichne …' : `Lebendig machen (${livingN} KI-Bilder)`}
+    </button>
+  ) : null
+
   const value =
     frame.kind === 'nah' && frame.name
       ? `nah:${canonicalThingName(frame.name)}`
@@ -319,6 +341,7 @@ export function FilmSceneBase({
             {busy ? 'Zeichne …' : `Mimik malen (${cast.humans.length * 3} KI-Bilder)`}
           </button>
         ) : null}
+        {accepted && !pending ? livingButton : null}
         {accepted && !pending && cast.facing && humans.length === 2 ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintShoulders()}>
             {busy ? 'Zeichne …' : 'Blickwinkel über die Schulter malen'}
@@ -500,6 +523,7 @@ export function FilmSceneBase({
               {busy ? 'Zeichne …' : `Mimik malen (${cast.humans.length * 3} KI-Bilder)`}
             </button>
           ) : null}
+          {accepted && !pending ? livingButton : null}
           {accepted && !pending && cast.facing && humans.length === 2 ? (
             <>
               {views.some((item) => {

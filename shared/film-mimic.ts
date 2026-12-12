@@ -12,6 +12,36 @@ export type StageMimicShot = {
   mood: MimicMood
   url?: string
   pendingUrl?: string
+  /** Mund zu. Nur der Mund unterscheidet sich vom Bild «spricht». */
+  mouthUrl?: string
+  /** Augen zu. Nur die Augen unterscheiden sich vom Bild «spricht». */
+  eyesUrl?: string
+}
+
+/** Erster Versuch: nur Ramo in der Park-Geschichte. */
+export const LIVING_DIALOG_ID = 'wCV13vbBCiQLjaEHTeki'
+export const LIVING_PERSON = 'Ramo'
+
+export function isLivingTry(dialogId?: string, name?: string): boolean {
+  const person = (name || '').trim().toLowerCase().split(/\s+/)[0] ?? ''
+  return (dialogId || '') === LIVING_DIALOG_ID && person === LIVING_PERSON.toLowerCase()
+}
+
+/** Zwei KI-Bilder pro Nahaufnahme «spricht»: Mund zu und Augen zu. */
+export function livingEditCount(dialogId: string | undefined, shots: StageMimicShot[] | undefined): number {
+  if ((dialogId || '') !== LIVING_DIALOG_ID) return 0
+  const ready = (shots ?? []).filter(
+    (shot) => shot.mood === 'spricht' && shot.url?.trim() && isLivingTry(dialogId, shot.name),
+  )
+  return ready.length * 2
+}
+
+export function livingMouthPrompt(name: string): string {
+  return `Edit this close-up of ${name}. Close the mouth: lips together, no teeth. Change only the mouth. Every other pixel stays the same: eyes, face, hair, clothes, light, background, crop.`
+}
+
+export function livingEyesPrompt(name: string): string {
+  return `Edit this close-up of ${name}. Close both eyes fully, a short blink. Change only the eyes. Every other pixel stays the same: mouth, face, hair, clothes, light, background, crop.`
 }
 
 export type FractionBox = { x: number; y: number; w: number; h: number }
@@ -162,4 +192,20 @@ export function writeMimicShot(
   const url = input.url?.trim() || ''
   if (!url) return shots ?? []
   return [...rest, { name, mood: input.mood, url }]
+}
+
+export function writeMimicLiving(
+  shots: StageMimicShot[] | undefined,
+  input: { name: string; mouthUrl?: string; eyesUrl?: string },
+  sameName: (a: string, b: string) => boolean,
+): StageMimicShot[] {
+  const name = input.name.trim()
+  return (shots ?? []).map((shot) => {
+    if (shot.mood !== 'spricht' || !sameName(shot.name, name)) return shot
+    return {
+      ...shot,
+      ...(input.mouthUrl?.trim() ? { mouthUrl: input.mouthUrl.trim() } : {}),
+      ...(input.eyesUrl?.trim() ? { eyesUrl: input.eyesUrl.trim() } : {}),
+    }
+  })
 }
