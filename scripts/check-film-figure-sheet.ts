@@ -3,7 +3,7 @@
  * Aufruf: npx tsx scripts/check-film-figure-sheet.ts
  */
 import { readFileSync } from 'node:fs'
-import { appearanceText, mainWearColor, PARK_DIALOG_ID, STORY_LOOK_SEEDS } from '../shared/film-figure-look.ts'
+import { appearanceFromLookFields, appearanceText, mainWearColor, PARK_DIALOG_ID, STORY_LOOK_SEEDS } from '../shared/film-figure-look.ts'
 import {
   FIGURE_SHEET_BRIEF,
   applySheetToPlacements,
@@ -42,7 +42,10 @@ const prompt = figureSheetPrompt({
 if (!prompt.includes('Lena') || !prompt.includes('Aquarell mit Tusche') || !prompt.includes('liest die Zeitung')) {
   fail('die Pose aus der Geschichte')
 }
-if (!prompt.includes('Cell 8 completely empty grey.') || /Mama|Ramo/.test(prompt)) fail('nur diese eine Person')
+if (prompt.includes('completely empty') || /Mama|Ramo/.test(prompt)) fail('nur diese eine Person, keine leeren Felder')
+if (!prompt.includes('exactly 4 cells') || !prompt.includes('fills the cell') || !prompt.includes('A child stays a child')) {
+  fail('so viele Felder wie Posen, plus das Gesicht, die Figur füllt das Feld')
+}
 const one = onePosePrompt({ name: 'Papa', action: 'rennt zur Tür' })
 if (!one.includes('rennt zur Tür') || !one.includes('Papa') || /Mama/.test(one)) fail('nur diese eine Pose')
 const heard = linesAboutPerson('Papa', [
@@ -396,6 +399,26 @@ if (mainWearColor(ramo) !== '#6a8f3a') fail('Ramo ist olivgrün, nicht die Haarf
 if (mainWearColor(schoeme) !== '#7eb6d6') fail('Schöme ist hellblau, nicht dunkelblau')
 if (mainWearColor('grüner Pullover, graue Hose') !== '#3d8c40') fail('der Pullover gibt die Farbe, nicht die Hose')
 if (mainWearColor('graue Hose, grüner Pullover') !== '#3d8c40') fail('der Pullover zählt auch hinten im Satz')
+const leo = appearanceFromLookFields({
+  age: 'Kind, etwa 8 Jahre',
+  sex: 'Junge',
+  hair: 'kurze braune Haare',
+  skin: 'helle Haut',
+  mark: 'Sommersprossen',
+  top: 'blauer Pullover',
+  bottom: 'braune Hose',
+  shoes: 'graue Turnschuhe',
+})
+if (!leo.includes('Kind, etwa 8 Jahre') || !leo.includes('kurze braune Haare') || !leo.includes('blauer Pullover')) {
+  fail('der Vorschlag nennt Alter, Haare und Oberteil')
+}
+const cat = appearanceFromLookFields({ animal: 'Katze', fur: 'oranges Fell', size: 'klein', top: 'blauer Pullover' })
+if (cat !== 'Katze, oranges Fell, klein') fail('eine Katze bekommt Tierart, Fell und Grösse')
+const lookSrc = readFileSync(new URL('../lib/film-figure-sheet.ts', import.meta.url), 'utf8')
+const lookFn = lookSrc.split('export async function suggestEmptyLooks')[1] ?? ''
+if (!lookFn.includes('Grossmutter') || !lookFn.includes('Tierart') || !lookFn.includes('appearanceFromLookFields')) {
+  fail('das Aussehen leitet das Alter ab und baut den Satz aus den Feldern')
+}
 if (appearanceText({ id: PARK_DIALOG_ID, stageLooks: null }, 'Ramo') !== ramo) fail('Park-Text für Ramo')
 if (appearanceText({ id: PARK_DIALOG_ID, stageLooks: [{ name: 'Ramo', appearance: '' }] }, 'Ramo') !== '') {
   fail('geleertes Aussehen bleibt leer')

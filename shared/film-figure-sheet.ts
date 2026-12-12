@@ -48,10 +48,10 @@ export function figureImageIsSheet(width: number, height: number): boolean {
 }
 
 export const FIGURE_SHEET_BRIEF =
-  'Draw ONE character sheet of a single person. Same face, same hair, same skin and the same clothes in every cell. ' +
-  'Layout: exactly 4 columns and 2 rows of equal cells. Flat solid light grey background RGB 217,217,217 in every empty area. ' +
+  'Draw ONE character sheet of a single character. Same face, same hair, same skin and the same clothes in every cell. ' +
+  'Flat solid light grey background RGB 217,217,217 in every empty area. ' +
   'No floor, no shadow, no furniture, no frame, no text, no labels, no numbers. ' +
-  'Each figure is full body, centered in its cell, not touching the cell edges. Do not add any other person.'
+  'Do not add any other person. If the appearance describes an animal, draw that animal, not a human.'
 
 export type StagePoseLine = {
   id: string
@@ -722,11 +722,22 @@ export function figureSheetPrompt(input: {
   poses?: Array<{ id?: string; text?: string } | string> | null
 }): string {
   const poses = normalizePoseLines(input.poses ?? basePoseLines())
-  const cells = poses.map((pose, index) => `Cell ${index + 1}: ${cellInstruction(pose)}.`)
-  for (let n = poses.length + 1; n <= FIGURE_SHEET_COLS * FIGURE_SHEET_ROWS; n++) {
-    cells.push(`Cell ${n} completely empty grey.`)
-  }
-  const lines = [FIGURE_SHEET_BRIEF, '', ...cells, '', `The only person is ${input.name.trim()}.`]
+  const cells = [
+    'Cell 1: a large close-up of the face only. The face fills the cell.',
+    ...poses.map(
+      (pose, index) =>
+        `Cell ${index + 2}: ${cellInstruction(pose)}. The figure fills the cell, head near the top, feet near the bottom.`,
+    ),
+  ]
+  const lines = [
+    FIGURE_SHEET_BRIEF,
+    `Layout: exactly ${poses.length + 1} cells and no empty cells. Cell 1 is the large face on the left, about half the sheet, full height. The other ${poses.length} cells are the poses on the right, equal size. No extra cells.`,
+    'The age and body in the appearance win over the drawing style. A child stays a child.',
+    '',
+    ...cells,
+    '',
+    `The only person is ${input.name.trim()}.`,
+  ]
   const appearance = input.appearance?.trim()
   if (appearance) lines.push('', `Appearance of ${input.name.trim()}: ${appearance}`)
   const style = input.styleSentence?.trim()

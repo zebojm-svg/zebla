@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import {
+  eveningAnchor,
   eveningFigureNames,
   placesToDraw,
   planAlreadyRead,
@@ -13,6 +14,8 @@ import {
 } from '../../shared/film-evening'
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { stageCatalog } from '../../shared/film-stage-places'
+import { roomPlateFor } from '../../shared/film-stage-rooms'
+import { sameFigureName } from '../../shared/film-figure-sheet'
 import { getStoryStylePrompt } from '../../shared/story-art-styles'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -24,6 +27,10 @@ type Props = {
   disabled: boolean
   onBusy: (busy: boolean) => void
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
+}
+
+function jumpTo(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function costLine(count: number): string {
@@ -227,38 +234,53 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
         <>
           <h2>Bitte anschauen</h2>
           <div className="film-figure-actions">
-            {places.map((place) => (
-              <span key={place.key}>
-                {place.label}{' '}
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={locked}
-                  onClick={() => void redoPlace(place.key)}
-                >
-                  Nochmals
-                </button>
-              </span>
-            ))}
-            {figures.map((name) => (
-              <span key={name}>
-                {name}{' '}
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={locked}
-                  onClick={() => void redoSheet(name)}
-                >
-                  Nochmals
-                </button>
-              </span>
-            ))}
-            <span>
-              Plan{' '}
+            {places.map((place) => {
+              const url = roomPlateFor(dialog.stageRooms, place.key)?.imageUrl
+              return (
+                <div key={place.key} className="film-evening-card">
+                  <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('ort', place.key))}>
+                    {url ? <img src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
+                    <span>{place.label}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={locked}
+                    onClick={() => void redoPlace(place.key)}
+                  >
+                    Nochmals
+                  </button>
+                </div>
+              )
+            })}
+            {figures.map((name) => {
+              const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
+              const url = sheet?.sheetUrl?.trim()
+              return (
+                <div key={name} className="film-evening-card">
+                  <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('figur', name))}>
+                    {url ? <img src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
+                    <span>{name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={locked}
+                    onClick={() => void redoSheet(name)}
+                  >
+                    Nochmals
+                  </button>
+                </div>
+              )
+            })}
+            <div className="film-evening-card">
+              <button type="button" className="btn btn-secondary" onClick={() => jumpTo(eveningAnchor('plan'))}>
+                Plan
+              </button>
               <button type="button" className="btn btn-secondary btn-sm" disabled={locked} onClick={() => void redoPlan()}>
                 Nochmals
               </button>
-            </span>
+            </div>
           </div>
           <p className="muted">{costLine(count)}</p>
           <button type="button" className="btn btn-primary" disabled={locked} onClick={() => void paint()}>

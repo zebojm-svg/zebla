@@ -27,6 +27,16 @@ export type EveningDialog = Pick<
   | 'paintStyleId'
 >
 
+/** Sprung von «Bitte anschauen» zum Ort, zum Bogen oder zum Plan. */
+export function eveningAnchor(kind: 'ort' | 'figur' | 'plan', key = ''): string {
+  if (kind === 'plan') return 'zebla-plan'
+  const slug = key
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return `zebla-${kind}-${slug || 'x'}`
+}
+
 export function eveningFigureNames(dialog: EveningDialog, board: FilmStoryboard | null): string[] {
   const names: string[] = []
   for (const person of dialog.filmInventory?.people ?? []) names.push(person.name)

@@ -36,7 +36,7 @@ import {
   type StageFigureSheet,
   type StagePoseLine,
 } from '../shared/film-figure-sheet.js'
-import { appearanceText, storedLook, STORY_LOOK_SEEDS } from '../shared/film-figure-look.js'
+import { appearanceFromLookFields, appearanceText, storedLook, STORY_LOOK_SEEDS, type LookFields } from '../shared/film-figure-look.js'
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
@@ -665,15 +665,15 @@ export async function suggestEmptyLooks(
     .filter(Boolean)
     .join('\n')
     .slice(0, 6000)
-  let rows: Array<{ name?: string; appearance?: string }> = []
+  let rows: LookFields[] = []
   try {
     const raw = await chatJson<{ looks?: unknown }>(
-      'Du beschreibst das Aussehen der Figuren einer Bildergeschichte. Ein Aufruf für alle. Antworte nur als JSON: {"looks":[{"name":"Name","appearance":"ein Satz"}]}. Nur die genannten Namen. Kleidung mit Farben, zum Beispiel grüner Pullover und graue Hose. Keine andere Person. Keine Erklärung.',
+      'Du beschreibst das Aussehen der Figuren einer Bildergeschichte. Ein Aufruf für alle. Antworte nur als JSON: {"looks":[{"name":"Name","age":"Kind, etwa 8 Jahre","sex":"Junge","hair":"kurze braune Haare","skin":"helle Haut","mark":"Sommersprossen","top":"blauer Pullover","bottom":"braune Hose","shoes":"graue Turnschuhe"}]}. Ein Tier: {"name":"Minka","animal":"Katze","fur":"oranges Fell","size":"klein"}. Jede Person braucht alle Felder, Kleidung mit Farben: Kind, Jugendlicher oder Erwachsener mit ungefährer Zahl; Geschlecht; Haare mit Farbe und Länge; Haut; ein Merkmal; Oberteil mit Farbe; Hose oder Rock mit Farbe; Schuhe mit Farbe. Alter aus der Geschichte: Grossmutter oder Oma besuchen, Schule oder Schulhof bedeutet Kind, etwa 8 bis 10 Jahre, nicht ein Erwachsener. Tiere bekommen Tierart, Fellfarbe und Grösse, keine Kleidung. Nur die genannten Namen. Keine andere Figur. Keine Erklärung.',
       `Figuren:\n${names.map((name) => `- ${name}`).join('\n')}\n\nGeschichte:\n${story}`,
       { temperature: 0.2 },
     )
     rows = Array.isArray(raw.looks)
-      ? raw.looks.filter((item): item is { name?: string; appearance?: string } => Boolean(item) && typeof item === 'object')
+      ? raw.looks.filter((item): item is LookFields => Boolean(item) && typeof item === 'object')
       : []
   } catch (err) {
     throw new Error(err instanceof Error ? err.message : 'Das Aussehen liess sich nicht lesen.')
@@ -681,7 +681,7 @@ export async function suggestEmptyLooks(
   const stageLooks = [...(loaded.stageLooks ?? [])]
   for (const name of names) {
     const row = rows.find((item) => sameFigureName(item.name ?? '', name))
-    const appearance = (row?.appearance ?? '').replace(/\s+/g, ' ').trim().slice(0, 400)
+    const appearance = row ? appearanceFromLookFields(row) : ''
     if (!appearance) continue
     stageLooks.push({ name, appearance })
   }

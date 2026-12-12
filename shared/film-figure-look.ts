@@ -102,6 +102,39 @@ export function wearColorName(hex: string | undefined): string {
   return COLOR_WORDS.find((color) => color.hex === key)?.en ?? ''
 }
 
+export type LookFields = {
+  name?: string
+  age?: string
+  sex?: string
+  hair?: string
+  skin?: string
+  mark?: string
+  top?: string
+  bottom?: string
+  shoes?: string
+  animal?: string
+  fur?: string
+  size?: string
+  appearance?: string
+}
+
+function lookBit(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''
+}
+
+/** Ein Satz aus den Feldern. Ein Tier bleibt ein Tier. Ein dünner Satz bleibt, wenn die Felder fehlen. */
+export function appearanceFromLookFields(row: LookFields): string {
+  const animal = lookBit(row.animal)
+  if (animal) {
+    return [animal, lookBit(row.fur), lookBit(row.size)].filter(Boolean).join(', ').slice(0, 400)
+  }
+  const parts = [row.age, row.sex, row.hair, row.skin, row.mark, row.top, row.bottom, row.shoes]
+    .map((part) => lookBit(part))
+    .filter(Boolean)
+  if (parts.length >= 3) return parts.join(', ').slice(0, 400)
+  return lookBit(row.appearance).slice(0, 400)
+}
+
 export function wearColorsFor(
   dialog: { id: string; stageLooks?: StageLook[] | null },
   names: string[],

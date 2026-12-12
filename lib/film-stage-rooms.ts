@@ -84,6 +84,11 @@ export async function drawStageRoom(
     ...board.panels.flatMap((panel) => panel.placements.map((pl) => pl.name)),
   ])
   const styleSentence = dialog.stageStyleSentence?.trim() || getStoryStylePrompt(dialog.paintStyleId)
+  const storyText = (dialog.sections ?? [])
+    .flatMap((item) => item.lines.map((line) => lineStoryText(line)))
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, 2000)
   const prompt = emptyRoomPrompt({
     styleSentence,
     label: place.label,
@@ -91,6 +96,7 @@ export async function drawStageRoom(
       withoutStockPlaceHint((fromSection || fromPanels || place.label).slice(0, 400)),
       names,
     ),
+    storyText: omitAbsentPeople(storyText, names),
   })
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
   const styleUrl = dialog.stageStyleImageUrl?.trim()
