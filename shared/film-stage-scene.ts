@@ -692,6 +692,8 @@ export function suggestFramesForScene(input: {
     const focus = (bare ? panel.lineText : told) ?? ''
     const things = thingsNamedIn(focus, found)
     const actor = personNamedIn(focus, panel.people)
+    const speakerOff =
+      Boolean(speaker) && (panel.lineKind === 'speech' || !panel.lineKind) && !hit
     const namedHere = [
       ...thingsNamedIn(panel.lineSentence ?? '', found),
       ...thingsNamedIn(panel.stageThings ?? '', found),
@@ -708,6 +710,11 @@ export function suggestFramesForScene(input: {
     let options: FrameHint[]
     if (panel.isFirst) {
       options = [{ kind: 'totale' }]
+    } else if (speakerOff) {
+      const listener = panel.people.find((name) => !sameFigureName(name, speaker)) ?? ''
+      options = listener
+        ? [{ kind: 'nah', name: listener }, { kind: 'totale' }]
+        : [{ kind: 'totale' }, { kind: 'halbnah' }]
     } else if (namedHere.length) {
       options = [
         ...namedHere.map((name) => ({ kind: 'nah' as const, name })),
@@ -1271,11 +1278,26 @@ function marksFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStorybo
 
 /** Was dieses Bild aus dem Grundbild zeigt. */
 export function frameForPanel(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): StageFrame {
-  const { posePanel, poses, boxes, things } = marksFor(dialog, board, panel)
+  const marks = marksFor(dialog, board, panel)
   const only = planPeopleOf(dialog, board, panel.id)
-  return shownStageFrame(panel.stageFrame, suggestionFor(dialog, board, panel), (kind, name) =>
-    frameRect(kind, name, posePanel, poses, boxes, things, only),
+  const shown = shownStageFrame(panel.stageFrame, suggestionFor(dialog, board, panel), (kind, name) =>
+    frameRect(kind, name, marks.posePanel, marks.poses, marks.boxes, marks.things, only),
   )
+  const placed = marks.posePanel.placements.map((person) => person.name.trim()).filter(Boolean)
+  const line = lineForPanel(dialog, board, panel)
+  const absent = frameForAbsentSpeaker({
+    speaker: line?.speaker ?? '',
+    people: placed.length ? placed : only,
+    lineKind: line ? inferDialogLineKind(line) : 'action',
+    frame: shown,
+  })
+  if (!absent) return shown
+  if (absent.kind === 'totale' || !absent.name) return { kind: 'totale', x: 0, y: 0, w: 1, h: 1 }
+  return {
+    kind: 'nah',
+    name: absent.name,
+    ...frameRect('nah', absent.name, marks.posePanel, marks.poses, marks.boxes, marks.things, only),
+  }
 }
 
 export function sceneMaster(
@@ -1422,17 +1444,66 @@ export function watchPicture(
   return { url: '', frame: { ...FULL_FRAME } }
 }
 
+type WatchBox = { x: number; y: number; w: number; h: number }
+
+function boxesClose(a: WatchBox, b: WatchBox): boolean {
+  return (
+    Math.abs(a.x - b.x) < 0.02 &&
+    Math.abs(a.y - b.y) < 0.02 &&
+    Math.abs(a.w - b.w) < 0.02 &&
+    Math.abs(a.h - b.h) < 0.02
+  )
+}
+
+function isWideBox(box: WatchBox): boolean {
+  return box.w >= 0.99 && box.h >= 0.99
+}
+
 /**
- * Zoom nur bei Play, und nur wenn beide Folien dasselbe Bild zeigen.
- * Ein anderes Bild schneidet hart auf den Ausschnitt. Weiter und Zurück auch.
+ * Schwenk nur von der Totale in einen Ausschnitt, und nur beim Abspielen.
+ * Zwei verschiedene Ausschnitte überblenden. Derselbe Ausschnitt bleibt stehen.
+ * Ein anderes Bild, Weiter und Zurück schneiden hart.
  */
-export function watchMove<T extends { url: string }>(
-  prev: { url: string } | null,
+export function watchMove<T extends { url: string; frame?: WatchBox }>(
+  prev: { url: string; frame?: WatchBox } | null,
   next: T,
   paging: boolean,
-): T & { ride: boolean } {
+): T & { ride: boolean; step: 'ride' | 'fade' | 'still' | 'cut' } {
   const same = Boolean(prev?.url && prev.url === next.url)
-  return { ...next, ride: same && !paging }
+  if (!same || paging || !prev?.frame || !next.frame) {
+    return { ...next, ride: false, step: 'cut' }
+  }
+  if (boxesClose(prev.frame, next.frame)) return { ...next, ride: false, step: 'still' }
+  if (isWideBox(prev.frame) && !isWideBox(next.frame)) return { ...next, ride: true, step: 'ride' }
+  return { ...next, ride: false, step: 'fade' }
+}
+
+/**
+ * Spricht jemand, der nicht im Bild ist: Nah auf den Zuhörer, sonst Totale.
+ * Nie Nah auf ein Ding. Steht der Sprecher im Bild, bleibt die Einstellung.
+ */
+export function frameForAbsentSpeaker(input: {
+  speaker: string
+  people: string[]
+  lineKind?: string
+  frame: { kind: string; name?: string }
+}): { kind: 'nah' | 'totale'; name?: string } | null {
+  const kind = input.lineKind ?? 'speech'
+  if (kind !== 'speech') return null
+  const speaker = input.speaker.trim()
+  if (!speaker || isNarratorName(speaker)) return null
+  const people = input.people.map((name) => name.trim()).filter(Boolean)
+  if (!people.length) return null
+  if (people.some((name) => sameFigureName(name, speaker))) return null
+  const aimedAtPerson =
+    input.frame.kind === 'nah' &&
+    Boolean(input.frame.name) &&
+    people.some((name) => sameFigureName(name, input.frame.name ?? ''))
+  if (aimedAtPerson || input.frame.kind === 'totale') return null
+  if (input.frame.kind !== 'nah' || !input.frame.name) return null
+  const listener = people.find((name) => !sameFigureName(name, speaker))
+  if (!listener) return { kind: 'totale' }
+  return { kind: 'nah', name: listener }
 }
 
 /** Dieselbe Bildwahl für eine Dialogzeile. Export und Abspielen. */

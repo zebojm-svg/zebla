@@ -243,9 +243,21 @@ function example() {
   if (!ride.ride || !(ride.frame.w < 1)) fail('dasselbe Grundbild zoomt beim Abspielen auf den Ausschnitt')
   const jumped = watchMove(earlier, four, true)
   if (jumped.ride || !(jumped.frame.w < 1)) fail('Weiter zeigt den Ausschnitt sofort')
+  const wide = { url: 'https://example.com/grund.png', frame: { x: 0, y: 0, w: 1, h: 1 } }
+  const nahA = { url: wide.url, frame: { x: 0.1, y: 0.2, w: 0.34, h: 0.34 } }
+  const nahB = { url: wide.url, frame: { x: 0.55, y: 0.2, w: 0.34, h: 0.34 } }
+  if (watchMove(wide, nahA, false).step !== 'ride') fail('von der Totale in den Ausschnitt darf die Kamera fahren')
+  const between = watchMove(nahA, nahB, false)
+  if (between.ride || between.step !== 'fade') fail('zwischen zwei Ausschnitten keine Kamerafahrt')
+  if (watchMove(nahA, { ...nahA }, false).step !== 'still') fail('derselbe Ausschnitt bleibt stehen')
+  if (watchMove(nahB, wide, false).step !== 'fade') fail('vom Ausschnitt zurück zur Totale keine Kamerafahrt')
   const page = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
   if (!page.includes('watchMove') || !page.includes("transition: 'none'") || !page.includes('playing={playingPictures}')) {
     fail('ein anderes Bild schneidet, Weiter zeigt den Ausschnitt sofort')
+  }
+  if (!page.includes('slideshow-watch-fade-in') || !css.includes('watch-fade-in 300ms')) {
+    fail('zwischen zwei Ausschnitten eine Überblendung von 300 ms')
   }
   console.log('Beispiel in Ordnung: 1–8 Park oder Schulter, 9–14 Küche, Schulter dann Nah ist der Ausschnitt.')
 }
