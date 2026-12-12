@@ -20,7 +20,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Stimmen bleiben.** Live. Pro Zeile steht, mit welcher Stimme das mp3 gemacht wurde (Name und Hash). «Stimmen angleichen (N Zeilen)» spricht nur Zeilen neu, deren Stimme fehlt oder nicht zur Person passt. Dieselbe Person hat in jeder Zeile denselben Stimm-Text, ohne Stimmung dazwischen. Zwei Männer klingen verschieden (tief und hell). Unter Stimmen: Probe hören. Fehlt die Datei, bleibt es still.
 
-**Was stimmt nicht.** Neben «Nochmals» bei Grundbild, Schulter, Ort und Figurenbogen ein Feld. Der Satz ist die erste Anweisung an die Bild-KI. Über die Schulter nimmt immer das Grundbild als erste Vorlage und den Satz: dieselbe Bank, derselbe Ort, beide nebeneinander auf einer Bank, nicht gegenüber.
+**Was stimmt nicht.** Live. Neben «Nochmals» bei Grundbild, Schulter, Ort und Figurenbogen ein Feld. Der Satz ist die erste Anweisung an die Bild-KI. Über die Schulter nimmt immer das Grundbild als erste Vorlage und den Satz: dieselbe Bank, derselbe Ort, beide nebeneinander auf einer Bank, nicht gegenüber.
 
 **Bühne = wer, wo, wie gross. Text = was die Figur tut.**
 
