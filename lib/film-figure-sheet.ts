@@ -289,6 +289,9 @@ export async function drawFigureSheet(
       basePoseLines(),
   )
   const appearance = appearanceText(dialog, canonical)
+  if (!appearance) {
+    throw new Error(`Aussehen von ${canonical} fehlt. Der Bogen wurde nicht gezeichnet.`)
+  }
   const prompt = figureSheetPrompt({
     name: canonical,
     styleSentence,
@@ -686,7 +689,7 @@ export async function suggestEmptyLooks(
     stageLooks.push({ name, appearance })
   }
   if (stageLooks.length === (loaded.stageLooks ?? []).length) {
-    throw new Error('Das Aussehen liess sich nicht lesen.')
+    throw new Error(`Aussehen von ${names.join(' und ')} fehlt.`)
   }
   const updated = await updateDialog(dialogId, userId, { stageLooks }, profile)
   if (!updated) throw new Error('Das Aussehen konnte nicht gespeichert werden.')

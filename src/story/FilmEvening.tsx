@@ -10,9 +10,13 @@ import {
   sheetsToDraw,
   looksToSuggest,
   grundbildMasters,
+  mastersMissingPeople,
+  reviewOpen,
+  sheetsWithoutLook,
   styleSentenceToSave,
 } from '../../shared/film-evening'
 import { scenePlanRows } from '../../shared/film-stage-plan'
+import { sceneBaseUrl, stageSceneGroups } from '../../shared/film-stage-scene'
 import { stageCatalog } from '../../shared/film-stage-places'
 import { roomPlateFor } from '../../shared/film-stage-rooms'
 import { sameFigureName } from '../../shared/film-figure-sheet'
@@ -43,12 +47,13 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
   const [error, setError] = useState('')
   const showPrepare = prepareOpen(dialog, board)
   const showPaint = readyToPaint(dialog, board)
-  const showReview = showPaint
+  const showReview = reviewOpen(dialog, board)
   const count = grundbildMasters(dialog, board).length
   const locked = disabled || step !== ''
 
-  const fail = (err: unknown, fallback: string) => {
-    setError(err instanceof Error ? err.message : fallback)
+  const fail = (err: unknown, fallback: string, label = '') => {
+    const msg = err instanceof Error ? err.message : fallback
+    setError(!label || msg.includes(label) ? msg : `${label}: ${msg}`)
   }
 
   const applyPlan = async (nextDialog: Dialog, nextBoard: FilmStoryboard) => {
@@ -71,20 +76,32 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
     onBusy(true)
     let currentDialog = dialog
     let currentBoard = board
+    let label = 'Bilder planen'
+    const ensureLooks = async () => {
+      if (!sheetsWithoutLook(currentDialog, currentBoard).length) return
+      label = 'Aussehen'
+      if (looksToSuggest(currentDialog, currentBoard).length) {
+        setStep('Aussehen …')
+        const looks = await api.ai.filmStageLooks(dialog.id)
+        currentDialog = looks.dialog
+        onUpdated(currentDialog, currentBoard!)
+      }
+      const still = sheetsWithoutLook(currentDialog, currentBoard)
+      if (still.length) {
+        throw new Error(`Aussehen von ${still.join(' und ')} fehlt. Der Bogen wurde nicht gezeichnet.`)
+      }
+    }
     try {
       if (!currentBoard) {
+        setStep('Bilder planen …')
         const planned = await api.ai.filmStoryboard(dialog.id, false)
         currentDialog = planned.dialog
         currentBoard = planned.board
         onUpdated(currentDialog, currentBoard)
       }
-      if (looksToSuggest(currentDialog, currentBoard).length) {
-        setStep('Aussehen …')
-        const looks = await api.ai.filmStageLooks(dialog.id)
-        currentDialog = looks.dialog
-        onUpdated(currentDialog, currentBoard)
-      }
+      await ensureLooks()
       if (styleSentenceToSave(currentDialog)) {
+        label = 'Stil'
         setStep('Stil …')
         const sentence = getStoryStylePrompt(styleId)
         const styled = await api.ai.filmStageStyle(dialog.id, { sentence })
@@ -93,14 +110,18 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
       }
       const places = placesToDraw(currentDialog)
       for (let i = 0; i < places.length; i++) {
+        label = `Ort ${places[i]!.label}`
         setStep(`Ort ${i + 1} von ${places.length} …`)
         const drawn = await api.ai.filmStageRoom(dialog.id, places[i]!.key)
         currentDialog = drawn.dialog
         currentBoard = drawn.board
         onUpdated(currentDialog, currentBoard)
       }
+      label = 'Figurenbogen'
+      await ensureLooks()
       const names = sheetsToDraw(currentDialog, currentBoard)
       for (let i = 0; i < names.length; i++) {
+        label = `Figurenbogen ${names[i]}`
         setStep(`Figurenbogen ${i + 1} von ${names.length} …`)
         const drawn = await api.ai.filmStageFigure(dialog.id, names[i]!)
         currentDialog = drawn.dialog
@@ -108,18 +129,20 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
         onUpdated(currentDialog, currentBoard)
       }
       if (!planAlreadyRead(currentDialog)) {
+        label = 'Geschichte lesen'
         setStep('Geschichte lesen …')
         const read = await api.ai.filmStagePlanRead(dialog.id)
         currentDialog = read.dialog
         currentBoard = read.board
         onUpdated(currentDialog, currentBoard)
       }
+      label = 'Auf die Bühnen'
       setStep('Auf die Bühnen …')
       const applied = await applyPlan(currentDialog, currentBoard)
       onUpdated(applied.dialog, applied.board)
       setStep('')
     } catch (err) {
-      fail(err, 'Das Vorbereiten ist stehen geblieben.')
+      fail(err, 'Das Vorbereiten ist stehen geblieben.', label)
       setStep('')
     } finally {
       onBusy(false)
@@ -131,26 +154,44 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
     setError('')
     onBusy(true)
     const ids = grundbildMasters(dialog, board)
+    let picture = dialog
+    let shown = board
+    let label = 'Grundbild'
+    const markPeople = async (panelId: string, index: number, total: number) => {
+      label = `Personen und Dinge, Grundbild ${index}`
+      setStep(`Personen und Dinge, Grundbild ${index} von ${total} …`)
+      try {
+        const found = await api.ai.filmStageScenePeople(dialog.id, panelId)
+        picture = found.dialog
+        shown = found.board
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : ''
+        if (!msg.includes('niemand')) throw err
+      }
+    }
     try {
       for (let i = 0; i < ids.length; i++) {
         const panelId = ids[i]!
+        label = `Grundbild ${i + 1}`
         setStep(`Grundbild ${i + 1} von ${ids.length} …`)
         const painted = await api.ai.filmStageSceneBeautify(dialog.id, panelId)
-        onUpdated(painted.dialog, painted.board)
+        picture = painted.dialog
+        shown = painted.board
         const accepted = await api.ai.filmStageSceneBeautifyAccept(dialog.id, panelId)
-        onUpdated(accepted.dialog, accepted.board)
-        setStep('Personen und Dinge …')
-        try {
-          const found = await api.ai.filmStageScenePeople(dialog.id, panelId)
-          onUpdated(found.dialog, found.board)
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : ''
-          if (!msg.includes('niemand')) throw err
-        }
+        picture = accepted.dialog
+        shown = accepted.board
+        await markPeople(panelId, i + 1, ids.length)
+        onUpdated(picture, shown)
+      }
+      const again = mastersMissingPeople(picture, shown).filter((id) => ids.includes(id))
+      for (const panelId of again) {
+        const index = ids.indexOf(panelId) + 1
+        await markPeople(panelId, index, ids.length)
+        onUpdated(picture, shown)
       }
       setStep('')
     } catch (err) {
-      fail(err, 'Das Grundbild ist stehen geblieben.')
+      fail(err, 'Das Grundbild ist stehen geblieben.', label)
       setStep('')
     } finally {
       onBusy(false)
@@ -208,10 +249,46 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
     }
   }
 
+  const redoMaster = async (panelId: string) => {
+    if (locked) return
+    setError('')
+    setStep('Grundbild nochmals …')
+    onBusy(true)
+    try {
+      const painted = await api.ai.filmStageSceneBeautify(dialog.id, panelId)
+      onUpdated(painted.dialog, painted.board)
+      const accepted = await api.ai.filmStageSceneBeautifyAccept(dialog.id, panelId)
+      onUpdated(accepted.dialog, accepted.board)
+      setStep('Personen und Dinge, Grundbild nochmals …')
+      try {
+        const found = await api.ai.filmStageScenePeople(dialog.id, panelId)
+        onUpdated(found.dialog, found.board)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : ''
+        if (!msg.includes('niemand')) throw err
+      }
+    } catch (err) {
+      fail(err, 'Das Grundbild konnte nicht nochmals gemalt werden.', 'Grundbild')
+    } finally {
+      setStep('')
+      onBusy(false)
+    }
+  }
+
   if (!showPrepare && !showReview) return null
 
   const places = stageCatalog(dialog).filter((place) => place.label !== 'Ort')
   const figures = eveningFigureNames(dialog, board)
+  const masters = board
+    ? stageSceneGroups(dialog, board)
+        .map((group) => {
+          const panelId = group.panelIds[0] ?? ''
+          const url = panelId ? sceneBaseUrl(dialog, board, panelId) : ''
+          const place = stageCatalog(dialog).find((item) => item.key === group.placeKey)
+          return { panelId, url, label: place?.label || 'Grundbild' }
+        })
+        .filter((item) => item.panelId && item.url)
+    : []
 
   return (
     <div className="film-evening">
@@ -273,6 +350,22 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
                 </div>
               )
             })}
+            {masters.map((item) => (
+              <div key={item.panelId} className="film-evening-card">
+                <button type="button" className="film-figure-zoom" onClick={() => jumpTo(`film-panel-${item.panelId}`)}>
+                  <img src={item.url} alt="" />
+                  <span>{item.label}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={locked}
+                  onClick={() => void redoMaster(item.panelId)}
+                >
+                  Nochmals
+                </button>
+              </div>
+            ))}
             <div className="film-evening-card">
               <button type="button" className="btn btn-secondary" onClick={() => jumpTo(eveningAnchor('plan'))}>
                 Plan
@@ -282,10 +375,14 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
               </button>
             </div>
           </div>
-          <p className="muted">{costLine(count)}</p>
-          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => void paint()}>
-            Alle Grundbilder malen
-          </button>
+          {count > 0 ? (
+            <>
+              <p className="muted">{costLine(count)}</p>
+              <button type="button" className="btn btn-primary" disabled={locked} onClick={() => void paint()}>
+                Alle Grundbilder malen
+              </button>
+            </>
+          ) : null}
         </>
       ) : null}
     </div>
