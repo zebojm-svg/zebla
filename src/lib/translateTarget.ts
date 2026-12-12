@@ -50,6 +50,9 @@ export async function translateTargetUntilDone(opts: {
     opts.onProgress(last)
     if (result.unchanged || remainingCount <= 0) return last
     if (remainingCount >= lastRemaining) {
+      if (last.message && /fehlt noch/.test(last.message)) {
+        throw new Error(last.message)
+      }
       const moved = translatedCount > 0 && stuck < 2
       if (!moved) {
         throw new Error(
