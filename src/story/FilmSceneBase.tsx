@@ -5,6 +5,7 @@ import type { FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-stor
 import { sameFigureName } from '../../shared/film-figure-sheet'
 import {
   acceptedShoulderUrl,
+  sceneCastMode,
   frameForPanel,
   frameViewPercents,
   boxesForShoulder,
@@ -25,6 +26,7 @@ import {
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
+import { acceptedMimicUrl, MIMIC_MOODS, mimicMoodLabel } from '../../shared/film-mimic'
 import { RedoFix } from './RedoFix'
 
 type Props = {
@@ -79,15 +81,24 @@ export function FilmSceneBase({
     scenePlanRows(dialog, board).rows.find((row) => row.panelId === panel.id)?.people.map((person) => person.name) ??
     []
   const views = humans.length === 2 ? shoulderViews(shoulderBoxes) : []
+  const cast = sceneCastMode(dialog, board, panel.id)
   const shotUrl =
     frame.kind === 'schulter' && frame.name ? acceptedShoulderUrl(master?.stageShoulderShots, frame.name) : ''
-  const showUrl = shotUrl || url
+  const mimicUrl =
+    frame.kind === 'mimik' && frame.name && frame.mood
+      ? acceptedMimicUrl(master?.stageMimicShots, frame.name, frame.mood, sameFigureName)
+      : ''
+  const showUrl = shotUrl || mimicUrl || url
   const showFrame =
     frame.kind === 'schulter' && !shotUrl && frame.name
       ? watchFrame(dialog, board, panel, url, frame)
       : frame.kind === 'schulter'
         ? { ...frame, x: 0, y: 0, w: 1, h: 1 }
-        : frame
+        : frame.kind === 'mimik' && !mimicUrl && frame.name
+          ? watchFrame(dialog, board, panel, url, frame)
+          : frame.kind === 'mimik'
+            ? { ...frame, x: 0, y: 0, w: 1, h: 1 }
+            : frame
   const saveTimer = useRef<number | null>(null)
   const cropRef = useRef<HTMLDivElement | null>(null)
   const frameRef = useRef(frame)
@@ -107,7 +118,7 @@ export function FilmSceneBase({
     if (!node) return
     const onWheel = (event: WheelEvent) => {
       const current = frameRef.current
-      if (current.kind === 'totale' || current.kind === 'schulter') return
+      if (current.kind === 'totale' || current.kind === 'schulter' || current.kind === 'mimik') return
       event.preventDefault()
       const next = zoomFrame(current, event.deltaY > 0 ? 1.06 : 0.94)
       setLive(next)
@@ -179,10 +190,16 @@ export function FilmSceneBase({
     } else if (value.startsWith('schulter:')) {
       const name = value.slice('schulter:'.length)
       next = { kind: 'schulter', name, x: 0, y: 0, w: 1, h: 1 }
+    } else if (value.startsWith('mimik:')) {
+      const [, name, mood] = value.split(':')
+      if (mood === 'spricht' || mood === 'hoert' || mood === 'denkt') {
+        next = { kind: 'mimik', name, mood, x: 0, y: 0, w: 1, h: 1 }
+      }
     }
     const fresh: StageFrame = {
       kind: next.kind,
       ...(next.name ? { name: next.name } : {}),
+      ...(next.mood ? { mood: next.mood } : {}),
       x: next.x,
       y: next.y,
       w: next.w,
@@ -223,12 +240,37 @@ export function FilmSceneBase({
     }
   }
 
+  const paintMimic = async () => {
+    if (!cast.mimic || cast.humans.length < 2) return
+    const boxes = boxesForShoulder(master?.stagePeopleBoxes ?? [], cast.humans)
+    if (boxes.length < cast.humans.length) {
+      setError('Zuerst unter Mehr die Personen im Grundbild finden.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      for (const name of cast.humans) {
+        for (const mood of MIMIC_MOODS) {
+          const result = await api.ai.filmStageMimic(dialog.id, panel.id, name, mood)
+          onUpdated(result.dialog, result.board)
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Die Mimik ist fehlgeschlagen.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const value =
     frame.kind === 'nah' && frame.name
       ? `nah:${canonicalThingName(frame.name)}`
       : frame.kind === 'schulter' && frame.name
         ? `schulter:${frame.name}`
-        : frame.kind
+        : frame.kind === 'mimik' && frame.name && frame.mood
+          ? `mimik:${frame.name}:${frame.mood}`
+          : frame.kind
   const view = frameViewPercents(showFrame)
 
   if (variant === 'card') {
@@ -272,7 +314,12 @@ export function FilmSceneBase({
             <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
           </div>
         )}
-        {accepted && !pending && humans.length === 2 ? (
+        {accepted && !pending && cast.mimic ? (
+          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintMimic()}>
+            {busy ? 'Zeichne …' : `Mimik malen (${cast.humans.length * 3} KI-Bilder)`}
+          </button>
+        ) : null}
+        {accepted && !pending && cast.facing && humans.length === 2 ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintShoulders()}>
             {busy ? 'Zeichne …' : 'Blickwinkel über die Schulter malen'}
           </button>
@@ -304,7 +351,16 @@ export function FilmSceneBase({
             </option>
           ))}
           <option value="halbnah">{planPeople.length > 1 ? 'Beide halbnah' : 'Halbnah'}</option>
-          {humans.length === 2
+          {cast.mimic
+            ? cast.humans.flatMap((name) =>
+                MIMIC_MOODS.map((mood) => (
+                  <option key={`mimik:${name}:${mood}`} value={`mimik:${name}:${mood}`}>
+                    {`Mimik: ${name} ${mimicMoodLabel(mood)}`}
+                  </option>
+                )),
+              )
+            : null}
+          {cast.facing && humans.length === 2
             ? humans.map((name) => {
                 const ready = Boolean(acceptedShoulderUrl(master?.stageShoulderShots, name))
                 return (
@@ -317,6 +373,7 @@ export function FilmSceneBase({
         </select>
       </label>
       {frame.kind === 'schulter' && !shotUrl ? <p className="muted">noch nicht gemalt</p> : null}
+      {frame.kind === 'mimik' && !mimicUrl ? <p className="muted">noch nicht gemalt</p> : null}
       {showUrl ? (
         <div
           ref={cropRef}
@@ -438,7 +495,12 @@ export function FilmSceneBase({
               </div>
             </>
           ) : null}
-          {accepted && !pending && humans.length === 2 ? (
+          {accepted && !pending && cast.mimic ? (
+            <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void paintMimic()}>
+              {busy ? 'Zeichne …' : `Mimik malen (${cast.humans.length * 3} KI-Bilder)`}
+            </button>
+          ) : null}
+          {accepted && !pending && cast.facing && humans.length === 2 ? (
             <>
               {views.some((item) => {
                 const shot = (master?.stageShoulderShots ?? []).find((entry) =>

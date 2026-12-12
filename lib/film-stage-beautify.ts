@@ -20,6 +20,7 @@ import {
   omitAbsentPeople,
   placeOrderLine,
   planBeautifyRefs,
+  characterSheetPreface,
   planShoulderRefs,
   shoulderHeadsSideBySide,
   shoulderParts,
@@ -37,10 +38,17 @@ import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TIN
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import {
+  mimicCropFractions,
+  mimicPrompt,
+  writeMimicShot,
+  type MimicMood,
+} from '../shared/film-mimic.js'
+import {
   acceptedShoulderUrl,
   boxesForShoulder,
   isAnimalFigure,
   namesOnStage,
+  sceneCastMode,
   placeSheetGuests,
   sheetGuestsForScene,
   shoulderViews,
@@ -709,6 +717,86 @@ export async function paintShoulderShot(
       fresh.stageShoulderShots,
       { faceName: view.faceName, foregroundName: view.foregroundName, pendingUrl: previewUrl },
       'pending',
+    ),
+  }))
+  return { ...saved, previewUrl }
+}
+
+export async function paintMimicShot(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  name: string,
+  mood: MimicMood,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const master = sceneMasterOf(dialog, board, panelId)
+  if (!master) throw new Error('Dieses Bild gibt es nicht.')
+  const baseUrl = master.stageSceneBaseUrl?.trim() || ''
+  if (!baseUrl) throw new Error('Zuerst das Grundbild übernehmen.')
+  const cast = sceneCastMode(dialog, board, master.id)
+  if (!cast.mimic) throw new Error('Mimik gibt es, wenn zwei Personen nebeneinander auf einer Bank sitzen.')
+  if (!cast.humans.some((person) => sameFigureName(person, name))) {
+    throw new Error('Diese Person sitzt nicht auf der Bank.')
+  }
+  if (mood !== 'spricht' && mood !== 'hoert' && mood !== 'denkt') throw new Error('Diese Mimik gibt es nicht.')
+  const box = boxesForShoulder(master.stagePeopleBoxes ?? [], cast.humans).find((item) =>
+    sameFigureName(item.name, name),
+  )
+  if (!box) throw new Error('Zuerst unter Mehr die Personen im Grundbild finden.')
+  const got = await fetchImageBuffer(baseUrl, 15_000)
+  if (!got) throw new Error('Das Grundbild lässt sich nicht lesen.')
+  const crop = mimicCropFractions(box)
+  const meta = await sharp(got.buffer).metadata()
+  const width = meta.width ?? 0
+  const height = meta.height ?? 0
+  if (width < 8 || height < 8) throw new Error('Das Grundbild lässt sich nicht lesen.')
+  const left = Math.min(width - 2, Math.max(0, Math.round(crop.x * width)))
+  const top = Math.min(height - 2, Math.max(0, Math.round(crop.y * height)))
+  const cutW = Math.min(width - left, Math.max(2, Math.round(crop.w * width)))
+  const cutH = Math.min(height - top, Math.max(2, Math.round(crop.h * height)))
+  const cropped = await sharp(got.buffer).extract({ left, top, width: cutW, height: cutH }).png().toBuffer()
+  const sheet = peopleOnThisStage(master, dialog).people.find((person) => sameFigureName(person.name, name))
+  const images: Array<{ preface: string; mimeType: string; data: string }> = [
+    {
+      preface: 'This crop is the same person from the wide picture: same clothes, same light, same background.',
+      mimeType: 'image/png',
+      data: cropped.toString('base64'),
+    },
+  ]
+  if (sheet?.url) {
+    const face = await fetchImageBuffer(sheet.url, 15_000)
+    if (face) {
+      images.push({
+        preface: characterSheetPreface(name, sheet.colorName),
+        mimeType: face.mimeType || 'image/png',
+        data: face.buffer.toString('base64'),
+      })
+    }
+  }
+  const place = placeOf(dialog, board, master)
+  const parts = shoulderParts({
+    prompt: mimicPrompt({
+      name,
+      mood,
+      placeLabel: placeOrderLine(place.label, master.stageThings),
+    }),
+    images,
+  })
+  let painted: Buffer
+  try {
+    painted = await paintGeminiParts(parts, '4K')
+  } catch (err) {
+    throw new Error(stillEditImageErrorDe(err))
+  }
+  const previewUrl = await uploadPng(painted, `film-stills/${dialogId}/mimik-${randomUUID()}.png`)
+  const saved = await savePanelPatch(dialogId, userId, master.id, profile, (fresh) => ({
+    stageMimicShots: writeMimicShot(
+      fresh.stageMimicShots,
+      { name, mood, url: previewUrl },
+      'save',
+      sameFigureName,
     ),
   }))
   return { ...saved, previewUrl }

@@ -574,7 +574,7 @@ const talkDialog = {
       id: 'park',
       title: 'Im Park',
       lines: [
-        { id: 'n1', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Sie sitzen.', nativeText: 'Sie sitzen.' },
+        { id: 'n1', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Sie sitzen sich gegenüber.', nativeText: 'Sie sitzen sich gegenüber.' },
         { id: 's1', speaker: 'Schöme', kind: 'speech' as const, text: 'Hallo.', nativeText: 'Hallo.' },
         { id: 's2', speaker: 'Ramo', kind: 'speech' as const, text: 'Hallo.', nativeText: 'Hallo.' },
         { id: 'n2', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Der Wind.', nativeText: 'Der Wind.' },

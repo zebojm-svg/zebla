@@ -5,6 +5,7 @@
  */
 
 import { tidyContinuity, type FilmContinuity } from './film-continuity.js'
+import type { StageMimicShot } from './film-mimic.js'
 import { normalizeKonfigState, type FilmKonfigState } from './film-konfig.js'
 import type { FilmRegiePlan, RegieAttempt } from './film-regie-plan.js'
 import type { StoredRegieCheck } from './film-regie-judge.js'
@@ -56,6 +57,8 @@ export type StageShoulderShot = {
   url?: string
   pendingUrl?: string
 }
+
+export type { MimicMood, StageMimicShot } from './film-mimic.js'
 
 export type FilmMatchKind = 'reuse' | 'transform' | 'missing'
 export type FilmDepth = 'foreground' | 'mid' | 'background'
@@ -132,8 +135,10 @@ export interface FilmStoryboardPanel {
   stageLayoutOwn?: boolean
   /** Ausschnitt aus dem Grundbild. Totale ist das ganze Bild. */
   stageFrame?: {
-    kind: 'totale' | 'nah' | 'halbnah' | 'schulter'
+    kind: 'totale' | 'nah' | 'halbnah' | 'schulter' | 'mimik'
     name?: string
+    /** Bei Mimik: spricht, hört zu oder denkt nach. */
+    mood?: 'spricht' | 'hoert' | 'denkt'
     x: number
     y: number
     w: number
@@ -149,6 +154,8 @@ export interface FilmStoryboardPanel {
   stageThingBoxes?: Array<{ name: string; box: StagePersonBox }>
   /** Zwei Blickwinkel über die Schulter. Liegt auf dem ersten Bild der Szene. */
   stageShoulderShots?: StageShoulderShot[]
+  /** Drei Nahaufnahmen pro Person: spricht, hört zu, denkt nach. Liegt auf dem ersten Bild der Szene. */
+  stageMimicShots?: StageMimicShot[]
   /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
   stageBeautifyOwn?: boolean
   stillStyleId?: string
@@ -952,6 +959,7 @@ export function buildBoardFromDrafts(
       stagePeopleBoxes: prev?.stagePeopleBoxes,
       stageThingBoxes: prev?.stageThingBoxes,
       stageShoulderShots: prev?.stageShoulderShots,
+      stageMimicShots: prev?.stageMimicShots,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,

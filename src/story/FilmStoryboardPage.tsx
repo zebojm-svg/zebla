@@ -70,6 +70,10 @@ function settingLabel(
   const frame = frameForPanel(dialog, board, panel)
   if (frame.kind === 'nah') return frame.name ? `Nah: ${frame.name}` : 'Nah'
   if (frame.kind === 'schulter') return frame.name ? `Über die Schulter: ${frame.name}` : 'Über die Schulter'
+  if (frame.kind === 'mimik') {
+    const mood = frame.mood === 'hoert' ? 'hört zu' : frame.mood === 'denkt' ? 'denkt nach' : frame.mood === 'spricht' ? 'spricht' : ''
+    return frame.name ? `Mimik: ${frame.name} ${mood}`.trim() : 'Mimik'
+  }
   if (frame.kind === 'halbnah') return people > 1 ? 'Beide halbnah' : 'Halbnah'
   return 'Totale'
 }
