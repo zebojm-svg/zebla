@@ -22,7 +22,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Was stimmt nicht.** Live. Neben «Nochmals» bei Grundbild, Schulter, Ort und Figurenbogen ein Feld. Der Satz ist die erste Anweisung an die Bild-KI. Über die Schulter nimmt immer das Grundbild als erste Vorlage und den Satz: dieselbe Bank, derselbe Ort, beide nebeneinander auf einer Bank, nicht gegenüber.
 
-**Nochmals.** Fehlt das Aussehen, schlägt der Knopf es zuerst vor, mit dem Satz aus dem Feld als Hinweis, und zeichnet dann den Bogen. Die Meldung steht unter dem Knopf. Zwei Klicks warten, der zweite zeigt «wartet». Das Feld ist eine Zeile und wird nach dem Gelingen leer.
+**Nochmals.** Live. Fehlt das Aussehen, schlägt der Knopf es zuerst vor, mit dem Satz aus dem Feld als Hinweis, und zeichnet dann den Bogen. Die Meldung steht unter dem Knopf. Zwei Klicks warten, der zweite zeigt «wartet». Das Feld ist eine Zeile und wird nach dem Gelingen leer.
 
 **Bühne = wer, wo, wie gross. Text = was die Figur tut.**
 
