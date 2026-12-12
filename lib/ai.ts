@@ -20,6 +20,7 @@ import type {
   VisualBrief,
 } from '../shared/types.js'
 import { inferDialogLineKind, isRtlLanguage, languageName, needsRomanization } from '../shared/types.js'
+import { googleCreditMessageDe } from '../shared/google-credit.js'
 import {
   applyPhoneticRows,
   columnPhonetics,
@@ -191,7 +192,7 @@ function geminiErrorMessage(err: unknown, model = TEXT_MODEL): string {
     ) {
       return 'Die Zielsprache ist auf dem Server abgebrochen. Bitte noch einmal «Zielsprache machen» drücken.'
     }
-    return err.message
+    return googleCreditMessageDe(err.message) ?? err.message
   }
   return 'KI-Anfrage fehlgeschlagen.'
 }
@@ -1469,6 +1470,8 @@ function parseRetryHint(raw: string): string {
 }
 
 function imageGenerationErrorMessage(raw: string): string {
+  const credit = googleCreditMessageDe(raw)
+  if (credit) return credit
   if (
     raw.includes('429') ||
     raw.includes('RESOURCE_EXHAUSTED') ||
