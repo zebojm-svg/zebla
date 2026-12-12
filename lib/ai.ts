@@ -20,7 +20,14 @@ import type {
   VisualBrief,
 } from '../shared/types.js'
 import { inferDialogLineKind, isRtlLanguage, languageName, needsRomanization } from '../shared/types.js'
-import { columnPhonetics, isPhoneticScript, lineNeedsWordPhonetic, playWords } from '../shared/word-glow.js'
+import {
+  applyPhoneticRows,
+  columnPhonetics,
+  isPhoneticScript,
+  lineNeedsWordPhonetic,
+  playWords,
+  type PhoneticRow,
+} from '../shared/word-glow.js'
 import {
   applyContinuityCues,
   deriveFilmInventory,
@@ -1278,9 +1285,7 @@ export async function fillWordPhonetics(
     )
   if (!pending.length) return prepared
   const targetName = targetLanguage ? languageName(targetLanguage) : 'Zielsprache'
-  const result = await chatJson<{
-    lines?: { id?: string; romanization?: string[] }[]
-  }>(
+  const result = await chatJson<{ lines?: PhoneticRow[] } | PhoneticRow[]>(
     `Schreibe die Lautschrift pro Wort. Für jede Zeile genau so viele Einträge wie Wörter, in derselben Reihenfolge.
 Jedes Element ist die Aussprache DIESES einen Wortes in lateinischen Buchstaben (z. B. Dari: salām).
 Keine Originalschrift, keine deutsche Übersetzung, keine ganzen Sätze in einem Feld.
@@ -1297,26 +1302,12 @@ Antworte als JSON: { "lines": [ { "id": "…", "romanization": ["wort1", "wort2"
     }),
     { temperature: 0.2 },
   )
-  const rows = new Map(
-    (result?.lines ?? [])
-      .filter((row) => row.id)
-      .map((row) => [row.id!, row.romanization ?? []]),
-  )
-  return prepared.map((line) => {
-    const roman = rows.get(line.id)
-    const visible = playWords(line.birkenbihl)
-    if (!roman || roman.length !== visible.length || !line.birkenbihl) return line
-    if (roman.some((item) => !isPhoneticScript(item || ''))) return line
-    let index = 0
-    const birkenbihl = line.birkenbihl.map((word) => {
-      const shown = Boolean(word.text?.trim() || word.translation?.trim() || word.romanization?.trim())
-      if (!shown) return word
-      const phonetic = roman[index++]?.trim() || ''
-      if (!phonetic || isPhoneticScript(word.romanization || '')) return word
-      return { ...word, romanization: phonetic }
-    })
-    return { ...line, birkenbihl }
-  })
+  const rows = Array.isArray(result) ? result : (result?.lines ?? [])
+  const applied = applyPhoneticRows(prepared, rows)
+  if (!applied.filled) {
+    throw new Error('Die Lautschrift wurde nicht gespeichert. Bitte noch einmal.')
+  }
+  return applied.lines
 }
 
 export function remapLinesToSections<S extends { lines: DialogLine[] }>(

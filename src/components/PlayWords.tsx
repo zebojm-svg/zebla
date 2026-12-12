@@ -32,7 +32,7 @@ export function PlayWords({
     <div className="play-line">
       {speaker ? <p className="play-speaker">{speaker}</p> : null}
       {words.length ? (
-        <div className={`play-words ${targetRtl ? 'play-words--rtl' : ''}`} dir={targetRtl ? 'rtl' : 'ltr'}>
+        <div className="play-words" dir="ltr">
           {words.map((word, index) => (
             <span key={index} className={`play-word ${highlightIndex === index ? 'play-word--lit' : ''}`}>
               <span className="play-word-phonetic" lang="de" dir="ltr">
