@@ -224,6 +224,7 @@ export function SlideshowPage() {
   const [exportBusy, setExportBusy] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
   const [audioStatus, setAudioStatus] = useState('')
+  const [phoneticNote, setPhoneticNote] = useState('')
   const [useCloudTts, setUseCloudTtsState] = useState(true)
   const [showTargetText, setShowTargetTextState] = useState(true)
   const [showRomanization, setShowRomanizationState] = useState(true)
@@ -1085,21 +1086,33 @@ export function SlideshowPage() {
               void (async () => {
                 if (!(await confirmCost(estimateWordPhonetic()))) return
                 setAudioBusy(true)
-                setAudioStatus('')
+                setPhoneticNote('')
                 try {
                   const { dialog: next } = await api.ai.wordPhonetic(dialog.id)
                   setDialog(next)
+                  const still = next.sections.some((section) =>
+                    section.lines.some(
+                      (line) =>
+                        inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
+                    ),
+                  )
+                  setPhoneticNote(
+                    still
+                      ? 'Ein Teil der Lautschrift fehlt noch.'
+                      : 'Die Lautschrift steht jetzt über den Wörtern.',
+                  )
                 } catch (err) {
-                  setAudioStatus(err instanceof Error ? err.message : t('common.error'))
+                  setPhoneticNote(err instanceof Error ? err.message : t('common.error'))
                 } finally {
                   setAudioBusy(false)
                 }
               })()
             }}
           >
-            Lautschrift pro Wort nachholen
+            {audioBusy ? 'Bitte warten …' : 'Lautschrift pro Wort nachholen'}
           </button>
         ) : null}
+        {phoneticNote ? <p className="play-phonetic-note">{phoneticNote}</p> : null}
       </div>
 
       <div className="slideshow-controls slideshow-controls--dock slideshow-rail">

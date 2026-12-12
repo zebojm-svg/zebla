@@ -28,6 +28,8 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Lebendig, nur Ramo.** Live. Versuch. Für Ramos Nahaufnahme «spricht» in der Park-Geschichte zwei kleine Edits derselben Vorlage: Mund zu und Augen zu. Knopf «Lebendig machen (N KI-Bilder)» in der Szenen-Karte, N ist 2 pro solcher Nahaufnahme. Im Abspielen der Schalter «Lebendig»: der Mund wechselt mit der Lautstärke der mp3, die Augen gehen alle paar Sekunden kurz zu, das Bild atmet ganz leicht. Andere Personen noch nicht.
 
+**Bild im Abspielen.** Das Bild steht oben und bleibt sichtbar, mindestens etwa die halbe Fensterhöhe, das ganze Bild im Rahmen. Der Text darunter in voller Höhe, keine leere Fläche darunter. Die Leiste rechts geht über Bild und Text. Die Lautschrift läuft von links nach rechts. «Lautschrift pro Wort nachholen» zeigt danach den Satz oder den Fehler und verschwindet, wenn die Lautschrift gespeichert ist.
+
 **Abspielen lesbar.** Live. Der ganze Text steht unter dem Bild, das Bild schrumpft dafür. Die Knöpfe sind eine schmale Leiste rechts. Oben in der Wortspalte steht die Lautschrift, nie Dari. Fehlt sie pro Wort, verteilt Abspielen eine vorhandene Lautschrift-Zeile (gleiche Wortzahl). Sonst der Knopf «Lautschrift pro Wort nachholen», ein Text-Aufruf für die ganze Geschichte, gespeichert.
 
 **Handlung im Abspielen.** Live. Eine Zeile mit dem Sprecher «Handlung» zeigt keinen grossen Text. Stattdessen das passende Geräusch (Wasser, Pfeifen, Plätschern, Klopfen), und das Bild bleibt so lange stehen, mindestens 3 Sekunden. Der Satz nur klein und kursiv, über den Schalter «Deutsch». Gibt es kein passendes Geräusch, bleibt das Bild 3 Sekunden mit leiser Raum-Atmo.

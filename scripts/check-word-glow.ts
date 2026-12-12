@@ -5,10 +5,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
+  applyPhoneticRows,
   columnPhonetics,
   glowIndexAt,
   isPhoneticScript,
   lineNeedsWordPhonetic,
+  phoneticListFromRow,
   playWords,
   wordWeight,
   wordWeights,
@@ -68,6 +70,22 @@ const mismatch = [
   { text: 'من', translation: 'ich' },
 ]
 assert.equal(lineNeedsWordPhonetic(mismatch), true)
+assert.deepEqual(phoneticListFromRow({ romanization: ['salām', 'dūst'] }, 2), ['salām', 'dūst'])
+assert.deepEqual(
+  phoneticListFromRow({ words: [{ romanization: 'salām dūst' }] }, 2),
+  ['salām', 'dūst'],
+)
+assert.equal(phoneticListFromRow({ romanization: ['سلام', 'dūst'] }, 2), null)
+const applied = applyPhoneticRows(
+  [{ id: 'a', birkenbihl: [{ text: 'سلام', translation: 'hallo' }, { text: 'دوست', translation: 'Freund' }] }],
+  [{ id: 'a', romanization: ['salām', 'dūst'] }],
+)
+assert.equal(applied.filled, 1)
+assert.equal(applied.lines[0]?.birkenbihl?.[0]?.romanization, 'salām')
+assert.equal(applyPhoneticRows(
+  [{ id: 'a', birkenbihl: [{ text: 'سلام', translation: 'hallo' }] }],
+  [{ id: 'a', romanization: ['سلام'] }],
+).filled, 0)
 
 const page = readFileSync('src/pages/SlideshowPage.tsx', 'utf8')
 const css = readFileSync('src/index.css', 'utf8')
@@ -83,7 +101,14 @@ assert.match(hook, /glowIndexAt/)
 assert.match(hook, /playWords/)
 assert.match(css, /\.slideshow-body \{\s*flex: 1;/)
 assert.match(css, /\.slideshow-body \.slideshow-stage \{[\s\S]*flex-direction: column;/)
+assert.match(css, /\.slideshow-body \.slideshow-image-wrap \{[\s\S]*flex: 1 1 auto;[\s\S]*min-height: 45vh;/)
+assert.match(css, /\.slideshow-body \.slideshow-frame \.slideshow-watch-picture \{[\s\S]*object-fit: contain;/)
 assert.match(css, /\.slideshow-body \.slideshow-preview[\s\S]*flex: 0 0 auto;/)
+const wordsUi = readFileSync('src/components/PlayWords.tsx', 'utf8')
+assert.match(wordsUi, /className="play-words" dir="ltr"/)
+assert.doesNotMatch(wordsUi, /play-words--rtl/)
+assert.match(page, /Die Lautschrift steht jetzt über den Wörtern/)
+assert.match(page, /play-phonetic-note/)
 assert.match(css, /\.slideshow-body \.slideshow-controls\.slideshow-controls--dock \{[\s\S]*position: absolute;/)
 assert.match(page, /Lautschrift pro Wort nachholen/)
 assert.match(css, /flex-wrap: wrap;/)

@@ -39,6 +39,75 @@ export function columnPhonetics(
   return own
 }
 
+export type PhoneticRow = {
+  id?: string
+  romanization?: string[] | string
+  words?: Array<{ romanization?: string }>
+}
+
+/** Eine KI-Zeile auf genau so viele Lautschrift-Wörter bringen. */
+export function phoneticListFromRow(row: PhoneticRow | undefined, wordCount: number): string[] | null {
+  if (!row || wordCount < 1) return null
+  let tokens: string[] = []
+  if (Array.isArray(row.romanization)) {
+    tokens = row.romanization.map((item) => String(item ?? '').trim()).filter(Boolean)
+  } else if (typeof row.romanization === 'string') {
+    tokens = row.romanization.trim().split(/\s+/).filter(Boolean)
+  } else if (row.words?.length) {
+    tokens = row.words.map((word) => (word.romanization || '').trim()).filter(Boolean)
+  }
+  if (tokens.length === 1 && wordCount > 1) {
+    const split = tokens[0]!.split(/\s+/).filter(Boolean)
+    if (split.length === wordCount) tokens = split
+  }
+  if (tokens.length !== wordCount) return null
+  if (tokens.some((token) => !isPhoneticScript(token))) return null
+  return tokens
+}
+
+/** Lautschrift an die Wörter schreiben. Eine schon passende Einzel-Lautschrift bleibt. */
+export function applyPhoneticRows<T extends { id: string; birkenbihl?: BirkenbihlWord[] }>(
+  lines: T[],
+  rows: PhoneticRow[],
+): { lines: T[]; filled: number } {
+  const used = new Set<number>()
+  const rowFor = (id: string): PhoneticRow | undefined => {
+    const byId = rows.findIndex((row) => row.id === id)
+    if (byId >= 0 && !used.has(byId)) {
+      used.add(byId)
+      return rows[byId]
+    }
+    const next = rows.findIndex((_, index) => !used.has(index))
+    if (next < 0) return undefined
+    used.add(next)
+    return rows[next]
+  }
+  let filled = 0
+  const next = lines.map((line) => {
+    const visible = playWords(line.birkenbihl)
+    if (!visible.length || !line.birkenbihl || !lineNeedsWordPhonetic(line.birkenbihl)) return line
+    const tokens = phoneticListFromRow(rowFor(line.id), visible.length)
+    if (!tokens) return line
+    let index = 0
+    let changed = false
+    const birkenbihl = line.birkenbihl.map((word) => {
+      const shown = Boolean(word.text?.trim() || word.translation?.trim() || word.romanization?.trim())
+      if (!shown) return word
+      const phonetic = tokens[index++] || ''
+      const current = (word.romanization || '').trim()
+      if (!phonetic || current === phonetic) return word
+      const parts = current.split(/\s+/).filter(Boolean)
+      if (parts.length === 1 && isPhoneticScript(current)) return word
+      changed = true
+      return { ...word, romanization: phonetic }
+    })
+    if (!changed) return line
+    filled += 1
+    return { ...line, birkenbihl }
+  })
+  return { lines: next, filled }
+}
+
 /** True, wenn eine Sprachzeile noch keine Lautschrift pro Wort hat. */
 export function lineNeedsWordPhonetic(
   words: Array<Pick<BirkenbihlWord, 'text' | 'translation' | 'romanization'>> | undefined,
