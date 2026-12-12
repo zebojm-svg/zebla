@@ -27,7 +27,7 @@ import { FilmScenePlan } from './FilmScenePlan'
 import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
 import { FilmSceneBase, FilmScenePeopleButton } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
-import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
+import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stageSceneOf, watchPicture } from '../../shared/film-stage-scene'
 import { FilmStageSetup } from './FilmStageSetup'
 import { FilmEvening } from './FilmEvening'
 import { StripRedo } from './RedoFix'
@@ -585,12 +585,8 @@ export function FilmStoryboardPage() {
                       {panels.map((panel, index) => {
                         const people =
                           planRows.find((row) => row.panelId === panel.id)?.people.length ?? 0
-                        const shot = sceneBaseUrl(dialog, board, panel.id)
-                        const frame = frameForPanel(dialog, board, panel)
-                        const view =
-                          frame.kind === 'totale' || frame.kind === 'schulter'
-                            ? { left: 0, top: 0, width: 100, height: 100 }
-                            : frameViewPercents(frame)
+                        const shot = watchPicture(dialog, board, panel)
+                        const view = frameViewPercents(shot.frame)
                         return (
                           <button
                             key={panel.id}
@@ -598,10 +594,10 @@ export function FilmStoryboardPage() {
                             className={`film-shot${openPanelId === panel.id ? ' is-open' : ''}`}
                             onClick={() => setOpenPanelId((current) => (current === panel.id ? null : panel.id))}
                           >
-                            {shot ? (
+                            {shot.url ? (
                               <span className="film-shot-window">
                                 <img
-                                  src={shot}
+                                  src={shot.url}
                                   alt=""
                                   style={{
                                     left: `${view.left}%`,
