@@ -923,13 +923,18 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, ...input }),
       }),
-    filmStageFigure: (dialogId: string, name: string, poses?: Array<{ id?: string; text?: string }>) =>
+    filmStageFigure: (
+      dialogId: string,
+      name: string,
+      poses?: Array<{ id?: string; text?: string }>,
+      note?: string,
+    ) =>
       request<{
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
       }>(
         '/film-stage-figure',
-        { method: 'POST', body: JSON.stringify({ dialogId, name, poses }) },
+        { method: 'POST', body: JSON.stringify({ dialogId, name, poses, note }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
     filmStagePoses: (dialogId: string, name: string) =>
@@ -974,23 +979,23 @@ export const api = {
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
       }>('/film-stage-figure-cut', { method: 'POST', body: JSON.stringify({ dialogId, name }) }),
-    filmStageRoom: (dialogId: string, placeKey: string) =>
+    filmStageRoom: (dialogId: string, placeKey: string, note?: string) =>
       request<{
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
       }>(
         '/film-stage-room',
-        { method: 'POST', body: JSON.stringify({ dialogId, placeKey }) },
+        { method: 'POST', body: JSON.stringify({ dialogId, placeKey, note }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
-    filmStageSceneBeautify: (dialogId: string, panelId: string) =>
+    filmStageSceneBeautify: (dialogId: string, panelId: string, note?: string) =>
       request<{
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
         previewUrl: string
       }>(
         '/film-stage-scene-beautify',
-        { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, note }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
     filmStageScenePeople: (dialogId: string, panelId: string) =>
@@ -1048,14 +1053,14 @@ export const api = {
           ...(typeof stageSplitY === 'number' ? { stageSplitY } : {}),
         }),
       }),
-    filmStageShoulder: (dialogId: string, panelId: string, faceName: string) =>
+    filmStageShoulder: (dialogId: string, panelId: string, faceName: string, note?: string) =>
       request<{
         dialog: import('../types').Dialog
         board: import('../../shared/film-storyboard').FilmStoryboard
         previewUrl: string
       }>(
         '/film-stage-shoulder',
-        { method: 'POST', body: JSON.stringify({ dialogId, panelId, faceName }) },
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, faceName, note }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
     filmStageShoulderAccept: (dialogId: string, panelId: string, faceName: string) =>

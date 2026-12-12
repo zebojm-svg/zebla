@@ -271,6 +271,17 @@ export function stageBeautifyParts(input: {
 export const SHOULDER_BASE_PREFACE =
   'Same place, same people, same clothes, same light. Only the camera moves.'
 
+/** Immer bei Über-die-Schulter, als erste Vorlage und als erster Satz. */
+export const SHOULDER_ONE_BENCH =
+  'same bench, same place, the two people sit side by side on ONE bench, not facing each other'
+
+/** Der Satz des Menschen steht vor allem anderen. Leer lässt den Auftrag unverändert. */
+export function leadWithFix(note: string | undefined, prompt: string): string {
+  const line = (note ?? '').trim().replace(/\s+/g, ' ').slice(0, 400)
+  if (!line) return prompt
+  return `Most important: ${line} ${prompt}`
+}
+
 /** Beide sitzen nebeneinander auf derselben Bank. Nur wenn der Ort eine Bank nennt und die Köpfe auf einer Höhe liegen. */
 export const SHOULDER_SAME_BENCH =
   'Both sit side by side on the SAME bench, facing the viewer, turned slightly toward each other. Same bench: same wood, slats, armrests and colour as in the wide picture. Do not separate them, do not add a second bench, do not seat them opposite each other.'
@@ -346,6 +357,7 @@ export function shoulderPrompt(input: {
     ? `In the wide picture both sit side by side on one bench, facing the viewer, turned slightly toward each other. Now the camera stands at the ${cameraEnd} end of the same bench, just behind ${front}'s shoulder, and looks ALONG the bench toward ${face}, who sits on the same bench a little further away, turned toward ${front}. The bench runs diagonally from the foreground to ${face}. The background is what lies to the ${beyond} of the wide picture, beyond ${face}; keep the same trees, path and light. Same bench: same wood, slats, armrests and colour as in the wide picture.`
     : ''
   return [
+    SHOULDER_ONE_BENCH,
     bothSit ? 'Over-the-shoulder shot, seated eye level.' : 'Over-the-shoulder shot, eye level.',
     alongBench
       ? "Keep the 180-degree rule: the camera stays on the viewer's side of the bench and does not jump to the far side."
@@ -390,7 +402,7 @@ export function planShoulderRefs(input: {
     if (out.some((item) => item.url === clean)) return
     out.push({ role, preface, url: clean })
   }
-  push('base', SHOULDER_BASE_PREFACE, input.baseUrl)
+  push('base', `${SHOULDER_ONE_BENCH}. ${SHOULDER_BASE_PREFACE}`, input.baseUrl)
   push('face', characterSheetPreface(input.faceName, input.faceColor), input.faceUrl)
   push('foreground', characterSheetPreface(input.foregroundName, input.foregroundColor), input.foregroundUrl)
   push('reverse', SHOULDER_REVERSE_PREFACE, input.reverseUrl)

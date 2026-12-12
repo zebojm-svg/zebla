@@ -25,6 +25,7 @@ import {
   shoulderParts,
   shoulderPrompt,
   stageBeautifyParts,
+  leadWithFix,
   stageBeautifyPrompt,
   stageLayoutKey,
   uniqueNames,
@@ -395,6 +396,7 @@ export async function beautifyFilmStage(
   panelId: string,
   profile?: UserProfile | null,
   sceneBase = false,
+  note?: string,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
   const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
   const found = board.panels.find((item) => item.id === panelId)
@@ -417,7 +419,7 @@ export async function beautifyFilmStage(
     }),
   )
   const parts = stageBeautifyParts({
-    prompt: promptForPanel(dialog, board, staged, place.label),
+    prompt: leadWithFix(note, promptForPanel(dialog, board, staged, place.label)),
     refs,
     stage: { mimeType: 'image/png', data: stage.toString('base64') },
   })
@@ -629,6 +631,7 @@ export async function paintShoulderShot(
   panelId: string,
   faceName: string,
   profile?: UserProfile | null,
+  note?: string,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
   const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
   const master = sceneMasterOf(dialog, board, panelId)
@@ -671,7 +674,7 @@ export async function paintShoulderShot(
   }
   const poseOf = (name: string) => planPose(dialog, board, master, name)
   const parts = shoulderParts({
-    prompt: shoulderPrompt({
+    prompt: leadWithFix(note, shoulderPrompt({
       faceName: view.faceName,
       foregroundName: view.foregroundName,
       placeLabel,
@@ -680,7 +683,7 @@ export async function paintShoulderShot(
       sideBySide: shoulderHeadsSideBySide(master.stagePeopleBoxes ?? []),
       facePose: poseOf(view.faceName),
       foregroundPose: poseOf(view.foregroundName),
-    }),
+    })),
     images,
   })
   let painted: Buffer

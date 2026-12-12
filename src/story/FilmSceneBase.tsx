@@ -23,6 +23,7 @@ import {
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
+import { RedoFix } from './RedoFix'
 
 type Props = {
   dialog: Dialog
@@ -47,6 +48,8 @@ export function FilmSceneBase({
 }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [baseNote, setBaseNote] = useState('')
+  const [shoulderNotes, setShoulderNotes] = useState<Record<string, string>>({})
   const storedFrame = frameForPanel(dialog, board, panel)
   const [live, setLive] = useState<StageFrame | null>(null)
   const frame = live ?? storedFrame
@@ -193,7 +196,12 @@ export function FilmSceneBase({
     setError('')
     try {
       for (const view of faces) {
-        const result = await api.ai.filmStageShoulder(dialog.id, panel.id, view.faceName)
+        const result = await api.ai.filmStageShoulder(
+          dialog.id,
+          panel.id,
+          view.faceName,
+          shoulderNotes[view.faceName],
+        )
         onUpdated(result.dialog, result.board)
       }
     } catch (err) {
@@ -320,16 +328,34 @@ export function FilmSceneBase({
                 <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void acceptBase()}>
                   Übernehmen
                 </button>
-                <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id))}>
-                  Nochmals
-                </button>
+                <div className="redo-fix">
+                  <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote))}>
+                    Nochmals
+                  </button>
+                  <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
+                </div>
                 <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautifyDiscard(dialog.id, panel.id))}>
                   Verwerfen
                 </button>
               </div>
             </div>
           ) : null}
-          {accepted && !pending ? <p className="muted">Grundbild dieser Szene.</p> : null}
+          {accepted && !pending ? (
+            <>
+              <p className="muted">Grundbild dieser Szene.</p>
+              <div className="redo-fix">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={disabled || busy}
+                  onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote))}
+                >
+                  Nochmals
+                </button>
+                <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
+              </div>
+            </>
+          ) : null}
           {accepted && !pending && people.length === 2 ? (
             <>
               {views.some((item) => {
@@ -369,14 +395,23 @@ export function FilmSceneBase({
                         >
                           Übernehmen
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          disabled={disabled || busy}
-                          onClick={() => void paintShoulders(item.faceName)}
-                        >
-                          Nochmals
-                        </button>
+                        <div className="redo-fix">
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={disabled || busy}
+                            onClick={() => void paintShoulders(item.faceName)}
+                          >
+                            Nochmals
+                          </button>
+                          <RedoFix
+                            value={shoulderNotes[item.faceName] ?? ''}
+                            disabled={disabled || busy}
+                            onChange={(value) =>
+                              setShoulderNotes((prev) => ({ ...prev, [item.faceName]: value }))
+                            }
+                          />
+                        </div>
                         <button
                           type="button"
                           className="btn btn-secondary"
@@ -397,14 +432,23 @@ export function FilmSceneBase({
                       <p className="muted">Über die Schulter: {item.faceName}</p>
                       <img src={kept} alt={`Über die Schulter: ${item.faceName}`} />
                       <div className="film-beautify-actions">
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          disabled={disabled || busy}
-                          onClick={() => void paintShoulders(item.faceName)}
-                        >
-                          Nochmals
-                        </button>
+                        <div className="redo-fix">
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={disabled || busy}
+                            onClick={() => void paintShoulders(item.faceName)}
+                          >
+                            Nochmals
+                          </button>
+                          <RedoFix
+                            value={shoulderNotes[item.faceName] ?? ''}
+                            disabled={disabled || busy}
+                            onChange={(value) =>
+                              setShoulderNotes((prev) => ({ ...prev, [item.faceName]: value }))
+                            }
+                          />
+                        </div>
                         <button
                           type="button"
                           className="btn btn-secondary"

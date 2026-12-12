@@ -2792,14 +2792,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-stage-scene-beautify' && req.method === 'POST') {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
-      const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
+      const { dialogId, panelId, note } = req.body as { dialogId?: string; panelId?: string; note?: string }
       if (!dialogId?.trim() || !panelId?.trim()) {
         res.status(400).json({ error: 'dialogId und panelId fehlen.' })
         return
       }
       await assertStagePlaceDrawn(dialogId.trim(), user.uid, panelId.trim(), profile)
       await gateAi(user.uid)
-      const result = await beautifyFilmStage(dialogId.trim(), user.uid, panelId.trim(), profile, true)
+      const result = await beautifyFilmStage(
+        dialogId.trim(),
+        user.uid,
+        panelId.trim(),
+        profile,
+        true,
+        typeof note === 'string' ? note : undefined,
+      )
       res.json(result)
       return
     }
@@ -2902,14 +2909,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-stage-shoulder' && req.method === 'POST') {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
-      const { dialogId, panelId, faceName } = req.body as { dialogId?: string; panelId?: string; faceName?: string }
+      const { dialogId, panelId, faceName, note } = req.body as {
+        dialogId?: string
+        panelId?: string
+        faceName?: string
+        note?: string
+      }
       if (!dialogId?.trim() || !panelId?.trim() || !faceName?.trim()) {
         res.status(400).json({ error: 'dialogId, panelId und faceName fehlen.' })
         return
       }
       await assertShoulderReady(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
       await gateAi(user.uid)
-      const result = await paintShoulderShot(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
+      const result = await paintShoulderShot(
+        dialogId.trim(),
+        user.uid,
+        panelId.trim(),
+        faceName.trim(),
+        profile,
+        typeof note === 'string' ? note : undefined,
+      )
       res.json(result)
       return
     }
@@ -3029,12 +3048,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
       await gateAi(user.uid)
-      const { dialogId, placeKey } = req.body as { dialogId?: string; placeKey?: string }
+      const { dialogId, placeKey, note } = req.body as { dialogId?: string; placeKey?: string; note?: string }
       if (!dialogId?.trim() || !placeKey?.trim()) {
         res.status(400).json({ error: 'dialogId und placeKey fehlen.' })
         return
       }
-      const result = await drawStageRoom(dialogId.trim(), user.uid, placeKey.trim(), profile)
+      const result = await drawStageRoom(
+        dialogId.trim(),
+        user.uid,
+        placeKey.trim(),
+        profile,
+        typeof note === 'string' ? note : undefined,
+      )
       res.json(result)
       return
     }
@@ -3043,10 +3068,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
       await gateAi(user.uid)
-      const { dialogId, name, poses } = req.body as {
+      const { dialogId, name, poses, note } = req.body as {
         dialogId?: string
         name?: string
         poses?: Array<{ id?: string; text?: string }>
+        note?: string
       }
       if (!dialogId?.trim() || !name?.trim()) {
         res.status(400).json({ error: 'dialogId und name fehlen.' })
@@ -3058,6 +3084,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         name.trim(),
         profile,
         Array.isArray(poses) ? poses : undefined,
+        typeof note === 'string' ? note : undefined,
       )
       res.json(result)
       return
