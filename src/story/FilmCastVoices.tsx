@@ -187,7 +187,7 @@ export function FilmCastVoices({ dialog, disabled, onDialogUpdated }: Props) {
   if (speakers.length === 0) return null
 
   return (
-    <details className="film-cast-voices">
+    <details id="stimmen" className="film-cast-voices">
       <summary>Stimmen anpassen</summary>
       <p className="muted">
         Jederzeit Probe hören und eine Stimme wählen. Jungennamen bleiben männlich. Erzähler

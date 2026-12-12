@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { FilmProjectNav } from './FilmProjectNav'
 import {
@@ -343,11 +343,21 @@ export function FilmStoryboardPage() {
     }
   }
 
+  const location = useLocation()
+
   useEffect(() => {
     load()
       .catch((err) => setError(err instanceof Error ? err.message : 'Fehler'))
       .finally(() => setLoading(false))
   }, [id])
+
+  useEffect(() => {
+    if (location.hash !== '#stimmen' || !dialog) return
+    const el = document.getElementById('stimmen')
+    if (!el) return
+    if (el instanceof HTMLDetailsElement) el.open = true
+    el.scrollIntoView({ block: 'start' })
+  }, [location.hash, dialog])
 
   const apply = (d: Dialog, b: FilmStoryboard) => {
     setDialog(d)
