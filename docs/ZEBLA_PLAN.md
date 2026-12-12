@@ -80,7 +80,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Aussehen, Tag, Bogen.** Der Aussehen-Satz einer Person nennt immer: Kind, Jugendlicher oder Erwachsener mit ungefährem Alter, Geschlecht, Haare, Haut, ein Merkmal, Oberteil mit Farbe, Hose oder Rock mit Farbe, Schuhe. Alter aus der Geschichte: Oma oder Grossmutter besuchen, Schule, Schulhof bedeutet Kind. Ein Tier bekommt Tierart, Fellfarbe und Grösse. Ein leerer Ort nennt die Tageszeit aus der Geschichte, ohne Angabe Tag, draussen daylight; das gilt vor Lampen im Stilsatz. Der Figurenbogen hat so viele Felder wie Posen, plus ein grosses Gesicht, die Figur füllt das Feld. Der gelbe Hinweis «Teile fehlen» ist weg.
 
-**Spanische Zeile.** Spanisch «es» («ist») gilt nicht als deutsches «es». Ein übrig gebliebenes Wort wie «Frühstück» verwirft den Satz nicht. Scheitert eine Zeile im Paket, geht sie einmal allein nochmal. Bleibt sie offen, heisst die Meldung «Zeile 9 (Opa) fehlt noch». Birkenbihl läuft für jede Zeile, die schon Zielsprache hat.
+**Spanische Zeile.** Live. Spanisch «es» («ist») gilt nicht als deutsches «es». Ein übrig gebliebenes Wort wie «Frühstück» verwirft den Satz nicht. Scheitert eine Zeile im Paket, geht sie einmal allein nochmal. Bleibt sie offen, heisst die Meldung «Zeile 9 (Opa) fehlt noch». Birkenbihl läuft für jede Zeile, die schon Zielsprache hat.
 
 **Bleibt:** Dialog, Zielsprache/Deutsch/Birkenbihl, Stimmen, Erzähler, Geräusche, Musik, Diashow, Abspielen, KI-Punkte.
 
