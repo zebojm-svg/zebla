@@ -2492,6 +2492,17 @@ html[dir='rtl'] .slideshow-topbar {
   border-radius: 4px;
 }
 
+@keyframes living-breath {
+  0%,
+  100% { transform: scale(1); }
+  50% { transform: scale(1.006); }
+}
+
+.living-breath {
+  animation: living-breath 4s ease-in-out infinite;
+  transform-origin: center center;
+}
+
 .play-action {
   margin: 0.15rem 0;
   text-align: center;

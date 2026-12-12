@@ -1053,6 +1053,16 @@ export const api = {
           ...(typeof stageSplitY === 'number' ? { stageSplitY } : {}),
         }),
       }),
+    filmStageLiving: (dialogId: string, panelId: string, name: string, part: 'mouth' | 'eyes') =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        previewUrl: string
+      }>(
+        '/film-stage-living',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, name, part }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmStageMimic: (dialogId: string, panelId: string, name: string, mood: 'spricht' | 'hoert' | 'denkt') =>
       request<{
         dialog: import('../types').Dialog

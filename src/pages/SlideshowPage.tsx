@@ -34,6 +34,7 @@ import {
 import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
 import { actionHoldMs, foleyEventsFromText } from '../../shared/film-scene-foley'
 import { lineNeedsWordPhonetic } from '../../shared/word-glow'
+import { sameFigureName } from '../../shared/film-figure-sheet'
 import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { useI18n } from '../i18n/I18nContext'
@@ -128,24 +129,63 @@ function SceneZoom({
   frame,
   alt,
   playing,
+  alive,
+  mouthUrl,
+  eyesUrl,
+  mouthOpen,
 }: {
   url: string
-  frame: { x: number; y: number; w: number; h: number; kind?: string }
+  frame: { x: number; y: number; w: number; h: number; kind?: string; name?: string; mood?: string }
   alt: string
   playing: boolean
+  alive?: boolean
+  mouthUrl?: string
+  eyesUrl?: string
+  mouthOpen?: boolean
 }) {
   const box = frameViewPercents(frame)
   const prevUrl = useRef<string | null>(null)
   const ride = watchMove(prevUrl.current ? { url: prevUrl.current } : null, { url, frame }, !playing).ride
+  const [blink, setBlink] = useState(false)
+  useEffect(() => {
+    if (!alive || !eyesUrl) return
+    let waitTimer = 0
+    let holdTimer = 0
+    let stopped = false
+    const arm = () => {
+      if (stopped) return
+      const wait = 3000 + Math.random() * 3000
+      waitTimer = window.setTimeout(() => {
+        setBlink(true)
+        holdTimer = window.setTimeout(() => {
+          setBlink(false)
+          arm()
+        }, 120)
+      }, wait)
+    }
+    arm()
+    return () => {
+      stopped = true
+      window.clearTimeout(waitTimer)
+      window.clearTimeout(holdTimer)
+      setBlink(false)
+    }
+  }, [alive, eyesUrl])
   useLayoutEffect(() => {
     prevUrl.current = url
   })
+  const src =
+    alive && blink && eyesUrl
+      ? eyesUrl
+      : alive && mouthUrl && mouthOpen === false
+        ? mouthUrl
+        : url
   return (
-    <div className="slideshow-frame">
+    <div className={`slideshow-frame${alive ? ' living-breath' : ''}`}>
       <img
         key={url}
         className="slideshow-watch-picture"
-        src={url}
+        src={src}
         alt={alt}
         style={{
           left: `${box.left}%`,
@@ -177,6 +217,7 @@ export function SlideshowPage() {
   }
   const [rate, setRate] = useState(0.85)
   const [highlightWords, setHighlightWords] = useState(true)
+  const [living, setLiving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [ttsHint, setTtsHint] = useState('')
   const [audioBusy, setAudioBusy] = useState(false)
@@ -189,10 +230,11 @@ export function SlideshowPage() {
   const [showTranslation, setShowTranslationState] = useState(true)
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
 
-  const { speakFrom, stop, speaking, activeLineId, highlightIndex, cloudTtsReady, ttsError } =
-    useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog, {
+  const { speakFrom, stop, speaking, activeLineId, highlightIndex, mouthOpen, cloudTtsReady, ttsError } =
+    useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog,     {
       useCloudTts,
       sourceLanguage: dialog?.sourceLanguage,
+      living,
     })
 
   useEffect(() => {
@@ -303,6 +345,15 @@ export function SlideshowPage() {
       : []
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
+  const shownPicture = dialog && board && picture ? pictureShot(picture, board, dialog) : null
+  const mimicFace =
+    shownPicture?.frame.kind === 'mimik'
+      ? (picture?.stageMimicShots ?? []).find(
+          (shot) =>
+            shot.mood === shownPicture.frame.mood &&
+            sameFigureName(shot.name, shownPicture.frame.name || ''),
+        )
+      : undefined
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
   const speaksGerman = dialog
     ? storySpeaksGerman(
@@ -922,12 +973,16 @@ export function SlideshowPage() {
       <div className="slideshow-stage">
         <div className="slideshow-image-wrap">
           <PinchZoomSurface className="slideshow-image-zoom">
-            {pictures.length && picture && pictureShot(picture, board!, dialog).url ? (
+            {shownPicture?.url ? (
               <SceneZoom
-                url={pictureShot(picture, board!, dialog).url}
-                frame={pictureShot(picture, board!, dialog).frame}
-                alt={picture.caption || 'Bild'}
+                url={shownPicture.url}
+                frame={shownPicture.frame}
+                alt={picture?.caption || 'Bild'}
                 playing={playingPictures}
+                alive={living && shownPicture.frame.kind === 'mimik'}
+                mouthUrl={mimicFace?.mouthUrl}
+                eyesUrl={mimicFace?.eyesUrl}
+                mouthOpen={mouthOpen}
               />
             ) : pictures.length && picture ? (
               <FilmStillPicture
@@ -1145,6 +1200,14 @@ export function SlideshowPage() {
               onChange={(e) => setHighlightWords(e.target.checked)}
             />
             {t('slideshow.words')}
+          </label>
+          <label className="checkbox-label slideshow-checkbox">
+            <input
+              type="checkbox"
+              checked={living}
+              onChange={(e) => setLiving(e.target.checked)}
+            />
+            Lebendig
           </label>
         </div>
       </div>
