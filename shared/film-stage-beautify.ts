@@ -1,10 +1,14 @@
 /**
  * «Bild verschönern»: die Bühne ist die Vorlage.
- * Höchstens 4 Bilder. Reihenfolge: Raum, Figuren, Stil, Bühne zuletzt.
+ * Bis zu 6 Bilder. Reihenfolge: Raum, Figuren, Tiere, Stil, Bühne zuletzt.
  * Personen, die nicht auf dieser Bühne stehen, kommen nicht in den Text.
  */
 
-export const STAGE_BEAUTIFY_MAX_IMAGES = 4
+/** Bilder an Gemini, die Bühne mitgezählt. Darüber wird gekürzt, nicht abgebrochen. */
+export const STAGE_BEAUTIFY_MAX_IMAGES = 6
+
+/** Schulter-Blick bleibt bei vier Vorlagen. */
+const SHOULDER_MAX_IMAGES = 4
 
 export const STAGE_BEAUTIFY_BRIEF =
   'Redraw this stage mock-up as a finished illustration. Keep EXACTLY: the same room, the same furniture in the same places, the same people, the same objects. Keep EXACTLY each person\'s position, size and facing direction. Arms, hands and posture may follow the action described for that person. Keep each facial expression exactly as on the stage. Do not add or remove any person or object. Make bodies, hands and furniture look natural. No text, no speech bubbles, no lettering or logos on clothes.'
@@ -45,6 +49,8 @@ export type PlannedBeautifyRef = {
   kind: BeautifyRefKind
   url: string
   preface: string
+  /** Tier, das nur als kleines Bild mitgeht, wenn sonst zu viele Vorlagen wären. */
+  small?: boolean
 }
 
 const PREFACE: Record<BeautifyRefKind, string> = {
@@ -59,7 +65,25 @@ function cleanUrl(url: string | undefined): string {
 
 export type BeautifyPersonRef = { url: string; name: string; colorName?: string; animal?: boolean }
 
-/** Raum, dann die ganzen Figurenbögen, dann Stil, wenn noch Platz ist. Die Bühne kommt danach und zählt mit. Mehr als zwei Personen: keine Stil-Vorlage. */
+const ANIMAL_SMALL_LINE =
+  'This animal is small, at the people\'s feet. Use only its look. Ignore the sheet layout.'
+
+function personRef(person: BeautifyPersonRef, small = false): PlannedBeautifyRef {
+  return {
+    kind: 'people',
+    url: person.url,
+    preface: small
+      ? `${ANIMAL_SMALL_LINE} ${characterSheetPreface(person.name, person.colorName)}`
+      : characterSheetPreface(person.name, person.colorName),
+    ...(small ? { small: true } : {}),
+  }
+}
+
+/**
+ * Raum, Personen, Tiere, Stil. Die Bühne kommt danach und zählt mit, zusammen höchstens 6.
+ * Wird es mehr, fällt zuerst der Stil weg. Dann werden Tiere ein kleines Bild.
+ * Danach bleiben sie nur die kleine Puppe auf der Bühne. Es wird nie abgebrochen.
+ */
 export function planBeautifyRefs(input: {
   roomUrl?: string
   /** Das erste schöne Bild dieses Orts. Personen darauf nicht mitkopieren. */
@@ -67,7 +91,7 @@ export function planBeautifyRefs(input: {
   people?: BeautifyPersonRef[]
   styleUrl?: string
 }): PlannedBeautifyRef[] {
-  const room = cleanUrl(input.roomUrl)
+  const roomUrl = cleanUrl(input.roomUrl)
   const people: BeautifyPersonRef[] = []
   const seen = new Set<string>()
   for (const person of input.people ?? []) {
@@ -79,33 +103,27 @@ export function planBeautifyRefs(input: {
   }
   const humans = people.filter((person) => !person.animal)
   const animals = people.filter((person) => person.animal)
-  const style = humans.length > 2 ? '' : cleanUrl(input.styleUrl)
-  const slots = STAGE_BEAUTIFY_MAX_IMAGES - 1
-  const queue: PlannedBeautifyRef[] = []
-  if (room) {
-    queue.push({
-      kind: 'room',
-      url: room,
-      preface: input.roomIsStamm ? STAGE_BEAUTIFY_STAMM_LINE : PREFACE.room,
-    })
-  }
-  for (const person of humans) {
-    queue.push({
-      kind: 'people',
-      url: person.url,
-      preface: characterSheetPreface(person.name, person.colorName),
-    })
-  }
-  if (style) queue.push({ kind: 'style', url: style, preface: PREFACE.style })
-  const kept = queue.slice(0, slots)
-  for (const animal of animals) {
-    kept.push({
-      kind: 'people',
-      url: animal.url,
-      preface: characterSheetPreface(animal.name, animal.colorName),
-    })
-  }
-  return kept
+  const styleUrl = cleanUrl(input.styleUrl)
+  const maxRefs = STAGE_BEAUTIFY_MAX_IMAGES - 1
+  const room: PlannedBeautifyRef[] = roomUrl
+    ? [{ kind: 'room', url: roomUrl, preface: input.roomIsStamm ? STAGE_BEAUTIFY_STAMM_LINE : PREFACE.room }]
+    : []
+  const humanRefs = humans.map((person) => personRef(person))
+  const style: PlannedBeautifyRef[] = styleUrl ? [{ kind: 'style', url: styleUrl, preface: PREFACE.style }] : []
+
+  const pack = (animalRefs: PlannedBeautifyRef[], withStyle: boolean) => [
+    ...room,
+    ...humanRefs,
+    ...animalRefs,
+    ...(withStyle ? style : []),
+  ]
+  const fullAnimals = animals.map((person) => personRef(person))
+  if (pack(fullAnimals, true).length <= maxRefs) return pack(fullAnimals, true)
+  if (pack(fullAnimals, false).length <= maxRefs) return pack(fullAnimals, false)
+  const smallAnimal = animals[0] ? [personRef(animals[0], true)] : []
+  if (pack(smallAnimal, false).length <= maxRefs) return pack(smallAnimal, false)
+  if (pack([], false).length <= maxRefs) return pack([], false)
+  return pack([], false).slice(0, maxRefs)
 }
 
 /** Lage der Bühne, damit man sieht, ob sie nach dem Übernehmen noch dieselbe ist. */
@@ -264,12 +282,10 @@ export function stageBeautifyParts(input: {
   refs: Array<{ preface: string; mimeType: string; data: string }>
   stage: { mimeType: string; data: string }
 }): BeautifyImagePart[] {
-  const imageCount = input.refs.length + 1
-  if (imageCount > STAGE_BEAUTIFY_MAX_IMAGES) {
-    throw new Error('Höchstens 4 Vorlagen.')
-  }
+  const maxRefs = STAGE_BEAUTIFY_MAX_IMAGES - 1
+  const refs = input.refs.length > maxRefs ? input.refs.slice(0, maxRefs) : input.refs
   const parts: BeautifyImagePart[] = [{ text: input.prompt }]
-  for (const ref of input.refs) {
+  for (const ref of refs) {
     parts.push({ text: ref.preface })
     parts.push({ inlineData: { mimeType: ref.mimeType, data: ref.data } })
   }
@@ -408,7 +424,7 @@ export function planShoulderRefs(input: {
   const out: ShoulderRefPlan[] = []
   const push = (role: ShoulderRefPlan['role'], preface: string, url: string | undefined) => {
     const clean = url?.trim() ?? ''
-    if (!clean || out.length >= STAGE_BEAUTIFY_MAX_IMAGES) return
+    if (!clean || out.length >= SHOULDER_MAX_IMAGES) return
     if (out.some((item) => item.url === clean)) return
     out.push({ role, preface, url: clean })
   }
@@ -424,7 +440,7 @@ export function shoulderParts(input: {
   prompt: string
   images: Array<{ preface: string; mimeType: string; data: string }>
 }): BeautifyImagePart[] {
-  if (input.images.length > STAGE_BEAUTIFY_MAX_IMAGES) throw new Error('Höchstens 4 Vorlagen.')
+  if (input.images.length > SHOULDER_MAX_IMAGES) throw new Error('Höchstens 4 Vorlagen.')
   const parts: BeautifyImagePart[] = [{ text: input.prompt }]
   for (const image of input.images) {
     parts.push({ text: image.preface })

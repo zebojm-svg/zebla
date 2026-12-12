@@ -308,10 +308,16 @@ async function loadPlannedRefs(
   for (const ref of planned) {
     const got = await fetchImageBuffer(ref.url, 15_000)
     if (!got) continue
+    let buffer = got.buffer
+    let mimeType = got.mimeType || 'image/png'
+    if (ref.small) {
+      buffer = await sharp(buffer).resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true }).png().toBuffer()
+      mimeType = 'image/png'
+    }
     loaded.push({
       preface: ref.preface,
-      mimeType: got.mimeType || 'image/png',
-      data: got.buffer.toString('base64'),
+      mimeType,
+      data: buffer.toString('base64'),
     })
   }
   return loaded
