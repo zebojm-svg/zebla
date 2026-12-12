@@ -9,7 +9,10 @@ import {
   applyPlanToPanel,
   formatPlanActions,
   mergePlanDrafts,
+  holdArrivals,
   normalizeScenePlan,
+  panelsBeforeArrival,
+  personArrives,
   phoneOnlyNames,
   planBilderFromAnswer,
   PARK_KITCHEN_DIALOG_ID,
@@ -536,7 +539,9 @@ if (
   !SCENE_PLAN_RULES.includes('Ort gilt') ||
   !SCENE_PLAN_RULES.includes('nie eine Handlung') ||
   !SCENE_PLAN_RULES.includes('ersten Bild') ||
-  !SCENE_PLAN_RULES.includes('Telefon')
+  !SCENE_PLAN_RULES.includes('Telefon') ||
+  !SCENE_PLAN_RULES.includes('kommt die Treppe hoch') ||
+  !SCENE_PLAN_RULES.includes('betritt')
 ) {
   fail('die Regel steht im Auftrag')
 }
@@ -583,6 +588,74 @@ if (onPicture('t1').includes('Mutter') || onPicture('t2').includes('Mutter')) {
 }
 if (!onPicture('t1').includes('Sami')) fail('Sami bleibt im Treppenhaus')
 if (!onPicture('w1').includes('Frau Keller')) fail('Frau Keller ist in der Wohnung')
+const stairLines: PlanLine[] = [
+  {
+    panelId: 's1',
+    sectionId: 'treppe',
+    kind: 'narrator',
+    lineText: 'Sami steht im Treppenhaus.',
+    actionText: '',
+    speaker: '',
+  },
+  {
+    panelId: 's2',
+    sectionId: 'treppe',
+    kind: 'speech',
+    lineText: 'Wo ist der Schlüssel?',
+    actionText: '',
+    speaker: 'Sami',
+  },
+  {
+    panelId: 's3',
+    sectionId: 'treppe',
+    kind: 'narrator',
+    lineText: 'Er sucht in den Taschen.',
+    actionText: '',
+    speaker: '',
+  },
+  {
+    panelId: 's4',
+    sectionId: 'treppe',
+    kind: 'narrator',
+    lineText: 'Da kommt Frau Keller die Treppe hoch.',
+    actionText: '',
+    speaker: '',
+  },
+]
+const stairCast = ['Sami', 'Frau Keller']
+const stair = ruleScenePlan({
+  lines: stairLines,
+  places: [{ key: 'sec:treppe', label: 'Treppenhaus' }],
+  cast: stairCast,
+})
+const stairWho = (id: string) =>
+  stair.find((row) => row.panelId === id)?.people.map((person) => person.name) ?? []
+if (stairWho('s1').includes('Frau Keller') || stairWho('s3').includes('Frau Keller')) {
+  fail('Frau Keller ist vor dem Ankommen nicht im Treppenhaus')
+}
+if (!stairWho('s1').includes('Sami') || !stairWho('s4').includes('Frau Keller') || !stairWho('s4').includes('Sami')) {
+  fail('Sami bleibt, Frau Keller kommt ab der Zeile dazu')
+}
+if (!personArrives(stairLines[3]!, 'Frau Keller') || personArrives(stairLines[3]!, 'Sami')) {
+  fail('nur Frau Keller kommt die Treppe hoch')
+}
+const earlySaved = holdArrivals(
+  stair.map((row) => ({
+    ...row,
+    people: [
+      { name: 'Sami', pose: 'steht' as const, action: 'steht' },
+      { name: 'Frau Keller', pose: 'steht' as const, action: 'steht' },
+    ],
+  })),
+  stairLines,
+  stairCast,
+)
+if (earlySaved.find((row) => row.panelId === 's2')?.people.some((person) => person.name === 'Frau Keller')) {
+  fail('ein gelesener Plan nimmt Frau Keller vor dem Ankommen wieder weg')
+}
+if (panelsBeforeArrival(stairLines, stair).join(',') !== 's1,s2,s3') {
+  fail('die Bilder vor dem Ankommen sind Nah auf Sami')
+}
 const asList = planBilderFromAnswer([{ id: 't1' }])
 const asBilder = planBilderFromAnswer({ bilder: [{ id: 't1' }, { id: 't2' }] })
 const asNested = planBilderFromAnswer({ plan: { bilder: [{ id: 'w1' }] } })

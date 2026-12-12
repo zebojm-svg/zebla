@@ -14,7 +14,7 @@ import { lineForFilmPanel, type FilmStoryboard, type FilmStoryboardPanel } from 
 import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog } from './types.js'
 
 export const SCENE_PLAN_RULES =
-  'Wer in einer Szene da ist, bleibt da, bis der Text sagt, dass er geht, oder der Ort wechselt. Wer in einer Zeile spricht oder angesprochen wird, ist auf dem Bild, oder in der Nähe, zum Beispiel an der Tür. Wer in der Szene vorkommt, ist vom ersten Bild der Szene an da. Auch wer gerade nicht spricht, ist auf dem Bild. Wer nur am Telefon zu hören ist, steht nicht auf dem Bild, auch wenn er spricht. Ein gesprochener Satz ist nie eine Handlung. Der Ort gilt für den ganzen Abschnitt, bis ein Erzählersatz oder ein neuer Abschnitt einen anderen Ort nennt. Nur Figuren der Geschichte, keine erfundenen.'
+  'Wer in einer Szene da ist, bleibt da, bis der Text sagt, dass er geht, oder der Ort wechselt. Wer in einer Zeile spricht oder angesprochen wird, ist auf dem Bild, oder in der Nähe, zum Beispiel an der Tür. Wer in der Szene vorkommt, ist vom ersten Bild der Szene an da. Das gilt nicht, wenn der Text ein Ankommen nennt: kommt, kommt herein, kommt die Treppe hoch, betritt. Vor diesem Satz ist die Person nicht auf dem Bild. Auch wer gerade nicht spricht, ist auf dem Bild. Wer nur am Telefon zu hören ist, steht nicht auf dem Bild, auch wenn er spricht. Ein gesprochener Satz ist nie eine Handlung. Der Ort gilt für den ganzen Abschnitt, bis ein Erzählersatz oder ein neuer Abschnitt einen anderen Ort nennt. Nur Figuren der Geschichte, keine erfundenen.'
 
 /** Die Park-Geschichte. Bilder 9–14 sind die Küche, mit dem festen Plan unten. */
 export const PARK_KITCHEN_DIALOG_ID = 'wCV13vbBCiQLjaEHTeki'
@@ -77,6 +77,24 @@ function sentencesOf(lineText: string, actionText: string): string[] {
 function personLeaves(line: PlanLine, name: string): boolean {
   return sentencesOf(line.lineText, line.actionText).some(
     (sentence) => nameInText(sentence, name) && LEAVES.test(sentence),
+  )
+}
+
+const ARRIVES =
+  /(?<![\p{L}\p{N}])(?:kommt(?:\s+herein|\s+die\s+treppe\s+hoch)?|betritt)(?![\p{L}\p{N}])/iu
+
+/** Der Satz sagt, dass diese Person erst ankommt, nicht dass sie schon da ist. */
+export function personArrives(line: PlanLine, name: string): boolean {
+  const person = escapeRegExp(name.trim())
+  if (!person) return false
+  const cue = '(?<![\\p{L}\\p{N}])(?:kommt(?:\\s+herein|\\s+die\\s+treppe\\s+hoch)?|betritt)(?![\\p{L}\\p{N}])'
+  const between = '(?:\\s+\\S+){0,2}'
+  const about = new RegExp(
+    `(?<![\\p{L}\\p{N}])${person}(?![\\p{L}\\p{N}])${between}\\s+${cue}|${cue}${between}\\s+(?<![\\p{L}\\p{N}])${person}(?![\\p{L}\\p{N}])`,
+    'iu',
+  )
+  return sentencesOf(line.lineText, line.actionText).some(
+    (sentence) => nameInText(sentence, name) && ARRIVES.test(sentence) && about.test(sentence),
   )
 }
 
@@ -366,7 +384,72 @@ export function ruleScenePlan(input: {
       people: [...present.values()].map((person) => ({ ...person })),
     })
   }
-  return fillSceneFromStart(rows, input.lines, cast)
+  return holdArrivals(fillSceneFromStart(rows, input.lines, cast), input.lines, cast)
+}
+
+/** Bilder derselben Szene, die vor dem Ankommen einer Person liegen. */
+export function panelsBeforeArrival(lines: PlanLine[], rows: ScenePlanRow[]): string[] {
+  const names = new Set<string>()
+  for (const row of rows) {
+    for (const person of row.people) names.add(person.name)
+  }
+  for (const line of lines) {
+    if (line.speaker.trim()) names.add(line.speaker.trim())
+  }
+  const lineOf = new Map(lines.map((line) => [line.panelId, line]))
+  const early: string[] = []
+  let start = 0
+  while (start < rows.length) {
+    let end = start + 1
+    while (end < rows.length && rows[end]!.placeKey === rows[start]!.placeKey) end += 1
+    const arrival = new Map<string, number>()
+    for (let index = start; index < end; index += 1) {
+      const line = lineOf.get(rows[index]!.panelId)
+      if (!line) continue
+      for (const name of names) {
+        if (arrival.has(name.toLowerCase())) continue
+        if (personArrives(line, name)) arrival.set(name.toLowerCase(), index)
+      }
+    }
+    for (let index = start; index < end; index += 1) {
+      const waiting = [...arrival.values()].some((at) => index < at)
+      if (waiting) early.push(rows[index]!.panelId)
+    }
+    start = end
+  }
+  return early
+}
+
+/**
+ * Wer später ankommt, steht vorher nicht auf dem Bild.
+ * Ohne ein Ankommen im Text bleibt, wer in der Szene vorkommt, von Anfang an da.
+ */
+export function holdArrivals(rows: ScenePlanRow[], lines: PlanLine[], cast: string[]): ScenePlanRow[] {
+  const out = rows.map((row) => ({ ...row, people: row.people.map((person) => ({ ...person })) }))
+  const lineOf = new Map(lines.map((line) => [line.panelId, line]))
+  let start = 0
+  while (start < out.length) {
+    let end = start + 1
+    while (end < out.length && out[end]!.placeKey === out[start]!.placeKey) end += 1
+    const arrival = new Map<string, number>()
+    for (let index = start; index < end; index += 1) {
+      const line = lineOf.get(out[index]!.panelId)
+      if (!line) continue
+      for (const name of cast) {
+        if (arrival.has(name.toLowerCase())) continue
+        if (personArrives(line, name)) arrival.set(name.toLowerCase(), index)
+      }
+    }
+    for (let index = start; index < end; index += 1) {
+      const row = out[index]!
+      row.people = row.people.filter((person) => {
+        const at = arrival.get(person.name.toLowerCase())
+        return at === undefined || index >= at
+      })
+    }
+    start = end
+  }
+  return out
 }
 
 /** Wer später in derselben Szene vorkommt, ist schon auf dem ersten Bild da. */
@@ -735,15 +818,16 @@ export function scenePlanRows(
 ): { source: 'regel' | 'gelesen'; rows: ScenePlanRow[] } {
   const places = stageCatalog(dialog)
   const cast = stageStoryCast(dialog, board)
-  const rule = ruleScenePlan({
-    lines: planLinesFromBoard(dialog, board),
-    places,
-    cast,
-  })
+  const lines = planLinesFromBoard(dialog, board)
+  const rule = ruleScenePlan({ lines, places, cast })
   const rows = rowsForBoard(dialog.stageScenePlan, rule)
   return {
     source: dialog.stageScenePlan?.source === 'gelesen' ? 'gelesen' : 'regel',
-    rows: withParkKitchen(dialog.id, rows, places, cast, board.panels.map((panel) => panel.id)),
+    rows: holdArrivals(
+      withParkKitchen(dialog.id, rows, places, cast, board.panels.map((panel) => panel.id)),
+      lines,
+      cast,
+    ),
   }
 }
 

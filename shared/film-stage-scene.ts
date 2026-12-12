@@ -5,7 +5,7 @@
 
 import { sameFigureName } from './film-figure-sheet.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
-import { scenePlanRows } from './film-stage-plan.js'
+import { panelsBeforeArrival, planLinesFromBoard, scenePlanRows } from './film-stage-plan.js'
 import { stageCatalog, stagePlaceForPanel } from './film-stage-places.js'
 import { roomStammUrl } from './film-stage-rooms.js'
 import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog, type DialogLine } from './types.js'
@@ -545,6 +545,7 @@ export function suggestFramesForScene(input: {
   panels: Array<{
     id: string
     isFirst: boolean
+    beforeArrival?: boolean
     lineKind?: string
     speaker?: string
     people: string[]
@@ -584,6 +585,12 @@ export function suggestFramesForScene(input: {
       (name, index, all) =>
         all.findIndex((other) => other.toLowerCase() === name.toLowerCase() || sameThingName(other, name)) === index,
     )
+    if (panel.beforeArrival && !panel.chosen?.kind && !namedHere.length && panel.people.length === 1) {
+      const nah: FrameHint = { kind: 'nah', name: panel.people[0] }
+      out.set(panel.id, nah)
+      previous = nah
+      continue
+    }
     let options: FrameHint[]
     if (panel.isFirst) {
       options = [{ kind: 'totale' }]
@@ -667,21 +674,84 @@ export function boxFromBox2d(raw: unknown): StagePersonBox | undefined {
   return { x: round4(x), y: round4(y), w: round4(w), h: round4(h) }
 }
 
+function boxValue(raw: unknown): StagePersonBox | undefined {
+  const direct = boxFromBox2d(raw)
+  if (direct) return direct
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const obj = raw as Record<string, unknown>
+  const nested = obj.box_2d ?? obj.box ?? obj.kasten ?? obj.bbox ?? obj.kopf ?? obj.head
+  return boxFromBox2d(nested)
+}
+
+function fieldOf(item: Record<string, unknown>, keys: string[]): unknown {
+  const lower = new Map(Object.keys(item).map((key) => [key.toLowerCase(), item[key]]))
+  for (const key of keys) {
+    if (lower.has(key)) return lower.get(key)
+  }
+  return undefined
+}
+
+function matchPersonName(written: string, names: string[]): string | undefined {
+  const exact = names.find((person) => sameFigureName(person, written))
+  if (exact) return exact
+  const word = written.trim().toLowerCase()
+  if (word.length < 4) return undefined
+  const hits = names.filter((person) => {
+    const parts = person.trim().toLowerCase().split(/\s+/)
+    return parts.includes(word) || person.trim().toLowerCase().endsWith(word)
+  })
+  return hits.length === 1 ? hits[0] : undefined
+}
+
+function headFromBody(body: StagePersonBox): StagePersonBox {
+  const h = Math.min(Math.max(body.h * 0.22, 0.03), body.h)
+  return { x: body.x, y: body.y, w: body.w, h: round4(h) }
+}
+
+function bodyFromHead(head: StagePersonBox): StagePersonBox {
+  const h = Math.min(Math.max(head.h * 4, head.h), 1 - head.y)
+  return { x: head.x, y: head.y, w: head.w, h: round4(h) }
+}
+
+function personRows(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw
+  if (!raw || typeof raw !== 'object') return []
+  const obj = raw as Record<string, unknown>
+  for (const key of ['personen', 'people', 'persons', 'figuren']) {
+    const value = fieldOf(obj, [key])
+    if (Array.isArray(value)) return value
+  }
+  return []
+}
+
+/** Kurzer Grund, wenn aus der Antwort keine Person wurde. */
+export function personAnswerNote(raw: unknown): string {
+  const rows = personRows(raw)
+  const names = rows
+    .map((row) => {
+      if (!row || typeof row !== 'object') return ''
+      const name = fieldOf(row as Record<string, unknown>, ['name'])
+      return typeof name === 'string' ? name.trim() : ''
+    })
+    .filter(Boolean)
+  const keys =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.keys(raw as object).slice(0, 6).join(', ') : ''
+  if (!names.length) return keys ? `Die Antwort hatte keine Personen (${keys}).` : 'Die Antwort hatte keine Personen.'
+  return `Die Antwort nannte ${names.slice(0, 6).join(', ')}, ohne Kopf und Körper.`
+}
+
 export function parsePersonBoxes(raw: unknown, names: string[]): StagePersonBoxes[] {
-  const rows = Array.isArray(raw)
-    ? raw
-    : raw && typeof raw === 'object' && Array.isArray((raw as { personen?: unknown }).personen)
-      ? (raw as { personen: unknown[] }).personen
-      : []
   const out: StagePersonBoxes[] = []
-  for (const row of rows) {
+  for (const row of personRows(raw)) {
     if (!row || typeof row !== 'object') continue
-    const item = row as { name?: unknown; kopf?: unknown; koerper?: unknown; body?: unknown; head?: unknown }
-    const written = typeof item.name === 'string' ? item.name.trim() : ''
-    const name = names.find((person) => sameFigureName(person, written))
+    const item = row as Record<string, unknown>
+    const written = fieldOf(item, ['name'])
+    const name = typeof written === 'string' ? matchPersonName(written.trim(), names) : undefined
     if (!name || out.some((have) => sameFigureName(have.name, name))) continue
-    const head = boxFromBox2d(item.kopf ?? item.head)
-    const body = boxFromBox2d(item.koerper ?? item.body)
+    const headRaw = boxValue(fieldOf(item, ['kopf', 'head']))
+    const bodyRaw = boxValue(fieldOf(item, ['koerper', 'körper', 'body', 'box_2d', 'box', 'kasten', 'bbox']))
+    const head = headRaw ?? (bodyRaw ? headFromBody(bodyRaw) : undefined)
+    const body = bodyRaw ?? (headRaw ? bodyFromHead(headRaw) : undefined)
     if (!head || !body) continue
     out.push({ name, head, body })
   }
@@ -802,19 +872,26 @@ export function frameRect(
   poses: Array<{ name: string; pose: 'steht' | 'sitzt' }> = [],
   boxes: StagePersonBoxes[] = [],
   things: Array<{ name: string; box: StagePersonBox }> = [],
+  only?: string[],
 ): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
+  const listed = only?.map((item) => item.trim()).filter(Boolean) ?? []
+  const mine = listed.length
+    ? boxes.filter((item) => listed.some((person) => sameFigureName(item.name, person)))
+    : boxes
   if (kind === 'totale' || kind === 'schulter') return { x: 0, y: 0, w: 1, h: 1 }
   if (kind === 'nah' && name) {
     const matches = things.filter((item) => sameThingName(item.name, name))
     const thing =
       matches.find((item) => item.name.toLowerCase() === canonicalThingName(name).toLowerCase()) ?? matches[0]
     if (thing) return cropAroundThing(thing.box)
-    const found = boxes.find((item) => sameFigureName(item.name, name))
+    const found = mine.find((item) => sameFigureName(item.name, name))
     if (found) return cropAroundHead(found.head)
   }
-  if (kind === 'halbnah' && boxes.length) return cropAroundBodies(boxes.map((item) => item.body))
+  if (kind === 'halbnah' && mine.length) return cropAroundBodies(mine.map((item) => item.body))
   const layers = arrangeLayersFromPanel(panel, ARRANGE_CANVAS.width, ARRANGE_CANVAS.height, [], poses).filter(
-    (layer) => layer.puppet,
+    (layer) =>
+      layer.puppet &&
+      (!listed.length || listed.some((person) => sameFigureName(layer.puppetName ?? '', person))),
   )
   const box = (layer: (typeof layers)[number]): StagePersonBox => ({
     x: layer.x / ARRANGE_CANVAS.width,
@@ -930,9 +1007,17 @@ function panelLineText(dialog: Pick<Dialog, 'sections'>, board: FilmStoryboard, 
   return [story, panel.caption, panel.imageCue, panel.soundCue, panel.stageThings, actions].filter((part) => part?.trim()).join('. ')
 }
 
+function planPeopleOf(dialog: SceneDialog, board: FilmStoryboard, panelId: string): string[] {
+  return (scenePlanRows(dialog, board).rows.find((row) => row.panelId === panelId)?.people ?? [])
+    .map((person) => person.name.trim())
+    .filter(Boolean)
+}
+
 function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
   const { group, master } = poseOf(dialog, board, panel)
   const ids = group?.panelIds ?? [panel.id]
+  const plan = scenePlanRows(dialog, board)
+  const early = new Set(panelsBeforeArrival(planLinesFromBoard(dialog, board), plan.rows))
   const foundThings = [
     ...new Set((master?.stageThingBoxes ?? []).map((item) => canonicalThingName(item.name))),
   ]
@@ -940,8 +1025,11 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
     const item = board.panels.find((candidate) => candidate.id === id)
     if (!item) return []
     const line = lineForPanel(dialog, board, item)
-    const people = poseOf(dialog, board, item).posePanel.placements.map((person) => person.name)
-    const planRow = scenePlanRows(dialog, board).rows.find((row) => row.panelId === id)
+    const onStage = poseOf(dialog, board, item).posePanel.placements.map((person) => person.name)
+    const planned = planPeopleOf(dialog, board, id)
+    const beforeArrival = early.has(id)
+    const people = beforeArrival && planned.length ? planned : onStage
+    const planRow = plan.rows.find((row) => row.panelId === id)
     const actionText = (planRow?.people ?? [])
       .map((person) => person.action)
       .filter((part) => part.trim())
@@ -957,6 +1045,7 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
         lineKind: line ? inferDialogLineKind(line) : 'action',
         speaker: line?.speaker,
         people,
+        ...(beforeArrival ? { beforeArrival: true } : {}),
         lineText: panelLineText(dialog, board, item),
         ...(sentence ? { lineSentence: sentence } : {}),
         ...(item.stageThings?.trim() ? { stageThings: item.stageThings } : {}),
@@ -982,7 +1071,7 @@ export function rectForPanel(
   name?: string,
 ): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
   const { posePanel, poses, boxes, things } = marksFor(dialog, board, panel)
-  return frameRect(kind, name, posePanel, poses, boxes, things)
+  return frameRect(kind, name, posePanel, poses, boxes, things, planPeopleOf(dialog, board, panel.id))
 }
 
 function marksFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
@@ -1000,8 +1089,9 @@ function marksFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStorybo
 /** Was dieses Bild aus dem Grundbild zeigt. */
 export function frameForPanel(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): StageFrame {
   const { posePanel, poses, boxes, things } = marksFor(dialog, board, panel)
+  const only = planPeopleOf(dialog, board, panel.id)
   return shownStageFrame(panel.stageFrame, suggestionFor(dialog, board, panel), (kind, name) =>
-    frameRect(kind, name, posePanel, poses, boxes, things),
+    frameRect(kind, name, posePanel, poses, boxes, things, only),
   )
 }
 
@@ -1114,7 +1204,15 @@ export function watchPicture(
       frame: {
         kind,
         ...(setting.name ? { name: setting.name } : {}),
-        ...frameRect(kind, setting.name, found.holder, [], found.holder.stagePeopleBoxes ?? [], found.holder.stageThingBoxes ?? []),
+        ...frameRect(
+          kind,
+          setting.name,
+          found.holder,
+          [],
+          found.holder.stagePeopleBoxes ?? [],
+          found.holder.stageThingBoxes ?? [],
+          planPeopleOf(dialog, board, panel.id),
+        ),
       },
     }
   }
