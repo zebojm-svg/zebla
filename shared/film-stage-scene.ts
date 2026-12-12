@@ -8,7 +8,7 @@ import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { scenePlanRows } from './film-stage-plan.js'
 import { stageCatalog, stagePlaceForPanel } from './film-stage-places.js'
 import { roomStammUrl } from './film-stage-rooms.js'
-import { inferDialogLineKind, type Dialog } from './types.js'
+import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog, type DialogLine } from './types.js'
 import {
   isFilmStoryboard,
   normalizeFilmStoryboard,
@@ -230,7 +230,7 @@ function sameLooseThing(a: string, b: string): boolean {
   )
 }
 
-/** Der Name aus der Liste, auch wenn die KI «Decke» statt «rote Decke» oder «Enten» statt «Ente» schreibt. */
+/** Der Name aus der Liste, auch wenn die KI «Decke», «fünf Enten» oder «großer Picknickkorb» schreibt. */
 export function matchAskedThing(written: string, names: string[]): string {
   const text = written.trim()
   if (!text) return ''
@@ -240,10 +240,29 @@ export function matchAskedThing(written: string, names: string[]): string {
   if (aliased) return canonicalThingName(aliased)
   const loose = names.find((thing) => sameLooseThing(thing, text))
   if (loose) return canonicalThingName(loose)
+  const words = text.match(/\p{L}{3,}/gu) ?? []
   const hits = names.filter((thing) =>
-    thing.split(/\s+/).some((word) => word.length >= 4 && sameLooseThing(word, text)),
+    thing.split(/\s+/).some((word) => {
+      if (word.length < 4) return false
+      if (sameLooseThing(word, text)) return true
+      return words.some((got) => sameLooseThing(word, got))
+    }),
   )
-  return hits.length === 1 ? canonicalThingName(hits[0]!) : ''
+  if (hits.length === 1) return canonicalThingName(hits[0]!)
+  if (hits.length > 1) {
+    const longest = [...hits].sort((a, b) => b.length - a.length)[0]!
+    return hits.filter((thing) => thing.length === longest.length).length === 1
+      ? canonicalThingName(longest)
+      : ''
+  }
+  const suffix = names.filter((thing) => {
+    const name = thing.toLowerCase()
+    return words.some((got) => {
+      const key = got.toLowerCase()
+      return key.length >= 4 && name.endsWith(key) && name !== key
+    })
+  })
+  return suffix.length === 1 ? canonicalThingName(suffix[0]!) : ''
 }
 
 /** Gegenstände, die der Text nennt. Die Liste und eingetragene Dinge. */
@@ -278,6 +297,32 @@ const THING_STOP = new Set([
   'nicht',
 ])
 
+/** Orte. Der See und die Wiese sind kein Ding für die Nah-Auswahl. */
+const PLACE_WORDS = new Set([
+  'see',
+  'wiese',
+  'park',
+  'küche',
+  'kueche',
+  'himmel',
+  'platz',
+  'strand',
+  'ufer',
+  'garten',
+  'hof',
+  'zimmer',
+  'wohnzimmer',
+  'landschaft',
+  'hintergrund',
+  'natur',
+  'sonne',
+  'wolke',
+  'wolken',
+  'morgen',
+  'abend',
+  'nacht',
+])
+
 export function isAnimalName(name: string): boolean {
   const key = name.trim().toLowerCase()
   return ANIMAL_WORDS.some((animal) => animal.name.toLowerCase() === key || animal.words.includes(key))
@@ -298,7 +343,8 @@ export function storyThingWords(text: string, people: string[] = []): string[] {
   }
   for (const match of text.matchAll(/(?<=\s)(\p{Lu}\p{L}{2,})/gu)) {
     const word = match[1] ?? ''
-    if (THING_STOP.has(word.toLowerCase())) continue
+    const key = word.toLowerCase()
+    if (THING_STOP.has(key) || PLACE_WORDS.has(key)) continue
     add(word)
   }
   return out
@@ -324,6 +370,10 @@ const INSERT_THINGS = [
   'Wasserhahn',
   'Wasser',
   'Schrank',
+  'Kühlschrank',
+  'Picknickkorb',
+  'Sandwich',
+  'Sandwiches',
   'Sofa',
   'Kissen',
   'Zeitung',
@@ -386,6 +436,68 @@ export function listedThingNames(input: {
   return out
 }
 
+function germanOf(line: Pick<DialogLine, 'text' | 'nativeText'>): string {
+  const native = line.nativeText?.trim() ?? ''
+  if (native) return native
+  return line.text?.trim() ?? ''
+}
+
+function lineForPanel(
+  dialog: Pick<Dialog, 'sections'>,
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+) {
+  const linked = lineOf(dialog, panel)
+  if (linked) return linked
+  const index = board.panels.findIndex((item) => item.id === panel.id)
+  if (index < 0) return undefined
+  const flat = (dialog.sections ?? []).flatMap((section) => section.lines ?? [])
+  return flat[index]
+}
+
+/**
+ * Was dieser Blick auf das Grundbild suchen soll.
+ * Felder «Dinge auf diesem Bild», Tiere und Dinge aus der deutschen Zeile.
+ * See und Wiese nicht.
+ */
+export function sceneAskedThings(dialog: SceneDialog, board: FilmStoryboard, panelId: string): string[] {
+  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
+  const ids = new Set(group?.panelIds ?? [panelId])
+  const people: string[] = []
+  const addPerson = (name: string) => {
+    const trimmed = name.trim()
+    if (!trimmed || isNarratorName(trimmed) || isStageSpeaker(trimmed)) return
+    if (people.some((have) => sameFigureName(have, trimmed))) return
+    people.push(trimmed)
+  }
+  const stageThings: string[] = []
+  const storyTexts: string[] = []
+  for (const panel of board.panels) {
+    if (!ids.has(panel.id)) continue
+    for (const person of panel.placements) addPerson(person.name)
+    if (panel.stageThings?.trim()) stageThings.push(panel.stageThings)
+    if (panel.caption?.trim()) storyTexts.push(panel.caption)
+    if (panel.imageCue?.trim()) storyTexts.push(panel.imageCue)
+    if (panel.soundCue?.trim()) storyTexts.push(panel.soundCue)
+    const line = lineForPanel(dialog, board, panel)
+    if (!line) continue
+    addPerson(line.speaker || '')
+    const told = germanOf(line)
+    if (told) storyTexts.push(told)
+  }
+  for (const row of scenePlanRows(dialog, board).rows) {
+    if (!ids.has(row.panelId)) continue
+    for (const person of row.people) {
+      addPerson(person.name)
+      if (person.action.trim()) storyTexts.push(person.action)
+    }
+  }
+  for (const prop of dialog.filmInventory?.props ?? []) {
+    if (prop.nameDe.trim()) storyTexts.push(prop.nameDe)
+  }
+  return listedThingNames({ stageThings, storyTexts, people })
+}
+
 /** Gefundene Dinge in der Reihenfolge, wie die Zeile sie nennt. Teekessel zählt als Kessel. */
 export function thingsNamedIn(text: string, found: string[]): string[] {
   const canon = [...new Set(found.map((name) => canonicalThingName(name)))]
@@ -437,6 +549,8 @@ export function suggestFramesForScene(input: {
     speaker?: string
     people: string[]
     lineText?: string
+    lineSentence?: string
+    stageThings?: string
     actionText?: string
     chosen?: FrameHint
   }>
@@ -463,9 +577,22 @@ export function suggestFramesForScene(input: {
     const focus = (bare ? panel.lineText : told) ?? ''
     const things = thingsNamedIn(focus, found)
     const actor = personNamedIn(focus, panel.people)
+    const namedHere = [
+      ...thingsNamedIn(panel.lineSentence ?? '', found),
+      ...thingsNamedIn(panel.stageThings ?? '', found),
+    ].filter(
+      (name, index, all) =>
+        all.findIndex((other) => other.toLowerCase() === name.toLowerCase() || sameThingName(other, name)) === index,
+    )
     let options: FrameHint[]
     if (panel.isFirst) {
       options = [{ kind: 'totale' }]
+    } else if (namedHere.length) {
+      options = [
+        ...namedHere.map((name) => ({ kind: 'nah' as const, name })),
+        { kind: 'halbnah' },
+        { kind: 'totale' },
+      ]
     } else if (things.length && (panel.lineKind === 'action' || panel.lineKind === 'narrator' || !actor)) {
       options = [
         ...things.map((name) => ({ kind: 'nah' as const, name })),
@@ -570,12 +697,12 @@ export function parseThingBoxes(raw: unknown, names: string[]): Array<{ name: st
   const found: Array<{ name: string; box: StagePersonBox; exact: boolean }> = []
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue
-    const item = row as { name?: unknown; kasten?: unknown; box?: unknown }
+    const item = row as { name?: unknown; kasten?: unknown; box?: unknown; box_2d?: unknown }
     const written = typeof item.name === 'string' ? item.name.trim() : ''
     const name = matchAskedThing(written, names)
     const exact = names.find((thing) => thing.toLowerCase() === written.toLowerCase())
     if (!name || !names.some((thing) => sameThingName(thing, name) || thing.toLowerCase() === name.toLowerCase())) continue
-    const box = boxFromBox2d(item.kasten ?? item.box)
+    const box = boxFromBox2d(item.kasten ?? item.box ?? item.box_2d)
     if (!box) continue
     found.push({ name, box, exact: Boolean(exact) || written.toLowerCase() === name.toLowerCase() })
   }
@@ -812,7 +939,7 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
   const described = ids.flatMap((id, index) => {
     const item = board.panels.find((candidate) => candidate.id === id)
     if (!item) return []
-    const line = lineOf(dialog, item)
+    const line = lineForPanel(dialog, board, item)
     const people = poseOf(dialog, board, item).posePanel.placements.map((person) => person.name)
     const planRow = scenePlanRows(dialog, board).rows.find((row) => row.panelId === id)
     const actionText = (planRow?.people ?? [])
@@ -822,6 +949,7 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
     const chosen = item.stageFrame?.kind
       ? { kind: item.stageFrame.kind, ...(item.stageFrame.name ? { name: item.stageFrame.name } : {}) }
       : undefined
+    const sentence = line ? germanOf(line) : ''
     return [
       {
         id,
@@ -830,6 +958,8 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
         speaker: line?.speaker,
         people,
         lineText: panelLineText(dialog, board, item),
+        ...(sentence ? { lineSentence: sentence } : {}),
+        ...(item.stageThings?.trim() ? { stageThings: item.stageThings } : {}),
         ...(actionText ? { actionText } : {}),
         ...(chosen ? { chosen } : {}),
       },
