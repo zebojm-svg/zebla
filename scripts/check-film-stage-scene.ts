@@ -315,8 +315,13 @@ if (!baseUi.includes('planPeople.length > 1')) fail('Beide halbnah nur, wenn der
 if (!baseUi.includes('saveFrame(fresh)')) fail('Wechsel der Einstellung verwirft den alten Rahmen')
 const page = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
 if (!page.includes('>Mehr<') || !page.includes('FilmStageBeautify')) fail('Bild verschönern bleibt unter Mehr')
+if (!page.includes('watchPicture(dialog, board, panel)') || !page.includes('frameViewPercents(shot.frame)')) {
+  fail('die kleine Reihe zeigt dasselbe Bild wie Abspielen')
+}
 const play = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+const windowCss = css.slice(css.indexOf('.film-shot-window img'), css.indexOf('.film-shot-window img') + 280)
+if (!windowCss.includes('object-fit: fill')) fail('der Ausschnitt in der Reihe zeigt den Bildausschnitt, nicht das ganze Bild')
 if (!play.includes('SceneZoom') || !play.includes('key={url}') || !play.includes('watchPicture') || !css.includes('transition: left 1.1s ease')) {
   fail('Abspielen zoomt im selben Bild und schneidet, wenn das Bild wechselt')
 }

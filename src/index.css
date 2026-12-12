@@ -4807,12 +4807,14 @@ html[dir='rtl'] .slideshow-topbar {
 .film-shot-window img {
   position: absolute;
   max-width: none;
+  max-height: none;
   aspect-ratio: auto;
+  object-fit: fill;
   border: 0;
   border-radius: 0;
+  background: transparent;
 }
 
-.film-shot img,
 .film-shot-empty,
 .film-strip img,
 .film-strip-empty {
