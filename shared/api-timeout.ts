@@ -62,6 +62,7 @@ const TEXT_AI_PATHS = new Set([
   '/birkenbihl',
   '/split',
   '/film-stage-poses',
+  '/film-stage-looks',
   '/film-stage-places-suggest',
   '/film-stage-scene-people',
 ])

@@ -646,3 +646,49 @@ export async function drawOneFigurePose(
   ])
   return commitSheet(dialogId, userId, profile, canonical, sheetUrl, [pose], 'one', plan)
 }
+
+/** Ein Text-Aufruf für alle Figuren ohne Aussehen. Kleidung mit Farben. Was schon da ist, bleibt. */
+export async function suggestEmptyLooks(
+  dialogId: string,
+  userId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog }> {
+  const loaded = await getDialog(dialogId, userId, profile)
+  if (!loaded || !isFilmStoryboard(loaded.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const board = normalizeFilmStoryboard(loaded.filmStoryboard)
+  const names = storyFigureNames(loaded, board).filter(
+    (name) => !storedLook(loaded.stageLooks, name) && !appearanceText(loaded, name).trim(),
+  )
+  if (!names.length) return { dialog: loaded }
+  const story = (loaded.sections ?? [])
+    .flatMap((section) => section.lines.map((line) => (line.nativeText || line.text || '').trim()))
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 6000)
+  let rows: Array<{ name?: string; appearance?: string }> = []
+  try {
+    const raw = await chatJson<{ looks?: unknown }>(
+      'Du beschreibst das Aussehen der Figuren einer Bildergeschichte. Ein Aufruf für alle. Antworte nur als JSON: {"looks":[{"name":"Name","appearance":"ein Satz"}]}. Nur die genannten Namen. Kleidung mit Farben, zum Beispiel grüner Pullover und graue Hose. Keine andere Person. Keine Erklärung.',
+      `Figuren:\n${names.map((name) => `- ${name}`).join('\n')}\n\nGeschichte:\n${story}`,
+      { temperature: 0.2 },
+    )
+    rows = Array.isArray(raw.looks)
+      ? raw.looks.filter((item): item is { name?: string; appearance?: string } => Boolean(item) && typeof item === 'object')
+      : []
+  } catch (err) {
+    throw new Error(err instanceof Error ? err.message : 'Das Aussehen liess sich nicht lesen.')
+  }
+  const stageLooks = [...(loaded.stageLooks ?? [])]
+  for (const name of names) {
+    const row = rows.find((item) => sameFigureName(item.name ?? '', name))
+    const appearance = (row?.appearance ?? '').replace(/\s+/g, ' ').trim().slice(0, 400)
+    if (!appearance) continue
+    stageLooks.push({ name, appearance })
+  }
+  if (stageLooks.length === (loaded.stageLooks ?? []).length) {
+    throw new Error('Das Aussehen liess sich nicht lesen.')
+  }
+  const updated = await updateDialog(dialogId, userId, { stageLooks }, profile)
+  if (!updated) throw new Error('Das Aussehen konnte nicht gespeichert werden.')
+  return { dialog: updated }
+}
