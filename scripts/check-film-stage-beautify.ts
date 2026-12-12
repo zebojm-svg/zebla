@@ -79,6 +79,17 @@ const tooMany = planBeautifyRefs({
 })
 if (tooMany.some((ref) => ref.kind === 'style')) fail('mehr als zwei Personen: keine Stil-Vorlage')
 if (tooMany.map((ref) => ref.kind).join(',') !== 'room,people,people') fail('Raum und zwei Bögen, der dritte fällt weg')
+const withCat = planBeautifyRefs({
+  roomUrl: 'https://example.com/room.png',
+  people: [
+    { url: 'https://example.com/a.png', name: 'Leo' },
+    { url: 'https://example.com/b.png', name: 'Oma' },
+    { url: 'https://example.com/c.png', name: 'Minka', animal: true },
+  ],
+})
+if (withCat.map((ref) => ref.url).join(',') !== 'https://example.com/room.png,https://example.com/a.png,https://example.com/b.png,https://example.com/c.png') {
+  fail('der Bogen der Katze geht mit, auch wenn schon zwei Personen da sind')
+}
 if (tooMany.length + 1 > 4) fail('mehr als 4 Vorlagen')
 
 const two = planBeautifyRefs({

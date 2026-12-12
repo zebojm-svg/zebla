@@ -21,18 +21,22 @@ import {
   fitFrame,
   frameForPanel,
   boxFromBox2d,
+  boxesForShoulder,
   cropAroundBodies,
   cropAroundHead,
   cropAroundThing,
   frameRect,
   frameViewPercents,
+  isAnimalFigure,
   parsePersonBoxes,
   personAnswerNote,
+  placeSheetGuests,
   listedThingNames,
   matchAskedThing,
   parseThingBoxes,
   sceneBaseUrl,
   sceneMaster,
+  sheetGuestsForScene,
   sharedPlacements,
   shoulderPictureUrl,
   shoulderViews,
@@ -310,7 +314,9 @@ for (const label of [
 ]) {
   if (!baseUi.includes(label)) fail(`Einstellung fehlt: ${label}`)
 }
-if (!baseUi.includes('people.length === 2')) fail('der Schulter-Knopf gilt nur bei zwei Personen')
+if (!baseUi.includes('humans.length === 2') || !baseUi.includes('isAnimalFigure')) {
+  fail('der Schulter-Knopf gilt nur bei zwei Personen, eine Katze zählt nicht')
+}
 if (!baseUi.includes('planPeople.length > 1')) fail('Beide halbnah nur, wenn der Plan beide für dieses Bild nennt')
 if (!baseUi.includes('saveFrame(fresh)')) fail('Wechsel der Einstellung verwirft den alten Rahmen')
 const page = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
@@ -947,5 +953,40 @@ const media = readFileSync(new URL('../src/utils/exportDialogMedia.ts', import.m
 if (!preview.includes('FilmWatchStill') || !comic.includes('FilmWatchStill') || !media.includes('watchPictureForLine')) {
   fail('Vorschau, Comic-Zeile und Export nehmen dieselbe Bildwahl')
 }
+if (!comic.includes('variant="card"') || !comic.includes('hideMasterTools')) {
+  fail('Nochmals steht unter dem grossen Grundbild')
+}
+const sceneBase = readFileSync(new URL('../src/story/FilmSceneBase.tsx', import.meta.url), 'utf8')
+if (!sceneBase.includes('Blickwinkel über die Schulter malen')) fail('der Schulter-Knopf fehlt in der Szenen-Karte')
+const minkaDialog = {
+  id: 'leo',
+  stageLooks: [{ name: 'Minka', appearance: 'Katze, rot getigert' }],
+  stageFigures: [
+    { name: 'Leo', sheetUrl: 'https://example.com/leo.png' },
+    { name: 'Oma', sheetUrl: 'https://example.com/oma.png' },
+    { name: 'Minka', sheetUrl: 'https://example.com/minka.png' },
+    { name: 'Niemand', sheetUrl: 'https://example.com/nein.png' },
+  ],
+  sections: [{ lines: [{ id: 'z1', speaker: 'Leo', nativeText: 'Minka schläft bei Oma auf der Decke.', text: '' }] }],
+}
+const minkaPanel = {
+  ...panel('bild1', 'sec:wohn', 'z1', 30),
+  placements: [person('Leo', 30), person('Oma', 70)],
+}
+const guests = sheetGuestsForScene(minkaDialog, [minkaPanel], [minkaPanel.id])
+if (guests.map((item) => item.name).join(',') !== 'Leo,Oma,Minka') fail('nur Figuren mit Bogen aus den Zeilen')
+if (!guests.find((item) => item.name === 'Minka')?.animal) fail('Minka ist ein Tier')
+if (isAnimalFigure(minkaDialog, 'Leo')) fail('Leo bleibt eine Person')
+const withCat = placeSheetGuests(minkaPanel, guests)
+const cat = withCat.placements.find((item) => item.name === 'Minka')
+if (!cat || cat.scale >= 0.5 || (cat.y ?? 0) < 88) fail('die Katze ist klein und am Boden')
+if (withCat.placements.filter((item) => item.name === 'Leo').length !== 1) fail('wer schon steht, bleibt')
+const foundBoxes = [
+  { name: 'Leo', head: { x: 0.2, y: 0.2, w: 0.1, h: 0.1 }, body: { x: 0.2, y: 0.4, w: 0.2, h: 0.4 } },
+  { name: 'Minka', head: { x: 0.5, y: 0.7, w: 0.1, h: 0.1 }, body: { x: 0.5, y: 0.8, w: 0.1, h: 0.1 } },
+  { name: 'Oma', head: { x: 0.7, y: 0.2, w: 0.1, h: 0.1 }, body: { x: 0.7, y: 0.4, w: 0.2, h: 0.4 } },
+]
+const shoulderPair = boxesForShoulder(foundBoxes, ['Leo', 'Oma'])
+if (shoulderPair.map((item) => item.name).join(',') !== 'Leo,Oma') fail('die Katze ist kein Schulter-Blick')
 
 console.log('OK stage-scene')

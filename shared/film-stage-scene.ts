@@ -4,6 +4,7 @@
  */
 
 import { sameFigureName } from './film-figure-sheet.js'
+import { appearanceText } from './film-figure-look.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { panelsBeforeArrival, planLinesFromBoard, scenePlanRows } from './film-stage-plan.js'
 import { stageCatalog, stagePlaceForPanel } from './film-stage-places.js'
@@ -326,6 +327,102 @@ const PLACE_WORDS = new Set([
 export function isAnimalName(name: string): boolean {
   const key = name.trim().toLowerCase()
   return ANIMAL_WORDS.some((animal) => animal.name.toLowerCase() === key || animal.words.includes(key))
+}
+
+function nameInScene(text: string, name: string): boolean {
+  const trimmed = name.trim()
+  if (trimmed.length < 2) return false
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').test(text)
+}
+
+/** Aussehen beginnt mit einer Tierart, oder der Name ist selbst ein Tier. */
+export function isAnimalFigure(dialog: { id: string; stageLooks?: Parameters<typeof appearanceText>[0]['stageLooks'] }, name: string): boolean {
+  if (isAnimalName(name)) return true
+  const look = appearanceText(dialog, name)
+  const first = look.split(',')[0]?.trim() ?? ''
+  if (first && isAnimalName(first)) return true
+  return ANIMAL_WORDS.some((animal) => animal.words.some((word) => nameInScene(look, word)))
+}
+
+export type SheetGuest = { name: string; animal: boolean }
+
+type GuestLine = { id: string; speaker?: string; nativeText?: string; text?: string }
+type GuestDialog = {
+  id: string
+  stageLooks?: Parameters<typeof appearanceText>[0]['stageLooks']
+  stageFigures?: Array<{ name: string; sheetUrl?: string }> | null
+  sections?: Array<{ lines: GuestLine[] }>
+}
+type GuestPanel = { id: string; lineIds?: string[]; caption?: string; imageCue?: string }
+
+/** Figuren mit Bogen, deren Name in den Zeilen dieser Szene steht. */
+export function sheetGuestsForScene(dialog: GuestDialog, panels: GuestPanel[], panelIds: string[]): SheetGuest[] {
+  const lines: GuestLine[] = []
+  for (const section of dialog.sections ?? []) lines.push(...section.lines)
+  const bits: string[] = []
+  const speakers: string[] = []
+  for (const id of panelIds) {
+    const panel = panels.find((item) => item.id === id)
+    if (!panel) continue
+    bits.push(panel.caption ?? '', panel.imageCue ?? '')
+    for (const lineId of panel.lineIds ?? []) {
+      const line = lines.find((item) => item.id === lineId)
+      if (!line) continue
+      bits.push(line.nativeText ?? '', line.text ?? '', line.speaker ?? '')
+      if (line.speaker?.trim()) speakers.push(line.speaker.trim())
+    }
+  }
+  const blob = bits.join('\n')
+  const guests: SheetGuest[] = []
+  for (const figure of dialog.stageFigures ?? []) {
+    const name = figure.name.trim()
+    if (!name || !figure.sheetUrl?.trim()) continue
+    const named =
+      speakers.some((speaker) => sameFigureName(speaker, name)) || nameInScene(blob, name)
+    if (!named || guests.some((have) => sameFigureName(have.name, name))) continue
+    guests.push({ name, animal: isAnimalFigure(dialog, name) })
+  }
+  return guests
+}
+
+function guestX(placements: Array<{ x: number }>): number {
+  const taken = placements.map((item) => item.x)
+  for (const x of [86, 14, 50, 72, 28]) {
+    if (taken.every((have) => Math.abs(have - x) >= 12)) return x
+  }
+  return 86
+}
+
+/** Fehlende Figuren auf die Bühne. Tiere klein, die Füsse am Boden. Wer schon steht, bleibt. */
+export function placeSheetGuests<T extends { placements: FilmPlacement[] }>(panel: T, guests: SheetGuest[]): T {
+  const missing = guests.filter((guest) => !panel.placements.some((item) => sameFigureName(item.name, guest.name)))
+  if (!missing.length) return panel
+  const placements = [...panel.placements]
+  for (const guest of missing) {
+    placements.push({
+      name: guest.name,
+      poseId: 'standing-front',
+      poseHint: guest.animal ? 'klein am Boden' : 'steht',
+      depth: 'foreground',
+      x: guestX(placements),
+      y: guest.animal ? 90 : 82,
+      scale: guest.animal ? 0.34 : 0.78,
+      flip: false,
+      match: 'reuse',
+      matchNoteDe: 'Figurenbogen.',
+      ...(guest.animal ? { action: 'klein am Boden' } : {}),
+    })
+  }
+  return { ...panel, placements }
+}
+
+/** Zwei Personen für den Schulter-Blick. Eine Katze dazwischen zählt nicht. */
+export function boxesForShoulder(boxes: StagePersonBoxes[], humanNames: string[]): StagePersonBoxes[] {
+  const matched = boxes.filter((box) => humanNames.some((name) => sameFigureName(name, box.name)))
+  if (matched.length === 2) return matched
+  if (boxes.length === 2) return boxes
+  return []
 }
 
 /** Tiere und gross geschriebene Dinge aus einer Handlungs- oder Erzählerzeile. Personen bleiben draussen. */
