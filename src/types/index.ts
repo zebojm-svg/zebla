@@ -41,6 +41,7 @@ export {
   LENGTH_LABELS,
   LANGUAGES,
   languageName,
+  quietMusicLabel,
   languageFlag,
   languageCountryCode,
   isRtlLanguage,

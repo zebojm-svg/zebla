@@ -25,6 +25,7 @@ export async function translateTargetUntilDone(opts: {
   onProgress: (info: TranslateProgress) => void
 }): Promise<TranslateProgress> {
   let lastRemaining = Number.POSITIVE_INFINITY
+  let stuck = 0
   let last: TranslateProgress | null = null
   for (let round = 0; round < MAX_ROUNDS; round++) {
     console.info('[zebla:zielsprache]', 'round', round, {
@@ -49,9 +50,15 @@ export async function translateTargetUntilDone(opts: {
     opts.onProgress(last)
     if (result.unchanged || remainingCount <= 0) return last
     if (remainingCount >= lastRemaining) {
-      throw new Error(
-        'Die Zielsprache kommt nicht weiter. Bitte noch einmal «Zielsprache machen» drücken.',
-      )
+      const moved = translatedCount > 0 && stuck < 2
+      if (!moved) {
+        throw new Error(
+          'Die Zielsprache kommt nicht weiter. Bitte noch einmal «Zielsprache machen» drücken.',
+        )
+      }
+      stuck += 1
+    } else {
+      stuck = 0
     }
     lastRemaining = remainingCount
   }

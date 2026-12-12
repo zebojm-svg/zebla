@@ -317,22 +317,24 @@ export async function handleTranslate(req: VercelRequest, res: VercelResponse) {
         502,
       )
     }
-    const biIds = new Set(
-      (translateChunk.length > 0 ? translateChunk : birkenbihlChunk).map((l) => l.id),
-    )
+    const biSource = translateChunk.length > 0 ? translateChunk : birkenbihlChunk
+    const biIds = new Set(biSource.slice(0, 4).map((l) => l.id))
     const biLines = processed.filter((l) => biIds.has(l.id))
     if (biLines.length > 0) {
+      const fillBirkenbihl = () =>
+        applyBirkenbihlDialog(biLines, sourceLanguage, targetLanguage, includeRomanization !== false)
       try {
-        const withBi = await applyBirkenbihlDialog(
-          biLines,
-          sourceLanguage,
-          targetLanguage,
-          includeRomanization !== false,
-        )
+        const withBi = await fillBirkenbihl()
         const byId = new Map(withBi.map((l) => [l.id, l]))
         processed = processed.map((l) => byId.get(l.id) ?? l)
       } catch {
-        // Zielsprache ist schon gespeichert — Birkenbihl in der nächsten Runde.
+        try {
+          const withBi = await fillBirkenbihl()
+          const byId = new Map(withBi.map((l) => [l.id, l]))
+          processed = processed.map((l) => byId.get(l.id) ?? l)
+        } catch {
+          // Zielsprache ist schon gespeichert — Birkenbihl in der nächsten Runde.
+        }
       }
     }
     const sections = remapLinesToSections(dialog.sections, processed)

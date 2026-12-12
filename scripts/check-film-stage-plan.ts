@@ -127,6 +127,16 @@ const ramoCalls = personFieldAction(
   'steht',
 )
 if (ramoCalls !== 'dreht sich zu Schöme und ruft ihm zu') fail('die Handlung aus dem Plan kommt auf die Bühne')
+const sideBySide = 'Lina und Noah stehen nebeneinander auf dem Schulhof'
+const linaField = personFieldAction(
+  [
+    { name: 'Lina', pose: 'steht', action: sideBySide },
+    { name: 'Noah', pose: 'steht', action: sideBySide },
+  ],
+  'Lina',
+  'steht',
+)
+if (linaField !== sideBySide) fail('ein gemeinsamer Satz aus dem Plan ersetzt steht')
 
 if (leaves[1]?.people.some((person) => person.name === 'Schöme')) fail('wer geht, ist weg')
 if (!leaves[1]?.people.some((person) => person.name === 'Ramo')) fail('wer bleibt, bleibt')

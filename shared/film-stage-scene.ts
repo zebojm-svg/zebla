@@ -310,6 +310,7 @@ export function suggestFramesForScene(input: {
     speaker?: string
     people: string[]
     lineText?: string
+    actionText?: string
     chosen?: FrameHint
   }>
   shoulderFaces: string[]
@@ -349,7 +350,9 @@ export function suggestFramesForScene(input: {
     } else if (panel.lineKind === 'narrator' || panel.lineKind === 'speech' || !panel.lineKind) {
       options = [{ kind: 'totale' }, { kind: 'halbnah' }]
     } else {
-      const text = panel.lineText ?? ''
+      const told = (panel.actionText ?? '').trim()
+      const bare = !told || /^(steht|sitzt)([. ]+(steht|sitzt))*$/i.test(told)
+      const text = (bare ? panel.lineText : told) ?? ''
       const things = thingsNamedIn(text, found)
       const actor = personNamedIn(text, panel.people)
       options = [
@@ -678,6 +681,11 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
     if (!item) return []
     const line = lineOf(dialog, item)
     const people = poseOf(dialog, board, item).posePanel.placements.map((person) => person.name)
+    const planRow = scenePlanRows(dialog, board).rows.find((row) => row.panelId === id)
+    const actionText = (planRow?.people ?? [])
+      .map((person) => person.action)
+      .filter((part) => part.trim())
+      .join('. ')
     const chosen = item.stageFrame?.kind
       ? { kind: item.stageFrame.kind, ...(item.stageFrame.name ? { name: item.stageFrame.name } : {}) }
       : undefined
@@ -689,6 +697,7 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
         speaker: line?.speaker,
         people,
         lineText: panelLineText(dialog, board, item),
+        ...(actionText ? { actionText } : {}),
         ...(chosen ? { chosen } : {}),
       },
     ]
