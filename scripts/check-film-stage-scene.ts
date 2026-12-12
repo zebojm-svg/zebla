@@ -25,6 +25,8 @@ import {
   frameRect,
   frameViewPercents,
   parsePersonBoxes,
+  listedThingNames,
+  matchAskedThing,
   parseThingBoxes,
   sceneBaseUrl,
   sceneMaster,
@@ -223,6 +225,10 @@ if (!finder.includes('stagePeopleBoxes') || !finder.includes('stageThingBoxes'))
 }
 if (finder.split('await chatJsonWithImages').length - 1 !== 1) fail('Personen und Dinge sind ein Aufruf')
 if (!finder.includes('storyThingWords')) fail('Handlung und Erzähler liefern die Dinge, Tiere eingeschlossen')
+const findFn = finder.split('export async function findStageScenePeople')[1]?.split('export async function')[0] ?? ''
+if ((findFn.match(/await loadBoard\(/g) ?? []).length < 2) {
+  fail('speichern liest die Bühne noch einmal, damit ein anderer Klick nicht überschrieben wird')
+}
 const route = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 const peopleRoute = route.slice(route.indexOf("route === 'film-stage-scene-people'"), route.indexOf("route === 'film-stage-beautify-accept'"))
 if (peopleRoute.indexOf('assertScenePeopleReady') < 0 || peopleRoute.indexOf('assertScenePeopleReady') > peopleRoute.indexOf('gateAi')) {
@@ -233,6 +239,11 @@ const mehr = pageSrc.slice(pageSrc.indexOf('<summary>Mehr</summary>'), pageSrc.i
 if (!mehr.includes('FilmScenePeopleButton') || mehr.indexOf('FilmScenePeopleButton') > mehr.indexOf('<FilmStageBeautify')) {
   fail('der Knopf steht unter Mehr')
 }
+if (!mehr.slice(0, mehr.indexOf('FilmScenePeopleButton')).includes('sceneMaster')) {
+  fail('Personen und Dinge gibt es einmal pro Szene')
+}
+const buttonSrc = readFileSync(new URL('../src/story/FilmSceneBase.tsx', import.meta.url), 'utf8')
+if (!buttonSrc.includes('peopleFindBusy')) fail('ein laufender Aufruf sperrt die anderen Knöpfe')
 const layout = readFileSync(new URL('../lib/film-stage-scene.ts', import.meta.url), 'utf8')
 if (!layout.includes('panel.stageLayoutOwn')) fail('ein eigenes Bild wird nicht von der Szene überschrieben')
 if (layout.includes('paintGemini') || layout.includes('gateAi')) fail('Lage und Ausschnitt brauchen keine KI')
@@ -652,6 +663,23 @@ const duck = suggestFramesForScene({
 })
 if (duck.get('12')?.kind !== 'nah' || duck.get('12')?.name !== 'Ente') {
   fail('die Ente im Grundbild wird Nah, nicht Mia')
+}
+const asked = listedThingNames({
+  stageThings: ['rote Decke', 'Picknickkorb', 'Sandwiches'],
+  storyTexts: ['Eine Ente schnappt sich ein ganzes Sandwich.'],
+  people: ['Mia', 'Opa'],
+})
+for (const name of ['rote Decke', 'Picknickkorb', 'Sandwiches', 'Ente']) {
+  if (!asked.includes(name)) fail(`die Liste schickt ${name}`)
+}
+if (matchAskedThing('Decke', ['rote Decke']) !== 'rote Decke') fail('Decke bleibt die rote Decke')
+if (matchAskedThing('Enten', ['Ente']) !== 'Ente') fail('Enten bleibt die Ente')
+if (matchAskedThing('Sandwich', ['Sandwiches']) !== 'Sandwiches') fail('Sandwich bleibt Sandwiches')
+if (matchAskedThing('Teekanne', ['Kessel']) !== '') fail('die Teekanne wird nicht zum Kessel')
+const blanket = parseThingBoxes({ dinge: [{ name: 'Decke', kasten: [100, 100, 400, 500] }] }, ['rote Decke'])
+if (blanket.length !== 1 || blanket[0]?.name !== 'rote Decke') fail('die Antwort Decke wird als rote Decke gespeichert')
+if (thingsNamedIn('Die Decke liegt auf dem Gras.', ['rote Decke'])[0] !== 'rote Decke') {
+  fail('Nah rote Decke, auch wenn die Zeile nur Decke sagt')
 }
 const sceneSrc = readFileSync(new URL('../shared/film-stage-scene.ts', import.meta.url), 'utf8')
 if (!sceneSrc.includes('actionText')) fail('die Einstellung liest die Handlung, nicht ein Ding aus dem restlichen Text')
