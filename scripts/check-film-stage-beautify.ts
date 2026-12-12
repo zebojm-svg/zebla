@@ -77,8 +77,9 @@ const tooMany = planBeautifyRefs({
   ],
   styleUrl: 'https://example.com/style.png',
 })
-if (tooMany.some((ref) => ref.kind === 'style')) fail('mehr als zwei Personen: keine Stil-Vorlage')
-if (tooMany.map((ref) => ref.kind).join(',') !== 'room,people,people') fail('Raum und zwei Bögen, der dritte fällt weg')
+if (tooMany.map((ref) => ref.kind).join(',') !== 'room,people,people,people,style') {
+  fail('Raum, drei Bögen und der Stil passen in sechs Bilder')
+}
 const withCat = planBeautifyRefs({
   roomUrl: 'https://example.com/room.png',
   people: [
@@ -90,7 +91,34 @@ const withCat = planBeautifyRefs({
 if (withCat.map((ref) => ref.url).join(',') !== 'https://example.com/room.png,https://example.com/a.png,https://example.com/b.png,https://example.com/c.png') {
   fail('der Bogen der Katze geht mit, auch wenn schon zwei Personen da sind')
 }
-if (tooMany.length + 1 > 4) fail('mehr als 4 Vorlagen')
+const garden = planBeautifyRefs({
+  roomUrl: 'https://example.com/room.png',
+  people: [
+    { url: 'https://example.com/a.png', name: 'Leo' },
+    { url: 'https://example.com/b.png', name: 'Oma' },
+    { url: 'https://example.com/c.png', name: 'Minka', animal: true },
+  ],
+  styleUrl: 'https://example.com/style.png',
+})
+if (garden.map((ref) => ref.kind).join(',') !== 'room,people,people,people,style') {
+  fail('Garten: Ort, Leo, Oma, Minka und der Stil gehen mit')
+}
+if (garden.length + 1 > 6) fail('Garten bleibt bei sechs Bildern')
+const crowded = planBeautifyRefs({
+  roomUrl: 'https://example.com/room.png',
+  people: [
+    { url: 'https://example.com/h1.png', name: 'A' },
+    { url: 'https://example.com/h2.png', name: 'B' },
+    { url: 'https://example.com/h3.png', name: 'C' },
+    { url: 'https://example.com/cat.png', name: 'Minka', animal: true },
+    { url: 'https://example.com/bird.png', name: 'Piep', animal: true },
+  ],
+  styleUrl: 'https://example.com/style.png',
+})
+if (crowded.some((ref) => ref.kind === 'style')) fail('bei zu vielen Vorlagen fällt der Stil zuerst weg')
+if (!crowded.some((ref) => ref.small)) fail('Tiere werden dann ein kleineres Bild')
+if (crowded.length + 1 > 6) fail('auch viele Figuren bleiben bei sechs Bildern')
+if (tooMany.length + 1 > 6) fail('mehr als 6 Vorlagen')
 
 const two = planBeautifyRefs({
   roomUrl: 'https://example.com/room.png',
@@ -100,8 +128,7 @@ const two = planBeautifyRefs({
   ],
   styleUrl: 'https://example.com/style.png',
 })
-if (two.map((ref) => ref.kind).join(',') !== 'room,people,people') fail('zwei Figuren passen vor die Bühne')
-if (two.some((ref) => ref.kind === 'style')) fail('bei zwei Personen und einem Raum bleibt kein Platz für den Stil')
+if (two.map((ref) => ref.kind).join(',') !== 'room,people,people,style') fail('zwei Figuren und der Stil passen vor die Bühne')
 if (two[0]?.preface !== STAGE_BEAUTIFY_ROOM_LINE) fail('Raum-Satz')
 if (two[1]?.preface !== characterSheetPreface('Ramo', 'olive-green')) fail('der ganze Bogen ist die Vorlage')
 if (!two[1]?.preface.includes('Ignore the layout of this sheet.')) fail('das Raster des Bogens zählt nicht')
@@ -135,7 +162,13 @@ const parts = stageBeautifyParts({
   refs: two.map((ref) => ({ preface: ref.preface, mimeType: 'image/png', data: 'aa' })),
   stage: { mimeType: 'image/png', data: 'bb' },
 })
-if (parts.filter((part) => part.inlineData).length !== 4) fail('Raum, zwei Figuren und die Bühne sind genau 4 Bilder')
+if (parts.filter((part) => part.inlineData).length !== 5) fail('Raum, zwei Figuren, der Stil und die Bühne sind 5 Bilder')
+const many = stageBeautifyParts({
+  prompt,
+  refs: Array.from({ length: 8 }, (_, index) => ({ preface: `r${index}`, mimeType: 'image/png', data: 'aa' })),
+  stage: { mimeType: 'image/png', data: 'bb' },
+})
+if (many.filter((part) => part.inlineData).length !== 6) fail('mehr als sechs Bilder werden gekürzt, nicht abgebrochen')
 const stageText = parts[parts.length - 2]?.text
 const stageImage = parts[parts.length - 1]?.inlineData?.data
 if (stageText !== STAGE_BEAUTIFY_STAGE_LINE || stageImage !== 'bb') fail('die Bühne ist das letzte Bild')

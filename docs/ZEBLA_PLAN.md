@@ -30,6 +30,8 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Abspielen unten.** Live. Bild oben, so gross wie möglich. Text darunter, nicht daneben. Knöpfe als schmale Leiste rechts. Pro Wort die Lautschrift oben und das deutsche Birkenbihl direkt darunter, gleiche Spaltenbreite, aus der Wortliste dieses Wortes. Umbruch statt Seitwärts-Scrollen. Zielsprache und der ganze deutsche Satz nur klein und zuschaltbar. «Wörter mitleuchten»: das gesprochene Wort leuchtet gelb in Lautschrift und Birkenbihl. Die Zeiten teilen die mp3-Dauer nach Silben der Lautschrift, ohne neuen KI-Aufruf. Lesbar auf schmalem Fenster und im Vollbild.
 
+**Mehr Vorlagen.** «Nochmals» bricht nicht ab, wenn Ort, Personen, ein Tier und der Stil zusammenkommen. Gemini bekommt bis zu sechs Bilder. Wird es mehr, fällt zuerst der Stil weg. Danach geht ein Tier als kleineres Bild mit, nicht als weiterer grosser Bogen.
+
 **Figuren mit Bogen auf der Bühne.** Live. Jede Figur mit Bogen, die in den Zeilen der Szene vorkommt, bekommt eine Puppe. Tiere klein, am Boden. Der Bogen geht als Vorlage mit, auch wenn schon zwei Personen da sind. Danach gibt es «Nah: Name». «Nochmals», Übernehmen und Verwerfen stehen unter dem grossen Grundbild. «Blickwinkel über die Schulter malen» ist ein kleiner Knopf in der Szenen-Karte. Eine Katze zählt nicht als dritte Person für den Schulter-Blick.
 
 **Bühne = wer, wo, wie gross. Text = was die Figur tut.**
@@ -74,7 +76,7 @@ Das erste übernommene schöne Bild eines Raums ist das Stammbild. «Als Stammbi
 
 **Aussehen pro Figur.** Live. Im Figuren-Block ein Feld «Aussehen», gespeichert an der Geschichte. Der Text geht in den Figurenbogen und beim Verschönern in die Personenbeschreibung. Ist das Feld gefüllt, nimmt der neue Bogen kein altes Bild von der Bühne, nur die Beschreibung und den Stil. Die Puppen bekommen die Hauptfarbe der Kleidung aus diesem Text. Für die Park-Geschichte sind Ramo (olivgrün) und Schöme (hellblau) eingetragen.
 
-**Bühne = Puppen (wer, wo, wie gross, steht/sitzt). Aussehen = Figurenbogen als Vorlage beim Verschönern. Kein Zerschneiden.** Live. Die Pose kommt aus dem Szenenplan. Der ganze Bogen geht je Person mit, höchstens vier Vorlagen, die Bühne zuletzt. Mehr als zwei Personen: keine Stil-Vorlage. Ausschneiden, Raster und Einzelposen sind nur ausgeblendet.
+**Bühne = Puppen (wer, wo, wie gross, steht/sitzt). Aussehen = Figurenbogen als Vorlage beim Verschönern. Kein Zerschneiden.** Live. Die Pose kommt aus dem Szenenplan. Der ganze Bogen geht je Person mit, bis zu sechs Bilder, die Bühne zuletzt. Wird es mehr, fällt zuerst der Stil weg, dann bleibt das Tier das kleine Bild. Ausschneiden, Raster und Einzelposen sind nur ausgeblendet.
 
 **Ein Ort für Bühne, Auswahl und Verschönern.** Live. Gespeichert, sonst der Plan. Zeigt die Auswahl den Plan-Ort, wird er auf dem Bild gespeichert. Ohne Stammbild und ohne leeres Bild des Orts wird nicht verschönert: «Für dieses Bild ist kein Ort gezeichnet.» Im Auftrag steht der Ortsname, zum Beispiel «Im Park, Holzbank». Der Figurenbogen gilt nur für das Aussehen. Mehrere Puppen stehen nebeneinander. Wer sitzt, sitzt auf derselben Höhe.
 
