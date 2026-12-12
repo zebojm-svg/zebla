@@ -4881,14 +4881,32 @@ html[dir='rtl'] .slideshow-topbar {
 }
 
 .redo-fix-input {
-  flex: 1 1 12rem;
-  min-height: 2.75rem;
+  flex: 1 1 8rem;
+  width: auto;
+  min-width: 8rem;
+  height: 2.75rem;
+  min-height: 0;
+  max-height: 2.75rem;
+}
+
+.redo-fix-error {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--error-text);
 }
 
 .film-strip figure .redo-fix {
   flex-direction: column;
   align-items: stretch;
   margin-top: 0.35rem;
+}
+
+.film-strip figure .redo-fix-input {
+  flex: none;
+  width: 100%;
+  min-width: 0;
 }
 
 .film-strip figure .redo-fix .btn {

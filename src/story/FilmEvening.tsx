@@ -218,6 +218,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     try {
       const drawn = await api.ai.filmStageRoom(dialog.id, key, note)
       onUpdated(drawn.dialog, drawn.board)
+      setNotes((prev) => ({ ...prev, [`ort:${key}`]: '' }))
     } catch (err) {
       fail(err, 'Der Ort konnte nicht nochmals gezeichnet werden.')
     } finally {
@@ -234,6 +235,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     try {
       const drawn = await api.ai.filmStageFigure(dialog.id, name, undefined, note)
       onUpdated(drawn.dialog, drawn.board)
+      setNotes((prev) => ({ ...prev, [`figur:${name}`]: '' }))
     } catch (err) {
       fail(err, 'Der Figurenbogen konnte nicht nochmals gezeichnet werden.')
     } finally {
@@ -269,6 +271,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     try {
       const painted = await api.ai.filmStageSceneBeautify(dialog.id, panelId, note)
       onUpdated(painted.dialog, painted.board)
+      setNotes((prev) => ({ ...prev, [`bild:${panelId}`]: '' }))
       const accepted = await api.ai.filmStageSceneBeautifyAccept(dialog.id, panelId)
       onUpdated(accepted.dialog, accepted.board)
       setStep('Personen und Dinge, Grundbild nochmals …')

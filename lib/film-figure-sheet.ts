@@ -262,6 +262,47 @@ async function saveWholeSheet(
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
 }
 
+/** Ein Text-Aufruf für diese eine Figur. Der Satz aus «Was stimmt nicht?» gilt zuerst. */
+export async function suggestOneLook(
+  dialogId: string,
+  userId: string,
+  personName: string,
+  note: string | undefined,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog }> {
+  const name = personName.trim()
+  if (!name) throw new Error('Der Name fehlt.')
+  const loaded = await getDialog(dialogId, userId, profile)
+  if (!loaded || !isFilmStoryboard(loaded.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const canonical = storyFigureNames(loaded, normalizeFilmStoryboard(loaded.filmStoryboard)).find((item) =>
+    sameFigureName(item, name),
+  )
+  if (!canonical) throw new Error(`«${name}» steht nicht in dieser Geschichte.`)
+  const hint = note?.replace(/\s+/g, ' ').trim().slice(0, 400) ?? ''
+  const story = (loaded.sections ?? [])
+    .flatMap((section) => section.lines.map((line) => (line.nativeText || line.text || '').trim()))
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 6000)
+  let rows: LookFields[] = []
+  try {
+    const raw = await chatJson<{ looks?: unknown }>(
+      'Du beschreibst das Aussehen einer Figur. Antworte nur als JSON: {"looks":[{"name":"Name","age":"Kind, etwa 8 Jahre","sex":"Junge","hair":"kurze braune Haare","skin":"helle Haut","mark":"Sommersprossen","top":"blauer Pullover","bottom":"braune Hose","shoes":"graue Turnschuhe"}]}. Ein Tier: {"name":"Minka","animal":"Katze","fur":"oranges Fell","size":"klein"}. Alle Felder, Kleidung mit Farben. Alter aus der Geschichte: Grossmutter oder Oma ist alt, Schule oder Schulhof bedeutet Kind, etwa 8 bis 10 Jahre. Steht ein Hinweis der Person dabei, gilt der zuerst, zum Beispiel «Kind, etwa 9». Tiere bekommen Tierart, Fellfarbe und Grösse, keine Kleidung. Nur dieser Name. Keine Erklärung.',
+      `Figur:\n- ${canonical}\n${hint ? `Hinweis der Person: ${hint}\n` : ''}\nGeschichte:\n${story}`,
+      { temperature: 0.2 },
+    )
+    rows = Array.isArray(raw.looks)
+      ? raw.looks.filter((item): item is LookFields => Boolean(item) && typeof item === 'object')
+      : []
+  } catch (err) {
+    throw new Error(err instanceof Error ? err.message : 'Das Aussehen liess sich nicht lesen.')
+  }
+  const row = rows.find((item) => sameFigureName(item.name ?? '', canonical))
+  const appearance = row ? appearanceFromLookFields(row) : ''
+  if (!appearance) throw new Error(`Aussehen von ${canonical} fehlt. Der Bogen wurde nicht gezeichnet.`)
+  return saveFigureLook(dialogId, userId, canonical, appearance, profile)
+}
+
 export async function drawFigureSheet(
   dialogId: string,
   userId: string,
@@ -274,7 +315,7 @@ export async function drawFigureSheet(
   if (!name) throw new Error('Der Name fehlt.')
   const loaded = await getDialog(dialogId, userId, profile)
   if (!loaded || !isFilmStoryboard(loaded.filmStoryboard)) throw new Error('Kein Storyboard.')
-  const dialog = await ensureSeededLooks(loaded, userId, profile)
+  let dialog = await ensureSeededLooks(loaded, userId, profile)
   const board = normalizeFilmStoryboard(dialog.filmStoryboard)
   const known = storyFigureNames(dialog, board)
   const canonical = known.find((item) => sameFigureName(item, name))
@@ -290,6 +331,9 @@ export async function drawFigureSheet(
       dialog.stageFigurePoses?.find((item) => sameFigureName(item.name, canonical))?.poses ??
       basePoseLines(),
   )
+  if (!appearanceText(dialog, canonical).trim()) {
+    dialog = (await suggestOneLook(dialogId, userId, canonical, note, profile)).dialog
+  }
   const appearance = appearanceText(dialog, canonical)
   if (!appearance) {
     throw new Error(`Aussehen von ${canonical} fehlt. Der Bogen wurde nicht gezeichnet.`)

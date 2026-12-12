@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { FilmProjectNav } from './FilmProjectNav'
@@ -31,6 +31,7 @@ import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stage
 import { FilmStageSetup } from './FilmStageSetup'
 import { FilmEvening } from './FilmEvening'
 import { StripRedo } from './RedoFix'
+import { createRedoQueue } from './redo-queue'
 import { eveningFigureNames } from '../../shared/film-evening'
 import { roomPlateFor } from '../../shared/film-stage-rooms'
 import { sameFigureName } from '../../shared/film-figure-sheet'
@@ -364,18 +365,18 @@ export function FilmStoryboardPage() {
       .finally(() => setLoading(false))
   }, [id])
 
-  const redraw = async (run: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>) => {
-    setBusy(true)
-    setError('')
-    try {
-      const drawn = await run()
-      apply(drawn.dialog, drawn.board)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Das Bild konnte nicht nochmals gemalt werden.')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const redoQueue = useRef(createRedoQueue())
+  const enqueueRedo = (
+    run: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>,
+    onStart: () => void,
+  ) =>
+    redoQueue.current.push({
+      start: onStart,
+      run: async () => {
+        const drawn = await run()
+        apply(drawn.dialog, drawn.board)
+      },
+    })
 
   const apply = (d: Dialog, b: FilmStoryboard) => {
     setDialog(d)
@@ -649,8 +650,10 @@ export function FilmStoryboardPage() {
                     <figcaption>{name}</figcaption>
                     {url ? (
                       <StripRedo
-                        disabled={locked}
-                        onRedo={(note) => redraw(() => api.ai.filmStageFigure(dialog.id, name, undefined, note))}
+                        disabled={nativeBusy || stills.busySceneId !== null}
+                        onRedo={(note, onStart) =>
+                          enqueueRedo(() => api.ai.filmStageFigure(dialog.id, name, undefined, note), onStart)
+                        }
                       />
                     ) : null}
                   </figure>
@@ -672,8 +675,10 @@ export function FilmStoryboardPage() {
                       <figcaption>{place.label}</figcaption>
                       {url ? (
                         <StripRedo
-                          disabled={locked}
-                          onRedo={(note) => redraw(() => api.ai.filmStageRoom(dialog.id, place.key, note))}
+                          disabled={nativeBusy || stills.busySceneId !== null}
+                          onRedo={(note, onStart) =>
+                            enqueueRedo(() => api.ai.filmStageRoom(dialog.id, place.key, note), onStart)
+                          }
                         />
                       ) : null}
                     </figure>

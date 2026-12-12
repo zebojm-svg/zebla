@@ -424,5 +424,42 @@ if (appearanceText({ id: PARK_DIALOG_ID, stageLooks: [{ name: 'Ramo', appearance
   fail('geleertes Aussehen bleibt leer')
 }
 if (appearanceText({ id: 'andere', stageLooks: null }, 'Ramo') !== '') fail('andere Geschichte ohne Text')
+if (!drawFn.includes('suggestOneLook') || drawFn.indexOf('suggestOneLook') > drawFn.indexOf('paintGeminiParts')) {
+  fail('fehlendes Aussehen wird zuerst vorgeschlagen, dann gezeichnet')
+}
+const oneLookFn = src.slice(src.indexOf('export async function suggestOneLook'), src.indexOf('export async function drawFigureSheet'))
+if (!oneLookFn.includes('Hinweis der Person') || oneLookFn.split('chatJson').length !== 2) {
+  fail('ein Text-Aufruf, der Hinweis der Person gilt zuerst')
+}
+const redo = readFileSync(new URL('../src/story/RedoFix.tsx', import.meta.url), 'utf8')
+if (!redo.includes("phase === 'wait' ? 'wartet'") || !redo.includes('redo-fix-error') || !redo.includes("setNote('')")) {
+  fail('wartet, die Meldung unter dem Knopf, das Feld wird leer')
+}
+const { createRedoQueue } = await import('../src/story/redo-queue.ts')
+const redoQueue = createRedoQueue()
+const redoOrder: string[] = []
+let releaseRedo: () => void = () => {}
+const redoGate = new Promise<void>((resolve) => {
+  releaseRedo = resolve
+})
+const redoA = redoQueue.push({
+  start: () => redoOrder.push('a-start'),
+  run: async () => {
+    redoOrder.push('a-run')
+    await redoGate
+  },
+})
+const redoB = redoQueue.push({
+  start: () => redoOrder.push('b-start'),
+  run: async () => {
+    redoOrder.push('b-run')
+  },
+})
+await Promise.resolve()
+if (redoOrder.join(',') !== 'a-start,a-run') fail('der zweite wartet, bis der erste läuft')
+releaseRedo()
+await redoA
+await redoB
+if (redoOrder.join(',') !== 'a-start,a-run,b-start,b-run') fail('danach kommt der zweite dran')
 
 console.log('OK figure-sheet')
