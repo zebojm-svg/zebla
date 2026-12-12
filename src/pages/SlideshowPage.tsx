@@ -105,6 +105,19 @@ function waitMs(ms: number, cancelled: () => boolean): Promise<boolean> {
   })
 }
 
+function pictureIndexForLine(
+  pictures: Array<{ id: string; lineIds?: string[] }>,
+  lineId: string,
+  board: NonNullable<Dialog['filmStoryboard']>,
+  dialog: Dialog,
+): number {
+  const linked = pictures.findIndex((panel) => (panel.lineIds ?? []).includes(lineId))
+  if (linked >= 0) return linked
+  const panel = panelForDialogLine(board, lineId, dialog)
+  if (!panel) return -1
+  return pictures.findIndex((item) => item.id === panel.id)
+}
+
 function pictureLines(
   dialog: Dialog,
   board: NonNullable<Dialog['filmStoryboard']>,
@@ -356,6 +369,10 @@ export function SlideshowPage() {
         )
       : undefined
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
+  const spokenLine = spokenLineId
+    ? dialog?.sections.flatMap((item) => item.lines).find((item) => item.id === spokenLineId)
+    : undefined
+  const textLines = playingPictures && spokenLine ? [spokenLine] : shownLines
   const speaksGerman = dialog
     ? storySpeaksGerman(
         dialog.sections.flatMap((section) => section.lines),
@@ -422,21 +439,18 @@ export function SlideshowPage() {
     )
     const speakerMap = buildSpeakerIndexMap(dialog.sections.flatMap((section) => section.lines))
     try {
-      for (let i = from; i < pictures.length; i++) {
+      const allLines = dialog.sections.flatMap((section) => section.lines)
+      let reached = from <= 0
+      for (const line of allLines) {
         if (playRun.current !== run) return
-        setPictureIndex(i)
-        const panel = pictures[i]
-        if (!panel) continue
-        const lines = pictureLines(dialog, board, panel)
-        if (lines.length === 0) {
-          const stopped = await waitMs(1600, () => playRun.current !== run)
-          if (stopped) return
-          continue
+        const pictureAt = pictureIndexForLine(pictures, line.id, board, dialog)
+        if (!reached) {
+          if (pictureAt >= from) reached = true
+          else continue
         }
-        for (const line of lines) {
-          if (playRun.current !== run) return
-          setSpokenLineId(line.id)
-          if (inferDialogLineKind(line) === 'action') {
+        if (pictureAt >= 0) setPictureIndex(pictureAt)
+        setSpokenLineId(line.id)
+        if (inferDialogLineKind(line) === 'action') {
             const events = foleyEventsFromText(line.nativeText, line.text, line.cueSound)
             const bed = getBed()
             await bed.prepare()
@@ -468,6 +482,7 @@ export function SlideshowPage() {
                 ...line,
                 text: speech,
                 birkenbihl: undefined,
+                glowWords: line.birkenbihl,
                 audioUrl: german || !ready ? undefined : line.audioUrl,
                 playbackText: german ? speech : undefined,
                 playbackLang: german ? langs.source || 'de' : undefined,
@@ -479,7 +494,6 @@ export function SlideshowPage() {
             highlightWords,
           )
           if (stopped || playRun.current !== run) return
-        }
       }
     } finally {
       if (playRun.current === run) {
@@ -1029,8 +1043,8 @@ export function SlideshowPage() {
             </p>
           ) : null}
           {pictures.length ? (
-            shownLines.length > 0 ? (
-              shownLines.map((line) => (
+            textLines.length > 0 ? (
+              textLines.map((line) => (
                 <div
                   key={line.id}
                   className={`slideshow-preview-line ${

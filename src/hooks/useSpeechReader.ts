@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { lineSpeechText, slideHoldMs } from '../../shared/line-speech'
-import { columnPhonetics, glowIndexAt, playWords, wordWeights } from '../../shared/word-glow'
+import { columnPhonetics, glowIndexAt, playWords, toneStillPlaying, wordWeights } from '../../shared/word-glow'
 import type { BirkenbihlWord } from '../types'
 
 const SPEECH_LANG_MAP: Record<string, string> = {
@@ -87,6 +87,8 @@ export interface SpeakLine {
   playbackText?: string
   /** Sprache dieser Stimme, z. B. Deutsch statt der Zielsprache. */
   playbackLang?: string
+  /** Wörter auf der Folie. Bleiben, auch wenn der gesprochene Satz woanders herkommt. */
+  glowWords?: BirkenbihlWord[]
 }
 
 function normalizeVoiceLang(lang: string): string {
@@ -364,6 +366,7 @@ export function useSpeechReader(
   const cloudAudioRef = useRef<HTMLAudioElement | null>(null)
   const glowRaf = useRef<number | null>(null)
   const glowGen = useRef(0)
+  const playCleanup = useRef<((ok: boolean) => void) | null>(null)
   const livingRef = useRef(false)
   livingRef.current = Boolean(options?.living)
   const [mouthOpen, setMouthOpen] = useState(true)
@@ -472,7 +475,7 @@ export function useSpeechReader(
 
   /** Zeit aus genau diesem Audio, Bild für Bild. currentTime folgt auch Tempo 0.85×. */
   const followGlow = useCallback(
-    (audio: HTMLAudioElement) => {
+    (audio: HTMLAudioElement, onDone?: () => void) => {
       cancelGlow()
       const gen = glowGen.current
       let sawPlay = false
@@ -490,8 +493,16 @@ export function useSpeechReader(
           const index = glowIndexAt(wordWeights(weighted), audio.currentTime, dur)
           setHighlightIndex((prev) => (prev === index ? prev : index))
         }
-        if (stoppedRef.current || (sawPlay && audio.ended)) {
+        const still = toneStillPlaying({
+          started: sawPlay,
+          ended: audio.ended,
+          paused: audio.paused,
+          currentTime: audio.currentTime,
+          duration: audio.duration,
+        })
+        if (stoppedRef.current || (sawPlay && !still)) {
           glowRaf.current = null
+          if (sawPlay && !still) onDone?.()
           return
         }
         glowRaf.current = window.requestAnimationFrame(tick)
@@ -528,6 +539,7 @@ export function useSpeechReader(
     stoppedRef.current = true
     window.speechSynthesis.cancel()
     cancelGlow()
+    playCleanup.current?.(false)
     if (cloudAudioRef.current) {
       cloudAudioRef.current.loop = false
       cloudAudioRef.current.pause()
@@ -592,25 +604,58 @@ export function useSpeechReader(
         setActiveLineId(lineId)
         setHighlightIndex(glowOnRef.current ? 0 : null)
 
+        let settled = false
         const cleanup = (ok: boolean) => {
+          if (settled) return
+          settled = true
+          if (playCleanup.current === cleanup) playCleanup.current = null
           audio.onended = null
           audio.onerror = null
+          audio.onplaying = null
           audio.removeEventListener('loadedmetadata', applyRate)
           audio.removeEventListener('playing', applyRate)
           cancelGlow()
           endMouth()
           resolve(ok)
         }
+        playCleanup.current = cleanup
 
+        let started = false
+        const finishIfDone = (ok: boolean) => {
+          if (!ok) {
+            if (!audio.paused && !audio.ended) return
+            cleanup(false)
+            return
+          }
+          if (
+            toneStillPlaying({
+              started,
+              ended: audio.ended,
+              paused: audio.paused,
+              currentTime: audio.currentTime,
+              duration: audio.duration,
+            })
+          ) {
+            return
+          }
+          cleanup(true)
+        }
         audio.addEventListener('loadedmetadata', applyRate)
         audio.addEventListener('playing', applyRate)
-        audio.onended = () => cleanup(true)
+        audio.onplaying = () => {
+          started = true
+          applyRate()
+        }
+        audio.onended = () => finishIfDone(true)
         audio.onerror = () => cleanup(false)
         audio.src = bust
         applyRate()
         beginMouth(audio)
-        followGlow(audio)
-        audio.play().then(applyRate).catch(() => cleanup(false))
+        followGlow(audio, () => {
+          started = true
+          finishIfDone(true)
+        })
+        audio.play().then(applyRate).catch(() => finishIfDone(false))
       })
     },
     [beginMouth, cancelGlow, endMouth, ensureAudioEl, followGlow],
@@ -703,11 +748,11 @@ export function useSpeechReader(
 
       if (!override && useCloudTts && cloudTtsReady) {
         glowOnRef.current = highlightWords
-        glowWordsRef.current = line.birkenbihl
+        glowWordsRef.current = line.glowWords ?? line.birkenbihl
         try {
           const ok = await speakCloud(line, rate)
-          if (ok) {
-            setTtsError(null)
+          if (ok || stoppedRef.current) {
+            if (ok) setTtsError(null)
             return
           }
           setTtsError('Diese Zeile hat noch keine Stimme.')

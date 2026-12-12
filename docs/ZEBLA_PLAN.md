@@ -28,7 +28,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Lebendig, nur Ramo.** Live. Versuch. Für Ramos Nahaufnahme «spricht» in der Park-Geschichte zwei kleine Edits derselben Vorlage: Mund zu und Augen zu. Knopf «Lebendig machen (N KI-Bilder)» in der Szenen-Karte, N ist 2 pro solcher Nahaufnahme. Im Abspielen der Schalter «Lebendig»: der Mund wechselt mit der Lautstärke der mp3, die Augen gehen alle paar Sekunden kurz zu, das Bild atmet ganz leicht. Andere Personen noch nicht.
 
-**Wörter mitleuchten.** Live. Beim Abspielen wandert die Leuchte mit dem Ton, der wirklich spielt, von Wort zu Wort. Auch bei Tempo 0.85×. Nicht nur das erste Wort der Zeile.
+**Wörter mitleuchten.** Die Leuchte nimmt die Wörter der Zeile, die man sieht, und die Zeit des Tons, der gerade läuft. Sie bleibt nicht auf dem ersten Wort. Das Bild wechselt erst, wenn dieser Ton zu Ende ist. Bild und Zeile sind die, die gerade spricht.
 
 **Google-Guthaben.** Live. Ist das Guthaben alle (402 oder 429), steht überall derselbe Satz: «Das Guthaben der Google-KI ist aufgebraucht. Bitte in AI Studio aufladen.» Ohne «noch einmal». Auch unter «Lautschrift pro Wort nachholen».
 

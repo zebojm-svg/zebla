@@ -12,6 +12,7 @@ import {
   lineNeedsWordPhonetic,
   phoneticListFromRow,
   playWords,
+  toneStillPlaying,
   wordWeight,
   wordWeights,
 } from '../shared/word-glow.ts'
@@ -37,6 +38,26 @@ assert.equal(glowIndexAt(weights, 1.1, duration), 1)
 assert.equal(glowIndexAt(weights, 3.9, duration), 1)
 assert.equal(glowIndexAt(weights, 4.2, duration), 2)
 assert.equal(glowIndexAt([], 1, 4), 0)
+const feo = wordWeights([
+  { romanization: 'Feō' },
+  { romanization: 'dāram' },
+  { romanization: 'mī-ravam' },
+  { romanization: 'bāzār' },
+])
+assert.notEqual(glowIndexAt(feo, 5.41, 10.7), 0)
+assert.equal(glowIndexAt(feo, 0, 10.7), 0)
+assert.equal(
+  toneStillPlaying({ started: true, ended: false, paused: false, currentTime: 5.41, duration: 10.7 }),
+  true,
+)
+assert.equal(
+  toneStillPlaying({ started: false, ended: true, paused: true, currentTime: 0, duration: 10.7 }),
+  true,
+)
+assert.equal(
+  toneStillPlaying({ started: true, ended: true, paused: true, currentTime: 10.7, duration: 10.7 }),
+  false,
+)
 
 const perWord = columnPhonetics([
   { text: 'سلام', romanization: 'salām', translation: 'hallo' },
@@ -100,6 +121,11 @@ assert.match(messages, /'slideshow\.words': 'Wörter mitleuchten'/)
 assert.match(hook, /glowIndexAt/)
 assert.match(hook, /audio\.currentTime/)
 assert.match(hook, /requestAnimationFrame/)
+assert.match(hook, /toneStillPlaying/)
+assert.match(hook, /line\.glowWords \?\? line\.birkenbihl/)
+assert.match(page, /glowWords: line\.birkenbihl/)
+assert.match(page, /pictureIndexForLine/)
+assert.match(page, /playingPictures && spokenLine/)
 assert.doesNotMatch(hook, /ontimeupdate/)
 assert.match(hook, /playbackRate/)
 assert.match(hook, /playWords/)
