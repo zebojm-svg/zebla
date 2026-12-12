@@ -30,7 +30,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Abspielen unten.** Live. Bild oben, so gross wie möglich. Text darunter, nicht daneben. Knöpfe als schmale Leiste rechts. Pro Wort die Lautschrift oben und das deutsche Birkenbihl direkt darunter, gleiche Spaltenbreite, aus der Wortliste dieses Wortes. Umbruch statt Seitwärts-Scrollen. Zielsprache und der ganze deutsche Satz nur klein und zuschaltbar. «Wörter mitleuchten»: das gesprochene Wort leuchtet gelb in Lautschrift und Birkenbihl. Die Zeiten teilen die mp3-Dauer nach Silben der Lautschrift, ohne neuen KI-Aufruf. Lesbar auf schmalem Fenster und im Vollbild.
 
-**Mehr Vorlagen.** «Nochmals» bricht nicht ab, wenn Ort, Personen, ein Tier und der Stil zusammenkommen. Gemini bekommt bis zu sechs Bilder. Wird es mehr, fällt zuerst der Stil weg. Danach geht ein Tier als kleineres Bild mit, nicht als weiterer grosser Bogen.
+**Mehr Vorlagen.** Live. «Nochmals» bricht nicht ab, wenn Ort, Personen, ein Tier und der Stil zusammenkommen. Gemini bekommt bis zu sechs Bilder. Wird es mehr, fällt zuerst der Stil weg. Danach geht ein Tier als kleineres Bild mit, nicht als weiterer grosser Bogen.
 
 **Figuren mit Bogen auf der Bühne.** Live. Jede Figur mit Bogen, die in den Zeilen der Szene vorkommt, bekommt eine Puppe. Tiere klein, am Boden. Der Bogen geht als Vorlage mit, auch wenn schon zwei Personen da sind. Danach gibt es «Nah: Name». «Nochmals», Übernehmen und Verwerfen stehen unter dem grossen Grundbild. «Blickwinkel über die Schulter malen» ist ein kleiner Knopf in der Szenen-Karte. Eine Katze zählt nicht als dritte Person für den Schulter-Blick.
 
