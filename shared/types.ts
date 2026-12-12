@@ -487,6 +487,36 @@ export function languageName(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.name ?? code
 }
 
+const QUIET_MUSIC: Record<string, string> = {
+  de: 'deutsche',
+  en: 'englische',
+  fr: 'französische',
+  es: 'spanische',
+  it: 'italienische',
+  pt: 'portugiesische',
+  nl: 'niederländische',
+  pl: 'polnische',
+  tr: 'türkische',
+  ja: 'japanische',
+  zh: 'chinesische',
+  ar: 'arabische',
+  fa: 'persische',
+  ru: 'russische',
+  sv: 'schwedische',
+  da: 'dänische',
+  no: 'norwegische',
+  el: 'griechische',
+  cs: 'tschechische',
+  hu: 'ungarische',
+  ko: 'koreanische',
+}
+
+/** Knopf für die leise Musik, benannt nach der Zielsprache. */
+export function quietMusicLabel(code: string | undefined): string {
+  const word = QUIET_MUSIC[(code || '').slice(0, 2).toLowerCase()]
+  return word ? `Leise ${word} Musik` : 'Leise Musik'
+}
+
 /**
  * ISO-Sprachcode → ISO-3166-1 alpha-2 Ländercode für Flaggen-Bilder (flagcdn.com).
  * Hinweis: Auf Windows rendern Emoji-Flaggen oft nur als Buchstaben (FR, RU …) —

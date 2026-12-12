@@ -28,8 +28,10 @@ export const STORY_LOOK_SEEDS: Record<string, StageLook[]> = {
 export const WEAR_TINT_ALPHA = 0.58
 export const WEAR_TINT_TOP = 0.34
 
+const TOP =
+  /pullover|pullunder|pulli|kapuze|hemd|shirt|jacke|mantel|weste|bluse|kleid|rock/i
 const CLOTHES =
-  /pulli|kapuze|hemd|pullunder|hose|jeans|jacke|mantel|kleid|rock|shirt|weste|bluse|anzug|schuh/i
+  /pullover|pullunder|pulli|kapuze|hemd|shirt|jacke|mantel|weste|bluse|kleid|rock|hose|jeans|anzug|schuh/i
 
 /** Längere Farbwörter zuerst, damit «hellblau» nicht zu «blau» wird. */
 const COLOR_WORDS: Array<{ re: RegExp; hex: string; en: string }> = [
@@ -69,16 +71,29 @@ export function appearanceText(
   return seed?.appearance.replace(/\s+/g, ' ').trim() ?? ''
 }
 
-/** Erste Kleidungsfarbe. Haar und Bart zählen nicht. */
-export function mainWearColor(text: string): string | undefined {
-  const parts = text.split(/[,;]/)
-  for (const part of parts) {
-    if (!CLOTHES.test(part)) continue
-    for (const color of COLOR_WORDS) {
-      if (color.re.test(part)) return color.hex
-    }
+function colorIn(part: string): string | undefined {
+  for (const color of COLOR_WORDS) {
+    if (color.re.test(part)) return color.hex
   }
   return undefined
+}
+
+/** Farbe vom Oberteil. Hose nur, wenn kein Pullover, keine Jacke, kein Hemd. Haar und Bart zählen nicht. */
+export function mainWearColor(text: string): string | undefined {
+  const parts = text.split(/[,;]/)
+  let top: string | undefined
+  let rest: string | undefined
+  for (const part of parts) {
+    if (!CLOTHES.test(part)) continue
+    const hex = colorIn(part)
+    if (!hex) continue
+    if (TOP.test(part)) {
+      if (!top) top = hex
+    } else if (!rest) {
+      rest = hex
+    }
+  }
+  return top || rest
 }
 
 /** Englischer Farbname zur Puppe, für den Satz an die Bild-KI. */

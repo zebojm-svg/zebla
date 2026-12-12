@@ -73,6 +73,9 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   const [addedPlace, setAddedPlace] = useState('')
   const [proposal, setProposal] = useState<Array<{ name: string; sectionIds: string[] }> | null>(null)
   const checkedSheets = useRef('')
+  const figureQueue = useRef<string[]>([])
+  const figureNow = useRef('')
+  const [figureWait, setFigureWait] = useState<string[]>([])
   const onBoardRef = useRef(onBoard)
   onBoardRef.current = onBoard
   const places = stageCatalog(dialog)
@@ -259,15 +262,41 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .finally(() => setBusy(''))
   }
 
-  const drawFigure = (name: string) => {
+  const drawFigureRef = useRef<(name: string) => Promise<void>>(async () => {})
+  drawFigureRef.current = async (name: string) => {
     setBusy(`figur:${name}`)
     setError('')
-    void api.ai
+    const { dialog: saved, board: next } = await api.ai
       .filmStageLookSave(dialog.id, name, lookFor(name))
       .then(() => api.ai.filmStageFigure(dialog.id, name, linesFor(name)))
-      .then(({ dialog: saved, board: next }) => onBoard(saved, next))
+    onBoard(saved, next)
+  }
+
+  const pumpFigures = () => {
+    if (figureNow.current) return
+    const next = figureQueue.current.shift()
+    setFigureWait([...figureQueue.current])
+    if (!next) {
+      setBusy('')
+      return
+    }
+    figureNow.current = next
+    setBusy(`figur:${next}`)
+    void drawFigureRef
+      .current(next)
       .catch((err) => setError(err instanceof Error ? err.message : 'Der Figurenbogen konnte nicht gezeichnet werden.'))
-      .finally(() => setBusy(''))
+      .finally(() => {
+        figureNow.current = ''
+        pumpFigures()
+      })
+  }
+
+  const enqueueFigure = (name: string) => {
+    if (disabled) return
+    if (figureNow.current === name || figureQueue.current.includes(name)) return
+    figureQueue.current.push(name)
+    setFigureWait([...figureQueue.current])
+    pumpFigures()
   }
 
   const addOnePose = (name: string) => {
@@ -700,10 +729,16 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    disabled={disabled || busy !== ''}
-                    onClick={() => drawFigure(name)}
+                    disabled={disabled || (busy !== '' && !busy.startsWith('figur:'))}
+                    onClick={() => enqueueFigure(name)}
                   >
-                    {drawing ? 'Zeichne …' : sheet ? 'Figurenbogen nochmals' : 'Figurenbogen zeichnen'}
+                    {drawing
+                      ? 'Zeichne …'
+                      : figureWait.includes(name)
+                        ? 'Wartet …'
+                        : sheet
+                          ? 'Figurenbogen nochmals'
+                          : 'Figurenbogen zeichnen'}
                   </button>
                   {false && sheet ? (
                     <button

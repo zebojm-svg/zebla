@@ -1061,11 +1061,15 @@ export async function translateNativeDialogToTarget(
     )
   }
   const filledBefore = countFilledTargetSpeech(prepared, targetLanguage, nativeLanguage)
-  const translated = await translateDialog(toTranslate, targetLanguage)
-  const stillGerman = translated.filter((row) =>
-    spokenLooksLikeSourceLanguage(row.text || '', nativeLanguage, targetLanguage),
-  )
-  if (stillGerman.length === translated.length) {
+  let translated = await translateDialog(toTranslate, targetLanguage)
+  const stillGerman = () =>
+    translated.filter((row) =>
+      spokenLooksLikeSourceLanguage(row.text || '', nativeLanguage, targetLanguage),
+    )
+  if (stillGerman().length === translated.length) {
+    translated = await translateDialog(toTranslate, targetLanguage)
+  }
+  if (stillGerman().length === translated.length) {
     throw new Error(
       `Die KI hat ${languageName(targetLanguage)} nicht geschrieben (noch Deutsch). Bitte noch einmal «Zielsprache machen» drücken.`,
     )
@@ -1168,10 +1172,14 @@ Antworte als JSON:
   })
 }
 
-const BIRKENBIHL_CHUNK = 8
+const BIRKENBIHL_CHUNK = 4
 
-function lineNeedsBirkenbihl(line: DialogLine): boolean {
-  return lineNeedsNativeFill(line)
+function lineNeedsBirkenbihl(
+  line: DialogLine,
+  nativeLanguage: string,
+  targetLanguage?: string,
+): boolean {
+  return lineNeedsNativeFill(line, targetLanguage, nativeLanguage)
 }
 
 function lineWithoutAi(line: DialogLine): DialogLine {
@@ -1190,19 +1198,26 @@ export async function applyBirkenbihlDialog(
 ): Promise<DialogLine[]> {
   const prepared = lines.map(lineWithoutAi)
   const todoIdx = prepared
-    .map((line, i) => (lineNeedsBirkenbihl(line) ? i : -1))
+    .map((line, i) => (lineNeedsBirkenbihl(line, nativeLanguage, targetLanguage) ? i : -1))
     .filter((i) => i >= 0)
   if (todoIdx.length === 0) return prepared
 
   const todo = todoIdx.map((i) => prepared[i]!)
   const done: DialogLine[] = []
   for (let i = 0; i < todo.length; i += BIRKENBIHL_CHUNK) {
-    const chunk = await applyBirkenbihl(
-      todo.slice(i, i + BIRKENBIHL_CHUNK),
-      nativeLanguage,
-      targetLanguage,
-      includeRomanization,
-    )
+    const slice = todo.slice(i, i + BIRKENBIHL_CHUNK)
+    const once = async () => {
+      try {
+        return await applyBirkenbihl(slice, nativeLanguage, targetLanguage, includeRomanization)
+      } catch {
+        return slice
+      }
+    }
+    let chunk = await once()
+    if (chunk.every((line) => !line.birkenbihl?.length)) {
+      const again = await once()
+      if (again.some((line) => line.birkenbihl?.length)) chunk = again
+    }
     done.push(...chunk)
   }
   const out = [...prepared]

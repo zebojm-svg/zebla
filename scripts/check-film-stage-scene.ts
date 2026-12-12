@@ -609,6 +609,26 @@ if (kettle.get('9')?.kind !== 'totale') fail('die erste Zeile der Küche bleibt 
 if (kettle.get('10')?.kind !== 'nah' || kettle.get('10')?.name !== 'Kessel') fail('der Kessel an der Spüle wird Nah')
 if (kettle.get('11')?.kind !== 'nah' || kettle.get('11')?.name !== 'Herd') fail('dieselbe Einstellung kommt nicht zweimal hintereinander')
 if (kettle.get('12')?.kind !== 'nah' || kettle.get('12')?.name !== 'Kessel') fail('der pfeifende Kessel wird wieder Nah')
+const money = suggestFramesForScene({
+  panels: [
+    { id: '7', isFirst: true, lineKind: 'action', people: ['Noah'], lineText: 'Noah steht an der Theke' },
+    {
+      id: '8',
+      isFirst: false,
+      lineKind: 'action',
+      people: ['Noah', 'Lina'],
+      lineText: 'Auf der Theke liegt ein Croissant. Noah zählt sein Geld.',
+      actionText: 'Noah zählt sein Geld',
+    },
+  ],
+  shoulderFaces: [],
+  foundThings: ['Croissant'],
+})
+if (money.get('8')?.kind !== 'nah' || money.get('8')?.name !== 'Noah') {
+  fail('fehlt das Geld im Grundbild, ist Nah auf Noah, nicht auf das Croissant')
+}
+const sceneSrc = readFileSync(new URL('../shared/film-stage-scene.ts', import.meta.url), 'utf8')
+if (!sceneSrc.includes('actionText')) fail('die Einstellung liest die Handlung, nicht ein Ding aus dem restlichen Text')
 const heldKettle = suggestFramesForScene({
   panels: [
     { id: 'a', isFirst: true, lineKind: 'action', people: ['Ramo'], lineText: '' },

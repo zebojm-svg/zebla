@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { buildSpeakerIndexMap, useSpeechReader } from '../hooks/useSpeechReader'
-import type { Dialog } from '../types'
+import { quietMusicLabel, type Dialog } from '../types'
 import type { FilmScene, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import { scenePlayBeats } from '../../shared/film-storyboard'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
@@ -382,10 +382,10 @@ export function FilmScenePreviewPlayer({
           type="button"
           className="btn btn-secondary"
           aria-pressed={musicOn}
-          title="Leise persische Musik"
+          title={quietMusicLabel(dialog.targetLanguage)}
           onClick={onMusicToggle}
         >
-          {musicOn ? 'Musik aus' : 'Musik an'}
+          {musicOn ? 'Musik aus' : quietMusicLabel(dialog.targetLanguage)}
         </button>
       </div>
     </div>

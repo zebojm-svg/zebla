@@ -39,6 +39,7 @@ import {
 } from '../shared/line-speech.ts'
 import { audioBatchLimit, linesPendingAudio, TTS_ENSURE_BATCH } from '../shared/tts-batch.ts'
 import type { Dialog, DialogLine, DialogSection } from '../shared/types.ts'
+import { quietMusicLabel } from '../shared/types.ts'
 
 function fail(msg: string): never {
   console.error(`FAIL: ${msg}`)
@@ -205,6 +206,9 @@ if (!nativeFn?.includes('applyBirkenbihlDialog')) {
 }
 if (!/catch\s*\{[\s\S]*return merged/.test(nativeFn ?? '')) {
   fail('Zielsprache bleibt gespeichert, auch wenn Birkenbihl scheitert')
+}
+if ((nativeFn?.match(/await translateDialog\(/g) ?? []).length < 2) {
+  fail('noch Deutsch: einmal automatisch wiederholen, dann erst die Meldung')
 }
 if (!aiSrc.includes('l.nativeText || l.text')) {
   fail('Übersetzer liest Deutsch aus nativeText oder text')
@@ -688,6 +692,9 @@ if (!translateFn.includes('pickTargetTranslateChunk')) {
 if (!translateFn.includes('skipBirkenbihl')) {
   fail('API speichert die Zielsprache vor Birkenbihl, damit ein Zeitlimit nicht bei null beginnt')
 }
+if (!translateFn.includes('slice(0, 4)')) {
+  fail('Birkenbihl holt fehlende Zeilen in kleinen Paketen nach')
+}
 if (!translateFn.includes('Keine Zeile wurde ins')) {
   fail('0 übersetzte Zeilen sind ein Fehler, kein stilles Erfolg')
 }
@@ -706,6 +713,17 @@ if (!clientSrc.includes('FUNCTION_INVOCATION_FAILED')) {
 }
 
 if (TARGET_TRANSLATE_CHUNK !== 8) fail('Paketgrösse ist ~8 Zeilen')
+if (quietMusicLabel('fr') !== 'Leise französische Musik') fail('die Musik heisst nach der Zielsprache')
+if (quietMusicLabel(undefined) !== 'Leise Musik') fail('ohne Zielsprache keine persische Musik')
+const frenchLine: DialogLine = {
+  id: 'fr1',
+  speaker: 'Lina',
+  kind: 'speech',
+  nativeText: 'Noah zählt sein Geld.',
+  text: 'Noah compte son argent.',
+  birkenbihl: [],
+}
+if (!lineNeedsTargetBirkenbihl(frenchLine, 'fr', 'de')) fail('leeres Birkenbihl wird nachgeholt')
 if (zielspracheBusyLabel(null) !== 'Zielsprache läuft …') fail('Knopf startet mit läuft')
 if (zielspracheBusyLabel(5) !== 'noch 5 Zeilen') fail('Knopf zeigt noch X Zeilen')
 const timeoutHint = translateTimeoutHintDe(

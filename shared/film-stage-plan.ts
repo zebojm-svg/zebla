@@ -183,13 +183,7 @@ export function personFieldAction(people: ScenePlanPerson[], name: string, store
   const storedText = (stored ?? '').replace(/\s+/g, ' ').trim()
   const mine = people.find((person) => sameFigureName(person.name, name))
   const plan = (mine?.action ?? '').replace(/\s+/g, ' ').trim()
-  const blocked = (text: string) => {
-    if (barePose(text)) return true
-    const otherHasIt = people.some(
-      (person) => !sameFigureName(person.name, name) && person.action.replace(/\s+/g, ' ').trim() === text,
-    )
-    return otherHasIt || textIsAboutSomeoneElse(text, name, cast)
-  }
+  const blocked = (text: string) => barePose(text) || textIsAboutSomeoneElse(text, name, cast)
   if (!blocked(plan) && (barePose(storedText) || storedText === plan)) return plan
   if (!blocked(storedText)) return storedText
   if (!blocked(plan)) return plan
