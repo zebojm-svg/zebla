@@ -581,6 +581,19 @@ export function FilmStoryboardPage() {
                   ) : (
                     <p className="film-scene-hero film-scene-hero-empty">Noch kein Grundbild</p>
                   )}
+                  {master ? (
+                    <FilmSceneBase
+                      variant="card"
+                      dialog={dialog}
+                      board={board}
+                      panel={master}
+                      places={stageCatalog(dialog)}
+                      planKey={planRows.find((row) => row.panelId === master.id)?.placeKey}
+                      isMaster
+                      disabled={locked}
+                      onUpdated={apply}
+                    />
+                  ) : null}
                   {panels.length ? (
                     <div className="film-shot-row">
                       {panels.map((panel, index) => {
@@ -628,6 +641,7 @@ export function FilmStoryboardPage() {
                         places={stageCatalog(dialog)}
                         planKey={planRows.find((row) => row.panelId === open.id)?.placeKey}
                         isMaster={!master || master.id === open.id}
+                        hideMasterTools
                         disabled={locked}
                         onUpdated={apply}
                       />

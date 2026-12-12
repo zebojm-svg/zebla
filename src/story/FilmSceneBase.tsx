@@ -7,6 +7,8 @@ import {
   acceptedShoulderUrl,
   frameForPanel,
   frameViewPercents,
+  boxesForShoulder,
+  isAnimalFigure,
   namesOnStage,
   panFrame,
   sceneBaseUrl,
@@ -33,6 +35,10 @@ type Props = {
   planKey?: string
   isMaster: boolean
   disabled?: boolean
+  /** Unter dem grossen Grundbild: nur Nochmals, Übernehmen und der Schulter-Knopf. */
+  variant?: 'card'
+  /** Im geöffneten Bild der Karte stehen diese Knöpfe schon unter dem Grundbild. */
+  hideMasterTools?: boolean
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -44,6 +50,8 @@ export function FilmSceneBase({
   planKey,
   isMaster,
   disabled,
+  variant,
+  hideMasterTools,
   onUpdated,
 }: Props) {
   const [busy, setBusy] = useState(false)
@@ -65,11 +73,12 @@ export function FilmSceneBase({
       ? sharedPlacements(master.placements, panel.placements)
       : panel.placements
   const people = namesOnStage(onStage)
+  const humans = people.filter((name) => !isAnimalFigure(dialog, name))
+  const shoulderBoxes = boxesForShoulder(master?.stagePeopleBoxes ?? [], humans)
   const planPeople =
     scenePlanRows(dialog, board).rows.find((row) => row.panelId === panel.id)?.people.map((person) => person.name) ??
     []
-  const boxes = master?.stagePeopleBoxes ?? []
-  const views = people.length === 2 ? shoulderViews(boxes) : []
+  const views = humans.length === 2 ? shoulderViews(shoulderBoxes) : []
   const shotUrl =
     frame.kind === 'schulter' && frame.name ? acceptedShoulderUrl(master?.stageShoulderShots, frame.name) : ''
   const showUrl = shotUrl || url
@@ -184,11 +193,11 @@ export function FilmSceneBase({
   }
 
   const paintShoulders = async (only?: string) => {
-    if (people.length !== 2) {
+    if (humans.length !== 2) {
       setError('Blickwinkel über die Schulter gibt es bei zwei Personen.')
       return
     }
-    const pair = shoulderViews(master?.stagePeopleBoxes ?? [])
+    const pair = shoulderViews(boxesForShoulder(master?.stagePeopleBoxes ?? [], humans))
     if (pair.length !== 2) {
       setError('Zuerst unter Mehr die Personen im Grundbild finden.')
       return
@@ -222,6 +231,57 @@ export function FilmSceneBase({
         : frame.kind
   const view = frameViewPercents(showFrame)
 
+  if (variant === 'card') {
+    if (!isMaster || (!pending && !accepted)) return null
+    return (
+      <div className="film-scene-master-tools">
+        {pending ? (
+          <div className="film-beautify-proposal">
+            <p className="muted">Vorschlag</p>
+            <img src={pending} alt="Vorschlag für das Grundbild" />
+            <div className="film-beautify-actions">
+              <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void acceptBase()}>
+                Übernehmen
+              </button>
+              <div className="redo-fix">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={disabled || busy}
+                  onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
+                >
+                  Nochmals
+                </button>
+                <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
+              </div>
+              <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautifyDiscard(dialog.id, panel.id))}>
+                Verwerfen
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="redo-fix">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={disabled || busy}
+              onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
+            >
+              Nochmals
+            </button>
+            <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
+          </div>
+        )}
+        {accepted && !pending && humans.length === 2 ? (
+          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintShoulders()}>
+            {busy ? 'Zeichne …' : 'Blickwinkel über die Schulter malen'}
+          </button>
+        ) : null}
+        {error ? <p className="redo-fix-error">{error}</p> : null}
+      </div>
+    )
+  }
+
   return (
     <div className="film-scene-base">
       <label>
@@ -244,8 +304,8 @@ export function FilmSceneBase({
             </option>
           ))}
           <option value="halbnah">{planPeople.length > 1 ? 'Beide halbnah' : 'Halbnah'}</option>
-          {people.length === 2
-            ? people.map((name) => {
+          {humans.length === 2
+            ? humans.map((name) => {
                 const ready = Boolean(acceptedShoulderUrl(master?.stageShoulderShots, name))
                 return (
                   <option key={`schulter:${name}`} value={`schulter:${name}`}>
@@ -306,7 +366,26 @@ export function FilmSceneBase({
       ) : (
         <p className="muted">Der Ausschnitt gilt, sobald das Grundbild da ist.</p>
       )}
-      {isMaster ? (
+      {isMaster && hideMasterTools && !accepted && !pending ? (
+        <>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={disabled || busy}
+            onClick={() => {
+              if (!drawn.url) {
+                setError(STAGE_PLACE_MISSING)
+                return
+              }
+              void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id))
+            }}
+          >
+            {busy ? 'Zeichne …' : 'Grundbild dieser Szene'}
+          </button>
+          <p className="muted">Ein Bild für die ganze Szene. Nah und halbnah sind Ausschnitte daraus.</p>
+        </>
+      ) : null}
+      {isMaster && !hideMasterTools ? (
         <>
           <button
             type="button"
@@ -359,7 +438,7 @@ export function FilmSceneBase({
               </div>
             </>
           ) : null}
-          {accepted && !pending && people.length === 2 ? (
+          {accepted && !pending && humans.length === 2 ? (
             <>
               {views.some((item) => {
                 const shot = (master?.stageShoulderShots ?? []).find((entry) =>

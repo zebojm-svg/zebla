@@ -4766,6 +4766,15 @@ html[dir='rtl'] .slideshow-topbar {
   background: var(--surface, #fff);
 }
 
+.film-scene-master-tools {
+  margin-top: 0.75rem;
+}
+
+.film-scene-master-tools .film-beautify-proposal img {
+  width: 100%;
+  border-radius: var(--radius);
+}
+
 .film-scene-hero-empty {
   margin: 0;
   padding: 2.5rem 1rem;

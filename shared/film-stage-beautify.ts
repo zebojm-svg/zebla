@@ -57,7 +57,7 @@ function cleanUrl(url: string | undefined): string {
   return url?.trim() ?? ''
 }
 
-export type BeautifyPersonRef = { url: string; name: string; colorName?: string }
+export type BeautifyPersonRef = { url: string; name: string; colorName?: string; animal?: boolean }
 
 /** Raum, dann die ganzen Figurenbögen, dann Stil, wenn noch Platz ist. Die Bühne kommt danach und zählt mit. Mehr als zwei Personen: keine Stil-Vorlage. */
 export function planBeautifyRefs(input: {
@@ -75,9 +75,11 @@ export function planBeautifyRefs(input: {
     const name = person.name.trim()
     if (!url || !name || seen.has(url)) continue
     seen.add(url)
-    people.push({ url, name, colorName: person.colorName })
+    people.push({ url, name, colorName: person.colorName, ...(person.animal ? { animal: true } : {}) })
   }
-  const style = people.length > 2 ? '' : cleanUrl(input.styleUrl)
+  const humans = people.filter((person) => !person.animal)
+  const animals = people.filter((person) => person.animal)
+  const style = humans.length > 2 ? '' : cleanUrl(input.styleUrl)
   const slots = STAGE_BEAUTIFY_MAX_IMAGES - 1
   const queue: PlannedBeautifyRef[] = []
   if (room) {
@@ -87,7 +89,7 @@ export function planBeautifyRefs(input: {
       preface: input.roomIsStamm ? STAGE_BEAUTIFY_STAMM_LINE : PREFACE.room,
     })
   }
-  for (const person of people) {
+  for (const person of humans) {
     queue.push({
       kind: 'people',
       url: person.url,
@@ -95,7 +97,15 @@ export function planBeautifyRefs(input: {
     })
   }
   if (style) queue.push({ kind: 'style', url: style, preface: PREFACE.style })
-  return queue.slice(0, slots)
+  const kept = queue.slice(0, slots)
+  for (const animal of animals) {
+    kept.push({
+      kind: 'people',
+      url: animal.url,
+      preface: characterSheetPreface(animal.name, animal.colorName),
+    })
+  }
+  return kept
 }
 
 /** Lage der Bühne, damit man sieht, ob sie nach dem Übernehmen noch dieselbe ist. */

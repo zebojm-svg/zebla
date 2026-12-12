@@ -38,7 +38,11 @@ import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppe
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import {
   acceptedShoulderUrl,
+  boxesForShoulder,
+  isAnimalFigure,
   namesOnStage,
+  placeSheetGuests,
+  sheetGuestsForScene,
   shoulderViews,
   stageSceneGroups,
   writeShoulderShot,
@@ -199,7 +203,8 @@ function peopleOnThisStage(
     const sheet = (dialog?.stageFigures ?? []).find((item) => sameFigureName(item.name, name))?.sheetUrl?.trim()
     if (!sheet) continue
     const colorName = wearColorName(dialog ? wearColorsFor(dialog, [name])[0]?.color : undefined)
-    people.push({ url: sheet, name, ...(colorName ? { colorName } : {}) })
+    const animal = dialog ? isAnimalFigure(dialog, name) : false
+    people.push({ url: sheet, name, ...(colorName ? { colorName } : {}), ...(animal ? { animal: true } : {}) })
   }
   return { names: uniqueNames(names), people }
 }
@@ -408,8 +413,10 @@ export async function beautifyFilmStage(
   const room = drawnRoomRef(dialog.stageRooms, place.key)
   if (!room.url) throw new Error(STAGE_PLACE_MISSING)
   const staged = panel.stagePlaceKey === place.key ? panel : panelWithPlace(panel, place, dialog.stageRooms)
-  const onStage = peopleOnThisStage(staged, dialog)
-  const stage = await renderStageMockup(staged, dialog, board)
+  const guestIds = sceneBase ? (group?.panelIds ?? [panel.id]) : []
+  const withGuests = sceneBase ? placeSheetGuests(staged, sheetGuestsForScene(dialog, board.panels, guestIds)) : staged
+  const onStage = peopleOnThisStage(withGuests, dialog)
+  const stage = await renderStageMockup(withGuests, dialog, board)
   const refs = await loadPlannedRefs(
     planBeautifyRefs({
       roomUrl: room.url,
@@ -419,7 +426,7 @@ export async function beautifyFilmStage(
     }),
   )
   const parts = stageBeautifyParts({
-    prompt: leadWithFix(note, promptForPanel(dialog, board, staged, place.label)),
+    prompt: leadWithFix(note, promptForPanel(dialog, board, withGuests, place.label)),
     refs,
     stage: { mimeType: 'image/png', data: stage.toString('base64') },
   })
@@ -435,9 +442,11 @@ export async function beautifyFilmStage(
   )
   const saved = await savePanelPatch(dialogId, userId, panel.id, profile, (fresh) => {
     const nextPlace = placeOf(dialog, board, fresh)
+    const guests = sceneBase ? placeSheetGuests(fresh, sheetGuestsForScene(dialog, board.panels, guestIds)) : fresh
     const patch: Partial<FilmStoryboardPanel> = sceneBase
       ? { stageSceneBasePendingUrl: previewUrl }
       : { stageBeautifyPendingUrl: previewUrl }
+    if (guests.placements.length !== fresh.placements.length) patch.placements = guests.placements
     if (fresh.stagePlaceKey !== nextPlace.key && nextPlace.label !== 'Ort') {
       const placed = panelWithPlace(fresh, nextPlace, dialog.stageRooms)
       patch.stagePlaceKey = placed.stagePlaceKey
@@ -615,10 +624,11 @@ export async function assertShoulderReady(
   const master = sceneMasterOf(dialog, board, panelId)
   if (!master) throw new Error('Dieses Bild gibt es nicht.')
   if (!master.stageSceneBaseUrl?.trim()) throw new Error('Zuerst das Grundbild übernehmen.')
-  if (namesOnStage(master.placements).length !== 2) {
+  const humans = namesOnStage(master.placements).filter((name) => !isAnimalFigure(dialog, name))
+  if (humans.length !== 2) {
     throw new Error('Blickwinkel über die Schulter gibt es bei zwei Personen.')
   }
-  const views = shoulderViews(master.stagePeopleBoxes ?? [])
+  const views = shoulderViews(boxesForShoulder(master.stagePeopleBoxes ?? [], humans))
   if (views.length !== 2) throw new Error('Zuerst unter Mehr die Personen im Grundbild finden.')
   if (!views.some((view) => sameFigureName(view.faceName, faceName))) {
     throw new Error('Blickwinkel über die Schulter gibt es bei zwei Personen.')
@@ -638,10 +648,11 @@ export async function paintShoulderShot(
   if (!master) throw new Error('Dieses Bild gibt es nicht.')
   const baseUrl = master.stageSceneBaseUrl?.trim() || ''
   if (!baseUrl) throw new Error('Zuerst das Grundbild übernehmen.')
-  if (namesOnStage(master.placements).length !== 2) {
+  const humans = namesOnStage(master.placements).filter((name) => !isAnimalFigure(dialog, name))
+  if (humans.length !== 2) {
     throw new Error('Blickwinkel über die Schulter gibt es bei zwei Personen.')
   }
-  const views = shoulderViews(master.stagePeopleBoxes ?? [])
+  const views = shoulderViews(boxesForShoulder(master.stagePeopleBoxes ?? [], humans))
   const view = views.find((item) => sameFigureName(item.faceName, faceName))
   if (!view || views.length !== 2) throw new Error('Zuerst unter Mehr die Personen im Grundbild finden.')
   const place = placeOf(dialog, board, master)
