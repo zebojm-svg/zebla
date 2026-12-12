@@ -24,7 +24,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Nochmals.** Live. Fehlt das Aussehen, schlägt der Knopf es zuerst vor, mit dem Satz aus dem Feld als Hinweis, und zeichnet dann den Bogen. Die Meldung steht unter dem Knopf. Zwei Klicks warten, der zweite zeigt «wartet». Das Feld ist eine Zeile und wird nach dem Gelingen leer.
 
-**Sprachtempo.** Nach jedem Gemini-Sprechen wird die Dauer geprüft. Liegt die Zeile unter 0,6 mal dem Median dieser Sprache oder unter 5 Zeichen pro Sekunde, spricht sie sofort noch einmal. Bleibt sie langsam, heisst es «Zeile N klingt zu lang». «Stimmen angleichen» zählt diese Zeilen mit. Die erste Zeile der Park-Geschichte wird dabei neu gesprochen.
+**Sprachtempo.** Live. Nach jedem Gemini-Sprechen wird die Dauer geprüft. Liegt die Zeile unter 0,6 mal dem Median dieser Sprache oder unter 5 Zeichen pro Sekunde, spricht sie sofort noch einmal. Bleibt sie langsam, heisst es «Zeile N klingt zu lang». «Stimmen angleichen» zählt diese Zeilen mit. Die erste Zeile der Park-Geschichte wird dabei neu gesprochen.
 
 **Figuren mit Bogen auf der Bühne.** Live. Jede Figur mit Bogen, die in den Zeilen der Szene vorkommt, bekommt eine Puppe. Tiere klein, am Boden. Der Bogen geht als Vorlage mit, auch wenn schon zwei Personen da sind. Danach gibt es «Nah: Name». «Nochmals», Übernehmen und Verwerfen stehen unter dem grossen Grundbild. «Blickwinkel über die Schulter malen» ist ein kleiner Knopf in der Szenen-Karte. Eine Katze zählt nicht als dritte Person für den Schulter-Blick.
 
