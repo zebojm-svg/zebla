@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BirkenbihlLine } from '../components/BirkenbihlLine'
-import { LineLanguageLayers } from '../components/LineLanguageLayers'
+import { PlayWords } from '../components/PlayWords'
 import { SlideshowKenBurnsImage } from '../components/SlideshowKenBurnsImage'
 import { SlideshowVoicePanel } from '../components/SlideshowVoicePanel'
 import { PinchZoomSurface } from '../components/PinchZoomSurface'
@@ -33,7 +32,6 @@ import {
   storySpeaksGerman,
 } from '../../shared/line-speech'
 import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
-import { lineGermanText, lineTargetText } from '../../shared/film-dialog-native'
 import { inferDialogLineKind } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmProjectNav } from '../story/FilmProjectNav'
@@ -861,6 +859,7 @@ export function SlideshowPage() {
 
       <p className="muted slideshow-zoom-hint">{t('slideshow.zoomHint')}</p>
 
+      <div className="slideshow-body">
       <div className="slideshow-stage">
         <div className="slideshow-image-wrap">
           <PinchZoomSurface className="slideshow-image-zoom">
@@ -923,16 +922,14 @@ export function SlideshowPage() {
                     spokenLineId === line.id || activeLineId === line.id ? 'is-active' : ''
                   }`}
                 >
-                  <LineLanguageLayers
-                    nativeText={lineGermanText(line, dialog.targetLanguage, dialog.sourceLanguage)}
-                    targetText={lineTargetText(line, dialog.targetLanguage, dialog.sourceLanguage)}
-                    birkenbihl={line.birkenbihl}
+                  <PlayWords
+                    line={line}
+                    speaker={line.speaker}
                     targetLanguage={dialog.targetLanguage}
                     sourceLanguage={dialog.sourceLanguage}
-                    showRomanization={showRomanization}
-                    kind={inferDialogLineKind(line)}
-                    speaker={line.speaker}
-                    missingTargetHint="Zielsprache machst du unter Text"
+                    highlightIndex={speaking && activeLineId === line.id ? highlightIndex : null}
+                    showTarget={showTargetText}
+                    showGerman={showTranslation}
                   />
                 </div>
               ))
@@ -947,17 +944,14 @@ export function SlideshowPage() {
                 key={line.id}
                 className={`slideshow-preview-line ${activeLineId === line.id ? 'is-active' : ''}`}
               >
-                <strong>{line.speaker}</strong>
-                <BirkenbihlLine
+                <PlayWords
                   line={line}
-                  highlightWordIndex={
-                    speaking && activeLineId === line.id ? highlightIndex : null
-                  }
+                  speaker={line.speaker}
+                  highlightIndex={speaking && activeLineId === line.id ? highlightIndex : null}
                   targetLanguage={dialog.targetLanguage}
-                  nativeLanguage={dialog.sourceLanguage}
-                  showTargetText={showTargetText}
-                  showRomanization={showRomanization}
-                  showTranslation={showTranslation}
+                  sourceLanguage={dialog.sourceLanguage}
+                  showTarget={showTargetText}
+                  showGerman={showTranslation}
                 />
               </div>
             ))
@@ -965,7 +959,7 @@ export function SlideshowPage() {
         </PinchZoomSurface>
       </div>
 
-      <div className="slideshow-controls slideshow-controls--dock">
+      <div className="slideshow-controls slideshow-controls--dock slideshow-rail">
         <div className="slideshow-nav-row">
           <button
             type="button"
@@ -1065,6 +1059,7 @@ export function SlideshowPage() {
             {t('slideshow.words')}
           </label>
         </div>
+      </div>
       </div>
     </div>
   )
