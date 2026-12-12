@@ -25,6 +25,7 @@ export type SceneBedMusic = {
   loadBed: (data: ArrayBuffer) => Promise<boolean>
   start: (opts?: { crackle?: boolean; city?: boolean }) => Promise<void>
   playFoley: (kinds: FoleyKind[]) => number
+  playRoom: (ms: number) => number
   decodeVoice: (data: ArrayBuffer) => Promise<AudioBuffer>
   playVoice: (buffer: AudioBuffer, rate?: number) => Promise<void>
   stopVoice: () => void
@@ -428,6 +429,20 @@ export function createSceneBedMusic(): SceneBedMusic {
     return foleyDurationMs(kinds)
   }
 
+  /** Leises Rauschen, wenn die Handlung kein eigenes Geräusch hat. */
+  function playRoom(ms: number): number {
+    if (!ensure() || !ctx || !foleyBus) return ms
+    audible = true
+    fadeGain(foleyBus, 0.05, 0.15)
+    playNoiseBurst({
+      duration: Math.max(0.4, ms / 1000),
+      when: ctx.currentTime + 0.02,
+      peak: 0.12,
+      lowpass: 280,
+    })
+    return ms
+  }
+
   async function start(opts?: { crackle?: boolean; city?: boolean }) {
     wantCrackle = Boolean(opts?.crackle)
     wantCity = Boolean(opts?.city)
@@ -560,6 +575,7 @@ export function createSceneBedMusic(): SceneBedMusic {
     loadBed,
     start,
     playFoley,
+    playRoom,
     decodeVoice,
     playVoice,
     stopVoice,

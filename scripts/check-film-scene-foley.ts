@@ -4,6 +4,8 @@
  */
 import { readFileSync } from 'node:fs'
 import {
+  ACTION_HOLD_MIN_MS,
+  actionHoldMs,
   foleyDurationMs,
   foleyEventsFromText,
   foleyFlagsFromNote,
@@ -75,6 +77,10 @@ if (teaOrder[1] !== 'Kessel auf den Herd') fail('Herd vor dem Pfeifen')
 if (!teaBeatLockEn('Wasser läuft in den Kessel').toLowerCase().includes('sink')) {
   fail('Auffüll-Bild sagt: an der Spüle, nicht auf dem Herd')
 }
+const kettle = foleyEventsFromText('Der Teekessel beginnt zu pfeifen')
+if (!kettle.includes('whistle')) fail('Park-Handlung «Der Teekessel beginnt zu pfeifen» pfeift')
+if (actionHoldMs(kettle) < ACTION_HOLD_MIN_MS) fail('Handlung bleibt mindestens 3 Sekunden')
+if (actionHoldMs([]) !== ACTION_HOLD_MIN_MS) fail('Ohne Geräusch bleibt das Bild 3 Sekunden mit Raum')
 if (foleyDurationMs(['whistle']) < 2000) fail('Pfeifen braucht Zeit im Bild')
 if (foleyDurationMs(['fill', 'pour']) < 2100) fail('Wasser braucht Zeit')
 
@@ -104,6 +110,16 @@ if (!bedSrc.includes("'whistle'")) fail('Kessel-Pfeifen im Audio')
 if (!bedSrc.includes("'pour'")) fail('Plätschern im Audio')
 if (!bedSrc.includes("'fill'")) fail('Auffüllen im Audio')
 if (!bedSrc.includes("'knock'")) fail('Klopfen im Audio')
+if (!bedSrc.includes('playRoom')) fail('Ohne passendes Geräusch eine leise Raum-Atmo')
+
+const playSrc = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
+if (!playSrc.includes('play-action')) fail('Handlungssatz klein und kursiv')
+if (!playSrc.includes('foleyEventsFromText')) fail('Abspielen nimmt die Handlungs-Geräusche')
+if (!playSrc.includes('playRoom')) fail('Abspielen spielt die Raum-Atmo')
+const actionBranch = playSrc.slice(playSrc.indexOf("=== 'action'"))
+if (!actionBranch.startsWith("=== 'action'") || actionBranch.indexOf('play-action') > actionBranch.indexOf('<PlayWords')) {
+  fail('Handlung zeigt den kleinen Satz, nicht die Wortspalten')
+}
 
 const lyriaSrc = readFileSync(new URL('../lib/scene-bed.ts', import.meta.url), 'utf8')
 if (!lyriaSrc.includes('lyria-3-clip-preview')) fail('Szenenmusik kommt von Lyria, nicht vom Oszillator')

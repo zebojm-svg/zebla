@@ -11,7 +11,9 @@ import {
   rewriteLineFromNative,
   translateNativeDialogToTarget,
   applyBirkenbihlDialog,
+  fillWordPhonetics,
   remapLinesToSections,
+  spreadPhoneticsOntoLine,
   splitIntoSections,
   buildCharacterBible,
   planSpeakerPortraits,
@@ -32,6 +34,7 @@ import { reviewRecentBeats } from './visual-critic.js'
 import { formatCharacterBibleForPrompt } from './visual-script.js'
 import type { ChatMessage, Dialog, DialogLength, DialogSection } from '../shared/types.js'
 import { inferDialogLineKind, languageName } from '../shared/types.js'
+import { lineNeedsWordPhonetic } from '../shared/word-glow.js'
 import {
   countFilledTargetSpeech,
   countRemainingTargetWork,
@@ -431,6 +434,41 @@ export async function handleBirkenbihl(req: VercelRequest, res: VercelResponse) 
       },
       profile,
     )
+    res.json({ dialog: updated })
+  } catch (err) {
+    sendError(res, err)
+  }
+}
+
+export async function handleWordPhonetic(req: VercelRequest, res: VercelResponse) {
+  try {
+    const user = await requireAuth(req)
+    const profile = await requireProfile(user.uid)
+    const body = req.body as { dialogId?: string }
+    const dialogId = dialogIdFromRequest(req, body)
+    if (!dialogId) {
+      res.status(400).json({ error: 'dialogId fehlt.' })
+      return
+    }
+    const dialog = await getDialog(dialogId, user.uid, profile)
+    if (!dialog) {
+      res.status(404).json({ error: 'Dialog nicht gefunden.' })
+      return
+    }
+    const allLines = dialog.sections.flatMap((section) => section.lines)
+    const spread = allLines.map(spreadPhoneticsOntoLine)
+    const needsAi = spread.some(
+      (line) => inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
+    )
+    const processed = needsAi
+      ? await (async () => {
+          await assertCanUseAi(profile)
+          await consumeQuota(profile, 'aiCalls')
+          return fillWordPhonetics(spread, dialog.targetLanguage)
+        })()
+      : spread
+    const sections = remapLinesToSections(dialog.sections, processed)
+    const updated = await updateDialog(dialog.id, user.uid, { sections }, profile)
     res.json({ dialog: updated })
   } catch (err) {
     sendError(res, err)

@@ -75,6 +75,15 @@ export function estimateBirkenbihl(lineCount: number): CostEstimate {
   }
 }
 
+export function estimateWordPhonetic(): CostEstimate {
+  return {
+    title: 'Lautschrift pro Wort nachholen',
+    description: 'Ein Text-Aufruf für die ganze Geschichte. Die Lautschrift wird zu jedem Wort gespeichert.',
+    items: [{ label: 'Geschätzte Kosten', amount: 'ca. 2 KI-Punkte' }],
+    totalHint: 'ca. 2 KI-Punkte',
+  }
+}
+
 export function estimateTranslate(lineCount: number): CostEstimate {
   const cents = Math.max(2, Math.round(lineCount * 0.2))
   return {
