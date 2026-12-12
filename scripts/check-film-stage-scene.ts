@@ -34,6 +34,7 @@ import {
   stageSceneGroups,
   watchBase,
   suggestFramesForScene,
+  storyThingWords,
   suggestedStageFrame,
   thingsNamedIn,
   watchPicture,
@@ -221,6 +222,7 @@ if (!finder.includes('stagePeopleBoxes') || !finder.includes('stageThingBoxes'))
   fail('die Markierung von Personen und Dingen liegt am ersten Bild der Szene')
 }
 if (finder.split('await chatJsonWithImages').length - 1 !== 1) fail('Personen und Dinge sind ein Aufruf')
+if (!finder.includes('storyThingWords')) fail('Handlung und Erzähler liefern die Dinge, Tiere eingeschlossen')
 const route = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 const peopleRoute = route.slice(route.indexOf("route === 'film-stage-scene-people'"), route.indexOf("route === 'film-stage-beautify-accept'"))
 if (peopleRoute.indexOf('assertScenePeopleReady') < 0 || peopleRoute.indexOf('assertScenePeopleReady') > peopleRoute.indexOf('gateAi')) {
@@ -626,6 +628,30 @@ const money = suggestFramesForScene({
 })
 if (money.get('8')?.kind !== 'nah' || money.get('8')?.name !== 'Noah') {
   fail('fehlt das Geld im Grundbild, ist Nah auf Noah, nicht auf das Croissant')
+}
+const duckWords = storyThingWords('Eine Ente schnappt sich ein ganzes Sandwich.', ['Mia', 'Opa'])
+if (!duckWords.includes('Ente') || !duckWords.includes('Sandwich')) {
+  fail('Ente und Sandwich kommen aus der Erzählerzeile')
+}
+if (duckWords.some((name) => name === 'Mia' || name === 'Opa')) fail('Personen sind keine Dinge')
+const duck = suggestFramesForScene({
+  panels: [
+    { id: '1', isFirst: true, lineKind: 'narrator', people: ['Mia', 'Opa'], lineText: 'Mia und Opa sitzen am See.' },
+    {
+      id: '12',
+      isFirst: false,
+      lineKind: 'narrator',
+      speaker: 'Erzähler',
+      people: ['Mia', 'Opa'],
+      lineText: 'Eine Ente schnappt sich ein ganzes Sandwich.',
+      actionText: 'Eine Ente schnappt sich ein ganzes Sandwich.',
+    },
+  ],
+  shoulderFaces: [],
+  foundThings: ['Ente', 'Sandwich'],
+})
+if (duck.get('12')?.kind !== 'nah' || duck.get('12')?.name !== 'Ente') {
+  fail('die Ente im Grundbild wird Nah, nicht Mia')
 }
 const sceneSrc = readFileSync(new URL('../shared/film-stage-scene.ts', import.meta.url), 'utf8')
 if (!sceneSrc.includes('actionText')) fail('die Einstellung liest die Handlung, nicht ein Ding aus dem restlichen Text')

@@ -216,6 +216,63 @@ function sameThingName(a: string, b: string): boolean {
 }
 
 /** Gegenstände, die der Text nennt. Die Liste und eingetragene Dinge. */
+/** Tiere. Mehrzahl wird zum einen Namen, den das Bild suchen soll. */
+const ANIMAL_WORDS: Array<{ name: string; words: string[] }> = [
+  { name: 'Ente', words: ['ente', 'enten'] },
+  { name: 'Schwan', words: ['schwan', 'schwäne', 'schwaene'] },
+  { name: 'Möwe', words: ['möwe', 'möwen', 'moewe', 'moewen'] },
+  { name: 'Vogel', words: ['vogel', 'vögel', 'voegel'] },
+  { name: 'Hund', words: ['hund', 'hunde'] },
+  { name: 'Katze', words: ['katze', 'katzen'] },
+  { name: 'Fisch', words: ['fisch', 'fische'] },
+]
+
+const THING_STOP = new Set([
+  'eine',
+  'ein',
+  'der',
+  'die',
+  'das',
+  'und',
+  'aber',
+  'dann',
+  'sie',
+  'er',
+  'es',
+  'hier',
+  'genau',
+  'hey',
+  'doch',
+  'auch',
+  'nicht',
+])
+
+export function isAnimalName(name: string): boolean {
+  const key = name.trim().toLowerCase()
+  return ANIMAL_WORDS.some((animal) => animal.name.toLowerCase() === key || animal.words.includes(key))
+}
+
+/** Tiere und gross geschriebene Dinge aus einer Handlungs- oder Erzählerzeile. Personen bleiben draussen. */
+export function storyThingWords(text: string, people: string[] = []): string[] {
+  const out: string[] = []
+  const add = (name: string) => {
+    const clean = canonicalThingName(name).trim()
+    if (clean.length < 3) return
+    if (people.some((person) => sameFigureName(person, clean))) return
+    if (out.some((have) => have.toLowerCase() === clean.toLowerCase())) return
+    out.push(clean)
+  }
+  for (const animal of ANIMAL_WORDS) {
+    if (animal.words.some((word) => thingAt(text, word) >= 0)) add(animal.name)
+  }
+  for (const match of text.matchAll(/(?<=\s)(\p{Lu}\p{L}{2,})/gu)) {
+    const word = match[1] ?? ''
+    if (THING_STOP.has(word.toLowerCase())) continue
+    add(word)
+  }
+  return out
+}
+
 const INSERT_THINGS = [
   'Kessel',
   'Teekanne',
@@ -331,9 +388,21 @@ export function suggestFramesForScene(input: {
     }
     const speaker = panel.speaker?.trim() ?? ''
     const hit = panel.people.find((name) => sameFigureName(name, speaker))
+    const told = (panel.actionText ?? '').trim()
+    const bare = !told || /^(steht|sitzt)([. ]+(steht|sitzt))*$/i.test(told)
+    const focus = (bare ? panel.lineText : told) ?? ''
+    const things = thingsNamedIn(focus, found)
+    const actor = personNamedIn(focus, panel.people)
     let options: FrameHint[]
     if (panel.isFirst) {
       options = [{ kind: 'totale' }]
+    } else if (things.length && (panel.lineKind === 'action' || panel.lineKind === 'narrator' || !actor)) {
+      options = [
+        ...things.map((name) => ({ kind: 'nah' as const, name })),
+        ...(actor ? [{ kind: 'nah' as const, name: actor }] : []),
+        { kind: 'halbnah' },
+        { kind: 'totale' },
+      ]
     } else if ((panel.lineKind === 'speech' || !panel.lineKind) && hit) {
       const key = [...spoken.keys()].find((name) => sameFigureName(name, hit)) ?? hit
       const turn = spoken.get(key) ?? 0
@@ -350,11 +419,6 @@ export function suggestFramesForScene(input: {
     } else if (panel.lineKind === 'narrator' || panel.lineKind === 'speech' || !panel.lineKind) {
       options = [{ kind: 'totale' }, { kind: 'halbnah' }]
     } else {
-      const told = (panel.actionText ?? '').trim()
-      const bare = !told || /^(steht|sitzt)([. ]+(steht|sitzt))*$/i.test(told)
-      const text = (bare ? panel.lineText : told) ?? ''
-      const things = thingsNamedIn(text, found)
-      const actor = personNamedIn(text, panel.people)
       options = [
         ...things.map((name) => ({ kind: 'nah' as const, name })),
         ...(actor ? [{ kind: 'nah' as const, name: actor }] : []),

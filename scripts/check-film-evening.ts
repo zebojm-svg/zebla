@@ -11,7 +11,10 @@ import {
   planAlreadyRead,
   prepareOpen,
   readyToPaint,
+  mastersMissingPeople,
+  reviewOpen,
   sheetsToDraw,
+  sheetsWithoutLook,
   styleSentenceToSave,
 } from '../shared/film-evening.ts'
 import { PARK_DIALOG_ID } from '../shared/film-figure-look.ts'
@@ -98,6 +101,11 @@ if (placesToDraw(oneRoom).map((place) => place.label).join(',') !== 'Bäckerei')
   fail('ein gezeichneter Ort bleibt, der leere kommt dran')
 }
 if (sheetsToDraw(oneRoom, openBoard).join(',') !== 'Noah,Verkäuferin') fail('ein Figurenbogen bleibt')
+if (sheetsWithoutLook(oneRoom, openBoard).length) fail('mit Aussehen-Satz darf der Bogen gezeichnet werden')
+const bareLooks = { ...fresh, stageLooks: [{ name: 'Lina', appearance: '' }] } as Dialog
+if (sheetsWithoutLook(bareLooks, openBoard).join(',') !== 'Lina,Noah,Verkäuferin') {
+  fail('ohne Aussehen-Satz wird kein Bogen gezeichnet')
+}
 if (planAlreadyRead(oneRoom)) fail('die Regel ist noch kein Lesen')
 if (!prepareOpen(oneRoom, openBoard)) fail('fehlende Schritte lassen den Knopf da')
 
@@ -128,6 +136,8 @@ const done = boardOf([
   panel('p2', 'sec:baecker', 'https://example.com/grund-baecker.png'),
 ])
 if (readyToPaint(ready, done) || prepareOpen(ready, done)) fail('fertige Grundbilder brauchen keinen Knopf')
+if (!reviewOpen(ready, done)) fail('nach dem Malen bleibt Bitte anschauen')
+if (mastersMissingPeople(ready, done).join(',') !== 'p1,p2') fail('Grundbilder ohne Markierung werden noch gesucht')
 
 const page = readFileSync(new URL('../src/story/FilmEvening.tsx', import.meta.url), 'utf8')
 if (!page.includes('Alles vorbereiten') || !page.includes('Alle Grundbilder malen')) fail('die beiden Knöpfe fehlen')
@@ -139,6 +149,9 @@ if (page.includes('judge') || page.includes('filmStageSceneBeautifyDiscard')) fa
 const paintAt = page.indexOf('const paint = async')
 const paintFn = page.slice(paintAt, page.indexOf('const redoPlace'))
 if (paintFn.split('filmStageSceneBeautify(').length !== 2) fail('jede Szene wird einmal gemalt')
+if (!paintFn.includes('Personen und Dinge, Grundbild')) fail('Personen und Dinge läuft für jedes Grundbild, auch das letzte')
+if (!page.includes('sheetsWithoutLook')) fail('der Bogen wartet auf den gespeicherten Aussehen-Satz')
+if (!page.includes('Der Bogen wurde nicht gezeichnet')) fail('leeres Aussehen hält den Lauf an')
 
 const lookSrc = readFileSync(new URL('../lib/film-figure-sheet.ts', import.meta.url), 'utf8')
 const lookFn = lookSrc.split('export async function suggestEmptyLooks')[1]?.split('export async function')[0] ?? ''

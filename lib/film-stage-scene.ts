@@ -14,10 +14,12 @@ import { scenePlanRows } from '../shared/film-stage-plan.js'
 import { lineStoryText } from '../shared/film-dialog-native.js'
 import {
   insertThingNames,
+  isAnimalName,
   parsePersonBoxes,
   parseThingBoxes,
   sceneBaseUrl,
   stageSceneOf,
+  storyThingWords,
   stageSceneGroups,
   sharedPlacements,
   type StageFrame,
@@ -28,7 +30,7 @@ import {
   type FilmStoryboard,
   type FilmStoryboardPanel,
 } from '../shared/film-storyboard.js'
-import { isNarratorName, isStageSpeaker, type Dialog } from '../shared/types.js'
+import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog } from '../shared/types.js'
 
 async function loadBoard(
   dialogId: string,
@@ -148,6 +150,13 @@ function scenePeople(dialog: Dialog, board: FilmStoryboard, panelId: string): st
     if (!ids.has(row.panelId)) continue
     for (const person of row.people) add(person.name)
   }
+  for (const section of dialog.sections ?? []) {
+    for (const line of section.lines ?? []) {
+      const onPanel = board.panels.some((panel) => ids.has(panel.id) && panel.lineIds?.includes(line.id))
+      if (!onPanel) continue
+      add(line.speaker || '')
+    }
+  }
   return names
 }
 
@@ -182,16 +191,25 @@ function sceneThingNames(dialog: Dialog, board: FilmStoryboard, panelId: string)
     chunks.push(panel.caption, panel.imageCue, panel.soundCue, panel.stageThings ?? '')
     for (const part of (panel.stageThings ?? '').split(/[,;\n]+/)) extras.push(part)
   }
+  const people = scenePeople(dialog, board, panelId)
   for (const section of dialog.sections ?? []) {
     for (const line of section.lines ?? []) {
       const onPanel = board.panels.some((panel) => ids.has(panel.id) && panel.lineIds?.includes(line.id))
       if (!onPanel) continue
-      chunks.push(lineStoryText(line))
+      const told = lineStoryText(line)
+      chunks.push(told)
+      const kind = inferDialogLineKind(line)
+      const words = storyThingWords(told, people)
+      if (kind === 'action' || kind === 'narrator') extras.push(...words)
+      else extras.push(...words.filter((word) => isAnimalName(word)))
     }
   }
   for (const row of scenePlanRows(dialog, board).rows) {
     if (!ids.has(row.panelId)) continue
-    for (const person of row.people) chunks.push(person.action)
+    for (const person of row.people) {
+      chunks.push(person.action)
+      extras.push(...storyThingWords(person.action, people))
+    }
   }
   for (const prop of dialog.filmInventory?.props ?? []) extras.push(prop.nameDe)
   return insertThingNames(chunks.filter(Boolean).join('\n'), extras)

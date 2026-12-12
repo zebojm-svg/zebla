@@ -66,6 +66,11 @@ export function sheetsToDraw(dialog: EveningDialog, board: FilmStoryboard | null
   })
 }
 
+/** Bögen, für die der Aussehen-Satz noch fehlt. Die werden nicht gezeichnet. */
+export function sheetsWithoutLook(dialog: EveningDialog, board: FilmStoryboard | null): string[] {
+  return sheetsToDraw(dialog, board).filter((name) => !appearanceText(dialog, name).trim())
+}
+
 /** Leer: der Satz des gewählten Zeichenstils. Sonst nichts. */
 export function styleSentenceToSave(dialog: EveningDialog): string {
   if (dialog.stageStyleSentence?.trim()) return ''
@@ -110,4 +115,23 @@ export function prepareOpen(dialog: EveningDialog, board: FilmStoryboard | null)
 export function readyToPaint(dialog: EveningDialog, board: FilmStoryboard | null): boolean {
   if (!board?.panels.length || prepareOpen(dialog, board)) return false
   return grundbildMasters(dialog, board).length > 0
+}
+
+/** «Bitte anschauen» bleibt, auch wenn die Grundbilder schon da sind. */
+export function reviewOpen(dialog: EveningDialog, board: FilmStoryboard | null): boolean {
+  if (!board?.panels.length || prepareOpen(dialog, board)) return false
+  return true
+}
+
+/** Grundbilder, an denen Personen und Dinge noch fehlen. */
+export function mastersMissingPeople(dialog: EveningDialog, board: FilmStoryboard | null): string[] {
+  if (!board) return []
+  const ids: string[] = []
+  for (const group of stageSceneGroups(dialog, board)) {
+    const id = group.panelIds[0]
+    if (!id || !sceneBaseUrl(dialog, board, id)) continue
+    const panel = board.panels.find((item) => item.id === id)
+    if (!panel?.stagePeopleBoxes?.length) ids.push(id)
+  }
+  return ids
 }
