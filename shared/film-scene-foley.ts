@@ -110,6 +110,15 @@ export const SCENE_FOLEY_GAIN = 0.14
 export const SCENE_VOICE_GAIN = 0.92
 export const SCENE_ESTABLISHING_MS = 2200
 
+/** Eine Handlungszeile bleibt mindestens so lange stehen. */
+export const ACTION_HOLD_MIN_MS = 3000
+
+/** Pfeifen, Wasser, Klopfen: so lange das Geräusch, mindestens 3 Sekunden. Sonst 3 Sekunden Raum. */
+export function actionHoldMs(events: FoleyKind[]): number {
+  if (!events.length) return ACTION_HOLD_MIN_MS
+  return Math.max(ACTION_HOLD_MIN_MS, foleyDurationMs(events))
+}
+
 export function foleyDurationMs(events: FoleyKind[]): number {
   if (events.length === 0) return SCENE_ESTABLISHING_MS
   let ms = 0

@@ -1318,6 +1318,15 @@ export const api = {
         },
         TEXT_AI_TIMEOUT_MS,
       ),
+    wordPhonetic: (dialogId: string) =>
+      request<{ dialog: import('../types').Dialog }>(
+        '/word-phonetic',
+        {
+          method: 'POST',
+          body: JSON.stringify({ dialogId }),
+        },
+        TEXT_AI_TIMEOUT_MS,
+      ),
     birkenbihl: (
       dialogId: string,
       nativeLanguage: string,

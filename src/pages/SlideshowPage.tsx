@@ -21,7 +21,7 @@ import {
 } from '../lib/preferences'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
-import { estimateMissingTts, estimateRegenerateTts } from '../lib/costEstimates'
+import { estimateMissingTts, estimateRegenerateTts, estimateWordPhonetic } from '../lib/costEstimates'
 import { exportDialogJson, exportDialogText } from '../utils/exportDialog'
 import {
   lineGermanPlayback,
@@ -32,7 +32,10 @@ import {
   storySpeaksGerman,
 } from '../../shared/line-speech'
 import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
+import { actionHoldMs, foleyEventsFromText } from '../../shared/film-scene-foley'
+import { lineNeedsWordPhonetic } from '../../shared/word-glow'
 import { inferDialogLineKind } from '../../shared/types'
+import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmProjectNav } from '../story/FilmProjectNav'
 import { VoiceAlignButton } from '../story/VoiceAlignButton'
@@ -41,6 +44,45 @@ import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelFor
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
 import { frameViewPercents, watchMove, watchPicture } from '../../shared/film-stage-scene'
 import type { DialogLine } from '../../shared/types'
+
+function actionSentence(line: DialogLine): string {
+  return (line.nativeText || line.text || '').trim()
+}
+
+function PlayBeat({
+  line,
+  speaker,
+  targetLanguage,
+  sourceLanguage,
+  highlightIndex,
+  showTarget,
+  showGerman,
+}: {
+  line: DialogLine
+  speaker?: string
+  targetLanguage?: string
+  sourceLanguage?: string
+  highlightIndex?: number | null
+  showTarget?: boolean
+  showGerman?: boolean
+}) {
+  if (inferDialogLineKind(line) === 'action') {
+    const sentence = actionSentence(line)
+    if (!showGerman || !sentence) return null
+    return <p className="play-action">{sentence}</p>
+  }
+  return (
+    <PlayWords
+      line={line}
+      speaker={speaker}
+      targetLanguage={targetLanguage}
+      sourceLanguage={sourceLanguage}
+      highlightIndex={highlightIndex}
+      showTarget={showTarget}
+      showGerman={showGerman}
+    />
+  )
+}
 
 function waitMs(ms: number, cancelled: () => boolean): Promise<boolean> {
   return new Promise((resolve) => {
@@ -128,6 +170,11 @@ export function SlideshowPage() {
   const [playingPictures, setPlayingPictures] = useState(false)
   const [spokenLineId, setSpokenLineId] = useState<string | null>(null)
   const playRun = useRef(0)
+  const bedRef = useRef<ReturnType<typeof createSceneBedMusic> | null>(null)
+  const getBed = () => {
+    if (!bedRef.current) bedRef.current = createSceneBedMusic()
+    return bedRef.current
+  }
   const [rate, setRate] = useState(0.85)
   const [highlightWords, setHighlightWords] = useState(true)
   const [loading, setLoading] = useState(true)
@@ -147,6 +194,13 @@ export function SlideshowPage() {
       useCloudTts,
       sourceLanguage: dialog?.sourceLanguage,
     })
+
+  useEffect(() => {
+    return () => {
+      bedRef.current?.dispose()
+      bedRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (shareToken) {
@@ -301,6 +355,7 @@ export function SlideshowPage() {
     setPlayingPictures(false)
     setSpokenLineId(null)
     stop()
+    bedRef.current?.pause()
   }
 
   const playPictures = async (from: number) => {
@@ -330,10 +385,14 @@ export function SlideshowPage() {
           if (playRun.current !== run) return
           setSpokenLineId(line.id)
           if (inferDialogLineKind(line) === 'action') {
-            const stopped = await waitMs(
-              slideHoldMs(line, rate, langs.target, langs.source),
-              () => playRun.current !== run,
-            )
+            const events = foleyEventsFromText(line.nativeText, line.text, line.cueSound)
+            const bed = getBed()
+            await bed.prepare()
+            const hold = events.length ? actionHoldMs(events) : actionHoldMs([])
+            if (events.length) bed.playFoley(events)
+            else bed.playRoom(hold)
+            const stopped = await waitMs(hold, () => playRun.current !== run)
+            bed.pause()
             if (stopped) return
             continue
           }
@@ -922,7 +981,7 @@ export function SlideshowPage() {
                     spokenLineId === line.id || activeLineId === line.id ? 'is-active' : ''
                   }`}
                 >
-                  <PlayWords
+                  <PlayBeat
                     line={line}
                     speaker={line.speaker}
                     targetLanguage={dialog.targetLanguage}
@@ -944,7 +1003,7 @@ export function SlideshowPage() {
                 key={line.id}
                 className={`slideshow-preview-line ${activeLineId === line.id ? 'is-active' : ''}`}
               >
-                <PlayWords
+                <PlayBeat
                   line={line}
                   speaker={line.speaker}
                   highlightIndex={speaking && activeLineId === line.id ? highlightIndex : null}
@@ -957,6 +1016,35 @@ export function SlideshowPage() {
             ))
           ) : null}
         </PinchZoomSurface>
+        {!isPublic &&
+        dialog.sections.some((section) =>
+          section.lines.some(
+            (line) => inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
+          ),
+        ) ? (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm play-phonetic-btn"
+            disabled={audioBusy}
+            onClick={() => {
+              void (async () => {
+                if (!(await confirmCost(estimateWordPhonetic()))) return
+                setAudioBusy(true)
+                setAudioStatus('')
+                try {
+                  const { dialog: next } = await api.ai.wordPhonetic(dialog.id)
+                  setDialog(next)
+                } catch (err) {
+                  setAudioStatus(err instanceof Error ? err.message : t('common.error'))
+                } finally {
+                  setAudioBusy(false)
+                }
+              })()
+            }}
+          >
+            Lautschrift pro Wort nachholen
+          </button>
+        ) : null}
       </div>
 
       <div className="slideshow-controls slideshow-controls--dock slideshow-rail">

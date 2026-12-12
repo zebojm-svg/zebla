@@ -4,7 +4,15 @@
  */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { glowIndexAt, playWords, wordWeight, wordWeights } from '../shared/word-glow.ts'
+import {
+  columnPhonetics,
+  glowIndexAt,
+  isPhoneticScript,
+  lineNeedsWordPhonetic,
+  playWords,
+  wordWeight,
+  wordWeights,
+} from '../shared/word-glow.ts'
 
 const words = playWords([
   { text: 'یک', romanization: 'yak', translation: 'ein' },
@@ -28,6 +36,39 @@ assert.equal(glowIndexAt(weights, 3.9, duration), 1)
 assert.equal(glowIndexAt(weights, 4.2, duration), 2)
 assert.equal(glowIndexAt([], 1, 4), 0)
 
+const perWord = columnPhonetics([
+  { text: 'سلام', romanization: 'salām', translation: 'hallo' },
+  { text: 'دوست', romanization: 'dūst', translation: 'Freund' },
+])
+assert.deepEqual(perWord, ['salām', 'dūst'])
+assert.equal(lineNeedsWordPhonetic([
+  { text: 'سلام', romanization: 'salām', translation: 'hallo' },
+]), false)
+
+const wholeLine = [
+  { text: 'سلام', romanization: 'salām dūst man', translation: 'hallo' },
+  { text: 'دوست', romanization: '', translation: 'Freund' },
+  { text: 'من', romanization: '', translation: 'ich' },
+]
+assert.deepEqual(columnPhonetics(wholeLine), ['salām', 'dūst', 'man'])
+assert.equal(lineNeedsWordPhonetic(wholeLine), false)
+
+const dariAsRoman = [
+  { text: 'سلام', romanization: 'سلام', translation: 'hallo' },
+  { text: 'دوست', romanization: 'دوست', translation: 'Freund' },
+]
+assert.deepEqual(columnPhonetics(dariAsRoman), ['', ''])
+assert.equal(isPhoneticScript('سلام'), false)
+assert.equal(lineNeedsWordPhonetic(dariAsRoman), true)
+assert.ok(columnPhonetics(dariAsRoman).every((item) => item !== 'سلام'))
+
+const mismatch = [
+  { text: 'سلام', romanization: 'salām dūst', translation: 'hallo' },
+  { text: 'دوست', translation: 'Freund' },
+  { text: 'من', translation: 'ich' },
+]
+assert.equal(lineNeedsWordPhonetic(mismatch), true)
+
 const page = readFileSync('src/pages/SlideshowPage.tsx', 'utf8')
 const css = readFileSync('src/index.css', 'utf8')
 const messages = readFileSync('src/i18n/messages.ts', 'utf8')
@@ -41,9 +82,11 @@ assert.match(messages, /'slideshow\.words': 'Wörter mitleuchten'/)
 assert.match(hook, /glowIndexAt/)
 assert.match(hook, /playWords/)
 assert.match(css, /\.slideshow-body \{\s*flex: 1;/)
-assert.match(css, /\.slideshow-body \.slideshow-stage \{\s*flex: 1;[\s\S]*flex-direction: column;/)
+assert.match(css, /\.slideshow-body \.slideshow-stage \{[\s\S]*flex-direction: column;/)
+assert.match(css, /\.slideshow-body \.slideshow-preview[\s\S]*flex: 0 0 auto;/)
+assert.match(css, /\.slideshow-body \.slideshow-controls\.slideshow-controls--dock \{[\s\S]*position: absolute;/)
+assert.match(page, /Lautschrift pro Wort nachholen/)
 assert.match(css, /flex-wrap: wrap;/)
-assert.match(css, /overflow-x: hidden;/)
 assert.match(css, /\.play-word--lit \.play-word-phonetic/)
 assert.doesNotMatch(css, /min-aspect-ratio: 13\/10/)
 

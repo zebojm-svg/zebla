@@ -1,6 +1,6 @@
 import type { DialogLine } from '../types'
 import { isRtlLanguage } from '../types'
-import { playWords } from '../../shared/word-glow'
+import { columnPhonetics, playWords } from '../../shared/word-glow'
 
 type Props = {
   line: DialogLine
@@ -23,6 +23,7 @@ export function PlayWords({
   speaker,
 }: Props) {
   const words = playWords(line.birkenbihl)
+  const phonetics = columnPhonetics(line.birkenbihl)
   const targetRtl = targetLanguage ? isRtlLanguage(targetLanguage) : false
   const german = (line.nativeText || '').trim()
   const target = (line.text || '').trim()
@@ -35,7 +36,7 @@ export function PlayWords({
           {words.map((word, index) => (
             <span key={index} className={`play-word ${highlightIndex === index ? 'play-word--lit' : ''}`}>
               <span className="play-word-phonetic" lang="de" dir="ltr">
-                {word.romanization?.trim() || '·'}
+                {phonetics[index] || '·'}
               </span>
               <span className="play-word-de" lang={sourceLanguage || 'de'} dir="ltr">
                 {word.translation?.trim() || '·'}

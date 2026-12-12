@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { lineSpeechText, slideHoldMs } from '../../shared/line-speech'
-import { glowIndexAt, playWords, wordWeights } from '../../shared/word-glow'
+import { columnPhonetics, glowIndexAt, playWords, wordWeights } from '../../shared/word-glow'
 import type { BirkenbihlWord } from '../types'
 
 const SPEECH_LANG_MAP: Record<string, string> = {
@@ -500,9 +500,14 @@ export function useSpeechReader(
         audio.ontimeupdate = () => {
           const words = playWords(glowWordsRef.current)
           if (!glowOnRef.current || !words.length) return
+          const phonetics = columnPhonetics(glowWordsRef.current)
+          const weighted = words.map((word, index) => ({
+            ...word,
+            romanization: phonetics[index] || word.romanization,
+          }))
           const dur = audio.duration
           if (!dur || !Number.isFinite(dur)) return
-          setHighlightIndex(glowIndexAt(wordWeights(words), audio.currentTime, dur))
+          setHighlightIndex(glowIndexAt(wordWeights(weighted), audio.currentTime, dur))
         }
         audio.onended = () => cleanup(true)
         audio.onerror = () => cleanup(false)

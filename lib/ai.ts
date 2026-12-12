@@ -20,6 +20,7 @@ import type {
   VisualBrief,
 } from '../shared/types.js'
 import { inferDialogLineKind, isRtlLanguage, languageName, needsRomanization } from '../shared/types.js'
+import { columnPhonetics, isPhoneticScript, lineNeedsWordPhonetic, playWords } from '../shared/word-glow.js'
 import {
   applyContinuityCues,
   deriveFilmInventory,
@@ -1237,6 +1238,85 @@ export async function applyBirkenbihlDialog(
     if (done[j]) out[idx] = done[j]!
   })
   return out
+}
+
+/** Lautschrift, die schon als ganze Zeile da ist, auf die Wörter legen. Kein KI-Aufruf. */
+export function spreadPhoneticsOntoLine(line: DialogLine): DialogLine {
+  if (inferDialogLineKind(line) === 'action' || !line.birkenbihl?.length) return line
+  const phonetics = columnPhonetics(line.birkenbihl)
+  const visible = playWords(line.birkenbihl)
+  if (!visible.length || phonetics.length !== visible.length || phonetics.some((item) => !item)) {
+    return line
+  }
+  let index = 0
+  let changed = false
+  const birkenbihl = line.birkenbihl.map((word) => {
+    const shown = Boolean(word.text?.trim() || word.translation?.trim() || word.romanization?.trim())
+    if (!shown) return word
+    const phonetic = phonetics[index++] || ''
+    const current = (word.romanization || '').trim()
+    if (!phonetic || current === phonetic) return word
+    const tokens = current.split(/\s+/).filter(Boolean)
+    if (tokens.length === 1 && isPhoneticScript(current)) return word
+    changed = true
+    return { ...word, romanization: phonetic }
+  })
+  return changed ? { ...line, birkenbihl } : line
+}
+
+/** Fehlende Lautschrift pro Wort. Eine Text-Anfrage für die ganze Geschichte. */
+export async function fillWordPhonetics(
+  lines: DialogLine[],
+  targetLanguage?: string,
+): Promise<DialogLine[]> {
+  const prepared = lines.map(spreadPhoneticsOntoLine)
+  const pending = prepared
+    .map((line, index) => ({ line, index }))
+    .filter(
+      ({ line }) =>
+        inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
+    )
+  if (!pending.length) return prepared
+  const targetName = targetLanguage ? languageName(targetLanguage) : 'Zielsprache'
+  const result = await chatJson<{
+    lines?: { id?: string; romanization?: string[] }[]
+  }>(
+    `Schreibe die Lautschrift pro Wort. Für jede Zeile genau so viele Einträge wie Wörter, in derselben Reihenfolge.
+Jedes Element ist die Aussprache DIESES einen Wortes in lateinischen Buchstaben (z. B. Dari: salām).
+Keine Originalschrift, keine deutsche Übersetzung, keine ganzen Sätze in einem Feld.
+Antworte als JSON: { "lines": [ { "id": "…", "romanization": ["wort1", "wort2"] } ] }`,
+    JSON.stringify({
+      language: targetName,
+      lines: pending.map(({ line }) => ({
+        id: line.id,
+        words: playWords(line.birkenbihl).map((word) => ({
+          text: word.text,
+          german: word.translation,
+        })),
+      })),
+    }),
+    { temperature: 0.2 },
+  )
+  const rows = new Map(
+    (result?.lines ?? [])
+      .filter((row) => row.id)
+      .map((row) => [row.id!, row.romanization ?? []]),
+  )
+  return prepared.map((line) => {
+    const roman = rows.get(line.id)
+    const visible = playWords(line.birkenbihl)
+    if (!roman || roman.length !== visible.length || !line.birkenbihl) return line
+    if (roman.some((item) => !isPhoneticScript(item || ''))) return line
+    let index = 0
+    const birkenbihl = line.birkenbihl.map((word) => {
+      const shown = Boolean(word.text?.trim() || word.translation?.trim() || word.romanization?.trim())
+      if (!shown) return word
+      const phonetic = roman[index++]?.trim() || ''
+      if (!phonetic || isPhoneticScript(word.romanization || '')) return word
+      return { ...word, romanization: phonetic }
+    })
+    return { ...line, birkenbihl }
+  })
 }
 
 export function remapLinesToSections<S extends { lines: DialogLine[] }>(
