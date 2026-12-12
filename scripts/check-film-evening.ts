@@ -150,6 +150,7 @@ const paintAt = page.indexOf('const paint = async')
 const paintFn = page.slice(paintAt, page.indexOf('const redoPlace'))
 if (paintFn.split('filmStageSceneBeautify(').length !== 2) fail('jede Szene wird einmal gemalt')
 if (!paintFn.includes('Personen und Dinge, Grundbild')) fail('Personen und Dinge läuft für jedes Grundbild, auch das letzte')
+if (!page.includes('keepStyle')) fail('ein leerer Stilsatz wird noch einmal geschrieben')
 if (!page.includes('sheetsWithoutLook')) fail('der Bogen wartet auf den gespeicherten Aussehen-Satz')
 if (!page.includes('Der Bogen wurde nicht gezeichnet')) fail('leeres Aussehen hält den Lauf an')
 
@@ -160,6 +161,8 @@ if (lookFn.split('chatJson').length !== 2) fail('das Aussehen ist ein Text-Aufru
 if (!lookFn.includes('!storedLook')) fail('gefülltes Aussehen wird nicht überschrieben')
 
 const boardPage = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
+const setup = readFileSync(new URL('../src/story/FilmStageSetup.tsx', import.meta.url), 'utf8')
+if (!setup.includes('if (disabled) return')) fail('ein gesperrtes Feld speichert keinen leeren Stilsatz')
 if (!boardPage.includes('<FilmEvening')) fail('der Knopf steht oben auf Bilder')
 if (boardPage.includes('Zielsprache machen')) fail('Zielsprache machen bleibt unter Text')
 if (boardPage.includes('Teile fehlen')) fail('der Hinweis Teile fehlen ist weg')

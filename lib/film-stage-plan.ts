@@ -12,6 +12,7 @@ import {
   SCENE_PLAN_RULES,
   applyPlanToBoard,
   normalizeScenePlan,
+  planBilderFromAnswer,
   planLinesFromBoard,
   ruleScenePlan,
   stageStoryCast,
@@ -92,16 +93,31 @@ export async function readFilmScenePlan(
   if (!dialog) throw new Error('Kein Storyboard.')
   const board = boardOf(dialog)
   const { places, cast, rows } = ruleOf(dialog, board)
-  let raw: { bilder?: unknown }
-  try {
-    raw = await chatJson<{ bilder?: unknown }>(SYSTEM, storyTextForPlan(dialog, board, places, cast), {
+  const told = storyTextForPlan(dialog, board, places, cast)
+  const askPlan = () =>
+    chatJson<{ bilder?: unknown }>(SYSTEM, told, {
       temperature: 0.2,
     })
-  } catch (err) {
-    throw new Error(err instanceof Error ? err.message : 'Die Geschichte liess sich nicht lesen.')
+  let raw: { bilder?: unknown } | undefined
+  let reason = 'Die Antwort hatte keine Bilder.'
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const answer = await askPlan()
+      const bilder = planBilderFromAnswer(answer)
+      if (bilder.length) {
+        raw = { bilder }
+        reason = ''
+        break
+      }
+      const keys =
+        answer && typeof answer === 'object' ? Object.keys(answer as object).slice(0, 6).join(', ') : ''
+      reason = keys ? `Die Antwort hatte keine Bilder (${keys}).` : 'Die Antwort hatte keine Bilder.'
+    } catch (err) {
+      reason = err instanceof Error && err.message.trim() ? err.message : 'Die Geschichte liess sich nicht lesen.'
+    }
   }
-  if (!Array.isArray(raw.bilder) || !raw.bilder.length) {
-    throw new Error('Die Geschichte liess sich nicht lesen.')
+  if (!raw?.bilder || !Array.isArray(raw.bilder) || !raw.bilder.length) {
+    throw new Error(`Die Geschichte liess sich nicht lesen. ${reason}`)
   }
   const plan: ScenePlan = {
     source: 'gelesen',

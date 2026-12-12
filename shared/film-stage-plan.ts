@@ -14,7 +14,7 @@ import { lineForFilmPanel, type FilmStoryboard, type FilmStoryboardPanel } from 
 import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog } from './types.js'
 
 export const SCENE_PLAN_RULES =
-  'Wer in einer Szene da ist, bleibt da, bis der Text sagt, dass er geht, oder der Ort wechselt. Wer in einer Zeile spricht oder angesprochen wird, ist auf dem Bild, oder in der Nähe, zum Beispiel an der Tür. Wer in der Szene vorkommt, ist vom ersten Bild der Szene an da. Auch wer gerade nicht spricht, ist auf dem Bild. Ein gesprochener Satz ist nie eine Handlung. Der Ort gilt für den ganzen Abschnitt, bis ein Erzählersatz oder ein neuer Abschnitt einen anderen Ort nennt. Nur Figuren der Geschichte, keine erfundenen.'
+  'Wer in einer Szene da ist, bleibt da, bis der Text sagt, dass er geht, oder der Ort wechselt. Wer in einer Zeile spricht oder angesprochen wird, ist auf dem Bild, oder in der Nähe, zum Beispiel an der Tür. Wer in der Szene vorkommt, ist vom ersten Bild der Szene an da. Auch wer gerade nicht spricht, ist auf dem Bild. Wer nur am Telefon zu hören ist, steht nicht auf dem Bild, auch wenn er spricht. Ein gesprochener Satz ist nie eine Handlung. Der Ort gilt für den ganzen Abschnitt, bis ein Erzählersatz oder ein neuer Abschnitt einen anderen Ort nennt. Nur Figuren der Geschichte, keine erfundenen.'
 
 /** Die Park-Geschichte. Bilder 9–14 sind die Küche, mit dem festen Plan unten. */
 export const PARK_KITCHEN_DIALOG_ID = 'wCV13vbBCiQLjaEHTeki'
@@ -78,6 +78,39 @@ function personLeaves(line: PlanLine, name: string): boolean {
   return sentencesOf(line.lineText, line.actionText).some(
     (sentence) => nameInText(sentence, name) && LEAVES.test(sentence),
   )
+}
+
+const PHONE_CUE = /telefon|anruf|anruft|\bruft\b|hörer|hoerer|handy/i
+
+function remoteOnPhone(sentence: string, name: string): boolean {
+  if (!PHONE_CUE.test(sentence) || !nameInText(sentence, name)) return false
+  const person = escapeRegExp(name.trim())
+  if (new RegExp(`(?:mit|an|von|bei)\\s+(?:(?:sein|ihr|der|die|dem|den|seine|seiner|seinen|ihrer|ihren)\\s+){0,3}${person}(?![\\p{L}\\p{N}])`, 'iu').test(sentence)) {
+    return true
+  }
+  if (new RegExp(`(?<![\\p{L}\\p{N}])${person}\\s+am\\s+Telefon`, 'iu').test(sentence)) return true
+  if (new RegExp(`(?:ruft|anruft).{0,40}(?<![\\p{L}\\p{N}])${person}(?![\\p{L}\\p{N}])`, 'iu').test(sentence)) return true
+  if (new RegExp(`stimme\\s+(?:von\\s+|der\\s+|seiner\\s+|ihrer\\s+)?${person}(?![\\p{L}\\p{N}])`, 'iu').test(sentence)) return true
+  return false
+}
+
+/** Wer nur am anderen Ende des Telefons vorkommt, steht nicht auf dem Bild. */
+export function phoneOnlyNames(lines: PlanLine[], cast: string[]): string[] {
+  const away: string[] = []
+  for (const name of stageCastNames(cast)) {
+    let remote = false
+    let here = false
+    for (const line of lines) {
+      const blob = `${line.lineText} ${line.actionText}`
+      if (remoteOnPhone(blob, name)) remote = true
+      if (line.kind === 'speech') continue
+      if (!nameInText(line.lineText, name) && !nameInText(line.actionText, name)) continue
+      if (remoteOnPhone(blob, name)) continue
+      here = true
+    }
+    if (remote && !here) away.push(name)
+  }
+  return away
 }
 
 function mentioned(line: PlanLine, cast: string[]): string[] {
@@ -289,6 +322,7 @@ export function ruleScenePlan(input: {
   cast: string[]
 }): ScenePlanRow[] {
   const cast = stageCastNames(input.cast)
+  const away = new Set(phoneOnlyNames(input.lines, cast).map((name) => name.toLowerCase()))
   let place: StagePlaceRef | null = null
   let sectionId = ''
   const present = new Map<string, ScenePlanPerson>()
@@ -311,6 +345,7 @@ export function ruleScenePlan(input: {
       if (personLeaves(line, name)) present.delete(name)
     }
     for (const name of mentioned(line, cast)) {
+      if (away.has(name.toLowerCase())) continue
       if (personLeaves(line, name)) continue
       const had = present.get(name)
       const pose = poseFromText(name, line, cast)
@@ -769,4 +804,20 @@ export function storyTextForPlan(
     )
   })
   return chunks.join('\n')
+}
+
+/** Die Bilderliste aus der Antwort, auch wenn sie nicht unter «bilder» steht. */
+export function planBilderFromAnswer(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw
+  if (!raw || typeof raw !== 'object') return []
+  const obj = raw as Record<string, unknown>
+  for (const key of ['bilder', 'images', 'panels', 'zeilen']) {
+    if (Array.isArray(obj[key]) && obj[key].length) return obj[key]
+  }
+  const plan = obj.plan
+  if (plan && typeof plan === 'object') {
+    const nested = (plan as { bilder?: unknown }).bilder
+    if (Array.isArray(nested) && nested.length) return nested
+  }
+  return []
 }

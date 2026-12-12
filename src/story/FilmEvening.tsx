@@ -100,12 +100,19 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
         onUpdated(currentDialog, currentBoard)
       }
       await ensureLooks()
-      if (styleSentenceToSave(currentDialog)) {
+      const styleSentence = styleSentenceToSave(currentDialog) ? getStoryStylePrompt(styleId) : ''
+      const keepStyle = async (next: Dialog): Promise<Dialog> => {
+        if (!styleSentence || next.stageStyleSentence?.trim()) return next
+        const again = await api.ai.filmStageStyle(dialog.id, { sentence: styleSentence })
+        return again.dialog.stageStyleSentence?.trim()
+          ? again.dialog
+          : { ...again.dialog, stageStyleSentence: styleSentence }
+      }
+      if (styleSentence) {
         label = 'Stil'
         setStep('Stil …')
-        const sentence = getStoryStylePrompt(styleId)
-        const styled = await api.ai.filmStageStyle(dialog.id, { sentence })
-        currentDialog = styled.dialog
+        const styled = await api.ai.filmStageStyle(dialog.id, { sentence: styleSentence })
+        currentDialog = await keepStyle(styled.dialog)
         onUpdated(currentDialog, currentBoard)
       }
       const places = placesToDraw(currentDialog)
@@ -113,7 +120,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
         label = `Ort ${places[i]!.label}`
         setStep(`Ort ${i + 1} von ${places.length} …`)
         const drawn = await api.ai.filmStageRoom(dialog.id, places[i]!.key)
-        currentDialog = drawn.dialog
+        currentDialog = await keepStyle(drawn.dialog)
         currentBoard = drawn.board
         onUpdated(currentDialog, currentBoard)
       }
@@ -124,7 +131,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
         label = `Figurenbogen ${names[i]}`
         setStep(`Figurenbogen ${i + 1} von ${names.length} …`)
         const drawn = await api.ai.filmStageFigure(dialog.id, names[i]!)
-        currentDialog = drawn.dialog
+        currentDialog = await keepStyle(drawn.dialog)
         currentBoard = drawn.board
         onUpdated(currentDialog, currentBoard)
       }
