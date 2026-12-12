@@ -38,6 +38,8 @@ import {
   lineNeedsNativeFill,
   lineNeedsTargetTranslation,
   mergeTranslatedTargetLines,
+  openTargetLineLabel,
+  openTargetLinesMessage,
   prepareLinesForTargetTranslation,
   spokenLooksLikeSourceLanguage,
   TARGET_TRANSLATE_CHUNK,
@@ -1062,17 +1064,27 @@ export async function translateNativeDialogToTarget(
   }
   const filledBefore = countFilledTargetSpeech(prepared, targetLanguage, nativeLanguage)
   let translated = await translateDialog(toTranslate, targetLanguage)
-  const stillGerman = () =>
-    translated.filter((row) =>
-      spokenLooksLikeSourceLanguage(row.text || '', nativeLanguage, targetLanguage),
-    )
-  if (stillGerman().length === translated.length) {
-    translated = await translateDialog(toTranslate, targetLanguage)
+  const stillSource = () =>
+    translated
+      .map((row, index) =>
+        spokenLooksLikeSourceLanguage(row.text || '', nativeLanguage, targetLanguage) ? index : -1,
+      )
+      .filter((index) => index >= 0)
+  for (const index of stillSource()) {
+    try {
+      const again = await translateDialog([toTranslate[index]!], targetLanguage)
+      const text = again[0]?.text?.trim() || ''
+      if (text && !spokenLooksLikeSourceLanguage(text, nativeLanguage, targetLanguage)) {
+        translated = translated.map((row, i) => (i === index ? { ...row, text } : row))
+      }
+    } catch {
+      // Diese eine Zeile bleibt offen. Die anderen Zeilen bleiben.
+    }
   }
-  if (stillGerman().length === translated.length) {
-    throw new Error(
-      `Die KI hat ${languageName(targetLanguage)} nicht geschrieben (noch Deutsch). Bitte noch einmal «Zielsprache machen» drücken.`,
-    )
+  const left = stillSource()
+  if (left.length > 0 && left.length === translated.length) {
+    const labels = left.map((index) => openTargetLineLabel(lines, toTranslate[index]!))
+    throw new Error(openTargetLinesMessage(labels))
   }
   const merged = mergeTranslatedTargetLines(
     prepared,

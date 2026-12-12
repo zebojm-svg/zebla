@@ -28,6 +28,8 @@ import {
   zielspracheBusyLabel,
   countRemainingTargetWork,
   lineNeedsTargetBirkenbihl,
+  openTargetLineLabel,
+  openTargetLinesMessage,
 } from '../shared/film-dialog-native.ts'
 import { dialogNeedsNativeTranslation, planBoardWithoutAi } from '../shared/film-storyboard.ts'
 import {
@@ -209,6 +211,9 @@ if (!/catch\s*\{[\s\S]*return merged/.test(nativeFn ?? '')) {
 }
 if ((nativeFn?.match(/await translateDialog\(/g) ?? []).length < 2) {
   fail('noch Deutsch: einmal automatisch wiederholen, dann erst die Meldung')
+}
+if (!nativeFn?.includes('openTargetLinesMessage')) {
+  fail('nach zwei Versuchen nennt die Meldung die Zeile')
 }
 if (!aiSrc.includes('l.nativeText || l.text')) {
   fail('Übersetzer liest Deutsch aus nativeText oder text')
@@ -418,6 +423,29 @@ const germanOnlyInText = {
 }
 if (!looksLikeGerman('Setz dich bitte.')) fail('setz dich bitte ist Deutsch')
 if (!looksLikeGerman('Ramo hat Freunde eingeladen.')) fail('Erzähler-Satz ist Deutsch')
+const opaGerman = 'Hier ist es wunderschön. Genau der richtige Platz für unser Frühstück.'
+const opaSpanish = 'Es precioso aquí. Justo el lugar adecuado para nuestro desayuno.'
+const opaMixed = 'Es precioso aquí. El lugar justo para nuestro Frühstück.'
+if (!looksLikeGerman(opaGerman, 'es')) fail('Opa auf Deutsch bleibt Deutsch')
+if (looksLikeGerman(opaSpanish, 'es')) fail('spanisches es ist nicht das deutsche es')
+if (spokenLooksLikeSourceLanguage(opaSpanish, 'de', 'es')) {
+  fail('spanische Opa-Zeile gilt als Zielsprache')
+}
+if (looksLikeGerman(opaMixed, 'es')) {
+  fail('ein übrig gebliebenes Frühstück verwirft den spanischen Satz nicht')
+}
+if (!looksLikeGerman(opaGerman)) fail('ohne Zielsprache bleibt der Opa-Satz Deutsch')
+if (looksLikeGerman("C'est le bon endroit pour le petit-déjeuner.", 'fr')) {
+  fail('Französisch mit Cest bleibt Zielsprache')
+}
+const opaRow = { id: 'opa', speaker: 'Opa' }
+const miaRows = Array.from({ length: 8 }, (_, i) => ({ id: `mia-${i}`, speaker: 'Mia' }))
+if (openTargetLineLabel([...miaRows, opaRow], opaRow) !== 'Zeile 9 (Opa)') {
+  fail('offene Zeile heisst Zeile 9 (Opa)')
+}
+if (openTargetLinesMessage(['Zeile 9 (Opa)']) !== 'Zeile 9 (Opa) fehlt noch.') {
+  fail('eine offene Zeile wird genannt')
+}
 if (looksLikeGerman('خوش آمدید')) fail('Persisch ist kein Deutsch')
 if (!spokenLooksLikeSourceLanguage('Willkommen, Khan.', 'de', 'fa')) {
   fail('Deutsch in text gilt als Muttersprache, nicht als Ziel')
@@ -694,6 +722,13 @@ if (!translateFn.includes('skipBirkenbihl')) {
 }
 if (!translateFn.includes('slice(0, 4)')) {
   fail('Birkenbihl holt fehlende Zeilen in kleinen Paketen nach')
+}
+if (!translateFn.includes('lineNeedsTargetBirkenbihl')) {
+  fail('Birkenbihl läuft für jede Zeile mit Zielsprache, nicht nur für das Übersetzungspaket')
+}
+const targetLoopSrc = readFileSync(new URL('../src/lib/translateTarget.ts', import.meta.url), 'utf8')
+if (!targetLoopSrc.includes('fehlt noch')) {
+  fail('der Knopf zeigt die genannte Zeile, statt noch einmal zu bitten')
 }
 if (!translateFn.includes('Keine Zeile wurde ins')) {
   fail('0 übersetzte Zeilen sind ein Fehler, kein stilles Erfolg')

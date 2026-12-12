@@ -36,6 +36,10 @@ import {
   countFilledTargetSpeech,
   countRemainingTargetWork,
   dialogNeedsTargetTranslation,
+  lineNeedsTargetBirkenbihl,
+  lineNeedsTargetTranslation,
+  openTargetLineLabel,
+  openTargetLinesMessage,
   pickTargetBirkenbihlChunk,
   pickTargetTranslateChunk,
 } from '../shared/film-dialog-native.js'
@@ -269,6 +273,7 @@ export async function handleTranslate(req: VercelRequest, res: VercelResponse) {
     const allLines = dialog.sections.flatMap((s) => s.lines)
     const filledBefore = countFilledTargetSpeech(allLines, targetLanguage, sourceLanguage)
     let processed = allLines
+    let openNote = ''
     if (translateChunk.length > 0) {
       try {
         processed = await translateNativeDialogToTarget(
@@ -291,35 +296,41 @@ export async function handleTranslate(req: VercelRequest, res: VercelResponse) {
           })
           return
         }
-        throw err
+        if (/fehlt noch/.test(msg)) {
+          openNote = msg
+        } else {
+          throw err
+        }
       }
       const translatedNow = countFilledTargetSpeech(
         processed,
         targetLanguage,
         sourceLanguage,
       )
-      if (translatedNow <= filledBefore) {
+      if (translatedNow <= filledBefore && !openNote) {
         throw new HttpError(
           `Keine Zeile wurde ins ${languageName(targetLanguage)} übersetzt. Deutsch bleibt in der Deutsch-Zeile. Bitte noch einmal «Zielsprache machen» drücken.`,
           502,
         )
       }
-      const afterTranslate = await updateDialog(
-        dialog.id,
-        user.uid,
-        { targetLanguage, sections: remapLinesToSections(dialog.sections, processed) },
-        profile,
-      )
-      processed = afterTranslate.sections.flatMap((s) => s.lines)
+      if (translatedNow > filledBefore) {
+        const afterTranslate = await updateDialog(
+          dialog.id,
+          user.uid,
+          { targetLanguage, sections: remapLinesToSections(dialog.sections, processed) },
+          profile,
+        )
+        processed = afterTranslate.sections.flatMap((s) => s.lines)
+      }
     } else if (birkenbihlChunk.length === 0) {
       throw new HttpError(
         `Keine Zeile wurde ins ${languageName(targetLanguage)} übersetzt. Deutsch bleibt in der Deutsch-Zeile. Bitte noch einmal «Zielsprache machen» drücken.`,
         502,
       )
     }
-    const biSource = translateChunk.length > 0 ? translateChunk : birkenbihlChunk
-    const biIds = new Set(biSource.slice(0, 4).map((l) => l.id))
-    const biLines = processed.filter((l) => biIds.has(l.id))
+    const biLines = processed
+      .filter((line) => lineNeedsTargetBirkenbihl(line, targetLanguage, sourceLanguage))
+      .slice(0, 4)
     if (biLines.length > 0) {
       const fillBirkenbihl = () =>
         applyBirkenbihlDialog(biLines, sourceLanguage, targetLanguage, includeRomanization !== false)
@@ -361,18 +372,20 @@ export async function handleTranslate(req: VercelRequest, res: VercelResponse) {
     const doneMsg =
       translatedCount > 0
         ? `${translatedCount} Zeile${translatedCount === 1 ? '' : 'n'} auf ${lang}`
-        : `Birkenbihl für ${birkenbihlChunk.length} Zeile${
+        : `Birkenbihl für ${Math.max(birkenbihlChunk.length, 1)} Zeile${
             birkenbihlChunk.length === 1 ? '' : 'n'
           }`
+    const flat = updated.sections.flatMap((section) => section.lines)
+    const openLabels = flat
+      .filter((line) => lineNeedsTargetTranslation(line, targetLanguage, sourceLanguage))
+      .map((line) => openTargetLineLabel(flat, line))
+    const named = openTargetLinesMessage(openLabels)
     res.json({
       dialog: updated,
       translatedCount,
       remainingCount,
       httpStatus: 200,
-      message:
-        remainingCount > 0
-          ? `${doneMsg}. Noch ${remainingCount} Zeilen.`
-          : `${doneMsg}.`,
+      message: named || openNote || (remainingCount > 0 ? `${doneMsg}. Noch ${remainingCount} Zeilen.` : `${doneMsg}.`),
     })
   } catch (err) {
     sendError(res, err)

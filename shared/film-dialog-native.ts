@@ -33,11 +33,66 @@ export function lineHasTargetSpeech(
 const GERMAN_WORD_RE =
   /\b(der|die|das|den|dem|des|und|ist|hat|ein|eine|einen|einem|einer|nicht|ich|du|er|sie|es|wir|ihr|sich|auf|mit|von|zu|im|am|ins|ans|dass|wie|auch|nach|bei|aus|oder|aber|wenn|weil|als|noch|nur|schon|bitte|willkommen|eingeladen|freunde|setz|setzt|dich|euch|kessel|tee|ramo|willkommen)\b/i
 
+/** Spanische Wörter. «es» ist dort «ist», nicht das deutsche «es». */
+const SPANISH_WORD = new Set([
+  'el',
+  'la',
+  'los',
+  'las',
+  'un',
+  'una',
+  'que',
+  'para',
+  'con',
+  'por',
+  'del',
+  'al',
+  'esta',
+  'está',
+  'esto',
+  'aqui',
+  'aquí',
+  'muy',
+  'nuestro',
+  'nuestra',
+  'nuestros',
+  'nuestras',
+  'es',
+  'en',
+  'lo',
+  'hay',
+  'pero',
+  'como',
+  'este',
+  'ese',
+  'esa',
+  'donde',
+  'cuando',
+])
+
+function letterWords(text: string): string[] {
+  return text.toLowerCase().match(/\p{L}+/gu) ?? []
+}
+
+function isGermanWord(word: string): boolean {
+  return GERMAN_WORD_RE.test(` ${word} `)
+}
+
 /** Lateinischer Satz, der noch Deutsch ist — nicht die Zielsprache. */
-export function looksLikeGerman(text: string): boolean {
+export function looksLikeGerman(text: string, targetLanguage?: string): boolean {
   const t = text.trim()
   if (!t) return false
   if (/[^\u0000-\u024F]/.test(t)) return false
+  const tgt = (targetLanguage || '').slice(0, 2).toLowerCase()
+  if (tgt === 'es') {
+    const words = letterWords(t)
+    const germanHits = words.filter((word) => word !== 'es' && isGermanWord(word))
+    const umlauts = words.filter((word) => /[äöüß]/.test(word))
+    const marks = words.filter((word) => SPANISH_WORD.has(word)).length
+    if (marks >= 1 && germanHits.length === 0 && umlauts.length <= 1) return false
+    if (umlauts.length > 0) return true
+    return germanHits.length > 0
+  }
   if (/[äöüÄÖÜß]/.test(t)) return true
   return GERMAN_WORD_RE.test(t)
 }
@@ -58,7 +113,7 @@ export function spokenLooksLikeSourceLanguage(
   if (tgt && src === tgt) return false
   const hasNonLatin = /[^\u0000-\u024F]/.test(text)
   if (tgt && (isRtlLanguage(tgt) || needsRomanization(tgt)) && !hasNonLatin) return true
-  if (src === 'de') return looksLikeGerman(text)
+  if (src === 'de') return looksLikeGerman(text, tgt)
   return false
 }
 
@@ -259,6 +314,22 @@ export function translateTimeoutHintDe(message: string): string {
     return 'Das hat zu lange gedauert. Die fertigen Zeilen bleiben. Noch einmal «Zielsprache machen» — es macht nur die fehlenden Zeilen.'
   }
   return message
+}
+
+/** «Zeile 9 (Opa)». Zählung wie die Zeilen im Dialog, von oben. */
+export function openTargetLineLabel(
+  lines: Array<Pick<DialogLine, 'id' | 'speaker'>>,
+  line: Pick<DialogLine, 'id' | 'speaker'>,
+): string {
+  const index = lines.findIndex((item) => item.id === line.id)
+  const who = (line.speaker || '').trim() || 'Erzähler'
+  return index >= 0 ? `Zeile ${index + 1} (${who})` : who
+}
+
+export function openTargetLinesMessage(labels: string[]): string {
+  if (labels.length === 0) return ''
+  if (labels.length === 1) return `${labels[0]} fehlt noch.`
+  return `${labels.join(', ')} fehlen noch.`
 }
 
 export function zielspracheBusyLabel(remaining?: number | null): string {
