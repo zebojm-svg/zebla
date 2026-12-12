@@ -14,6 +14,7 @@ import { scenePlanRows } from '../shared/film-stage-plan.js'
 import {
   parsePersonBoxes,
   parseThingBoxes,
+  personAnswerNote,
   sceneAskedThings,
   sceneBaseUrl,
   stageSceneOf,
@@ -210,15 +211,33 @@ export async function findStageScenePeople(
     .join('\n')
   const things = sceneThingNames(dialog, board, panelId)
   const thingBlock = things.length ? `\n\nDinge:\n${things.map((name) => `- ${name}`).join('\n')}` : '\n\nDinge: keine.'
-  const parsed = await chatJsonWithImages<{ personen?: unknown; dinge?: unknown }>(
-    'Du markierst Personen und Dinge in einem Bild. Nur JSON, kein neues Bild.',
-    `${FIND_PEOPLE}\n\nPersonen:\n${who}${thingBlock}`,
-    [{ mimeType: 'image/jpeg', data: small.toString('base64') }],
-    { temperature: 0.1, timeoutMs: 90_000, timeoutMessage: 'Die Personen im Grundbild wurden nicht gefunden.' },
-  )
-  const boxes = parsePersonBoxes(parsed, names)
-  if (!boxes.length) throw new Error('Die Personen im Grundbild wurden nicht gefunden.')
-  const thingBoxes = parseThingBoxes(parsed, things)
+  const askOnce = async () =>
+    await chatJsonWithImages<{ personen?: unknown; dinge?: unknown }>(
+      'Du markierst Personen und Dinge in einem Bild. Nur JSON, kein neues Bild.',
+      `${FIND_PEOPLE}\n\nPersonen:\n${who}${thingBlock}`,
+      [{ mimeType: 'image/jpeg', data: small.toString('base64') }],
+      { temperature: 0.1, timeoutMs: 90_000, timeoutMessage: 'Die Personen im Grundbild wurden nicht gefunden.' },
+    )
+  let boxes: ReturnType<typeof parsePersonBoxes> = []
+  let thingBoxes: ReturnType<typeof parseThingBoxes> = []
+  let note = 'Die Antwort hatte keine Personen.'
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const parsed = await askOnce()
+      boxes = parsePersonBoxes(parsed, names)
+      thingBoxes = parseThingBoxes(parsed, things)
+      if (boxes.length) {
+        note = ''
+        break
+      }
+      note = personAnswerNote(parsed)
+      console.error(`Personen im Grundbild: ${note}`)
+    } catch (err) {
+      note = err instanceof Error && err.message.trim() ? err.message : 'Die Antwort hatte keine Personen.'
+      console.error(`Personen im Grundbild: ${note}`)
+    }
+  }
+  if (!boxes.length) throw new Error(`Die Personen im Grundbild wurden nicht gefunden. ${note}`)
   const fresh = await loadBoard(dialogId, userId, profile)
   const freshGroup = stageSceneOf(stageSceneGroups(fresh.dialog, fresh.board), panelId)
   const freshMaster =

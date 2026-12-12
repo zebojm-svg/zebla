@@ -25,6 +25,7 @@ import {
   frameRect,
   frameViewPercents,
   parsePersonBoxes,
+  personAnswerNote,
   listedThingNames,
   matchAskedThing,
   parseThingBoxes,
@@ -197,6 +198,40 @@ const parsed = parsePersonBoxes(
   ['Ramo', 'Schöme'],
 )
 if (parsed.length !== 1 || parsed[0]?.name !== 'Ramo') fail('nur genannte Personen, unbekannte fallen weg')
+const fromBody = parsePersonBoxes(
+  { personen: [{ name: 'Keller', körper: [80, 40, 900, 280] }] },
+  ['Frau Keller', 'Sami'],
+)
+if (fromBody.length !== 1 || fromBody[0]?.name !== 'Frau Keller' || !(fromBody[0]?.head.h > 0)) {
+  fail('Körper ohne eigenes Kopf-Feld zählt, Keller meint Frau Keller')
+}
+const fromBox = parsePersonBoxes(
+  { people: [{ name: 'Sami', box_2d: [100, 400, 800, 700] }] },
+  ['Sami', 'Frau Keller'],
+)
+if (fromBox.length !== 1 || fromBox[0]?.name !== 'Sami') fail('eine Box ohne Kopf und Körper zählt')
+if (!personAnswerNote({ fehler: 'leer' }).includes('keine Personen')) {
+  fail('eine leere Antwort nennt den Grund')
+}
+const bothBodies = [
+  { name: 'Sami', head: { x: 0.2, y: 0.1, w: 0.1, h: 0.1 }, body: { x: 0.15, y: 0.1, w: 0.2, h: 0.7 } },
+  { name: 'Frau Keller', head: { x: 0.6, y: 0.1, w: 0.1, h: 0.1 }, body: { x: 0.55, y: 0.1, w: 0.25, h: 0.75 } },
+]
+const onlySami = frameRect('halbnah', undefined, board.panels[1]!, [], bothBodies, [], ['Sami'])
+const bothCrop = frameRect('halbnah', undefined, board.panels[1]!, [], bothBodies)
+if (!(onlySami.x + onlySami.w < bothCrop.x + bothCrop.w - 0.05)) {
+  fail('halbnah mit nur Sami im Plan schneidet Frau Keller nicht mit')
+}
+const before = suggestFramesForScene({
+  panels: [
+    { id: 's1', isFirst: true, beforeArrival: true, lineKind: 'narrator', people: ['Sami'] },
+    { id: 's3', isFirst: false, beforeArrival: true, lineKind: 'narrator', people: ['Sami'] },
+    { id: 's4', isFirst: false, lineKind: 'narrator', people: ['Sami', 'Frau Keller'] },
+  ],
+  shoulderFaces: [],
+})
+if (before.get('s1')?.kind !== 'nah' || before.get('s1')?.name !== 'Sami') fail('vor dem Ankommen ist Bild 1 Nah auf Sami')
+if (before.get('s3')?.kind !== 'nah' || before.get('s3')?.name !== 'Sami') fail('vor dem Ankommen bleibt es Nah auf Sami')
 if (!boxFromBox2d([0, 0, 1000, 1000])) fail('eine volle Box bleibt')
 const fromBoxes = frameRect('nah', 'Ramo', board.panels[1]!, [], parsed)
 if (fromBoxes.y > (parsed[0]?.head.y ?? 1)) fail('Nah mit Markierung beginnt nicht unter dem Kopf')
@@ -228,6 +263,9 @@ if (!finder.includes('sceneAskedThings')) fail('Handlung und Erzähler liefern d
 const findFn = finder.split('export async function findStageScenePeople')[1]?.split('export async function')[0] ?? ''
 if ((findFn.match(/await loadBoard\(/g) ?? []).length < 2) {
   fail('speichern liest die Bühne noch einmal, damit ein anderer Klick nicht überschrieben wird')
+}
+if (!findFn.includes('attempt < 2') || !findFn.includes('console.error') || !findFn.includes('personAnswerNote')) {
+  fail('eine leere Personen-Antwort wird geloggt und einmal wiederholt')
 }
 const route = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 const peopleRoute = route.slice(route.indexOf("route === 'film-stage-scene-people'"), route.indexOf("route === 'film-stage-beautify-accept'"))
@@ -271,6 +309,7 @@ for (const label of [
   if (!baseUi.includes(label)) fail(`Einstellung fehlt: ${label}`)
 }
 if (!baseUi.includes('people.length === 2')) fail('der Schulter-Knopf gilt nur bei zwei Personen')
+if (!baseUi.includes('planPeople.length > 1')) fail('Beide halbnah nur, wenn der Plan beide für dieses Bild nennt')
 if (!baseUi.includes('saveFrame(fresh)')) fail('Wechsel der Einstellung verwirft den alten Rahmen')
 const page = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
 if (!page.includes('>Mehr<') || !page.includes('FilmStageBeautify')) fail('Bild verschönern bleibt unter Mehr')

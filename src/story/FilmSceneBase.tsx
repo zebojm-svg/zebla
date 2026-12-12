@@ -20,6 +20,7 @@ import {
   zoomFrame,
   type StageFrame,
 } from '../../shared/film-stage-scene'
+import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
 
@@ -61,6 +62,9 @@ export function FilmSceneBase({
       ? sharedPlacements(master.placements, panel.placements)
       : panel.placements
   const people = namesOnStage(onStage)
+  const planPeople =
+    scenePlanRows(dialog, board).rows.find((row) => row.panelId === panel.id)?.people.map((person) => person.name) ??
+    []
   const boxes = master?.stagePeopleBoxes ?? []
   const views = people.length === 2 ? shoulderViews(boxes) : []
   const shotUrl =
@@ -228,7 +232,7 @@ export function FilmSceneBase({
               Nah: {name}
             </option>
           ))}
-          <option value="halbnah">{people.length > 1 ? 'Beide halbnah' : 'Halbnah'}</option>
+          <option value="halbnah">{planPeople.length > 1 ? 'Beide halbnah' : 'Halbnah'}</option>
           {people.length === 2
             ? people.map((name) => {
                 const ready = Boolean(acceptedShoulderUrl(master?.stageShoulderShots, name))

@@ -189,7 +189,7 @@ export function FilmScenePlan({
       <p className="muted">
         {source === 'gelesen'
           ? 'Die Geschichte ist einmal gelesen. Du kannst jede Zelle ändern.'
-          : 'Noch die einfache Regel: wer in der Szene vorkommt, ist von Anfang an da. Ein gesprochener Satz ist keine Handlung. «Geschichte einmal lesen» schaut den ganzen Dialog an.'}{' '}
+          : 'Noch die einfache Regel: wer in der Szene vorkommt, ist von Anfang an da. Kommt jemand erst an, ist er vorher nicht auf dem Bild. Ein gesprochener Satz ist keine Handlung. «Geschichte einmal lesen» schaut den ganzen Dialog an.'}{' '}
         Ein Text-Aufruf, kein Bild.
       </p>
       <div className="film-scene-plan-scroll">
