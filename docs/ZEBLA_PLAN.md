@@ -16,7 +16,9 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Grundsatz.** Nicht jedes Detail per Regel korrigieren. Die KI darf Fehler machen. Der Mensch sieht sie und sagt in einem Satz, was nicht stimmt. «Nochmals» nimmt diesen Satz mit. Neue Regeln nur, wenn ein Fehler in fast jeder Geschichte vorkommt.
 
-**Bilder-Seite.** Oben ein Kasten «Nächster Schritt» mit genau einem grossen Knopf. Darunter pro Szene das Grundbild und eine kleine Reihe, Einstellung als Text, Klick öffnet das Bild. Figuren und Orte als Reihen. Stil, Plan, Stimmen, Bühnen und der alte Weg unter einem zugeklappten «Mehr einstellen». Gelbe Hinweise nur, wenn man etwas tun muss. Ist der Titel noch «Ohne Titel», zeigt das Feld die erste Zeile der Geschichte.
+**Bilder-Seite.** Live. Oben ein Kasten «Nächster Schritt» mit genau einem grossen Knopf. Darunter pro Szene das Grundbild und eine kleine Reihe, Einstellung als Text, Klick öffnet das Bild. Figuren und Orte als Reihen. Stil, Plan, Stimmen, Bühnen und der alte Weg unter einem zugeklappten «Mehr einstellen». Gelbe Hinweise nur, wenn man etwas tun muss. Ist der Titel noch «Ohne Titel», zeigt das Feld die erste Zeile der Geschichte.
+
+**Stimmen bleiben.** Pro Zeile steht, mit welcher Stimme das mp3 gemacht wurde (Name und Hash). «Stimmen angleichen (N Zeilen)» spricht nur Zeilen neu, deren Stimme fehlt oder nicht zur Person passt. Dieselbe Person hat in jeder Zeile denselben Stimm-Text, ohne Stimmung dazwischen. Zwei Männer klingen verschieden (tief und hell). Unter Stimmen: Probe hören. Fehlt die Datei, bleibt es still.
 
 **Bühne = wer, wo, wie gross. Text = was die Figur tut.**
 

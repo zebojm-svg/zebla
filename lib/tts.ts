@@ -327,7 +327,7 @@ export async function synthesizeSpeech(req: TtsRequest): Promise<TtsResult> {
   const speakingRate = Math.min(1.3, Math.max(0.4, req.rate ?? 0.85))
   const pitch = Math.min(10, Math.max(-10, req.pitch ?? 0))
 
-  if (usesGeminiTts(req.languageCode)) {
+  if (usesGeminiTts(req.languageCode) || isGeminiTtsVoiceName(req.voiceName)) {
     const voiceOverride =
       req.voiceName && isGeminiTtsVoiceName(req.voiceName) ? req.voiceName : undefined
     return callGeminiSynthesize(

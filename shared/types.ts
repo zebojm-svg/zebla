@@ -87,6 +87,8 @@ export interface DialogLine {
   imagePrompt?: string
   /** Gespeicherte Cloud-TTS-Audiodatei (wird nur einmal generiert). */
   audioUrl?: string
+  /** Stimme, mit der audioUrl gemacht wurde. Fehlt sie, ist es die alte Stimme. */
+  audioVoice?: { voiceName: string; promptHash: string }
   /** Regie Bild (Pose, Ort, wo die Figur steht). */
   cueImage?: string
   /** Regie Ton (Geräusch, Musik, Stille). */

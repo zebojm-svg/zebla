@@ -16,8 +16,9 @@ import {
   getSpeakerVoice,
   mergeVoiceProfilesIntoDialog,
   resolveSpeakerGender,
-  ttsDeliveryForSpeaker,
+  type SpeakerVoiceProfile,
 } from './speaker-voice.js'
+import { voicePromptHash } from '../shared/voice-stamp.js'
 import { TTS_STORAGE_SPEAKING_RATE } from './tts-storage.js'
 import { isGeminiTtsVoiceName, usesGeminiTts } from '../shared/tts-routing.js'
 
@@ -43,6 +44,17 @@ function voiceSpeaker(
   line: Pick<DialogLine, 'kind' | 'speaker' | 'text' | 'cueImage'>,
 ): string {
   return spokenSpeakerName(line) || line.speaker
+}
+
+function lineWithVoice(line: DialogLine, audioUrl: string, voice: SpeakerVoiceProfile): DialogLine {
+  return {
+    ...line,
+    audioUrl,
+    audioVoice: {
+      voiceName: voice.voiceName,
+      promptHash: voicePromptHash(voice.voicePrompt || ''),
+    },
+  }
 }
 
 async function ensureSpeakerVoicesOnDialog(
@@ -136,7 +148,6 @@ export async function getOrCreateLineAudio(
   const who = voiceSpeaker(found.line)
   const speakerIdx = speakerSlot(dialog, who)
   const voice = getSpeakerVoice(dialog, who)
-  const delivery = ttsDeliveryForSpeaker(dialog, who)
 
   const tts = await synthesizeSpeech({
     text: speechText,
@@ -145,8 +156,8 @@ export async function getOrCreateLineAudio(
     gender: voice.gender,
     speakerIndex: speakerIdx,
     voiceName: voice.voiceName,
-    voicePrompt: voice.voicePrompt || delivery.stylePrompt,
-    pitch: delivery.pitch,
+    voicePrompt: voice.voicePrompt,
+    pitch: 0,
   })
 
   const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, lineId)
@@ -156,7 +167,7 @@ export async function getOrCreateLineAudio(
       ? {
           ...section,
           lines: section.lines.map((line, li) =>
-            li === found.lineIndex ? { ...line, audioUrl } : line,
+            li === found.lineIndex ? lineWithVoice(line, audioUrl, voice) : line,
           ),
         }
       : section,
@@ -208,7 +219,6 @@ export async function ensureDialogAudio(
       const who = voiceSpeaker(line)
       const speakerIdx = speakerSlot(dialog, who)
       const voice = getSpeakerVoice(dialog, who)
-      const delivery = ttsDeliveryForSpeaker(dialog, who)
       const tts = await synthesizeSpeech({
         text: speechText,
         languageCode: dialog.targetLanguage,
@@ -216,14 +226,14 @@ export async function ensureDialogAudio(
         gender: voice.gender,
         speakerIndex: speakerIdx,
         voiceName: voice.voiceName,
-        voicePrompt: voice.voicePrompt || delivery.stylePrompt,
-        pitch: delivery.pitch,
+        voicePrompt: voice.voicePrompt,
+        pitch: 0,
       })
       const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, line.id)
       generated++
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? { ...l, audioUrl } : l)),
+        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice) : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
@@ -247,7 +257,6 @@ export async function regenerateSpeakerAudio(
   dialog = await ensureSpeakerVoicesOnDialog(dialogId, userId, dialog)
   const speakerIdx = speakerSlot(dialog, speaker)
   const voice = getSpeakerVoice(dialog, speaker)
-  const delivery = ttsDeliveryForSpeaker(dialog, speaker)
 
   let generated = 0
   for (const section of dialog.sections) {
@@ -264,15 +273,15 @@ export async function regenerateSpeakerAudio(
         gender: voice.gender,
         speakerIndex: speakerIdx,
         voiceName: voice.voiceName,
-        voicePrompt: voice.voicePrompt || delivery.stylePrompt,
-        pitch: delivery.pitch,
+        voicePrompt: voice.voicePrompt,
+        pitch: 0,
       })
       const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, line.id)
       generated++
 
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? { ...l, audioUrl } : l)),
+        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice) : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated

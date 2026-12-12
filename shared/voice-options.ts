@@ -10,9 +10,9 @@ const GEMINI: VoiceChoice[] = [
   { name: 'Kore', gender: 'female', label: 'Kore (weiblich)' },
   { name: 'Aoede', gender: 'female', label: 'Aoede (weiblich)' },
   { name: 'Leda', gender: 'female', label: 'Leda (weiblich)' },
-  { name: 'Charon', gender: 'male', label: 'Charon (männlich)' },
-  { name: 'Puck', gender: 'male', label: 'Puck (männlich)' },
-  { name: 'Fenrir', gender: 'male', label: 'Fenrir (männlich)' },
+  { name: 'Charon', gender: 'male', label: 'Charon (tief)' },
+  { name: 'Puck', gender: 'male', label: 'Puck (hell)' },
+  { name: 'Fenrir', gender: 'male', label: 'Fenrir (kräftig)' },
 ]
 
 const CLASSIC: Record<string, VoiceChoice[]> = {
@@ -41,5 +41,9 @@ export function usesGeminiVoicePicker(languageCode: string): boolean {
 export function voiceChoicesForLanguage(languageCode: string): VoiceChoice[] {
   const key = languageCode.slice(0, 2).toLowerCase()
   if (usesGeminiVoicePicker(languageCode)) return GEMINI
-  return CLASSIC[key] ?? []
+  const classic = CLASSIC[key] ?? []
+  const males = GEMINI.filter(
+    (voice) => voice.gender === 'male' && !classic.some((item) => item.name === voice.name),
+  )
+  return [...males, ...classic]
 }
