@@ -34,7 +34,6 @@ import { useSceneStills } from './generateSceneStills'
 import type { Dialog } from '../types'
 import type { FilmPlan, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import {
-  boardNeedsDrawing,
   dialogNeedsNativeFill,
   dialogNeedsNativeTranslation,
   dialogNeedsTargetTranslation,
@@ -418,7 +417,6 @@ export function FilmStoryboardPage() {
     [board, dialog],
   )
   const boardFitsDialog = Boolean(board && dialog && boardFollowsDialog(board, dialog))
-  const missing = boardFitsDialog ? boardNeedsDrawing(board ?? undefined) : 0
   const repeatedTitles = dialog ? repeatedDialogSectionTitles(dialog) : []
 
   if (loading) {
@@ -571,12 +569,6 @@ export function FilmStoryboardPage() {
 
       {board ? (
         <>
-          {missing > 0 ? (
-            <p className="alert alert-warn">
-              {missing} Teil{missing === 1 ? '' : 'e'} fehlen.
-            </p>
-          ) : null}
-
           <FilmStageSetup
             dialog={dialog}
             board={board}

@@ -5,6 +5,8 @@
 import { readFileSync } from 'node:fs'
 import {
   emptyRoomPrompt,
+  placeTimeLine,
+  storyIsNight,
   EMPTY_ROOM_BRIEF,
   panelsWithRoomPlates,
   clearRoomStamm,
@@ -77,6 +79,21 @@ const prompt = emptyRoomPrompt({
 if (!prompt.includes('Aquarell mit Tusche') || !prompt.includes('No people') || /Lena|Mama/.test(prompt)) {
   fail('Auftrag: Stil, leerer Raum, keine Personennamen')
 }
+if (!prompt.includes('daylight') || prompt.includes('Time of day: night')) fail('ohne Angabe ist es Tag')
+const garden = emptyRoomPrompt({
+  styleSentence: 'warm practical light (a lamp, small string lights)',
+  label: 'Garten',
+  description: 'Rasen und ein Apfelbaum',
+  storyText: 'Leo besucht am Samstag tagsüber seine Grossmutter.',
+})
+if (!garden.includes('Outdoors: daylight') || garden.includes('Time of day: night')) {
+  fail('der Garten am Tag bleibt hell, auch wenn der Stil Lampen nennt')
+}
+if (garden.indexOf('daylight') < garden.indexOf('string lights')) fail('die Tageszeit steht nach dem Stil')
+if (!storyIsNight('Nachts im Garten')) fail('Nacht nur, wenn die Geschichte Nacht sagt')
+if (storyIsNight('Garten', 'Leo sucht tagsüber die Katze. Nachts schläft er.')) fail('Tag und Nacht zusammen bleiben Tag')
+const night = placeTimeLine('Garten', 'Nachts sucht er die Katze', '')
+if (!night.includes('Time of day: night') || night.includes('daylight')) fail('eine Nachtgeschichte bleibt Nacht')
 
 const parkKey = stagePlaceOf('Park mit Holzbank').key
 const painted = panelsWithRoomPlates(

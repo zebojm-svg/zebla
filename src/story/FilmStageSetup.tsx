@@ -12,6 +12,7 @@ import {
   type StagePoseLine,
 } from '../../shared/film-figure-sheet'
 import { appearanceText } from '../../shared/film-figure-look'
+import { eveningAnchor } from '../../shared/film-evening'
 import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -582,7 +583,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
           const stammUrl = room?.stammUrl?.trim()
           const drawing = busy === place.key
           return (
-            <div key={place.key} className="film-stage-room">
+            <div key={place.key} id={eveningAnchor('ort', place.key)} className="film-stage-room">
               {plateUrl ? <img src={plateUrl} alt="" /> : <div className="film-stage-room-empty">Noch leer</div>}
               {stammUrl ? (
                 <div>
@@ -647,7 +648,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
           const drawing = busy === `figur:${name}`
           const poses = linesFor(name)
           return (
-            <div key={name} className="film-stage-room">
+            <div key={name} id={eveningAnchor('figur', name)} className="film-stage-room">
               {sheet ? (
                 <button
                   type="button"

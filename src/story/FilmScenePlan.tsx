@@ -16,6 +16,7 @@ import {
   type ScenePlanRow,
 } from '../../shared/film-stage-plan'
 import { stillPackNumber } from '../../shared/film-still-pack'
+import { eveningAnchor } from '../../shared/film-evening'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
 
 type Draft = { placeKey: string; who: string; actions: string }
@@ -183,7 +184,7 @@ export function FilmScenePlan({
   }
 
   return (
-    <section className="film-scene-plan">
+    <section id={eveningAnchor('plan')} className="film-scene-plan">
       <h2>Szenenplan</h2>
       <p className="muted">
         {source === 'gelesen'

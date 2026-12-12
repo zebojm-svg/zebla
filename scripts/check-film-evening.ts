@@ -132,6 +132,7 @@ if (readyToPaint(ready, done) || prepareOpen(ready, done)) fail('fertige Grundbi
 const page = readFileSync(new URL('../src/story/FilmEvening.tsx', import.meta.url), 'utf8')
 if (!page.includes('Alles vorbereiten') || !page.includes('Alle Grundbilder malen')) fail('die beiden Knöpfe fehlen')
 if (!page.includes('Bitte anschauen') || !page.includes('Nochmals')) fail('die Liste zum Anschauen fehlt')
+if (!page.includes('scrollIntoView') || !page.includes('<img')) fail('die Liste zeigt Bilder und springt hin')
 if (!page.includes('Ort ${i + 1} von ${places.length}')) fail('der Fortschritt nennt Ort 1 von 2')
 if (!page.includes('filmStageSceneBeautifyAccept')) fail('das Grundbild wird übernommen, ohne Prüfschleife')
 if (page.includes('judge') || page.includes('filmStageSceneBeautifyDiscard')) fail('keine Prüfschleife, kein Wegwerfen')
@@ -148,5 +149,6 @@ if (!lookFn.includes('!storedLook')) fail('gefülltes Aussehen wird nicht übers
 const boardPage = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
 if (!boardPage.includes('<FilmEvening')) fail('der Knopf steht oben auf Bilder')
 if (boardPage.includes('Zielsprache machen')) fail('Zielsprache machen bleibt unter Text')
+if (boardPage.includes('Teile fehlen')) fail('der Hinweis Teile fehlen ist weg')
 
 console.log('OK evening')

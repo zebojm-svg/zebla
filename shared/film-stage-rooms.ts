@@ -54,7 +54,46 @@ export function stagePlacesFromPanels(
   return [...groups.values()]
 }
 
-export function emptyRoomPrompt(input: { styleSentence?: string; label: string; description?: string }): string {
+const NIGHT_WORD = /\b(nachts|nacht|mitternacht|mondschein|sternenhimmel)\b/iu
+const DAY_WORD = /\b(tagsüber|tageslicht|vormittag|mittag|nachmittag|morgens|sonnig)\b/iu
+const OUTDOOR_WORD =
+  /\b(garten|park|schulhof|hof|stra[sß]e|wald|wiese|spielplatz|draussen|draußen)\b|\bweg\b/iu
+
+function mentionsNight(text: string): boolean {
+  return NIGHT_WORD.test(text)
+}
+
+function mentionsDay(text: string): boolean {
+  return DAY_WORD.test(text)
+}
+
+/** Nacht nur, wenn die Geschichte Nacht sagt und nicht Tag. Sonst Tag. */
+export function storyIsNight(placeText: string, storyText = ''): boolean {
+  if (mentionsNight(placeText) && !mentionsDay(placeText)) return true
+  if (mentionsDay(placeText) || mentionsNight(placeText)) return false
+  return mentionsNight(storyText) && !mentionsDay(storyText)
+}
+
+/** Tageszeit ausdrücklich. Ohne Angabe: Tag. Draussen: daylight. */
+export function placeTimeLine(label: string, placeText: string, storyText = ''): string {
+  const outdoors = OUTDOOR_WORD.test(`${label} ${placeText}`)
+  if (storyIsNight(placeText, storyText)) {
+    return outdoors
+      ? 'Time of day: night, as the story says. Outdoors at night.'
+      : 'Time of day: night, as the story says.'
+  }
+  const outside = outdoors
+    ? 'Outdoors: daylight, bright sky.'
+    : 'If this place is outdoors: daylight, bright sky. Indoors: daylight through the windows.'
+  return `Time of day: daytime. ${outside} No night, no street lamps, no string lights. This wins over any lamp in the drawing style.`
+}
+
+export function emptyRoomPrompt(input: {
+  styleSentence?: string
+  label: string
+  description?: string
+  storyText?: string
+}): string {
   const lines = [EMPTY_ROOM_BRIEF]
   const style = input.styleSentence?.trim() ?? ''
   if (style) lines.push('', `Drawing style: ${style}`)
@@ -62,6 +101,7 @@ export function emptyRoomPrompt(input: { styleSentence?: string; label: string; 
   const description = withoutStockPlaceHint(input.description ?? '')
   const place = [label, description].filter((part) => part && !isStockPlaceHint(part)).join('. ')
   if (place) lines.push('', `Place: ${place}`)
+  lines.push('', placeTimeLine(label, description, input.storyText ?? ''))
   return lines.join('\n')
 }
 
