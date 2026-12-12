@@ -72,7 +72,7 @@ const de = {
     'Zwei Finger auf Bild oder Dialog zum Zoomen · Doppelklick = zurücksetzen',
   'slideshow.sectionEnd': 'Abschnitt zu Ende — weiter für nächsten Abschnitt.',
   'slideshow.noDialog': 'Kein Dialog vorhanden.',
-  'slideshow.words': 'Wörter',
+  'slideshow.words': 'Wörter mitleuchten',
   'slideshow.start': 'Zum Anfang',
   'slideshow.prev': 'Zurück',
   'slideshow.next': 'Weiter',

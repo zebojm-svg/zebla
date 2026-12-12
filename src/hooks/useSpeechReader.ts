@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { lineSpeechText, slideHoldMs } from '../../shared/line-speech'
+import { glowIndexAt, playWords, wordWeights } from '../../shared/word-glow'
 import type { BirkenbihlWord } from '../types'
 
 const SPEECH_LANG_MAP: Record<string, string> = {
@@ -352,6 +353,8 @@ export function useSpeechReader(
   const [cloudTtsReady, setCloudTtsReady] = useState(false)
   const [ttsError, setTtsError] = useState<string | null>(null)
   const stoppedRef = useRef(false)
+  const glowOnRef = useRef(false)
+  const glowWordsRef = useRef<BirkenbihlWord[] | undefined>(undefined)
   const speakerVoicesRef = useRef<Map<string, SpeechSynthesisVoice>>(new Map())
   const speakerVoiceLangRef = useRef('')
   const speakerPitchRef = useRef<Map<string, number>>(new Map())
@@ -485,14 +488,22 @@ export function useSpeechReader(
         audio.volume = 1
         audio.playbackRate = Math.min(1.3, Math.max(0.4, rate))
         setActiveLineId(lineId)
-        setHighlightIndex(null)
+        setHighlightIndex(glowOnRef.current ? 0 : null)
 
         const cleanup = (ok: boolean) => {
           audio.onended = null
           audio.onerror = null
+          audio.ontimeupdate = null
           resolve(ok)
         }
 
+        audio.ontimeupdate = () => {
+          const words = playWords(glowWordsRef.current)
+          if (!glowOnRef.current || !words.length) return
+          const dur = audio.duration
+          if (!dur || !Number.isFinite(dur)) return
+          setHighlightIndex(glowIndexAt(wordWeights(words), audio.currentTime, dur))
+        }
         audio.onended = () => cleanup(true)
         audio.onerror = () => cleanup(false)
         audio.src = bust
@@ -586,6 +597,8 @@ export function useSpeechReader(
       ensureSpeakerVoices(allLines, speakerIndexMap, override ? speakLang : undefined)
 
       if (!override && useCloudTts && cloudTtsReady) {
+        glowOnRef.current = highlightWords
+        glowWordsRef.current = line.birkenbihl
         try {
           const ok = await speakCloud(line, rate)
           if (ok) {
