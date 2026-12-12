@@ -1,6 +1,7 @@
 import type { VercelRequest } from '@vercel/node'
 import { adminAuth } from './firebase-admin.js'
 import { meterAiUser } from './ai-usage-ledger.js'
+import { googleCreditMessageDe } from '../shared/google-credit.js'
 
 export interface AuthUser {
   uid: string
@@ -44,7 +45,7 @@ export function sendError(res: import('@vercel/node').VercelResponse, err: unkno
   }
   console.error(err)
   const message = err instanceof Error ? err.message : 'Interner Fehler'
-  res.status(500).json({ error: message })
+  res.status(500).json({ error: googleCreditMessageDe(message) ?? message })
 }
 
 export function methodNotAllowed(res: import('@vercel/node').VercelResponse) {

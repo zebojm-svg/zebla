@@ -22,6 +22,7 @@ import {
   type FilmStoryboardPanel,
 } from './film-storyboard.js'
 import { stillUrlOkAsRefSource } from './film-ref-approval.js'
+import { googleCreditMessageDe } from './google-credit.js'
 import type { Dialog, FilmInventory } from './types.js'
 
 export { STILL_EDIT_DIRECTOR_DE }
@@ -886,6 +887,8 @@ export async function runStillEditPlannerModelAttempts<T extends StillEditPackze
 export function stillEditPlannerErrorDe(err: unknown): string {
   const original = err instanceof Error ? err.message : String(err ?? '')
   const raw = stripVendorUrls(original)
+  const credit = googleCreditMessageDe(original) || googleCreditMessageDe(raw)
+  if (credit) return credit
   if (raw === STILL_EDIT_PLANNER_QUOTA_DE || isStillEditPlannerQuotaError(original) || isStillEditPlannerQuotaError(raw)) {
     return STILL_EDIT_PLANNER_QUOTA_DE
   }
@@ -936,6 +939,8 @@ export function stillEditPlannerErrorDe(err: unknown): string {
 /** Fehler von «Bild ändern» — nicht auf «Diese Szene erzeugen» umbiegen. */
 export function stillEditTimeoutHintDe(message: string): string {
   const clean = stripVendorUrls(message)
+  const credit = googleCreditMessageDe(message) || googleCreditMessageDe(clean)
+  if (credit) return credit
   if (clean === STILL_EDIT_PLANNER_QUOTA_DE || isStillEditPlannerQuotaError(clean)) {
     return STILL_EDIT_PLANNER_QUOTA_DE
   }
@@ -1023,6 +1028,8 @@ export function stillEditImageErrorDe(err: unknown): string {
   if (raw === STILL_EDIT_FLUX_BILLING_DE || isStillEditFluxBillingError(original) || isStillEditFluxBillingError(raw)) {
     return STILL_EDIT_FLUX_BILLING_DE
   }
+  const credit = googleCreditMessageDe(original) || googleCreditMessageDe(raw)
+  if (credit) return credit
   const reason = stillEditReasonDe(raw)
   if (reason) return reason
   if (raw === STILL_EDIT_PLANNER_QUOTA_DE || isStillEditPlannerQuotaError(original) || isStillEditPlannerQuotaError(raw)) {

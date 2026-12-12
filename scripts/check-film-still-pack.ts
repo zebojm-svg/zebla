@@ -62,6 +62,7 @@ import {
   type StillCatalogItem,
 } from '../shared/film-still-pack.ts'
 import { clientTimeoutMessage } from '../shared/api-timeout.ts'
+import { GOOGLE_CREDIT_DE } from '../shared/google-credit.ts'
 import {
   buildFilmStillPrompt,
   stillEditHintPriorityEn,
@@ -691,8 +692,14 @@ if (
 const sdk402 =
   '[GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent: [402 Payment Required]'
 if (stillEditPlannerGoogleHttpStatus(sdk402) !== 402) fail('Google 402 Payment Required erkennen')
-if (stillEditPlannerErrorDe(new Error(sdk402)).includes('http') || stillEditPlannerErrorDe(new Error(sdk402)).includes('googleapis')) {
-  fail('402 ohne Google-URL in der Meldung')
+if (stillEditPlannerErrorDe(new Error(sdk402)) !== GOOGLE_CREDIT_DE) {
+  fail('402 ist das aufgebrauchte Google-Guthaben, ohne noch einmal')
+}
+if (stillEditPlannerErrorDe(new Error('429 Too Many Requests')) !== GOOGLE_CREDIT_DE) {
+  fail('429 ist dasselbe Guthaben, ohne noch einmal')
+}
+if (stillEditPlannerErrorDe(new Error('Your prepayment credits are depleted')) !== GOOGLE_CREDIT_DE) {
+  fail('prepayment credits ist das Guthaben')
 }
 const quota = stillEditPlannerErrorDe(new Error(quotaRaw))
 if (quota !== STILL_EDIT_PLANNER_QUOTA_DE) fail('Quota wie Probe, ohne URL')
@@ -856,8 +863,11 @@ if (
 if (stillEditImageErrorDe(new Error(sdk402)).includes('Packzettel')) {
   fail('Bild-Fehler sagt nicht Packzettel — 402 am Planner ist kein rotes Tor')
 }
-if (stillEditImageErrorDe(new Error(sdk402)) !== 'Das Bild konnte nicht neu gemalt werden (402). Bitte noch einmal «Bild ändern».') {
-  fail('402 an der Bild-KI ist (402) auf Deutsch, ohne URL')
+if (stillEditImageErrorDe(new Error(sdk402)) !== GOOGLE_CREDIT_DE) {
+  fail('402 an der Bild-KI ist das aufgebrauchte Google-Guthaben, ohne noch einmal')
+}
+if (stillEditImageErrorDe(new Error(GOOGLE_CREDIT_DE)) !== GOOGLE_CREDIT_DE) {
+  fail('der Guthaben-Satz bleibt derselbe Satz')
 }
 if (stillEditImageErrorDe(new Error(STILL_EDIT_PLANNER_ERROR_DE)) !== STILL_EDIT_IMAGE_ERROR_DE) {
   fail('Packzettel-Satz nicht als Bild-Fehler zeigen')

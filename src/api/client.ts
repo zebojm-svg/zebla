@@ -12,6 +12,7 @@ import {
   STILL_EDIT_PLANNER_GOOGLE_DE,
 } from '../../shared/film-still-pack'
 import { RefApprovalRequired } from '../../shared/film-ref-approval'
+import { googleCreditMessageDe } from '../../shared/google-credit'
 
 const STILL_EDIT_PLAN_TIMEOUT_MS = STILL_EDIT_PLAN_CLIENT_TIMEOUT_MS
 
@@ -103,6 +104,11 @@ async function request<T>(
       throw new RefApprovalRequired(err.refApprovalBlock)
     }
     const fromServer = typeof err?.error === 'string' ? err.error.trim() : ''
+    const credit =
+      res.status === 402 || res.status === 429
+        ? googleCreditMessageDe(String(res.status))
+        : googleCreditMessageDe(fromServer) || googleCreditMessageDe(text)
+    if (credit) throw new Error(credit)
     if (fromServer) throw new Error(fromServer)
     throw new Error(
       isStillEditPlanPath(path)
