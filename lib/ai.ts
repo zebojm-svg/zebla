@@ -982,7 +982,7 @@ export async function translateDialog(
     const result = await chatJson<{ lines?: { speaker: string; text: string }[] }>(
       `Du übersetzt gesprochene Dialogzeilen von der Muttersprache (meist Deutsch) ins ${targetName} (Code: ${targetLanguage}).
 Feld "text" jedes Eintrags ist die Muttersprache — noch NICHT die Zielsprache.
-Schreibe in "text" NUR die Übersetzung auf ${targetName}. Nicht auf Deutsch lassen. Kein Birkenbihl, keine Lautschrift, keine Umschrift.
+Schreibe in "text" NUR die Übersetzung auf ${targetName}. Nicht auf Deutsch lassen. Hallo, Ja und Auslassungspunkte werden mitübersetzt, die drei Punkte dürfen bleiben. Kein Birkenbihl, keine Lautschrift, keine Umschrift.
 Sprecher-Namen bleiben in lateinischer Schrift (Ramo, Khan, Ubai, Schöme).
 Gleiche Anzahl Zeilen. JSON: { "lines": [{ "speaker": "...", "text": "Satz auf ${targetName}" }] }`,
       JSON.stringify(payload),

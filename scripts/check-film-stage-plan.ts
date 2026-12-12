@@ -10,6 +10,8 @@ import {
   formatPlanActions,
   mergePlanDrafts,
   normalizeScenePlan,
+  phoneOnlyNames,
+  planBilderFromAnswer,
   PARK_KITCHEN_DIALOG_ID,
   parsePlanPeople,
   personFieldAction,
@@ -533,14 +535,68 @@ if (
   !SCENE_PLAN_RULES.includes('bleibt da') ||
   !SCENE_PLAN_RULES.includes('Ort gilt') ||
   !SCENE_PLAN_RULES.includes('nie eine Handlung') ||
-  !SCENE_PLAN_RULES.includes('ersten Bild')
+  !SCENE_PLAN_RULES.includes('ersten Bild') ||
+  !SCENE_PLAN_RULES.includes('Telefon')
 ) {
   fail('die Regel steht im Auftrag')
+}
+const phoneLines: PlanLine[] = [
+  {
+    panelId: 't1',
+    sectionId: 'treppe',
+    kind: 'narrator',
+    lineText: 'Sami telefoniert im Treppenhaus mit seiner Mutter.',
+    actionText: '',
+    speaker: '',
+  },
+  {
+    panelId: 't2',
+    sectionId: 'treppe',
+    kind: 'speech',
+    lineText: 'Ich bin schon unterwegs.',
+    actionText: '',
+    speaker: 'Mutter',
+  },
+  {
+    panelId: 'w1',
+    sectionId: 'wohnung',
+    kind: 'narrator',
+    lineText: 'Frau Keller öffnet die Tür.',
+    actionText: '',
+    speaker: '',
+  },
+]
+const phonePlan = ruleScenePlan({
+  lines: phoneLines,
+  places: [
+    { key: 'sec:treppe', label: 'Treppenhaus' },
+    { key: 'sec:wohnung', label: 'Wohnung Frau Keller' },
+  ],
+  cast: ['Sami', 'Mutter', 'Frau Keller'],
+})
+const onPicture = (id: string) => phonePlan.find((row) => row.panelId === id)?.people.map((person) => person.name) ?? []
+if (phoneOnlyNames(phoneLines, ['Sami', 'Mutter', 'Frau Keller']).join(',') !== 'Mutter') {
+  fail('die Mutter ist nur am Telefon')
+}
+if (onPicture('t1').includes('Mutter') || onPicture('t2').includes('Mutter')) {
+  fail('die Mutter steht nicht auf dem Bild')
+}
+if (!onPicture('t1').includes('Sami')) fail('Sami bleibt im Treppenhaus')
+if (!onPicture('w1').includes('Frau Keller')) fail('Frau Keller ist in der Wohnung')
+const asList = planBilderFromAnswer([{ id: 't1' }])
+const asBilder = planBilderFromAnswer({ bilder: [{ id: 't1' }, { id: 't2' }] })
+const asNested = planBilderFromAnswer({ plan: { bilder: [{ id: 'w1' }] } })
+const asEmpty = planBilderFromAnswer({ fehler: 'keine' })
+if (asList.length !== 1 || asBilder.length !== 2 || asNested.length !== 1 || asEmpty.length !== 0) {
+  fail('die Bilderliste kommt auch ohne den Schlüssel bilder')
 }
 const lib = readFileSync(new URL('../lib/film-stage-plan.ts', import.meta.url), 'utf8')
 const readFn = lib.slice(lib.indexOf('export async function readFilmScenePlan'), lib.indexOf('export async function saveFilmScenePlan'))
 if (!readFn.includes('chatJson') || lib.includes('paintGeminiParts')) fail('ein Text-Aufruf, keine Bild-KI')
 if (readFn.split('chatJson').length !== 2) fail('die Geschichte wird einmal gelesen')
+if (!readFn.includes('attempt < 2') || !readFn.includes('Die Antwort hatte keine Bilder')) {
+  fail('eine leere Antwort wird einmal wiederholt und der Grund genannt')
+}
 const suggest = readFileSync(new URL('../lib/film-stage-suggest.ts', import.meta.url), 'utf8')
 if (suggest.includes('chatJson') || suggest.includes('paintGeminiParts') || !suggest.includes('ruleScenePlan')) {
   fail('der Vorschlag pro Zeile bleibt ohne KI und merkt sich, wer da ist')

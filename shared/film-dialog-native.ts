@@ -70,6 +70,62 @@ const SPANISH_WORD = new Set([
   'cuando',
 ])
 
+/** Französische Wörter. «es» und «du» sind dort Verb und Artikel, nicht das deutsche «es» und «du». */
+const FRENCH_WORD = new Set([
+  'le',
+  'la',
+  'les',
+  'un',
+  'une',
+  'des',
+  'du',
+  'de',
+  'je',
+  'tu',
+  'il',
+  'elle',
+  'on',
+  'nous',
+  'vous',
+  'est',
+  'sont',
+  'oui',
+  'non',
+  'allo',
+  'allô',
+  'chez',
+  'pour',
+  'avec',
+  'dans',
+  'que',
+  'qui',
+  'pas',
+  'ne',
+  'mon',
+  'ma',
+  'ce',
+  'et',
+  'au',
+  'aux',
+  'en',
+  'deja',
+  'déjà',
+  'quoi',
+  'chere',
+  'chère',
+  'route',
+  'maison',
+  'voisin',
+  'voisine',
+  'salut',
+  'bonjour',
+  'moi',
+  'vers',
+])
+
+/** Stehen in beiden Sprachen. «Ja», «hallo» und … sind kein Beweis für Deutsch. */
+const FRENCH_SHARED = new Set(['es', 'du', 'des'])
+
 function letterWords(text: string): string[] {
   return text.toLowerCase().match(/\p{L}+/gu) ?? []
 }
@@ -91,6 +147,15 @@ export function looksLikeGerman(text: string, targetLanguage?: string): boolean 
     const marks = words.filter((word) => SPANISH_WORD.has(word)).length
     if (marks >= 1 && germanHits.length === 0 && umlauts.length <= 1) return false
     if (umlauts.length > 0) return true
+    return germanHits.length > 0
+  }
+  if (tgt === 'fr') {
+    const words = letterWords(t)
+    const germanHits = words.filter((word) => !FRENCH_SHARED.has(word) && isGermanWord(word))
+    const umlauts = words.filter((word) => /[äöüß]/.test(word))
+    const marks = words.filter((word) => FRENCH_WORD.has(word)).length
+    if (marks >= 1 && germanHits.length === 0 && umlauts.length <= 1) return false
+    if (umlauts.length > 0 && marks === 0) return true
     return germanHits.length > 0
   }
   if (/[äöüÄÖÜß]/.test(t)) return true

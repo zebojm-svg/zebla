@@ -438,6 +438,15 @@ if (!looksLikeGerman(opaGerman)) fail('ohne Zielsprache bleibt der Opa-Satz Deut
 if (looksLikeGerman("C'est le bon endroit pour le petit-déjeuner.", 'fr')) {
   fail('Französisch mit Cest bleibt Zielsprache')
 }
+const kellerGerman =
+  'Ja, hallo? ... Ach, hallo liebe Nachbarin. Ja, er ist bei mir. ... Was, du bist schon unterwegs nach Hause?'
+const kellerFrench =
+  'Ja, allô ? ... Ah, allô chère voisine. Oui, il est chez moi. ... Quoi, tu es déjà en route vers la maison ?'
+if (!looksLikeGerman(kellerGerman, 'fr')) fail('Frau Keller auf Deutsch bleibt Deutsch')
+if (looksLikeGerman(kellerFrench, 'fr')) fail('französisches es und hallo sind nicht Deutsch')
+if (spokenLooksLikeSourceLanguage(kellerFrench, 'de', 'fr')) {
+  fail('die französische Telefonzeile gilt als Zielsprache')
+}
 const opaRow = { id: 'opa', speaker: 'Opa' }
 const miaRows = Array.from({ length: 8 }, (_, i) => ({ id: `mia-${i}`, speaker: 'Mia' }))
 if (openTargetLineLabel([...miaRows, opaRow], opaRow) !== 'Zeile 9 (Opa)') {

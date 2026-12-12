@@ -411,7 +411,10 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
           disabled={disabled || busy !== ''}
           placeholder="Zum Beispiel: Aquarell mit Tusche, weiche Farben, klare Umrisse"
           onChange={(event) => setSentence(event.target.value)}
-          onBlur={() => saveSentence()}
+          onBlur={() => {
+            if (disabled) return
+            saveSentence()
+          }}
         />
       </label>
       <div className="film-stage-style-file">

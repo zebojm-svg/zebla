@@ -1194,14 +1194,23 @@ export const api = {
           ...(dropName ? { dropName } : {}),
         }),
       }),
-    filmStagePlanRead: (dialogId: string) =>
-      request<{
-        dialog: import('../types').Dialog
-        board: import('../../shared/film-storyboard').FilmStoryboard
-      }>('/film-stage-plan', {
-        method: 'POST',
-        body: JSON.stringify({ dialogId }),
-      }),
+    filmStagePlanRead: async (dialogId: string) => {
+      const once = () =>
+        request<{
+          dialog: import('../types').Dialog
+          board: import('../../shared/film-storyboard').FilmStoryboard
+        }>('/film-stage-plan', {
+          method: 'POST',
+          body: JSON.stringify({ dialogId }),
+        })
+      try {
+        return await once()
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : ''
+        if (/angehalten/i.test(msg)) throw err
+        return await once()
+      }
+    },
     filmStagePlanSave: (
       dialogId: string,
       source: 'regel' | 'gelesen',
