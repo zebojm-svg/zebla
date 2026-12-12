@@ -6,6 +6,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import type { Dialog } from '../shared/types.ts'
 import { nextDistinctMaleVoice } from '../shared/tts-routing.ts'
+import { PARK_DIALOG_ID } from '../shared/film-figure-look.ts'
+import { mp3DurationSeconds } from '../shared/mp3-duration.ts'
+import { paceHint, paceMedian, paceTooSlow, slowPaceHints } from '../shared/tts-pace.ts'
 import { lineAudioVoice, staleVoiceLineIds, voicePromptHash } from '../shared/voice-stamp.ts'
 import { buildSpeakerVoiceProfiles } from '../lib/speaker-voice.ts'
 
@@ -36,6 +39,84 @@ const dialog = {
 } as Dialog
 
 assert.deepEqual(staleVoiceLineIds(dialog), ['alt', 'fremd'])
+
+const slow = {
+  ...dialog,
+  sections: [
+    {
+      id: 's',
+      title: 'Park',
+      lines: [
+        {
+          id: 'lang',
+          speaker: 'Ramo',
+          text: 'Bonjour.',
+          audioUrl: 'https://example.com/a.mp3',
+          audioVoice: stamp,
+          audioPace: 'slow' as const,
+        },
+      ],
+    },
+  ],
+} as Dialog
+assert.deepEqual(staleVoiceLineIds(slow), ['lang'])
+assert.deepEqual(slowPaceHints(slow), ['Zeile 1 klingt zu lang'])
+assert.equal(paceHint(1), 'Zeile 1 klingt zu lang')
+assert.equal(paceTooSlow(3.8, 8.5), true)
+assert.equal(paceTooSlow(4.2, null), true)
+assert.equal(paceTooSlow(8, 8.5), false)
+assert.equal(paceMedian([8, 9, 8.5]), 8.5)
+assert.equal(paceMedian([8]), null)
+
+const park = {
+  id: PARK_DIALOG_ID,
+  targetLanguage: 'fa',
+  sourceLanguage: 'de',
+  sections: [
+    {
+      id: 's',
+      title: 'Park',
+      lines: [
+        {
+          id: 'erste',
+          speaker: 'Erzähler',
+          text: 'سلام',
+          audioUrl: 'https://example.com/alt.mp3',
+          audioVoice: stamp,
+        },
+        {
+          id: 'zweite',
+          speaker: 'Ramo',
+          text: 'سلام',
+          audioUrl: 'https://example.com/ok.mp3',
+          audioVoice: stamp,
+          audioPace: 'ok' as const,
+        },
+      ],
+    },
+  ],
+  speakerVoices: {
+    Erzähler: { gender: 'male' as const, voiceName: 'Fenrir' },
+    Ramo: { gender: 'male' as const, voiceName: 'Fenrir' },
+  },
+} as Dialog
+assert.deepEqual(staleVoiceLineIds(park), ['erste'])
+
+function mpegFrame(): Uint8Array {
+  const bitrate = 128000
+  const sampleRate = 44100
+  const size = Math.floor((144 * bitrate) / sampleRate)
+  const frame = new Uint8Array(size)
+  frame[0] = 0xff
+  frame[1] = 0xfb
+  frame[2] = 0x90
+  return frame
+}
+const one = mpegFrame()
+const ten = new Uint8Array(one.length * 10)
+for (let i = 0; i < 10; i++) ten.set(one, i * one.length)
+const heard = mp3DurationSeconds(ten)
+assert.ok(Math.abs(heard - (10 * 1152) / 44100) < 0.001, `dauer ${heard}`)
 
 const french = {
   targetLanguage: 'fr',
