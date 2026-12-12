@@ -362,6 +362,8 @@ export function useSpeechReader(
   const speakerPitchRef = useRef<Map<string, number>>(new Map())
   const voicesRef = useRef<SpeechSynthesisVoice[]>([])
   const cloudAudioRef = useRef<HTMLAudioElement | null>(null)
+  const glowRaf = useRef<number | null>(null)
+  const glowGen = useRef(0)
   const livingRef = useRef(false)
   livingRef.current = Boolean(options?.living)
   const [mouthOpen, setMouthOpen] = useState(true)
@@ -447,15 +449,59 @@ export function useSpeechReader(
     }
   }, [])
 
+  const cancelGlow = useCallback(() => {
+    glowGen.current += 1
+    if (glowRaf.current != null) {
+      window.cancelAnimationFrame(glowRaf.current)
+      glowRaf.current = null
+    }
+  }, [])
+
   const ensureAudioEl = useCallback((): HTMLAudioElement => {
     if (!cloudAudioRef.current) {
       const el = document.createElement('audio')
       el.setAttribute('playsinline', 'true')
       el.preload = 'auto'
+      el.hidden = true
+      el.setAttribute('aria-hidden', 'true')
+      document.body.appendChild(el)
       cloudAudioRef.current = el
     }
     return cloudAudioRef.current
   }, [])
+
+  /** Zeit aus genau diesem Audio, Bild für Bild. currentTime folgt auch Tempo 0.85×. */
+  const followGlow = useCallback(
+    (audio: HTMLAudioElement) => {
+      cancelGlow()
+      const gen = glowGen.current
+      let sawPlay = false
+      const tick = () => {
+        if (gen !== glowGen.current) return
+        if (!audio.paused && !audio.ended) sawPlay = true
+        const words = playWords(glowWordsRef.current)
+        const dur = audio.duration
+        if (glowOnRef.current && words.length && Number.isFinite(dur) && dur > 0) {
+          const phonetics = columnPhonetics(glowWordsRef.current)
+          const weighted = words.map((word, index) => ({
+            ...word,
+            romanization: phonetics[index] || word.romanization,
+          }))
+          const index = glowIndexAt(wordWeights(weighted), audio.currentTime, dur)
+          setHighlightIndex((prev) => (prev === index ? prev : index))
+        }
+        if (stoppedRef.current || (sawPlay && audio.ended)) {
+          glowRaf.current = null
+          return
+        }
+        glowRaf.current = window.requestAnimationFrame(tick)
+      }
+      glowRaf.current = window.requestAnimationFrame(tick)
+    },
+    [cancelGlow],
+  )
+
+  useEffect(() => cancelGlow, [cancelGlow])
 
   /** Im Klick aufrufen — Stille weiterlaufen lassen, nicht sofort pausieren. */
   const unlockPlayback = useCallback(() => {
@@ -481,6 +527,7 @@ export function useSpeechReader(
   const stop = useCallback(() => {
     stoppedRef.current = true
     window.speechSynthesis.cancel()
+    cancelGlow()
     if (cloudAudioRef.current) {
       cloudAudioRef.current.loop = false
       cloudAudioRef.current.pause()
@@ -489,7 +536,7 @@ export function useSpeechReader(
     setActiveLineId(null)
     setHighlightIndex(null)
     endMouth()
-  }, [endMouth])
+  }, [cancelGlow, endMouth])
 
   const ensureSpeakerVoices = useCallback(
     (lines: SpeakLine[], speakerIndexMap: Map<string, number>, voiceLang?: string) => {
@@ -534,41 +581,39 @@ export function useSpeechReader(
         const bust =
           audioUrl.includes('?') ? `${audioUrl}&play=${Date.now()}` : `${audioUrl}?play=${Date.now()}`
         const audio = ensureAudioEl()
+        const clamped = Math.min(1.3, Math.max(0.4, rate))
+        const applyRate = () => {
+          audio.playbackRate = clamped
+        }
         audio.loop = false
         audio.muted = false
         audio.volume = 1
-        audio.playbackRate = Math.min(1.3, Math.max(0.4, rate))
+        applyRate()
         setActiveLineId(lineId)
         setHighlightIndex(glowOnRef.current ? 0 : null)
 
         const cleanup = (ok: boolean) => {
           audio.onended = null
           audio.onerror = null
-          audio.ontimeupdate = null
+          audio.removeEventListener('loadedmetadata', applyRate)
+          audio.removeEventListener('playing', applyRate)
+          cancelGlow()
           endMouth()
           resolve(ok)
         }
 
-        audio.ontimeupdate = () => {
-          const words = playWords(glowWordsRef.current)
-          if (!glowOnRef.current || !words.length) return
-          const phonetics = columnPhonetics(glowWordsRef.current)
-          const weighted = words.map((word, index) => ({
-            ...word,
-            romanization: phonetics[index] || word.romanization,
-          }))
-          const dur = audio.duration
-          if (!dur || !Number.isFinite(dur)) return
-          setHighlightIndex(glowIndexAt(wordWeights(weighted), audio.currentTime, dur))
-        }
+        audio.addEventListener('loadedmetadata', applyRate)
+        audio.addEventListener('playing', applyRate)
         audio.onended = () => cleanup(true)
         audio.onerror = () => cleanup(false)
         audio.src = bust
+        applyRate()
         beginMouth(audio)
-        audio.play().then(() => {}).catch(() => cleanup(false))
+        followGlow(audio)
+        audio.play().then(applyRate).catch(() => cleanup(false))
       })
     },
-    [beginMouth, endMouth, ensureAudioEl],
+    [beginMouth, cancelGlow, endMouth, ensureAudioEl, followGlow],
   )
 
   const playBlob = useCallback(
