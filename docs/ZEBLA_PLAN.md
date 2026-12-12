@@ -14,6 +14,10 @@ Nur **eigene Figuren**, keine Petit-Nicolas-Kopien in der App. Petit Nicolas dar
 
 Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder nicht zuverlässig. **Test Dez 2026:** Bühne aus Bausteinen, dann verschönert die KI dieses eine Bild. Aufbau, Personen, Mimik bleiben.
 
+**Grundsatz.** Nicht jedes Detail per Regel korrigieren. Die KI darf Fehler machen. Der Mensch sieht sie und sagt in einem Satz, was nicht stimmt. «Nochmals» nimmt diesen Satz mit. Neue Regeln nur, wenn ein Fehler in fast jeder Geschichte vorkommt.
+
+**Bilder-Seite.** Oben ein Kasten «Nächster Schritt» mit genau einem grossen Knopf. Darunter pro Szene das Grundbild und eine kleine Reihe, Einstellung als Text, Klick öffnet das Bild. Figuren und Orte als Reihen. Stil, Plan, Stimmen, Bühnen und der alte Weg unter einem zugeklappten «Mehr einstellen». Gelbe Hinweise nur, wenn man etwas tun muss. Ist der Titel noch «Ohne Titel», zeigt das Feld die erste Zeile der Geschichte.
+
 **Bühne = wer, wo, wie gross. Text = was die Figur tut.**
 
 **Ziel:** An einem Abend eine fertige Bildergeschichte zu einer Dis-donc-Lektion (2 Orte, 3–4 Figuren, ca. 15 Bilder) und der Klasse vorspielen.

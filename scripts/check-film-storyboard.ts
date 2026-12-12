@@ -470,8 +470,8 @@ if (pageSrc.includes("'Planen'") || pageSrc.includes('"Planen"') || pageSrc.incl
 if (!pageSrc.includes('Deutsch reicht')) {
   fail('Leerzustand: Deutsch reicht, ohne auf die Zielsprache zu warten')
 }
-if ((pageSrc.match(/btn-primary/g) || []).length !== 2) {
-  fail('ein grüner Knopf ohne Board, einer mit Board — nicht zwei gleichzeitig')
+if ((pageSrc.match(/btn-primary/g) || []).length !== 1) {
+  fail('auf der Bilder-Seite ist der grüne Knopf der leere Zustand, der nächste Schritt steht daneben')
 }
 const emptyBoard = pageSrc.split('empty-state')[1]?.split(')}')[0] ?? ''
 if (!emptyBoard.includes('btn-primary')) fail('Leerzustand: ein Satz plus Bilder planen')
