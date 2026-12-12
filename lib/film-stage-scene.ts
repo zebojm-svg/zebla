@@ -91,8 +91,12 @@ export async function saveStageSceneLayout(
 }
 
 function cleanFrame(raw: Partial<StageFrame> | null | undefined): StageFrame {
-  const kind = raw?.kind === 'nah' || raw?.kind === 'halbnah' || raw?.kind === 'schulter' ? raw.kind : 'totale'
-  const full = kind === 'totale' || kind === 'schulter'
+  const kind =
+    raw?.kind === 'nah' || raw?.kind === 'halbnah' || raw?.kind === 'schulter' || raw?.kind === 'mimik'
+      ? raw.kind
+      : 'totale'
+  const full = kind === 'totale' || kind === 'schulter' || kind === 'mimik'
+  const mood = kind === 'mimik' && (raw?.mood === 'spricht' || raw?.mood === 'hoert' || raw?.mood === 'denkt') ? raw.mood : undefined
   const num = (value: unknown, fallback: number) =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback
   const w = Math.min(1, Math.max(0.22, num(raw?.w, 1)))
@@ -103,6 +107,7 @@ function cleanFrame(raw: Partial<StageFrame> | null | undefined): StageFrame {
   return {
     kind,
     ...(name ? { name } : {}),
+    ...(mood ? { mood } : {}),
     x: full ? 0 : x,
     y: full ? 0 : y,
     w: full ? 1 : w,

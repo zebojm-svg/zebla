@@ -1,0 +1,165 @@
+/**
+ * Nahaufnahmen mit Mimik, statt Schulter-Bilder auf einer Bank.
+ * Drei Bilder pro Person: spricht, hört zu, denkt nach.
+ */
+
+export type MimicMood = 'spricht' | 'hoert' | 'denkt'
+
+export const MIMIC_MOODS: MimicMood[] = ['spricht', 'hoert', 'denkt']
+
+export type StageMimicShot = {
+  name: string
+  mood: MimicMood
+  url?: string
+  pendingUrl?: string
+}
+
+export type FractionBox = { x: number; y: number; w: number; h: number }
+
+export function mimicMoodLabel(mood: MimicMood | undefined): string {
+  if (mood === 'spricht') return 'spricht'
+  if (mood === 'hoert') return 'hört zu'
+  if (mood === 'denkt') return 'denkt nach'
+  return ''
+}
+
+export function isMimicMood(value: unknown): value is MimicMood {
+  return value === 'spricht' || value === 'hoert' || value === 'denkt'
+}
+
+export function sceneMentionsBench(text: string): boolean {
+  return text.toLowerCase().includes('bank')
+}
+
+/**
+ * Schulter nur, wenn sie sich gegenüber sind.
+ * Nebeneinander auf einer Bank zählt nicht: dort knickt die Bank ab.
+ */
+export function peopleFaceEachOther(input: { sceneText: string; sideBySide: boolean | null }): boolean {
+  const lower = input.sceneText.toLowerCase()
+  const bench = lower.includes('bank')
+  const across = lower.includes('gegenüber') || lower.includes('gegenueber')
+  if (bench && input.sideBySide !== false) return false
+  if (across) return true
+  return input.sideBySide === false
+}
+
+export function mimicForBench(input: { sceneText: string; people: number; sideBySide: boolean | null }): boolean {
+  return input.people >= 2 && sceneMentionsBench(input.sceneText) && !peopleFaceEachOther(input)
+}
+
+/** Frage oder Überlegung: dann «denkt nach», sonst «spricht». */
+export function lineIsReflection(text: string): boolean {
+  const value = text.toLowerCase()
+  if (value.includes('?') || value.includes('؟')) return true
+  return /\b(warum|wieso|weshalb|vielleicht|überleg|ueberleg)\b/.test(value) || value.includes('denkt nach')
+}
+
+export type MimicHint = { kind: 'mimik'; name: string; mood: MimicMood }
+
+function sameShot(
+  hint: MimicHint,
+  previous: { name?: string; mood?: MimicMood } | undefined,
+  sameName: (a: string, b: string) => boolean,
+): boolean {
+  if (!previous?.name || !previous.mood) return false
+  return sameName(hint.name, previous.name) && hint.mood === previous.mood
+}
+
+/** Sprecher spricht oder denkt. Sonst ein Zuhörer. Nie dasselbe Bild wie die Zeile davor. */
+export function nextMimic(input: {
+  people: string[]
+  speaker?: string
+  text?: string
+  previous?: { name?: string; mood?: MimicMood }
+  sameName: (a: string, b: string) => boolean
+}): MimicHint {
+  const people = input.people.filter((name) => name.trim())
+  const speaker = people.find((name) => input.speaker && input.sameName(name, input.speaker))
+  const other = (name: string) => people.find((person) => !input.sameName(person, name)) ?? people[0]!
+  const previousName = input.previous?.name
+  const listener =
+    previousName && people.some((person) => input.sameName(person, previousName))
+      ? other(previousName)
+      : people[0]!
+  const desired: MimicHint = speaker
+    ? { kind: 'mimik', name: speaker, mood: lineIsReflection(input.text ?? '') ? 'denkt' : 'spricht' }
+    : { kind: 'mimik', name: listener, mood: 'hoert' }
+  if (!sameShot(desired, input.previous, input.sameName)) return desired
+  const flipped: MimicHint =
+    desired.mood === 'spricht'
+      ? { kind: 'mimik', name: desired.name, mood: 'denkt' }
+      : { kind: 'mimik', name: other(desired.name), mood: desired.mood === 'denkt' ? 'hoert' : 'spricht' }
+  if (!sameShot(flipped, input.previous, input.sameName)) return flipped
+  return { kind: 'mimik', name: other(desired.name), mood: 'spricht' }
+}
+
+export function mimicPrompt(input: { name: string; mood: MimicMood; placeLabel?: string }): string {
+  const face =
+    input.mood === 'spricht'
+      ? 'The mouth is clearly open, as if speaking one word. One hand is raised in a small gesture.'
+      : input.mood === 'hoert'
+        ? 'A slight smile and a small nod, listening and agreeing. The mouth stays closed.'
+        : 'The gaze goes slightly upward, thinking. The mouth stays closed. No big hand gesture.'
+  return [
+    `Close-up of ${input.name.trim()}, painted from the attached crop of the wide picture.`,
+    'Same person, same clothes, same light, same background. Only closer, with this expression.',
+    'Do not invent a new face, a new outfit, or a new place. Do not show a second person.',
+    face,
+    input.placeLabel?.trim() ? `Place: ${input.placeLabel.trim()}.` : '',
+    'Whole picture, no text, no speech bubbles.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+function clamp01(n: number): number {
+  return Math.min(1, Math.max(0, n))
+}
+
+/** Ausschnitt um Kopf und Schultern, mit etwas Hintergrund. Anteile von 0 bis 1. */
+export function mimicCropFractions(person: { head: FractionBox; body?: FractionBox }): FractionBox {
+  const head = person.head
+  const body = person.body
+  const cx = head.x + head.w / 2
+  const top = clamp01(head.y - head.h * 0.35)
+  const bottom = clamp01(
+    body ? Math.max(head.y + head.h, body.y + Math.min(body.h * 0.55, head.h * 2.4)) : head.y + head.h * 2.4,
+  )
+  const half = Math.max(head.w * 1.6, (bottom - top) * 0.62)
+  const x = clamp01(cx - half)
+  const right = clamp01(cx + half)
+  const y = top
+  const low = Math.max(bottom, y + 0.08)
+  return {
+    x: Math.round(x * 10000) / 10000,
+    y: Math.round(y * 10000) / 10000,
+    w: Math.round(Math.max(0.08, right - x) * 10000) / 10000,
+    h: Math.round(Math.max(0.08, Math.min(1, low) - y) * 10000) / 10000,
+  }
+}
+
+export function acceptedMimicUrl(
+  shots: StageMimicShot[] | undefined,
+  name: string | undefined,
+  mood: MimicMood | undefined,
+  sameName: (a: string, b: string) => boolean,
+): string {
+  if (!name?.trim() || !mood) return ''
+  const shot = (shots ?? []).find((item) => sameName(item.name, name) && item.mood === mood)
+  return shot?.url?.trim() || ''
+}
+
+export function writeMimicShot(
+  shots: StageMimicShot[] | undefined,
+  input: { name: string; mood: MimicMood; url?: string },
+  mode: 'save' | 'remove',
+  sameName: (a: string, b: string) => boolean,
+): StageMimicShot[] {
+  const name = input.name.trim()
+  const rest = (shots ?? []).filter((item) => !(sameName(item.name, name) && item.mood === input.mood))
+  if (mode === 'remove') return rest
+  const url = input.url?.trim() || ''
+  if (!url) return shots ?? []
+  return [...rest, { name, mood: input.mood, url }]
+}

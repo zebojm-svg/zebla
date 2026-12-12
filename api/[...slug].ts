@@ -143,6 +143,7 @@ import {
   discardStageSceneBase,
   clearFilmStageStamm,
   discardFilmStageBeautify,
+  paintMimicShot,
   paintShoulderShot,
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
@@ -2955,6 +2956,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await discardShoulderShot(dialogId.trim(), user.uid, panelId.trim(), faceName.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-mimic' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, name, mood } = req.body as {
+        dialogId?: string
+        panelId?: string
+        name?: string
+        mood?: string
+      }
+      if (!dialogId?.trim() || !panelId?.trim() || !name?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und name fehlen.' })
+        return
+      }
+      if (mood !== 'spricht' && mood !== 'hoert' && mood !== 'denkt') {
+        res.status(400).json({ error: 'Diese Mimik gibt es nicht.' })
+        return
+      }
+      await gateAi(user.uid)
+      const result = await paintMimicShot(dialogId.trim(), user.uid, panelId.trim(), name.trim(), mood, profile)
       res.json(result)
       return
     }

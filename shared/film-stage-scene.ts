@@ -4,6 +4,14 @@
  */
 
 import { sameFigureName } from './film-figure-sheet.js'
+import { shoulderHeadsSideBySide } from './film-stage-beautify.js'
+import {
+  acceptedMimicUrl,
+  mimicForBench,
+  nextMimic,
+  peopleFaceEachOther,
+  type MimicMood,
+} from './film-mimic.js'
 import { appearanceText } from './film-figure-look.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { panelsBeforeArrival, planLinesFromBoard, scenePlanRows } from './film-stage-plan.js'
@@ -22,11 +30,12 @@ import {
   type StageShoulderShot,
 } from './film-storyboard.js'
 
-export type StageFrameKind = 'totale' | 'nah' | 'halbnah' | 'schulter'
+export type StageFrameKind = 'totale' | 'nah' | 'halbnah' | 'schulter' | 'mimik'
 
 export type StageFrame = {
   kind: StageFrameKind
   name?: string
+  mood?: MimicMood
   x: number
   y: number
   w: number
@@ -171,7 +180,7 @@ export function writeShoulderShot(
   ]
 }
 
-type FrameHint = { kind: StageFrameKind; name?: string }
+type FrameHint = { kind: StageFrameKind; name?: string; mood?: MimicMood }
 
 function escapeThing(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -626,7 +635,7 @@ function personNamedIn(text: string, people: string[]): string {
 
 function sameHint(a: FrameHint, b: FrameHint | undefined): boolean {
   if (!b) return false
-  return a.kind === b.kind && (a.name ?? '') === (b.name ?? '')
+  return a.kind === b.kind && (a.name ?? '') === (b.name ?? '') && (a.mood ?? '') === (b.mood ?? '')
 }
 
 function firstOther(options: FrameHint[], previous: FrameHint | undefined): FrameHint {
@@ -654,16 +663,24 @@ export function suggestFramesForScene(input: {
   }>
   shoulderFaces: string[]
   foundThings?: string[]
+  /** Bei einer Bank: diese Personen, statt Schulter-Bilder. */
+  mimicPeople?: string[]
 }): Map<string, FrameHint> {
   const ready = input.shoulderFaces.map((name) => name.trim()).filter(Boolean)
   const useShoulder = ready.length > 0
+  const mimicPeople = (input.mimicPeople ?? []).map((name) => name.trim()).filter(Boolean)
+  const useMimic = mimicPeople.length >= 2
   const found = input.foundThings ?? []
   const out = new Map<string, FrameHint>()
   const spoken = new Map<string, number>()
   let previous: FrameHint | undefined
   for (const panel of input.panels) {
     if (panel.chosen?.kind) {
-      const chosen: FrameHint = { kind: panel.chosen.kind, ...(panel.chosen.name ? { name: panel.chosen.name } : {}) }
+      const chosen: FrameHint = {
+        kind: panel.chosen.kind,
+        ...(panel.chosen.name ? { name: panel.chosen.name } : {}),
+        ...(panel.chosen.mood ? { mood: panel.chosen.mood } : {}),
+      }
       out.set(panel.id, chosen)
       previous = chosen
       continue
@@ -704,6 +721,16 @@ export function suggestFramesForScene(input: {
         { kind: 'halbnah' },
         { kind: 'totale' },
       ]
+    } else if ((panel.lineKind === 'speech' || !panel.lineKind) && hit && useMimic) {
+      options = [
+        nextMimic({
+          people: mimicPeople,
+          speaker: hit,
+          text: `${panel.lineText ?? ''} ${panel.lineSentence ?? ''} ${panel.actionText ?? ''}`,
+          previous,
+          sameName: sameFigureName,
+        }),
+      ]
     } else if ((panel.lineKind === 'speech' || !panel.lineKind) && hit) {
       const key = [...spoken.keys()].find((name) => sameFigureName(name, hit)) ?? hit
       const turn = spoken.get(key) ?? 0
@@ -717,6 +744,8 @@ export function suggestFramesForScene(input: {
             ? { kind: 'schulter', name: hit }
             : { kind: 'halbnah' }
       options = [preferred, swap, { kind: 'halbnah' }, { kind: 'totale' }]
+    } else if (useMimic && !panel.isFirst) {
+      options = [nextMimic({ people: mimicPeople, text: '', previous, sameName: sameFigureName })]
     } else if (panel.lineKind === 'narrator' || panel.lineKind === 'speech' || !panel.lineKind) {
       options = [{ kind: 'totale' }, { kind: 'halbnah' }]
     } else {
@@ -975,7 +1004,7 @@ export function frameRect(
   const mine = listed.length
     ? boxes.filter((item) => listed.some((person) => sameFigureName(item.name, person)))
     : boxes
-  if (kind === 'totale' || kind === 'schulter') return { x: 0, y: 0, w: 1, h: 1 }
+  if (kind === 'totale' || kind === 'schulter' || kind === 'mimik') return { x: 0, y: 0, w: 1, h: 1 }
   if (kind === 'nah' && name) {
     const matches = things.filter((item) => sameThingName(item.name, name))
     const thing =
@@ -1014,20 +1043,25 @@ export function fullStoredFrame(frame: Pick<StageFrame, 'kind' | 'w' | 'h'> | un
 
 export function shownStageFrame(
   stored: StageFrame | undefined,
-  suggestion: { kind: StageFrameKind; name?: string },
+  suggestion: { kind: StageFrameKind; name?: string; mood?: MimicMood },
   rectFor: (kind: StageFrameKind, name?: string) => Pick<StageFrame, 'x' | 'y' | 'w' | 'h'>,
 ): StageFrame {
-  const picked = stored?.kind ? { kind: stored.kind, name: stored.name } : suggestion
+  const picked = stored?.kind
+    ? { kind: stored.kind, name: stored.name, mood: stored.mood }
+    : suggestion
   const hand =
     stored?.moved &&
     stored.kind !== 'schulter' &&
+    stored.kind !== 'mimik' &&
     stored.w > 0 &&
     stored.h > 0 &&
     !fullStoredFrame(stored)
+  const mood = picked.mood ? { mood: picked.mood } : {}
   if (hand && stored) {
     return {
       kind: stored.kind,
       name: stored.name,
+      ...mood,
       x: stored.x,
       y: stored.y,
       w: stored.w,
@@ -1035,7 +1069,7 @@ export function shownStageFrame(
       moved: true,
     }
   }
-  return { kind: picked.kind, name: picked.name, ...rectFor(picked.kind, picked.name) }
+  return { kind: picked.kind, name: picked.name, ...mood, ...rectFor(picked.kind, picked.name) }
 }
 
 export function panFrame(frame: StageFrame, dx: number, dy: number): StageFrame {
@@ -1132,7 +1166,11 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
       .filter((part) => part.trim())
       .join('. ')
     const chosen = item.stageFrame?.kind
-      ? { kind: item.stageFrame.kind, ...(item.stageFrame.name ? { name: item.stageFrame.name } : {}) }
+      ? {
+          kind: item.stageFrame.kind,
+          ...(item.stageFrame.name ? { name: item.stageFrame.name } : {}),
+          ...(item.stageFrame.mood ? { mood: item.stageFrame.mood } : {}),
+        }
       : undefined
     const sentence = line ? germanOf(line) : ''
     return [
@@ -1151,12 +1189,60 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
       },
     ]
   })
-  const faces = (master?.stageShoulderShots ?? []).filter((shot) => shot.url?.trim()).map((shot) => shot.faceName)
+  const cast = sceneCastMode(dialog, board, panel.id)
+  const faces = cast.facing
+    ? (master?.stageShoulderShots ?? []).filter((shot) => shot.url?.trim()).map((shot) => shot.faceName)
+    : []
   return (
-    suggestFramesForScene({ panels: described, shoulderFaces: faces, foundThings }).get(panel.id) ?? {
+    suggestFramesForScene({
+      panels: described,
+      shoulderFaces: faces,
+      foundThings,
+      ...(cast.mimic ? { mimicPeople: cast.humans } : {}),
+    }).get(panel.id) ?? {
       kind: 'totale' as const,
     }
   )
+}
+
+/** Bank nebeneinander: Mimik. Gegenüber: Schulter. */
+export function sceneCastMode(
+  dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
+  board: FilmStoryboard,
+  panelId: string,
+): { humans: string[]; sideBySide: boolean | null; mimic: boolean; facing: boolean; sceneText: string } {
+  const master = sceneMaster(dialog, board, panelId)
+  const holder = master ?? board.panels.find((item) => item.id === panelId)
+  const humans = namesOnStage(holder?.placements ?? []).filter(
+    (name) => !isAnimalFigure({ id: dialog.id ?? '', stageLooks: dialog.stageLooks }, name),
+  )
+  const boxes = boxesForShoulder(holder?.stagePeopleBoxes ?? [], humans)
+  const sideBySide = boxes.length === 2 ? shoulderHeadsSideBySide(boxes) : humans.length === 2 ? null : false
+  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
+  const ids = group?.panelIds ?? [panelId]
+  const places = stageCatalog(dialog)
+  const rows = scenePlanRows(dialog, board).rows
+  const planKey = rows.find((row) => row.panelId === (holder?.id ?? panelId))?.placeKey
+  const place = holder ? stagePlaceForPanel(holder, places, planKey).label : ''
+  const bits = [place, holder?.stageThings ?? '']
+  for (const id of ids) {
+    const item = board.panels.find((candidate) => candidate.id === id)
+    if (!item) continue
+    bits.push(panelLineText(dialog, board, item))
+    const line = lineForPanel(dialog, board, item)
+    if (line) bits.push(germanOf(line))
+    const row = rows.find((entry) => entry.panelId === id)
+    if (row) bits.push(...row.people.map((person) => person.action))
+  }
+  const sceneText = bits.filter((part) => part?.trim()).join('\n')
+  const facing = peopleFaceEachOther({ sceneText, sideBySide })
+  return {
+    humans,
+    sideBySide,
+    sceneText,
+    facing,
+    mimic: mimicForBench({ sceneText, people: humans.length, sideBySide }),
+  }
 }
 
 /** Ausschnitt, den diese Einstellung aus dem Grundbild schneidet. Schulter ist das ganze Bild. */
@@ -1228,9 +1314,12 @@ export function watchFrame(
   const base = sceneBaseUrl(dialog, board, panel.id)
   if (shownUrl && base && shownUrl !== base) {
     if (setting.kind === 'schulter') return { kind: 'schulter', name: setting.name, x: 0, y: 0, w: 1, h: 1 }
+    if (setting.kind === 'mimik') {
+      return { kind: 'mimik', name: setting.name, ...(setting.mood ? { mood: setting.mood } : {}), x: 0, y: 0, w: 1, h: 1 }
+    }
     return { kind: 'totale', x: 0, y: 0, w: 1, h: 1 }
   }
-  if (setting.kind === 'schulter' && setting.name) {
+  if ((setting.kind === 'schulter' || setting.kind === 'mimik') && setting.name) {
     return { kind: 'nah', name: setting.name, ...rectForPanel(dialog, board, panel, 'nah', setting.name) }
   }
   return setting
@@ -1291,11 +1380,20 @@ export function watchPicture(
       const shoulder = acceptedShoulderUrl(found.holder.stageShoulderShots, setting.name)
       if (shoulder) return { url: shoulder, frame: { kind: 'schulter', name: setting.name, x: 0, y: 0, w: 1, h: 1 } }
     }
+    if (setting.kind === 'mimik' && setting.name && setting.mood) {
+      const mimic = acceptedMimicUrl(found.holder.stageMimicShots, setting.name, setting.mood, sameFigureName)
+      if (mimic) {
+        return {
+          url: mimic,
+          frame: { kind: 'mimik', name: setting.name, mood: setting.mood, x: 0, y: 0, w: 1, h: 1 },
+        }
+      }
+    }
     const master = sceneMaster(dialog, board, panel.id)
     if (!master || found.holder.id === master.id) {
       return { url: found.url, frame: watchFrame(dialog, board, panel, found.url, setting) }
     }
-    const kind = setting.kind === 'schulter' ? 'nah' : setting.kind
+    const kind = setting.kind === 'schulter' || setting.kind === 'mimik' ? 'nah' : setting.kind
     return {
       url: found.url,
       frame: {

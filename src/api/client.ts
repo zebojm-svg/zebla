@@ -1053,6 +1053,16 @@ export const api = {
           ...(typeof stageSplitY === 'number' ? { stageSplitY } : {}),
         }),
       }),
+    filmStageMimic: (dialogId: string, panelId: string, name: string, mood: 'spricht' | 'hoert' | 'denkt') =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        previewUrl: string
+      }>(
+        '/film-stage-mimic',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, name, mood }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmStageShoulder: (dialogId: string, panelId: string, faceName: string, note?: string) =>
       request<{
         dialog: import('../types').Dialog
@@ -1091,8 +1101,9 @@ export const api = {
       dialogId: string,
       panelId: string,
       frame: {
-        kind: 'totale' | 'nah' | 'halbnah' | 'schulter'
+        kind: 'totale' | 'nah' | 'halbnah' | 'schulter' | 'mimik'
         name?: string
+        mood?: 'spricht' | 'hoert' | 'denkt'
         x: number
         y: number
         w: number
