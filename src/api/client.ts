@@ -948,6 +948,12 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, name, appearance }),
       }),
+    filmStageLooks: (dialogId: string) =>
+      request<{ dialog: import('../types').Dialog }>(
+        '/film-stage-looks',
+        { method: 'POST', body: JSON.stringify({ dialogId }) },
+        TEXT_AI_TIMEOUT_MS,
+      ),
     filmStageFigurePose: (dialogId: string, name: string, text: string) =>
       request<{
         dialog: import('../types').Dialog

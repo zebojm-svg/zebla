@@ -164,6 +164,7 @@ import {
   recutFigureSheet,
   saveFigureLook,
   saveFigurePoseLines,
+  suggestEmptyLooks,
   suggestFigurePoses,
 } from '../lib/film-figure-sheet.js'
 import {
@@ -3106,6 +3107,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await saveFigureLook(dialogId.trim(), user.uid, name.trim(), appearance, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-looks' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await suggestEmptyLooks(dialogId.trim(), user.uid, profile)
       res.json(result)
       return
     }

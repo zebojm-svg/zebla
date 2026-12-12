@@ -29,6 +29,7 @@ import { FilmSceneBase, FilmScenePeopleButton } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
 import { sceneBaseUrl, stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
 import { FilmStageSetup } from './FilmStageSetup'
+import { FilmEvening } from './FilmEvening'
 import { useSceneStills } from './generateSceneStills'
 import type { Dialog } from '../types'
 import type { FilmPlan, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -529,6 +530,15 @@ export function FilmStoryboardPage() {
           ) : null}
         </div>
       </div>
+
+      <FilmEvening
+        dialog={dialog}
+        board={board}
+        styleId={activeStyle}
+        disabled={locked}
+        onBusy={setBusy}
+        onUpdated={apply}
+      />
 
       {error ? (
         <p className="alert alert-error" aria-live="polite">
