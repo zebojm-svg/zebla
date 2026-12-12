@@ -48,12 +48,21 @@ export function FilmSaveStatusText({ status }: { status: FilmSaveStatus }) {
 type Props = {
   dialogId?: string
   title?: string
+  /** Steht der Titel noch auf «Ohne Titel», gilt die erste Zeile des Textes. */
+  prompt?: string
   onTitleChange?: (value: string) => void
   saveStatus?: FilmSaveStatus
   compact?: boolean
 }
 
-export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, compact }: Props) {
+function fieldTitle(title: string | undefined, prompt: string | undefined): string {
+  const typed = (title ?? '').trim()
+  if (typed && typed !== EMPTY_FILM_TITLE) return typed
+  const fromStory = resolvedFilmTitle('', prompt ?? '')
+  return fromStory === EMPTY_FILM_TITLE ? '' : fromStory
+}
+
+export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveStatus, compact }: Props) {
   const location = useLocation()
   const navigate = useNavigate()
   const path = location.pathname
@@ -66,8 +75,12 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
   const loadedTitleRef = useRef(title ?? '')
 
   useEffect(() => {
-    if (title !== undefined) setLocalTitle(title)
-  }, [title])
+    if (title === undefined || controlled) return
+    const shown = fieldTitle(title, prompt)
+    setLocalTitle(shown)
+    const stored = (title ?? '').trim()
+    loadedTitleRef.current = !stored || stored === EMPTY_FILM_TITLE ? stored || EMPTY_FILM_TITLE : shown
+  }, [title, prompt, controlled])
 
   useEffect(() => {
     if (!dialogId || compact) {
@@ -85,8 +98,9 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
           target: dialog.targetLanguage || '',
         })
         if (controlled) return
-        setLocalTitle(dialog.title === EMPTY_FILM_TITLE ? '' : dialog.title)
-        loadedTitleRef.current = dialog.title
+        const shown = fieldTitle(dialog.title, dialog.filmPrompt || dialog.creationPrompt || prompt)
+        setLocalTitle(shown)
+        loadedTitleRef.current = (dialog.title ?? '').trim() === EMPTY_FILM_TITLE ? dialog.title : shown
         setTitleReady(true)
       })
       .catch(() => {
@@ -97,7 +111,7 @@ export function FilmProjectNav({ dialogId, title, onTitleChange, saveStatus, com
     return () => {
       cancelled = true
     }
-  }, [dialogId, controlled, compact])
+  }, [dialogId, controlled, compact, prompt])
 
   useEffect(() => {
     if (!dialogId || controlled || !titleReady) return

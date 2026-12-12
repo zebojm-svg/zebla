@@ -27,9 +27,12 @@ import { FilmScenePlan } from './FilmScenePlan'
 import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
 import { FilmSceneBase, FilmScenePeopleButton } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
-import { sceneBaseUrl, stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
+import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
 import { FilmStageSetup } from './FilmStageSetup'
 import { FilmEvening } from './FilmEvening'
+import { eveningFigureNames } from '../../shared/film-evening'
+import { roomPlateFor } from '../../shared/film-stage-rooms'
+import { sameFigureName } from '../../shared/film-figure-sheet'
 import { useSceneStills } from './generateSceneStills'
 import type { Dialog } from '../types'
 import type { FilmPlan, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -55,6 +58,19 @@ import {
 import { estimatePrintPagesDe } from '../../shared/film-print'
 import { stageCastNames, stageLineInput } from '../../shared/film-stage-suggest'
 import { FilmDetails } from './FilmDetails'
+
+function settingLabel(
+  dialog: Dialog,
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  people: number,
+): string {
+  const frame = frameForPanel(dialog, board, panel)
+  if (frame.kind === 'nah') return frame.name ? `Nah: ${frame.name}` : 'Nah'
+  if (frame.kind === 'schulter') return frame.name ? `Über die Schulter: ${frame.name}` : 'Über die Schulter'
+  if (frame.kind === 'halbnah') return people > 1 ? 'Beide halbnah' : 'Halbnah'
+  return 'Totale'
+}
 
 function matchClass(kind: string) {
   if (kind === 'reuse') return 'is-reuse'
@@ -221,9 +237,6 @@ function PanelCard({
               disabled={busy}
               onUpdated={onLayout}
             />
-          </details>
-          <details className="film-experimental">
-            <summary>Experimentell (alter Weg)</summary>
             <FilmRefApprovalToggle
               panel={panel}
               busy={busy}
@@ -324,6 +337,7 @@ export function FilmStoryboardPage() {
   const [picked, setPicked] = useState<string[]>([])
   const [styles, setStyles] = useState<Record<string, string>>({})
   const [sceneDetailsOpen, setSceneDetailsOpen] = useState<Record<string, boolean | undefined>>({})
+  const [openPanelId, setOpenPanelId] = useState<string | null>(null)
 
   const load = async () => {
     if (!id) return
@@ -481,62 +495,29 @@ export function FilmStoryboardPage() {
 
   return (
     <div className="page film-board-page">
-      <FilmProjectNav dialogId={dialog.id} />
-      <p className="muted">
-        Die Bühne ist das Bild: Raum und Figuren, ohne dass die KI malt. Personen und Räume liegen im{' '}
-        <Link to={`/library?dialog=${dialog.id}`}>Katalog</Link>.
-        Der alte Mal-Weg (Regie, Konfig, 3D) ist zugeklappt unter «Experimentell».
-      </p>
-      {board ? (
-        <FilmStyleTabs
-          value={activeStyle}
-          disabled={locked}
-          onChange={(next) => chooseStyle(next)}
-        />
-      ) : null}
-      <div className="page-header">
-        <div>
-          <h1>Bilder</h1>
-        </div>
-        <div className="header-actions">
-          {board ? (
-            <Link className="btn btn-ghost" to={`/dialog/${dialog.id}/board/druck`} title="Alle Bilder mit Regie zum Ausdruck">
-              Druckansicht
-            </Link>
-          ) : null}
-          {board ? (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={locked}
-              onClick={() => planPictures()}
-              title="Alte Bilder löschen, vom deutschen Dialog neu"
-            >
-              {busy ? '…' : 'Bilder planen'}
-            </button>
-          ) : null}
-          {needsNativeFill ? (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={locked}
-              onClick={() => void fetchGerman()}
-              title="Deutsches und Birkenbihl aus der Zielsprache schreiben — Bilder bleiben"
-            >
-              {nativeBusy ? '…' : 'Deutsch unter die Zeilen'}
-            </button>
-          ) : null}
-        </div>
+      <FilmProjectNav
+        dialogId={dialog.id}
+        title={dialog.title}
+        prompt={dialog.filmPrompt || dialog.creationPrompt || ''}
+      />
+      <div className="page-header film-board-head">
+        <h1>Bilder</h1>
       </div>
 
-      <FilmEvening
-        dialog={dialog}
-        board={board}
-        styleId={activeStyle}
-        disabled={locked}
-        onBusy={setBusy}
-        onUpdated={apply}
-      />
+      {board ? (
+        <section className="film-next" aria-label="Nächster Schritt">
+          <p className="film-next-label">Nächster Schritt</p>
+          <FilmEvening
+            quiet
+            dialog={dialog}
+            board={board}
+            styleId={activeStyle}
+            disabled={locked}
+            onBusy={setBusy}
+            onUpdated={apply}
+          />
+        </section>
+      ) : null}
 
       {error ? (
         <p className="alert alert-error" aria-live="polite">
@@ -569,6 +550,144 @@ export function FilmStoryboardPage() {
 
       {board ? (
         <>
+          <div id="film-scenes" className="film-scene-list">
+            {scenes.map((scene) => {
+              const panels = panelsForDialogScene(board, dialog, scene.id)
+              const masterPanel = panels[0]
+              const group = masterPanel ? stageSceneOf(stageSceneGroups(dialog, board), masterPanel.id) : undefined
+              const master = board.panels.find((item) => item.id === group?.panelIds[0]) ?? masterPanel
+              const hero = master ? sceneBaseUrl(dialog, board, master.id) : ''
+              const open = panels.find((panel) => panel.id === openPanelId)
+              return (
+                <section key={scene.id} className="film-scene-card">
+                  <h2>{scene.title}</h2>
+                  {hero ? (
+                    <img className="film-scene-hero" src={hero} alt={`Grundbild ${scene.title}`} />
+                  ) : (
+                    <p className="film-scene-hero film-scene-hero-empty">Noch kein Grundbild</p>
+                  )}
+                  {panels.length ? (
+                    <div className="film-shot-row">
+                      {panels.map((panel, index) => {
+                        const people =
+                          planRows.find((row) => row.panelId === panel.id)?.people.length ?? 0
+                        const shot = sceneBaseUrl(dialog, board, panel.id)
+                        const frame = frameForPanel(dialog, board, panel)
+                        const view =
+                          frame.kind === 'totale' || frame.kind === 'schulter'
+                            ? { left: 0, top: 0, width: 100, height: 100 }
+                            : frameViewPercents(frame)
+                        return (
+                          <button
+                            key={panel.id}
+                            type="button"
+                            className={`film-shot${openPanelId === panel.id ? ' is-open' : ''}`}
+                            onClick={() => setOpenPanelId((current) => (current === panel.id ? null : panel.id))}
+                          >
+                            {shot ? (
+                              <span className="film-shot-window">
+                                <img
+                                  src={shot}
+                                  alt=""
+                                  style={{
+                                    left: `${view.left}%`,
+                                    top: `${view.top}%`,
+                                    width: `${view.width}%`,
+                                    height: `${view.height}%`,
+                                  }}
+                                />
+                              </span>
+                            ) : (
+                              <span className="film-shot-empty">{index + 1}</span>
+                            )}
+                            <span>{settingLabel(dialog, board, panel, people)}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="muted">Noch keine Bilder für diese Szene.</p>
+                  )}
+                  {open ? (
+                    <div className="film-shot-open">
+                      <FilmSceneBase
+                        dialog={dialog}
+                        board={board}
+                        panel={open}
+                        places={stageCatalog(dialog)}
+                        planKey={planRows.find((row) => row.panelId === open.id)?.placeKey}
+                        isMaster={!master || master.id === open.id}
+                        disabled={locked}
+                        onUpdated={apply}
+                      />
+                    </div>
+                  ) : null}
+                </section>
+              )
+            })}
+          </div>
+
+          <section className="film-strip-block" aria-label="Figuren">
+            <h2>Figuren</h2>
+            <div className="film-strip">
+              {eveningFigureNames(dialog, board).map((name) => {
+                const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
+                const url = sheet?.sheetUrl?.trim()
+                return (
+                  <figure key={name}>
+                    {url ? <img src={url} alt="" /> : <span className="film-strip-empty">Noch leer</span>}
+                    <figcaption>{name}</figcaption>
+                  </figure>
+                )
+              })}
+            </div>
+          </section>
+
+          <section className="film-strip-block" aria-label="Orte">
+            <h2>Orte</h2>
+            <div className="film-strip">
+              {stageCatalog(dialog)
+                .filter((place) => place.label !== 'Ort')
+                .map((place) => {
+                  const url = roomPlateFor(dialog.stageRooms, place.key)?.imageUrl
+                  return (
+                    <figure key={place.key}>
+                      {url ? <img src={url} alt="" /> : <span className="film-strip-empty">Noch leer</span>}
+                      <figcaption>{place.label}</figcaption>
+                    </figure>
+                  )
+                })}
+            </div>
+          </section>
+
+          <details className="film-more-settings">
+            <summary>Mehr einstellen</summary>
+            <FilmStyleTabs value={activeStyle} disabled={locked} onChange={(next) => chooseStyle(next)} />
+            <div className="film-more-actions">
+              <Link className="btn btn-ghost" to={`/dialog/${dialog.id}/board/druck`} title="Alle Bilder mit Regie zum Ausdruck">
+                Druckansicht
+              </Link>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={locked}
+                onClick={() => planPictures()}
+                title="Alte Bilder löschen, vom deutschen Dialog neu"
+              >
+                {busy ? '…' : 'Bilder planen'}
+              </button>
+              {needsNativeFill ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={locked}
+                  onClick={() => void fetchGerman()}
+                  title="Deutsches und Birkenbihl aus der Zielsprache schreiben — Bilder bleiben"
+                >
+                  {nativeBusy ? '…' : 'Deutsch unter die Zeilen'}
+                </button>
+              ) : null}
+            </div>
           <FilmStageSetup
             dialog={dialog}
             board={board}
@@ -634,8 +753,6 @@ export function FilmStoryboardPage() {
                 {panels.length === 0 ? (
                   <p className="muted">Noch keine Bilder für diese Szene. Oben «Bilder planen».</p>
                 ) : null}
-                <details className="film-experimental">
-                  <summary>Experimentell (alter Weg)</summary>
                 <FilmSceneGenerateBar
                     dialogId={dialog.id}
                     scene={scene}
@@ -688,7 +805,6 @@ export function FilmStoryboardPage() {
                     stopping={stills.stopping}
                     stoppedNote={stills.stopped[scene.id]}
                   />
-                </details>
                 <FilmScenePreviewPlayer
                   dialogId={dialog.id}
                   dialog={dialog}
@@ -823,6 +939,7 @@ export function FilmStoryboardPage() {
               disabled={locked}
               onApplied={apply}
             />
+          </details>
           </details>
         </>
       ) : (

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import {
   eveningAnchor,
@@ -29,6 +30,8 @@ type Props = {
   board: FilmStoryboard | null
   styleId: string
   disabled: boolean
+  /** Nur der eine grosse Knopf für den nächsten Schritt. */
+  quiet?: boolean
   onBusy: (busy: boolean) => void
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }
@@ -42,7 +45,7 @@ function costLine(count: number): string {
   return `Das sind ${count} KI-Bilder, eines pro Szene.`
 }
 
-export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdated }: Props) {
+export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, onUpdated }: Props) {
   const [step, setStep] = useState('')
   const [error, setError] = useState('')
   const showPrepare = prepareOpen(dialog, board)
@@ -280,6 +283,41 @@ export function FilmEvening({ dialog, board, styleId, disabled, onBusy, onUpdate
       setStep('')
       onBusy(false)
     }
+  }
+
+  if (quiet) {
+    const missingPeople = mastersMissingPeople(dialog, board).length > 0
+    return (
+      <div className="film-next-action">
+        {step ? (
+          <p className="muted" aria-live="polite">
+            {step}
+          </p>
+        ) : null}
+        {error ? (
+          <p className="alert alert-error" aria-live="polite">
+            {error}
+          </p>
+        ) : null}
+        {showPrepare ? (
+          <button type="button" className="btn btn-primary film-next-btn" disabled={locked} onClick={() => void prepare()}>
+            Alles vorbereiten
+          </button>
+        ) : showPaint ? (
+          <button type="button" className="btn btn-primary film-next-btn" disabled={locked} onClick={() => void paint()}>
+            Alle Grundbilder malen
+          </button>
+        ) : missingPeople ? (
+          <button type="button" className="btn btn-primary film-next-btn" disabled={locked} onClick={() => jumpTo('film-scenes')}>
+            Bitte anschauen
+          </button>
+        ) : (
+          <Link className="btn btn-primary film-next-btn" to={`/dialog/${dialog.id}/slideshow`}>
+            Abspielen
+          </Link>
+        )}
+      </div>
+    )
   }
 
   if (!showPrepare && !showReview) return null
