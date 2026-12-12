@@ -89,6 +89,10 @@ export interface DialogLine {
   audioUrl?: string
   /** Stimme, mit der audioUrl gemacht wurde. Fehlt sie, ist es die alte Stimme. */
   audioVoice?: { voiceName: string; promptHash: string }
+  /** Länge der gespeicherten Sprachdatei in Sekunden. */
+  audioDurationSec?: number
+  /** ok = normales Tempo. slow = die Zeile klingt zu lang, auch nach einem zweiten Versuch. */
+  audioPace?: 'ok' | 'slow'
   /** Regie Bild (Pose, Ort, wo die Figur steht). */
   cueImage?: string
   /** Regie Ton (Geräusch, Musik, Stille). */

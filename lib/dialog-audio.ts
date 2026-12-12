@@ -21,6 +21,8 @@ import {
 import { voicePromptHash } from '../shared/voice-stamp.js'
 import { TTS_STORAGE_SPEAKING_RATE } from './tts-storage.js'
 import { isGeminiTtsVoiceName, usesGeminiTts } from '../shared/tts-routing.js'
+import { mp3DurationSeconds } from '../shared/mp3-duration.js'
+import { charsPerSecond, paceMedian, paceSamples, paceTooSlow, speechCharCount } from '../shared/tts-pace.js'
 
 export function findLineInDialog(
   dialog: Dialog,
@@ -46,15 +48,60 @@ function voiceSpeaker(
   return spokenSpeakerName(line) || line.speaker
 }
 
-function lineWithVoice(line: DialogLine, audioUrl: string, voice: SpeakerVoiceProfile): DialogLine {
+function lineWithVoice(
+  line: DialogLine,
+  audioUrl: string,
+  voice: SpeakerVoiceProfile,
+  pace?: { seconds: number; pace: 'ok' | 'slow' },
+): DialogLine {
   return {
     ...line,
     audioUrl,
+    ...(pace
+      ? {
+          audioDurationSec: Math.round(pace.seconds * 10) / 10,
+          audioPace: pace.pace,
+        }
+      : {}),
     audioVoice: {
       voiceName: voice.voiceName,
       promptHash: voicePromptHash(voice.voicePrompt || ''),
     },
   }
+}
+
+async function speakLine(
+  dialog: Dialog,
+  lineId: string,
+  speechText: string,
+  voice: SpeakerVoiceProfile,
+  speakerIdx: number,
+): Promise<{ audioBase64: string; seconds: number; pace: 'ok' | 'slow' }> {
+  const request = {
+    text: speechText,
+    languageCode: dialog.targetLanguage,
+    rate: TTS_STORAGE_SPEAKING_RATE,
+    gender: voice.gender,
+    speakerIndex: speakerIdx,
+    voiceName: voice.voiceName,
+    voicePrompt: voice.voicePrompt,
+    pitch: 0,
+  }
+  const gemini = usesGeminiTts(dialog.targetLanguage) || isGeminiTtsVoiceName(voice.voiceName)
+  const spoken = await synthesizeSpeech(request)
+  if (!gemini) return { audioBase64: spoken.audioBase64, seconds: 0, pace: 'ok' }
+  const chars = speechCharCount(speechText)
+  const median = paceMedian(paceSamples(dialog, lineId))
+  const secondsOf = (audioBase64: string) =>
+    mp3DurationSeconds(Uint8Array.from(Buffer.from(audioBase64, 'base64')))
+  let seconds = secondsOf(spoken.audioBase64)
+  if (!paceTooSlow(charsPerSecond(chars, seconds), median)) {
+    return { audioBase64: spoken.audioBase64, seconds, pace: 'ok' }
+  }
+  const again = await synthesizeSpeech(request)
+  seconds = secondsOf(again.audioBase64)
+  const pace = paceTooSlow(charsPerSecond(chars, seconds), median) ? 'slow' : 'ok'
+  return { audioBase64: again.audioBase64, seconds, pace }
 }
 
 async function ensureSpeakerVoicesOnDialog(
@@ -149,16 +196,7 @@ export async function getOrCreateLineAudio(
   const speakerIdx = speakerSlot(dialog, who)
   const voice = getSpeakerVoice(dialog, who)
 
-  const tts = await synthesizeSpeech({
-    text: speechText,
-    languageCode: dialog.targetLanguage,
-    rate: TTS_STORAGE_SPEAKING_RATE,
-    gender: voice.gender,
-    speakerIndex: speakerIdx,
-    voiceName: voice.voiceName,
-    voicePrompt: voice.voicePrompt,
-    pitch: 0,
-  })
+  const tts = await speakLine(dialog, lineId, speechText, voice, speakerIdx)
 
   const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, lineId)
 
@@ -167,7 +205,7 @@ export async function getOrCreateLineAudio(
       ? {
           ...section,
           lines: section.lines.map((line, li) =>
-            li === found.lineIndex ? lineWithVoice(line, audioUrl, voice) : line,
+            li === found.lineIndex ? lineWithVoice(line, audioUrl, voice, tts) : line,
           ),
         }
       : section,
@@ -219,21 +257,12 @@ export async function ensureDialogAudio(
       const who = voiceSpeaker(line)
       const speakerIdx = speakerSlot(dialog, who)
       const voice = getSpeakerVoice(dialog, who)
-      const tts = await synthesizeSpeech({
-        text: speechText,
-        languageCode: dialog.targetLanguage,
-        rate: TTS_STORAGE_SPEAKING_RATE,
-        gender: voice.gender,
-        speakerIndex: speakerIdx,
-        voiceName: voice.voiceName,
-        voicePrompt: voice.voicePrompt,
-        pitch: 0,
-      })
+      const tts = await speakLine(dialog, line.id, speechText, voice, speakerIdx)
       const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, line.id)
       generated++
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice) : l)),
+        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts) : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
@@ -266,22 +295,13 @@ export async function regenerateSpeakerAudio(
       const speechText = linePlaybackSpeech(line, dialog.targetLanguage, dialog.sourceLanguage)
       if (!speechText) continue
 
-      const tts = await synthesizeSpeech({
-        text: speechText,
-        languageCode: dialog.targetLanguage,
-        rate: TTS_STORAGE_SPEAKING_RATE,
-        gender: voice.gender,
-        speakerIndex: speakerIdx,
-        voiceName: voice.voiceName,
-        voicePrompt: voice.voicePrompt,
-        pitch: 0,
-      })
+      const tts = await speakLine(dialog, line.id, speechText, voice, speakerIdx)
       const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, line.id)
       generated++
 
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice) : l)),
+        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts) : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
