@@ -6,10 +6,12 @@ import { readFileSync } from 'node:fs'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.ts'
 import {
   SHOULDER_BASE_PREFACE,
+  SHOULDER_ONE_BENCH,
   SHOULDER_REVERSE_PREFACE,
   SHOULDER_SAME_BENCH,
   SHOULDER_SAME_SEAT,
   SHOULDER_SIDE_BY_SIDE_Y,
+  leadWithFix,
   planShoulderRefs,
   shoulderHeadsSideBySide,
   shoulderParts,
@@ -446,8 +448,8 @@ const atTable = shoulderPrompt({
   foregroundPose: 'sitzt',
   sideBySide: true,
 })
-if (!atTable.includes(SHOULDER_SAME_SEAT) || atTable.toLowerCase().includes('bench')) {
-  fail('ohne Bank sitzen beide am selben Tisch oder Sitz')
+if (!atTable.includes(SHOULDER_SAME_SEAT) || !atTable.startsWith(SHOULDER_ONE_BENCH)) {
+  fail('ohne Bank-Wort bleibt der Sitz, und die eine Bank steht trotzdem zuerst')
 }
 const planBench = shoulderPrompt({
   faceName: 'Ramo',
@@ -485,7 +487,17 @@ const refs = planShoulderRefs({
   foregroundUrl: 'https://example.com/schoeme.png',
 })
 if (refs.length !== 3 || refs.length > 4) fail('höchstens vier Vorlagen, hier drei')
-if (refs[0]?.role !== 'base' || refs[0]?.preface !== SHOULDER_BASE_PREFACE) fail('das Grundbild sagt: nur die Kamera bewegt sich')
+if (
+  refs[0]?.role !== 'base' ||
+  !refs[0]?.preface.startsWith(SHOULDER_ONE_BENCH) ||
+  !refs[0]?.preface.includes(SHOULDER_BASE_PREFACE)
+) {
+  fail('das Grundbild ist die erste Vorlage und nennt die eine Bank')
+}
+if (leadWithFix('', 'Rest') !== 'Rest') fail('ohne Satz bleibt der Auftrag')
+if (!leadWithFix('Sie sitzen gegenüber.', 'Rest').startsWith('Most important: Sie sitzen gegenüber.')) {
+  fail('der Satz des Menschen steht ganz vorne')
+}
 if (refs[1]?.role !== 'face' || !refs[1]?.preface.includes('ONLY the look of this person')) {
   fail('der Bogen gilt nur für das Aussehen der Person, deren Gesicht man sieht')
 }

@@ -7,7 +7,7 @@ import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { uploadDialogImage } from './image-storage.js'
-import { STAGE_BEAUTIFY_STYLE_LINE } from '../shared/film-stage-beautify.js'
+import { STAGE_BEAUTIFY_STYLE_LINE, leadWithFix } from '../shared/film-stage-beautify.js'
 import { omitAbsentPeople, uniqueNames } from '../shared/film-stage-beautify.js'
 import {
   isFilmStoryboard,
@@ -65,6 +65,7 @@ export async function drawStageRoom(
   userId: string,
   placeKey: string,
   profile?: UserProfile | null,
+  note?: string,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const { dialog, board } = await loadBoard(dialogId, userId, profile)
   const catalog = stageCatalog(dialog)
@@ -89,7 +90,7 @@ export async function drawStageRoom(
     .filter(Boolean)
     .join(' ')
     .slice(0, 2000)
-  const prompt = emptyRoomPrompt({
+  const prompt = leadWithFix(note, emptyRoomPrompt({
     styleSentence,
     label: place.label,
     description: omitAbsentPeople(
@@ -97,7 +98,7 @@ export async function drawStageRoom(
       names,
     ),
     storyText: omitAbsentPeople(storyText, names),
-  })
+  }))
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
   const styleUrl = dialog.stageStyleImageUrl?.trim()
   if (styleUrl) {

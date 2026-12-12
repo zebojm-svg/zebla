@@ -14,6 +14,7 @@ import {
   STAGE_BEAUTIFY_LOOK_LINE,
   STAGE_BEAUTIFY_ONE_LOOK_LINE,
   STAGE_BEAUTIFY_STYLE_LINE,
+  leadWithFix,
 } from '../shared/film-stage-beautify.js'
 import { omitAbsentPeople, uniqueNames } from '../shared/film-stage-beautify.js'
 import {
@@ -267,6 +268,7 @@ export async function drawFigureSheet(
   personName: string,
   profile?: UserProfile | null,
   poseLines?: Array<{ id?: string; text?: string } | string> | null,
+  note?: string,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const name = personName.trim()
   if (!name) throw new Error('Der Name fehlt.')
@@ -292,12 +294,15 @@ export async function drawFigureSheet(
   if (!appearance) {
     throw new Error(`Aussehen von ${canonical} fehlt. Der Bogen wurde nicht gezeichnet.`)
   }
-  const prompt = figureSheetPrompt({
-    name: canonical,
-    styleSentence,
-    appearance,
-    poses: planned.map((pose) => ({ ...pose, text: omitAbsentPeople(pose.text, others) || pose.text })),
-  })
+  const prompt = leadWithFix(
+    note,
+    figureSheetPrompt({
+      name: canonical,
+      styleSentence,
+      appearance,
+      poses: planned.map((pose) => ({ ...pose, text: omitAbsentPeople(pose.text, others) || pose.text })),
+    }),
+  )
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
   const styleUrl = dialog.stageStyleImageUrl?.trim()
   if (styleUrl) {

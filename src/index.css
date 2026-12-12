@@ -4848,7 +4848,7 @@ html[dir='rtl'] .slideshow-topbar {
 }
 
 .film-strip figure {
-  flex: 0 0 6.5rem;
+  flex: 0 0 11rem;
   margin: 0;
 }
 
@@ -4868,6 +4868,29 @@ html[dir='rtl'] .slideshow-topbar {
 
 .voice-align .btn {
   min-height: 2.75rem;
+}
+
+.redo-fix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.redo-fix-input {
+  flex: 1 1 12rem;
+  min-height: 2.75rem;
+}
+
+.film-strip figure .redo-fix {
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 0.35rem;
+}
+
+.film-strip figure .redo-fix .btn {
+  width: 100%;
 }
 
 .film-more-settings > summary {

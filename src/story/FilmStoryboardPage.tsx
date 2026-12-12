@@ -30,6 +30,7 @@ import { FilmStageBeautify } from './FilmStageBeautify'
 import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stageSceneOf } from '../../shared/film-stage-scene'
 import { FilmStageSetup } from './FilmStageSetup'
 import { FilmEvening } from './FilmEvening'
+import { StripRedo } from './RedoFix'
 import { eveningFigureNames } from '../../shared/film-evening'
 import { roomPlateFor } from '../../shared/film-stage-rooms'
 import { sameFigureName } from '../../shared/film-figure-sheet'
@@ -363,6 +364,19 @@ export function FilmStoryboardPage() {
       .finally(() => setLoading(false))
   }, [id])
 
+  const redraw = async (run: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>) => {
+    setBusy(true)
+    setError('')
+    try {
+      const drawn = await run()
+      apply(drawn.dialog, drawn.board)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Das Bild konnte nicht nochmals gemalt werden.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const apply = (d: Dialog, b: FilmStoryboard) => {
     setDialog(d)
     setBoard(normalizeFilmStoryboard(b))
@@ -637,6 +651,12 @@ export function FilmStoryboardPage() {
                   <figure key={name}>
                     {url ? <img src={url} alt="" /> : <span className="film-strip-empty">Noch leer</span>}
                     <figcaption>{name}</figcaption>
+                    {url ? (
+                      <StripRedo
+                        disabled={locked}
+                        onRedo={(note) => redraw(() => api.ai.filmStageFigure(dialog.id, name, undefined, note))}
+                      />
+                    ) : null}
                   </figure>
                 )
               })}
@@ -654,6 +674,12 @@ export function FilmStoryboardPage() {
                     <figure key={place.key}>
                       {url ? <img src={url} alt="" /> : <span className="film-strip-empty">Noch leer</span>}
                       <figcaption>{place.label}</figcaption>
+                      {url ? (
+                        <StripRedo
+                          disabled={locked}
+                          onRedo={(note) => redraw(() => api.ai.filmStageRoom(dialog.id, place.key, note))}
+                        />
+                      ) : null}
                     </figure>
                   )
                 })}

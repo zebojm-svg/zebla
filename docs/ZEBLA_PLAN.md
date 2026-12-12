@@ -18,7 +18,9 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Bilder-Seite.** Live. Oben ein Kasten «Nächster Schritt» mit genau einem grossen Knopf. Darunter pro Szene das Grundbild und eine kleine Reihe, Einstellung als Text, Klick öffnet das Bild. Figuren und Orte als Reihen. Stil, Plan, Stimmen, Bühnen und der alte Weg unter einem zugeklappten «Mehr einstellen». Gelbe Hinweise nur, wenn man etwas tun muss. Ist der Titel noch «Ohne Titel», zeigt das Feld die erste Zeile der Geschichte.
 
-**Stimmen bleiben.** Pro Zeile steht, mit welcher Stimme das mp3 gemacht wurde (Name und Hash). «Stimmen angleichen (N Zeilen)» spricht nur Zeilen neu, deren Stimme fehlt oder nicht zur Person passt. Dieselbe Person hat in jeder Zeile denselben Stimm-Text, ohne Stimmung dazwischen. Zwei Männer klingen verschieden (tief und hell). Unter Stimmen: Probe hören. Fehlt die Datei, bleibt es still.
+**Stimmen bleiben.** Live. Pro Zeile steht, mit welcher Stimme das mp3 gemacht wurde (Name und Hash). «Stimmen angleichen (N Zeilen)» spricht nur Zeilen neu, deren Stimme fehlt oder nicht zur Person passt. Dieselbe Person hat in jeder Zeile denselben Stimm-Text, ohne Stimmung dazwischen. Zwei Männer klingen verschieden (tief und hell). Unter Stimmen: Probe hören. Fehlt die Datei, bleibt es still.
+
+**Was stimmt nicht.** Neben «Nochmals» bei Grundbild, Schulter, Ort und Figurenbogen ein Feld. Der Satz ist die erste Anweisung an die Bild-KI. Über die Schulter nimmt immer das Grundbild als erste Vorlage und den Satz: dieselbe Bank, derselbe Ort, beide nebeneinander auf einer Bank, nicht gegenüber.
 
 **Bühne = wer, wo, wie gross. Text = was die Figur tut.**
 

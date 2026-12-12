@@ -24,6 +24,7 @@ import { sameFigureName } from '../../shared/film-figure-sheet'
 import { getStoryStylePrompt } from '../../shared/story-art-styles'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
+import { RedoFix } from './RedoFix'
 
 type Props = {
   dialog: Dialog
@@ -48,6 +49,7 @@ function costLine(count: number): string {
 export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, onUpdated }: Props) {
   const [step, setStep] = useState('')
   const [error, setError] = useState('')
+  const [notes, setNotes] = useState<Record<string, string>>({})
   const showPrepare = prepareOpen(dialog, board)
   const showPaint = readyToPaint(dialog, board)
   const showReview = reviewOpen(dialog, board)
@@ -208,13 +210,13 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     }
   }
 
-  const redoPlace = async (key: string) => {
+  const redoPlace = async (key: string, note?: string) => {
     if (locked) return
     setError('')
     setStep('Ort nochmals …')
     onBusy(true)
     try {
-      const drawn = await api.ai.filmStageRoom(dialog.id, key)
+      const drawn = await api.ai.filmStageRoom(dialog.id, key, note)
       onUpdated(drawn.dialog, drawn.board)
     } catch (err) {
       fail(err, 'Der Ort konnte nicht nochmals gezeichnet werden.')
@@ -224,13 +226,13 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     }
   }
 
-  const redoSheet = async (name: string) => {
+  const redoSheet = async (name: string, note?: string) => {
     if (locked) return
     setError('')
     setStep('Figurenbogen nochmals …')
     onBusy(true)
     try {
-      const drawn = await api.ai.filmStageFigure(dialog.id, name)
+      const drawn = await api.ai.filmStageFigure(dialog.id, name, undefined, note)
       onUpdated(drawn.dialog, drawn.board)
     } catch (err) {
       fail(err, 'Der Figurenbogen konnte nicht nochmals gezeichnet werden.')
@@ -259,13 +261,13 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     }
   }
 
-  const redoMaster = async (panelId: string) => {
+  const redoMaster = async (panelId: string, note?: string) => {
     if (locked) return
     setError('')
     setStep('Grundbild nochmals …')
     onBusy(true)
     try {
-      const painted = await api.ai.filmStageSceneBeautify(dialog.id, panelId)
+      const painted = await api.ai.filmStageSceneBeautify(dialog.id, panelId, note)
       onUpdated(painted.dialog, painted.board)
       const accepted = await api.ai.filmStageSceneBeautifyAccept(dialog.id, panelId)
       onUpdated(accepted.dialog, accepted.board)
@@ -364,14 +366,21 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
                     {url ? <img src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
                     <span>{place.label}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={locked}
-                    onClick={() => void redoPlace(place.key)}
-                  >
-                    Nochmals
-                  </button>
+                  <div className="redo-fix">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={locked}
+                      onClick={() => void redoPlace(place.key, notes[`ort:${place.key}`])}
+                    >
+                      Nochmals
+                    </button>
+                    <RedoFix
+                      value={notes[`ort:${place.key}`] ?? ''}
+                      disabled={locked}
+                      onChange={(value) => setNotes((prev) => ({ ...prev, [`ort:${place.key}`]: value }))}
+                    />
+                  </div>
                 </div>
               )
             })}
@@ -384,14 +393,21 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
                     {url ? <img src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
                     <span>{name}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={locked}
-                    onClick={() => void redoSheet(name)}
-                  >
-                    Nochmals
-                  </button>
+                  <div className="redo-fix">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={locked}
+                      onClick={() => void redoSheet(name, notes[`figur:${name}`])}
+                    >
+                      Nochmals
+                    </button>
+                    <RedoFix
+                      value={notes[`figur:${name}`] ?? ''}
+                      disabled={locked}
+                      onChange={(value) => setNotes((prev) => ({ ...prev, [`figur:${name}`]: value }))}
+                    />
+                  </div>
                 </div>
               )
             })}
@@ -401,14 +417,21 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
                   <img src={item.url} alt="" />
                   <span>{item.label}</span>
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={locked}
-                  onClick={() => void redoMaster(item.panelId)}
-                >
-                  Nochmals
-                </button>
+                <div className="redo-fix">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={locked}
+                    onClick={() => void redoMaster(item.panelId, notes[`bild:${item.panelId}`])}
+                  >
+                    Nochmals
+                  </button>
+                  <RedoFix
+                    value={notes[`bild:${item.panelId}`] ?? ''}
+                    disabled={locked}
+                    onChange={(value) => setNotes((prev) => ({ ...prev, [`bild:${item.panelId}`]: value }))}
+                  />
+                </div>
               </div>
             ))}
             <div className="film-evening-card">
