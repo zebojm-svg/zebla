@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { fitFrameToView, frameViewBox, STAGE_PICTURE_ASPECT } from '../shared/film-stage-scene.ts'
 
 const chromeBin = '/opt/google/chrome/chrome'
 const cssUrl = new URL('../src/index.css', import.meta.url).href
@@ -64,6 +65,27 @@ function fail(message: string): never {
   console.error(`FAIL: ${message}`)
   process.exit(1)
 }
+
+function assertFitMath() {
+  const wide = { x: 0.32, y: 0.08, w: 0.36, h: 0.36 }
+  const view = 758 / 795
+  const grown = fitFrameToView(wide, view)
+  if (!(grown.h > wide.h + 0.1)) fail('hohes Fenster zeigt mehr oben und unten')
+  if (Math.abs(grown.w - wide.w) > 0.001) fail('die Breite des Ausschnitts bleibt')
+  const aspect = (grown.w / grown.h) * STAGE_PICTURE_ASPECT
+  if (Math.abs(aspect - view) > 0.02) fail('der Ausschnitt hat das Seitenverhältnis des Bildbereichs')
+  if (grown.y < -0.001 || grown.y + grown.h > 1.001) fail('der Ausschnitt bleibt im Bild')
+  const box = frameViewBox(wide, view)
+  if (box.top > 0.5 || box.left > 0.5) fail('über oder neben dem Bild bleibt Schwarz')
+  if (box.top + box.height < 99.5 || box.left + box.width < 99.5) fail('unter dem Bild bleibt Schwarz')
+  const full = frameViewBox({ x: 0, y: 0, w: 1, h: 1 }, view)
+  const topGap = full.top
+  const bottomGap = 100 - (full.top + full.height)
+  if (Math.abs(topGap - bottomGap) > 1) fail('die ganze Ansicht sitzt nicht in der Mitte')
+  if (!(topGap > 5)) fail('die ganze Ansicht wird seitlich beschnitten')
+}
+
+assertFitMath()
 
 type Shot = {
   winW: number
@@ -209,7 +231,48 @@ async function main() {
         fail(`${width}×${height}: Bildbreite ${shot.imgW}, Datei ${shot.naturalWidth}`)
       }
       if (shot.pageH < height - 2) fail(`${width}×${height}: die Seite füllt das Fenster nicht (${shot.pageH} px)`)
-      console.log(`${width}×${height}: Bild ${shot.imgW}×${shot.imgH}, Seite ${shot.pageH} px`)
+      const frameSize = (await session.send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: `(() => {
+          const frame = document.querySelector('.slideshow-frame')
+          return { w: frame.clientWidth, h: frame.clientHeight }
+        })()`,
+      })) as { result?: { value?: { w: number; h: number } } }
+      const area = frameSize.result?.value
+      if (!area || area.w < 2 || area.h < 2) fail(`${width}×${height}: der Bildbereich hat keine Grösse`)
+      const wide = frameViewBox({ x: 0.32, y: 0.08, w: 0.36, h: 0.36 }, area.w / area.h)
+      const placed = (await session.send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: `(() => {
+          const frame = document.querySelector('.slideshow-frame')
+          const img = frame.querySelector('img')
+          const box = ${JSON.stringify(wide)}
+          img.style.left = box.left + '%'
+          img.style.top = box.top + '%'
+          img.style.width = box.width + '%'
+          img.style.height = box.height + '%'
+          const fr = frame.getBoundingClientRect()
+          const ir = img.getBoundingClientRect()
+          const covers = ir.left <= fr.left + 2 && ir.top <= fr.top + 2 && ir.right >= fr.right - 2 && ir.bottom >= fr.bottom - 2
+          const full = ${JSON.stringify(frameViewBox({ x: 0, y: 0, w: 1, h: 1 }, area.w / area.h))}
+          img.style.left = full.left + '%'
+          img.style.top = full.top + '%'
+          img.style.width = full.width + '%'
+          img.style.height = full.height + '%'
+          const irFull = img.getBoundingClientRect()
+          return {
+            covers,
+            topGap: Math.round(irFull.top - fr.top),
+            bottomGap: Math.round(fr.bottom - irFull.bottom),
+          }
+        })()`,
+      })) as { result?: { value?: { covers: boolean; topGap: number; bottomGap: number } } }
+      const gaps = placed.result?.value
+      if (!gaps?.covers) fail(`${width}×${height}: unter dem Ausschnitt bleibt Schwarz`)
+      if (Math.abs(gaps.topGap - gaps.bottomGap) > 4) {
+        fail(`${width}×${height}: die ganze Ansicht klebt oben (${gaps.topGap} / ${gaps.bottomGap})`)
+      }
+      console.log(`${width}×${height}: Bild ${shot.imgW}×${shot.imgH}, Seite ${shot.pageH} px, Ausschnitt füllt`)
     }
     browser.close()
     page.close()

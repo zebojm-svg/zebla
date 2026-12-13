@@ -42,7 +42,7 @@ import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
-import { frameViewPercents, watchMove, watchPicture } from '../../shared/film-stage-scene'
+import { frameViewBox, watchMove, watchPicture } from '../../shared/film-stage-scene'
 import type { DialogLine } from '../../shared/types'
 
 function actionSentence(line: DialogLine): string {
@@ -155,7 +155,24 @@ function SceneZoom({
   eyesUrl?: string
   mouthOpen?: boolean
 }) {
-  const box = frameViewPercents(frame)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [viewAspect, setViewAspect] = useState(16 / 9)
+  useLayoutEffect(() => {
+    const el = frameRef.current
+    if (!el) return
+    const read = () => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      if (w < 2 || h < 2) return
+      const next = w / h
+      setViewAspect((prev) => (Math.abs(prev - next) < 0.01 ? prev : next))
+    }
+    read()
+    const observer = new ResizeObserver(read)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const box = frameViewBox(frame, viewAspect)
   const prevShot = useRef<{ url: string; frame: typeof frame } | null>(null)
   const [step, setStep] = useState<'ride' | 'fade' | 'still' | 'cut'>('cut')
   const [ghost, setGhost] = useState<{ url: string; frame: typeof frame } | null>(null)
@@ -210,9 +227,9 @@ function SceneZoom({
       : alive && mouthUrl && mouthOpen === false
         ? mouthUrl
         : url
-  const ghostBox = ghost ? frameViewPercents(ghost.frame) : null
+  const ghostBox = ghost ? frameViewBox(ghost.frame, viewAspect) : null
   return (
-    <div className={`slideshow-frame${alive ? ' living-breath' : ''}`}>
+    <div ref={frameRef} className={`slideshow-frame${alive ? ' living-breath' : ''}`}>
       {ghost && ghostBox ? (
         <img
           className="slideshow-watch-picture slideshow-watch-fade-out"

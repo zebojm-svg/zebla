@@ -1109,6 +1109,68 @@ export function frameViewPercents(frame: Pick<StageFrame, 'x' | 'y' | 'w' | 'h'>
   }
 }
 
+/** Grundbilder sind 16:9. */
+export const STAGE_PICTURE_ASPECT = 16 / 9
+
+/**
+ * Der Bildbereich ist oft höher oder breiter als der Ausschnitt.
+ * Dann wächst der Ausschnitt, zentriert auf dieselbe Stelle, und zeigt mehr vom Grundbild.
+ * Über den Bildrand hinaus geht er nicht.
+ */
+export function fitFrameToView(
+  frame: Pick<StageFrame, 'x' | 'y' | 'w' | 'h'>,
+  viewAspect: number,
+  imageAspect = STAGE_PICTURE_ASPECT,
+): Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> {
+  const w0 = frame.w > 0 ? frame.w : 1
+  const h0 = frame.h > 0 ? frame.h : 1
+  if (!(viewAspect > 0) || !(imageAspect > 0)) return { x: frame.x, y: frame.y, w: w0, h: h0 }
+  const target = viewAspect / imageAspect
+  const cx = frame.x + w0 / 2
+  const cy = frame.y + h0 / 2
+  let w = w0
+  let h = h0
+  if (w0 / h0 > target) h = Math.min(1, w0 / target)
+  else if (w0 / h0 < target) w = Math.min(1, h0 * target)
+  return {
+    x: clamp(cx - w / 2, 0, Math.max(0, 1 - w)),
+    y: clamp(cy - h / 2, 0, Math.max(0, 1 - h)),
+    w,
+    h,
+  }
+}
+
+/** Prozentwerte für das Bild. Passt der Ausschnitt nicht ganz, bleibt er in der Mitte. */
+export function frameViewBox(
+  frame: Pick<StageFrame, 'x' | 'y' | 'w' | 'h'>,
+  viewAspect: number,
+  imageAspect = STAGE_PICTURE_ASPECT,
+): { left: number; top: number; width: number; height: number } {
+  const fitted = fitFrameToView(frame, viewAspect, imageAspect)
+  const cropAspect = (fitted.w / fitted.h) * imageAspect
+  let boxW = 100
+  let boxH = 100
+  let boxLeft = 0
+  let boxTop = 0
+  if (viewAspect > 0 && Math.abs(cropAspect - viewAspect) / viewAspect > 0.02) {
+    if (cropAspect > viewAspect) {
+      boxH = (100 * viewAspect) / cropAspect
+      boxTop = (100 - boxH) / 2
+    } else {
+      boxW = (100 * cropAspect) / viewAspect
+      boxLeft = (100 - boxW) / 2
+    }
+  }
+  const w = fitted.w > 0 ? fitted.w : 1
+  const h = fitted.h > 0 ? fitted.h : 1
+  return {
+    left: boxLeft + (-fitted.x / w) * boxW,
+    top: boxTop + (-fitted.y / h) * boxH,
+    width: boxW / w,
+    height: boxH / h,
+  }
+}
+
 function lineOf(dialog: Pick<Dialog, 'sections'>, panel: FilmStoryboardPanel) {
   for (const section of dialog.sections ?? []) {
     const line = section.lines.find((item) => panel.lineIds?.includes(item.id))
