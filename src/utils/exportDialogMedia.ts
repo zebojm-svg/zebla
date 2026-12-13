@@ -10,6 +10,7 @@ import {
   KEN_BURNS_EXPORT_FRAMES,
 } from '../lib/kenBurns'
 import { watchPictureForLine } from '../../shared/film-stage-scene'
+import { BOOKEND_END_SEC, BOOKEND_INTRO_SEC } from '../../shared/film-bookend'
 
 const FPS = 30
 const GAP_SEC = 0.4
@@ -57,6 +58,14 @@ export interface ExportOptions {
   targetLanguage: string
   nativeLanguage: string
   onProgress?: (message: string) => void
+  bookend?: {
+    title: string
+    targetLabel: string
+    sourceLabel: string
+    line: string
+    english: string
+    credits: string
+  }
 }
 
 function safeFilename(name: string): string {
@@ -349,6 +358,74 @@ export async function exportDialogMp3(dialog: Dialog, options: ExportOptions): P
   triggerDownload(mp3, `${safeFilename(dialog.title)}-${options.rate.toFixed(2)}x.mp3`)
 }
 
+async function padBookendAudio(speech: AudioBuffer): Promise<AudioBuffer> {
+  const ctx = new AudioContext()
+  try {
+    let music: AudioBuffer | null = null
+    try {
+      const blob = await api.soundLibrary.audio('music', 'froehlich')
+      music = await ctx.decodeAudioData(await blob.arrayBuffer())
+    } catch {
+      music = null
+    }
+    const rate = speech.sampleRate
+    const intro = Math.floor(BOOKEND_INTRO_SEC * rate)
+    const tail = Math.floor(BOOKEND_END_SEC * rate)
+    const out = ctx.createBuffer(1, intro + speech.length + tail, rate)
+    const channel = out.getChannelData(0)
+    channel.set(speech.getChannelData(0), intro)
+    if (music && music.length > 0) {
+      const src = music.getChannelData(0)
+      for (let i = 0; i < intro; i++) channel[i] += (src[i % src.length] || 0) * 0.12
+    }
+    return out
+  } finally {
+    await ctx.close()
+  }
+}
+
+function drawBookendCard(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  lines: string[],
+  logo: ImageBitmap | null,
+) {
+  ctx.fillStyle = '#020617'
+  ctx.fillRect(0, 0, width, height)
+  ctx.fillStyle = '#f8fafc'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  let y = height * 0.22
+  if (logo) {
+    const size = Math.round(height * 0.16)
+    ctx.drawImage(logo, (width - size) / 2, y, size, size)
+    y += size + height * 0.06
+  }
+  for (const line of lines) {
+    ctx.font = `${Math.round(height * (line.length > 70 ? 0.028 : 0.04))}px sans-serif`
+    const max = width * 0.82
+    const words = line.split(' ')
+    const rows: string[] = []
+    let row = ''
+    for (const word of words) {
+      const next = row ? `${row} ${word}` : word
+      if (row && ctx.measureText(next).width > max) {
+        rows.push(row)
+        row = word
+      } else {
+        row = next
+      }
+    }
+    if (row) rows.push(row)
+    for (const item of rows) {
+      ctx.fillText(item, width / 2, y)
+      y += height * 0.05
+    }
+    y += height * 0.02
+  }
+}
+
 function supportsMp4Export(): boolean {
   return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined'
 }
@@ -371,7 +448,17 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
   }
 
   options.onProgress?.('Bereite Audio vor …')
-  const audioBuffer = await buildCombinedAudio(dialog.id, slides, options.rate, options.onProgress)
+  let audioBuffer = await buildCombinedAudio(dialog.id, slides, options.rate, options.onProgress)
+  let logo: ImageBitmap | null = null
+  if (options.bookend) {
+    audioBuffer = await padBookendAudio(audioBuffer)
+    try {
+      const response = await fetch('/icon-512.png')
+      if (response.ok) logo = await createImageBitmap(await response.blob())
+    } catch {
+      logo = null
+    }
+  }
 
   const videoPreset = await resolveVideoPreset()
   const { width: vidW, height: vidH, codec: vidCodec } = videoPreset
@@ -454,6 +541,24 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
     timestampUs += durationUs
   }
 
+  if (options.bookend) {
+    drawBookendCard(
+      ctx,
+      vidW,
+      vidH,
+      [
+        options.bookend.targetLabel,
+        options.bookend.title,
+        options.bookend.sourceLabel,
+        options.bookend.title,
+        options.bookend.line,
+        options.bookend.line === options.bookend.english ? '' : options.bookend.english,
+      ].filter(Boolean),
+      logo,
+    )
+    pushFrame(BOOKEND_INTRO_SEC, true)
+  }
+
   for (let i = 0; i < slides.length; i++) {
     const slide = slides[i]
     const bmp = bitmaps[i]
@@ -474,6 +579,11 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
     await new Promise((r) => setTimeout(r, 0))
   }
 
+  if (options.bookend) {
+    drawBookendCard(ctx, vidW, vidH, [options.bookend.credits], null)
+    pushFrame(BOOKEND_END_SEC, true)
+  }
+
   options.onProgress?.('Finalisiere MP4 (fast fertig) …')
   await videoEncoder.flush()
   await audioEncoder.flush()
@@ -488,4 +598,5 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
   )
 
   bitmaps.forEach((b) => b?.close())
+  logo?.close()
 }

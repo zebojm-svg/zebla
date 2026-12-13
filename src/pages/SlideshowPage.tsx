@@ -49,6 +49,13 @@ import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
 import { frameViewBox, isAnimalFigure, watchBase, watchMove, watchPicture } from '../../shared/film-stage-scene'
+import {
+  BOOKEND_EN,
+  BOOKEND_END_SEC,
+  BOOKEND_INTRO_SEC,
+  filmShowsBookends,
+} from '../../shared/film-bookend'
+import { displayFilmTitle } from '../../shared/film-draft'
 import type { DialogLine } from '../../shared/types'
 
 function actionSentence(line: DialogLine): string {
@@ -396,6 +403,7 @@ export function SlideshowPage() {
   const [rate, setRate] = useState(0.85)
   const [highlightWords, setHighlightWords] = useState(true)
   const [living, setLiving] = useState(true)
+  const [bookend, setBookend] = useState<'intro' | 'credits' | null>(null)
   const [loading, setLoading] = useState(true)
   const [ttsHint, setTtsHint] = useState('')
   const [audioBusy, setAudioBusy] = useState(false)
@@ -621,6 +629,16 @@ export function SlideshowPage() {
       const bed = getBed()
       await bed.prepare()
       bed.setMusic(musicOn)
+      if (from <= 0 && filmShowsBookends(dialog.filmBookends)) {
+        setBookend('intro')
+        if (musicOn) {
+          bed.setMusic(true)
+          bed.playMusic(await loadLibraryClip(bed, 'music', 'froehlich'))
+        }
+        const skipped = await waitMs(BOOKEND_INTRO_SEC * 1000, () => playRun.current !== run)
+        if (skipped || playRun.current !== run) return
+        setBookend(null)
+      }
       const allLines = dialog.sections.flatMap((section) => section.lines)
       let reached = from <= 0
       let lastPicture = -1
@@ -706,7 +724,13 @@ export function SlideshowPage() {
           bed.duck(false)
           if (stopped || playRun.current !== run) return
       }
+      if (playRun.current === run && filmShowsBookends(dialog.filmBookends)) {
+        getBed().pause()
+        setBookend('credits')
+        await waitMs(BOOKEND_END_SEC * 1000, () => playRun.current !== run)
+      }
     } finally {
+      setBookend(null)
       getBed().pause()
       if (playRun.current === run) {
         setPlayingPictures(false)
@@ -1190,6 +1214,18 @@ export function SlideshowPage() {
                     targetLanguage: dialog.targetLanguage,
                     nativeLanguage: dialog.sourceLanguage,
                     onProgress: setExportStatus,
+                    ...(filmShowsBookends(dialog.filmBookends)
+                      ? {
+                          bookend: {
+                            title: displayFilmTitle(dialog.title),
+                            targetLabel: languageName(dialog.targetLanguage),
+                            sourceLabel: languageName(dialog.sourceLanguage),
+                            line: t('slideshow.bookendLine'),
+                            english: BOOKEND_EN,
+                            credits: t('slideshow.credits'),
+                          },
+                        }
+                      : {}),
                   })
                 } catch (err) {
                   setAudioStatus(err instanceof Error ? err.message : t('common.error'))
@@ -1232,6 +1268,23 @@ export function SlideshowPage() {
 
       <div className="slideshow-body">
       <div className="slideshow-stage">
+        {bookend && dialog ? (
+          <div className="slideshow-bookend">
+            {bookend === 'intro' ? (
+              <>
+                <img src="/icon-512.png" alt="zebotools" />
+                <p className="muted">{languageName(dialog.targetLanguage)}</p>
+                <h2>{displayFilmTitle(dialog.title)}</h2>
+                <p className="muted">{languageName(dialog.sourceLanguage)}</p>
+                <h2>{displayFilmTitle(dialog.title)}</h2>
+                <p>{t('slideshow.bookendLine')}</p>
+                {t('slideshow.bookendLine') !== BOOKEND_EN ? <p>{BOOKEND_EN}</p> : null}
+              </>
+            ) : (
+              <h2>{t('slideshow.credits')}</h2>
+            )}
+          </div>
+        ) : null}
         <div className="slideshow-image-wrap">
           <PinchZoomSurface className="slideshow-image-zoom">
             {shownPicture?.url ? (
@@ -1471,6 +1524,20 @@ export function SlideshowPage() {
             />
             {t('slideshow.living')}
           </label>
+          {!isPublic ? (
+            <label className="checkbox-label slideshow-checkbox">
+              <input
+                type="checkbox"
+                checked={filmShowsBookends(dialog.filmBookends)}
+                onChange={(e) => {
+                  const filmBookends = e.target.checked
+                  setDialog({ ...dialog, filmBookends })
+                  void api.dialogs.update(dialog.id, { filmBookends }).then(({ dialog: next }) => setDialog(next))
+                }}
+              />
+              {t('slideshow.bookends')}
+            </label>
+          ) : null}
         </div>
       </div>
       </div>
