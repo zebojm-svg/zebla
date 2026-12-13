@@ -32,7 +32,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Ausschnitt füllt.** Live. Ein breiter Ausschnitt im hohen Fenster zeigt etwas mehr vom Grundbild oben und unten, damit kein schwarzer Rand bleibt. Ist das Grundbild schon ganz zu sehen, sitzt es in der Mitte.
 
-**Ein Knopf für die Ursprungssprache.** Fehlt die Ursprungssprache oder Birkenbihl, gibt es einen Knopf, und der gelbe Hinweis nennt genau diesen. Das Kostenfenster und die Meldung bei leerem Guthaben folgen der Oberflächen-Sprache.
+**Ein Knopf für die Ursprungssprache.** Live. Fehlt die Ursprungssprache oder Birkenbihl, gibt es einen Knopf, und der gelbe Hinweis nennt genau diesen. Das Kostenfenster und die Meldung bei leerem Guthaben folgen der Oberflächen-Sprache.
 
 **Rest der Oberfläche.** Live. Leiste, Übersicht, Kasten «Diese Geschichte», Geschlecht, Erzähler, und die Knöpfe auf der Bilder-Seite folgen der Oberflächen-Sprache. Der gespeicherte Name «Erzähler» bleibt, damit die Geschichte ihn noch erkennt. Auf Text, Bilder, Abspielen und Übersicht steht keine feste deutsche Beschriftung mehr im Seitenbau.
 
