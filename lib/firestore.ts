@@ -10,6 +10,7 @@ import type {
 } from '../shared/types.js'
 import { isProActive, resolveRole } from './roles.js'
 import {
+  clientDialogPatch,
   forkSnapshot,
   isPublishAdmin,
   nextPublishState,
@@ -431,6 +432,8 @@ export async function createDialog(
     referenceImagePrompt: data.referenceImagePrompt,
     speakerProfiles: data.speakerProfiles,
     filmInventory: data.filmInventory ?? undefined,
+    filmPublish: 'none',
+    projectPublish: 'none',
     createdAt: now,
     updatedAt: now,
   }
@@ -479,6 +482,7 @@ export async function updateDialog(
   }>,
   profile?: UserProfile | null,
 ): Promise<Dialog | null> {
+  data = clientDialogPatch(data) as typeof data
   const existing = await getDialog(id, userId, profile)
   if (!existing) return null
 
