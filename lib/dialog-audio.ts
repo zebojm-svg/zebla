@@ -19,6 +19,8 @@ import {
   type SpeakerVoiceProfile,
 } from './speaker-voice.js'
 import { voicePromptHash } from '../shared/voice-stamp.js'
+import { lineSpeechDirection } from '../shared/line-direction.js'
+import { elevenSpeakWithTimes, elevenSpeechReady, elevenVoiceId } from './eleven-speech.js'
 import { TTS_STORAGE_SPEAKING_RATE } from './tts-storage.js'
 import { isGeminiTtsVoiceName, usesGeminiTts } from '../shared/tts-routing.js'
 import { mp3DurationSeconds } from '../shared/mp3-duration.js'
@@ -53,10 +55,12 @@ function lineWithVoice(
   audioUrl: string,
   voice: SpeakerVoiceProfile,
   pace?: { seconds: number; pace: 'ok' | 'slow' },
+  wordTimes?: number[],
 ): DialogLine {
   return {
     ...line,
     audioUrl,
+    ...(wordTimes?.length ? { wordTimes } : {}),
     ...(pace
       ? {
           audioDurationSec: Math.round(pace.seconds * 10) / 10,
@@ -76,7 +80,9 @@ async function speakLine(
   speechText: string,
   voice: SpeakerVoiceProfile,
   speakerIdx: number,
-): Promise<{ audioBase64: string; seconds: number; pace: 'ok' | 'slow' }> {
+): Promise<{ audioBase64: string; seconds: number; pace: 'ok' | 'slow'; wordTimes?: number[] }> {
+  const line = dialog.sections.flatMap((section) => section.lines).find((item) => item.id === lineId)
+  const direction = line ? lineSpeechDirection(line) : 'natürlich, wie im Alltag'
   const request = {
     text: speechText,
     languageCode: dialog.targetLanguage,
@@ -84,8 +90,17 @@ async function speakLine(
     gender: voice.gender,
     speakerIndex: speakerIdx,
     voiceName: voice.voiceName,
-    voicePrompt: voice.voicePrompt,
+    voicePrompt: `${voice.voicePrompt || ''} ${direction}. Natürliches Sprechtempo.`.trim(),
     pitch: 0,
+  }
+  if (elevenSpeechReady()) {
+    const spoken = await elevenSpeakWithTimes(
+      speechText,
+      direction,
+      elevenVoiceId(voice.gender, speakerIdx),
+    )
+    const seconds = mp3DurationSeconds(Uint8Array.from(Buffer.from(spoken.audioBase64, 'base64')))
+    return { audioBase64: spoken.audioBase64, seconds, pace: 'ok', wordTimes: spoken.wordTimes }
   }
   const gemini = usesGeminiTts(dialog.targetLanguage) || isGeminiTtsVoiceName(voice.voiceName)
   const spoken = await synthesizeSpeech(request)
@@ -205,7 +220,7 @@ export async function getOrCreateLineAudio(
       ? {
           ...section,
           lines: section.lines.map((line, li) =>
-            li === found.lineIndex ? lineWithVoice(line, audioUrl, voice, tts) : line,
+            li === found.lineIndex ? lineWithVoice(line, audioUrl, voice, tts, tts.wordTimes) : line,
           ),
         }
       : section,
@@ -262,7 +277,7 @@ export async function ensureDialogAudio(
       generated++
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts) : l)),
+        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes) : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
@@ -301,7 +316,7 @@ export async function regenerateSpeakerAudio(
 
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts) : l)),
+        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes) : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated

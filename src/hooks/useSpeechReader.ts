@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { lineSpeechText, slideHoldMs } from '../../shared/line-speech'
-import { columnPhonetics, glowIndexAt, playWords, toneStillPlaying, wordWeights } from '../../shared/word-glow'
+import {
+  columnPhonetics,
+  glowIndexAt,
+  glowIndexFromTimes,
+  playWords,
+  toneStillPlaying,
+  wordWeights,
+} from '../../shared/word-glow'
 import type { BirkenbihlWord } from '../types'
 
 const SPEECH_LANG_MAP: Record<string, string> = {
@@ -89,6 +96,8 @@ export interface SpeakLine {
   playbackLang?: string
   /** Wörter auf der Folie. Bleiben, auch wenn der gesprochene Satz woanders herkommt. */
   glowWords?: BirkenbihlWord[]
+  /** Startzeit je Wort in Sekunden, wenn die Aufnahme sie mitliefert. */
+  wordTimes?: number[]
 }
 
 function normalizeVoiceLang(lang: string): string {
@@ -359,6 +368,7 @@ export function useSpeechReader(
   const stoppedRef = useRef(false)
   const glowOnRef = useRef(false)
   const glowWordsRef = useRef<BirkenbihlWord[] | undefined>(undefined)
+  const glowTimesRef = useRef<number[] | undefined>(undefined)
   const speakerVoicesRef = useRef<Map<string, SpeechSynthesisVoice>>(new Map())
   const speakerVoiceLangRef = useRef('')
   const speakerPitchRef = useRef<Map<string, number>>(new Map())
@@ -490,7 +500,11 @@ export function useSpeechReader(
             ...word,
             romanization: phonetics[index] || word.romanization,
           }))
-          const index = glowIndexAt(wordWeights(weighted), audio.currentTime, dur)
+          const saved = glowTimesRef.current
+          const index =
+            saved && saved.length === words.length
+              ? glowIndexFromTimes(saved, audio.currentTime)
+              : glowIndexAt(wordWeights(weighted), audio.currentTime, dur)
           setHighlightIndex((prev) => (prev === index ? prev : index))
         }
         const still = toneStillPlaying({
@@ -749,6 +763,7 @@ export function useSpeechReader(
       if (!override && useCloudTts && cloudTtsReady) {
         glowOnRef.current = highlightWords
         glowWordsRef.current = line.glowWords ?? line.birkenbihl
+        glowTimesRef.current = line.wordTimes
         try {
           const ok = await speakCloud(line, rate)
           if (ok || stoppedRef.current) {

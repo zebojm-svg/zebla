@@ -93,6 +93,8 @@ export interface DialogLine {
   audioDurationSec?: number
   /** ok = normales Tempo. slow = die Zeile klingt zu lang, auch nach einem zweiten Versuch. */
   audioPace?: 'ok' | 'slow'
+  /** Startzeit je Wort in der Sprachdatei, in Sekunden. */
+  wordTimes?: number[]
   /** Regie Bild (Pose, Ort, wo die Figur steht). */
   cueImage?: string
   /** Regie Ton (Geräusch, Musik, Stille). */
