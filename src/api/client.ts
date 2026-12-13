@@ -1426,6 +1426,15 @@ export const api = {
         },
         TEXT_AI_TIMEOUT_MS,
       ),
+    naturalDialog: (dialogId: string) =>
+      request<{ dialog: import('../types').Dialog; changed?: number }>(
+        '/natural-dialog',
+        {
+          method: 'POST',
+          body: JSON.stringify({ dialogId }),
+        },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     shortTitle: (dialogId: string) =>
       request<{ dialog: import('../types').Dialog }>(
         '/short-title',

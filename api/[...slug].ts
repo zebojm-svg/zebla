@@ -74,6 +74,7 @@ import {
   handleFillSource,
   handleWordPhonetic,
   handleShortTitle,
+  handleNaturalDialog,
   handleRewriteLine,
   handleSplit,
   handleImage,
@@ -1809,6 +1810,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if ((route === 'short-title' || route === 'ai/short-title') && req.method === 'POST') {
       return handleShortTitle(req, res)
+    }
+
+    if ((route === 'natural-dialog' || route === 'ai/natural-dialog') && req.method === 'POST') {
+      return handleNaturalDialog(req, res)
     }
 
     if ((route === 'line-native' || route === 'ai/line-native') && req.method === 'POST') {
