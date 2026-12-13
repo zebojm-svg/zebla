@@ -8,7 +8,9 @@ import {
   sceneCastMode,
   frameForPanel,
   frameViewPercents,
+  boxesForMimic,
   boxesForShoulder,
+  sceneMaster,
   isAnimalFigure,
   namesOnStage,
   panFrame,
@@ -249,15 +251,34 @@ export function FilmSceneBase({
 
   const paintMimic = async () => {
     if (!cast.speakers.length) return
-    const boxes = boxesForShoulder(master?.stagePeopleBoxes ?? [], cast.speakers)
-    if (boxes.length < cast.speakers.length) {
-      setError('Zuerst unter Mehr die Personen im Grundbild finden.')
-      return
-    }
     setBusy(true)
     setError('')
     try {
-      for (const name of cast.speakers) {
+      let peopleBoxes = master?.stagePeopleBoxes ?? []
+      const stillMissing = (boxes: typeof peopleBoxes) =>
+        cast.speakers.filter((name) => !boxesForMimic(boxes, [name]).length)
+      let missing = stillMissing(peopleBoxes)
+      if (missing.length) {
+        try {
+          const found = await api.ai.filmStageScenePeople(dialog.id, panel.id)
+          onUpdated(found.dialog, found.board)
+          const holder =
+            sceneMaster(dialog, found.board, panel.id) ??
+            found.board.panels.find((item) => item.id === panel.id)
+          peopleBoxes = holder?.stagePeopleBoxes ?? []
+          missing = stillMissing(peopleBoxes)
+        } catch (err) {
+          if (!boxesForMimic(peopleBoxes, cast.speakers).length) throw err
+        }
+      }
+      const ready = cast.speakers.filter((name) => boxesForMimic(peopleBoxes, [name]).length)
+      if (!ready.length) {
+        const who = (missing.length ? missing : cast.speakers).join(', ')
+        const verb = (missing.length ? missing : cast.speakers).length === 1 ? 'wurde' : 'wurden'
+        setError(`${who} ${verb} im Grundbild nicht gefunden.`)
+        return
+      }
+      for (const name of ready) {
         for (const mood of MIMIC_MOODS) {
           const result = await api.ai.filmStageMimic(dialog.id, panel.id, name, mood)
           onUpdated(result.dialog, result.board)
@@ -265,6 +286,10 @@ export function FilmSceneBase({
       }
       const laid = await api.ai.filmStageMimicPlan(dialog.id, panel.id)
       onUpdated(laid.dialog, laid.board)
+      if (missing.length) {
+        const verb = missing.length === 1 ? 'wurde' : 'wurden'
+        setError(`${missing.join(', ')} ${verb} im Grundbild nicht gefunden. Die anderen sind gemalt.`)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Die Mimik ist fehlgeschlagen.')
     } finally {

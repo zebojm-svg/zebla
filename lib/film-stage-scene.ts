@@ -17,6 +17,7 @@ import {
   personAnswerNote,
   sceneAskedThings,
   absentMimicFrames,
+  thingFramesInsteadOfMimic,
   plannedMimicFrames,
   sceneBaseUrl,
   stageSceneOf,
@@ -168,7 +169,7 @@ export async function applyAbsentMimic(
   profile?: UserProfile | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const { dialog, board } = await loadBoard(dialogId, userId, profile)
-  const writes = absentMimicFrames(dialog, board)
+  const writes = [...thingFramesInsteadOfMimic(dialog, board), ...absentMimicFrames(dialog, board)]
   if (!writes.length) return { dialog, board }
   const next: FilmStoryboard = {
     ...board,

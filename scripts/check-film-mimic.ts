@@ -15,7 +15,13 @@ import {
   peopleFaceEachOther,
   sceneWantsMimic,
 } from '../shared/film-mimic.ts'
-import { absentMimicFrames, frameSetByHand, sceneCastMode, suggestFramesForScene } from '../shared/film-stage-scene.ts'
+import {
+  absentMimicFrames,
+  frameSetByHand,
+  sceneCastMode,
+  suggestFramesForScene,
+  thingFramesInsteadOfMimic,
+} from '../shared/film-stage-scene.ts'
 import type { FilmStoryboard } from '../shared/film-storyboard.ts'
 
 const bench = 'Im Park, Holzbank. Ramo und Schöme sitzen nebeneinander.'
@@ -57,7 +63,7 @@ assert.equal(hints.get('1')?.kind, 'totale')
 assert.equal(hints.get('2')?.kind, 'mimik')
 assert.equal(hints.get('2')?.mood, 'spricht')
 assert.equal(hints.get('3')?.mood, 'denkt')
-assert.equal(hints.get('4')?.mood, 'hoert')
+assert.equal(hints.get('4')?.kind, 'totale')
 assert.notEqual(`${hints.get('5')?.name}:${hints.get('5')?.mood}`, `${hints.get('6')?.name}:${hints.get('6')?.mood}`)
 assert.equal(hints.get('2')?.kind === 'schulter', false)
 
@@ -209,10 +215,105 @@ const listener = listenerMimic({ people: ['Sami'], sameName: (a, b) => a === b }
 assert.equal(listener.name, 'Sami')
 assert.equal(listener.mood, 'hoert')
 const moved = absentMimicFrames(phoneDialog, phoneBoard)
-assert.equal(moved.find((item) => item.id === 'p1')?.frame.name, 'Sami')
-assert.equal(moved.find((item) => item.id === 'p1')?.frame.mood, 'hoert')
+assert.equal(moved.some((item) => item.id === 'p1'), false)
 assert.equal(moved.find((item) => item.id === 'p2')?.frame.name, 'Sami')
+const phoneBack = thingFramesInsteadOfMimic(phoneDialog, phoneBoard)
+assert.equal(phoneBack.find((item) => item.id === 'p1')?.frame.kind, 'totale')
+assert.equal(phoneBack.some((item) => item.id === 'p2'), false)
 assert.equal(moved.some((item) => item.id === 'p3'), false)
+
+const garden = suggestFramesForScene({
+  panels: [
+    { id: '1', isFirst: true, lineKind: 'narrator', people: ['Leo'], lineText: 'Leo sitzt im Garten.' },
+    {
+      id: '2',
+      isFirst: false,
+      lineKind: 'narrator',
+      people: ['Leo'],
+      lineText: 'Die Katze schläft.',
+      lineSentence: 'Die Katze schläft in der Sonne.',
+    },
+    {
+      id: '3',
+      isFirst: false,
+      lineKind: 'action',
+      people: ['Leo'],
+      lineText: 'Der Apfelkuchen dampft.',
+      lineSentence: 'Leo stellt den Apfelkuchen auf den Tisch.',
+      stageThings: 'Apfelkuchen',
+    },
+    { id: '4', isFirst: false, lineKind: 'speech', speaker: 'Leo', people: ['Leo'], lineText: 'Lecker.' },
+  ],
+  shoulderFaces: [],
+  foundThings: ['Apfelkuchen'],
+  mimicPeople: ['Leo'],
+})
+assert.equal(garden.get('2')?.kind, 'nah')
+assert.equal(garden.get('2')?.name, 'Katze')
+assert.equal(garden.get('3')?.kind, 'nah')
+assert.equal(garden.get('3')?.name, 'Apfelkuchen')
+assert.equal(garden.get('4')?.kind, 'mimik')
+assert.equal(garden.get('4')?.name, 'Leo')
+
+const gardenDialog = {
+  id: 'garten',
+  sections: [
+    {
+      id: 'garten',
+      title: 'Im Garten',
+      lines: [
+        { id: 'a', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Leo sitzt im Garten.' },
+        { id: 'b', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Die Katze schläft in der Sonne.' },
+        { id: 'c', speaker: 'Handlung', kind: 'action' as const, text: 'Leo stellt den Apfelkuchen auf den Tisch.' },
+        { id: 'd', speaker: 'Leo', kind: 'speech' as const, text: 'Lecker.' },
+      ],
+    },
+  ],
+}
+const gardenMimic = { kind: 'mimik' as const, name: 'Leo', mood: 'denkt' as const, x: 0, y: 0, w: 1, h: 1, plan: true }
+const gardenBoard = {
+  panels: [
+    {
+      id: 'g1',
+      sectionId: 'garten',
+      lineIds: ['a'],
+      placements: [{ name: 'Leo', x: 0.4, y: 0.5, scale: 1 }],
+      stageFrame: gardenMimic,
+      stageThingBoxes: [
+        { name: 'Katze', box: { x: 0.15, y: 0.62, w: 0.18, h: 0.16 } },
+        { name: 'Apfelkuchen', box: { x: 0.55, y: 0.6, w: 0.2, h: 0.15 } },
+      ],
+    },
+    {
+      id: 'g2',
+      sectionId: 'garten',
+      lineIds: ['b'],
+      placements: [{ name: 'Leo', x: 0.4, y: 0.5, scale: 1 }],
+      stageFrame: gardenMimic,
+    },
+    {
+      id: 'g3',
+      sectionId: 'garten',
+      lineIds: ['c'],
+      placements: [{ name: 'Leo', x: 0.4, y: 0.5, scale: 1 }],
+      stageFrame: gardenMimic,
+      stageThings: 'Apfelkuchen',
+    },
+    {
+      id: 'g4',
+      sectionId: 'garten',
+      lineIds: ['d'],
+      placements: [{ name: 'Leo', x: 0.4, y: 0.5, scale: 1 }],
+      stageFrame: gardenMimic,
+    },
+  ],
+} as FilmStoryboard
+const gardenBack = thingFramesInsteadOfMimic(gardenDialog, gardenBoard)
+assert.equal(gardenBack.find((item) => item.id === 'g2')?.frame.kind, 'nah')
+assert.equal(gardenBack.find((item) => item.id === 'g2')?.frame.name, 'Katze')
+assert.equal(gardenBack.find((item) => item.id === 'g3')?.frame.kind, 'nah')
+assert.equal(gardenBack.find((item) => item.id === 'g3')?.frame.name, 'Apfelkuchen')
+assert.equal(gardenBack.some((item) => item.id === 'g4'), false)
 
 const crop = mimicCropFractions({
   head: { x: 0.2, y: 0.2, w: 0.12, h: 0.14 },
@@ -232,6 +333,7 @@ assert.match(ui, /cast\.speakers\.length \* 3/)
 assert.match(ui, /mimicNames\.flatMap/)
 assert.match(ui, /board\.mimicLay/)
 assert.match(ui, /cast\.facing && humans\.length === 2/)
+assert.match(ui, /filmStageScenePeople/)
 const api = readFileSync('api/[...slug].ts', 'utf8')
 assert.match(api, /film-stage-mimic/)
 const painter = readFileSync('lib/film-stage-beautify.ts', 'utf8')
@@ -239,5 +341,6 @@ assert.match(painter, /mimicCropFractions/)
 assert.match(painter, /characterFacePreface/)
 assert.match(painter, /mimicLooksClose/)
 assert.match(painter, /again: true/)
+assert.match(painter, /boxesForMimic/)
 
 console.log('check-film-mimic ok')

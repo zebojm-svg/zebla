@@ -21,6 +21,7 @@ import {
   fitFrame,
   frameForPanel,
   boxFromBox2d,
+  boxesForMimic,
   boxesForShoulder,
   cropAroundBodies,
   cropAroundHead,
@@ -1035,5 +1036,8 @@ const foundBoxes = [
 ]
 const shoulderPair = boxesForShoulder(foundBoxes, ['Leo', 'Oma'])
 if (shoulderPair.map((item) => item.name).join(',') !== 'Leo,Oma') fail('die Katze ist kein Schulter-Blick')
+const three = boxesForMimic(foundBoxes, ['Leo', 'Oma', 'Minka'])
+if (three.map((item) => item.name).join(',') !== 'Leo,Oma,Minka') fail('Mimik findet auch drei Personen')
+if (boxesForShoulder(foundBoxes, ['Leo', 'Oma', 'Minka']).length !== 0) fail('Schulter bleibt bei genau zwei')
 
 console.log('OK stage-scene')
