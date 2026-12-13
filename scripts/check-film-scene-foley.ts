@@ -10,6 +10,8 @@ import {
   foleyEventsFromText,
   foleyFlagsFromNote,
   inferSoundCueDe,
+  musicMoodFromText,
+  musicSentence,
   orderTeaBeats,
   teaBeatLockEn,
   teaBeatStep,
@@ -44,6 +46,19 @@ if (SCENE_VOICE_GAIN <= SCENE_PAD_GAIN * 6) {
   fail('Dialogstimme muss über der Hintergrundmusik liegen')
 }
 if (SCENE_VOICE_GAIN <= SCENE_FOLEY_GAIN) fail('Dialog über dem Nuss-Knacken')
+
+if (!foleyEventsFromText('Sie macht ein paar Schritte zum See').includes('steps')) fail('Schritte')
+if (!foleyEventsFromText('Sie macht ein paar Schritte zum See').includes('water')) fail('See')
+if (!foleyEventsFromText('Die Tür geht auf').includes('doorOpen')) fail('Tür auf')
+if (!foleyEventsFromText('Er macht die Tür zu').includes('doorClose')) fail('Tür zu')
+if (foleyEventsFromText('Das Telefon klingelt').includes('knock')) fail('Telefon ist kein Klopfen')
+if (!foleyEventsFromText('Das Telefon klingelt').includes('phone')) fail('Telefon')
+if (!foleyEventsFromText('Die Katze miaut').includes('cat')) fail('Katze')
+if (!foleyEventsFromText('Kinder lachen im Park', 'Park').includes('children')) fail('Kinder')
+if (musicSentence(musicMoodFromText('Sie lacht im Park'), 'fr').includes('Fröhliche') === false) {
+  fail('fröhliche Stimmung')
+}
+if (!musicSentence('ruhig', 'es').includes('spanische')) fail('Musikstil folgt der Zielsprache')
 
 if (!foleyEventsFromText('Ramo füllt Wasser in einen Teekessel').includes('fill')) {
   fail('Auffüllen des Kessels')
@@ -111,8 +126,13 @@ if (!bedSrc.includes("'pour'")) fail('Plätschern im Audio')
 if (!bedSrc.includes("'fill'")) fail('Auffüllen im Audio')
 if (!bedSrc.includes("'knock'")) fail('Klopfen im Audio')
 if (!bedSrc.includes('playRoom')) fail('Ohne passendes Geräusch eine leise Raum-Atmo')
+if (!bedSrc.includes("'steps'")) fail('Schritte im Audio')
+if (!bedSrc.includes('roomKindFromPlace')) fail('Teppich hängt am Ort')
+if (!bedSrc.includes('duck')) fail('Musik wird unter der Sprache leiser')
 
 const playSrc = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
+if (!playSrc.includes('slideshow.music')) fail('Abspielen hat den Schalter Musik')
+if (!playSrc.includes('FoleyChip')) fail('Pro Bild ein Geräusch-Schild')
 if (!playSrc.includes('play-action')) fail('Handlungssatz klein und kursiv')
 if (!playSrc.includes('foleyEventsFromText')) fail('Abspielen nimmt die Handlungs-Geräusche')
 if (!playSrc.includes('playRoom')) fail('Abspielen spielt die Raum-Atmo')

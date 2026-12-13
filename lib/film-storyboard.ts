@@ -17,6 +17,7 @@ import {
   applyDirectorNote,
   applyPanelComment,
   applyPanelCues,
+  applySceneMusic,
   applySceneNote,
   buildBoardFromDrafts,
   draftPanelsFromDialog,
@@ -543,6 +544,20 @@ export async function commentFilmPanel(
   const dialog = await getDialog(dialogId, userId, profile)
   if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
   const board = applyPanelComment(dialog.filmStoryboard, panelId, comment)
+  const updated = await saveBoard(dialogId, userId, board, profile)
+  return { dialog: updated, board }
+}
+
+export async function musicFilmScene(
+  dialogId: string,
+  userId: string,
+  sceneId: string,
+  musicLine: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const dialog = await getDialog(dialogId, userId, profile)
+  if (!dialog || !isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Kein Storyboard.')
+  const board = applySceneMusic(dialog.filmStoryboard, sceneId, musicLine)
   const updated = await saveBoard(dialogId, userId, board, profile)
   return { dialog: updated, board }
 }
