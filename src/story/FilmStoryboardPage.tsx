@@ -69,9 +69,9 @@ import {
 } from '../../shared/story-art-styles'
 import { estimatePrintPagesDe } from '../../shared/film-print'
 import { stageCastNames, stageLineInput } from '../../shared/film-stage-suggest'
-import { foleyForPicture } from '../../shared/film-scene-foley'
 import { inferDialogLineKind } from '../../shared/types'
-import { shownFoleyName } from './FoleyChip'
+import { FoleyChip } from './FoleyChip'
+import { useQuietStoryOpen } from './quietStoryOpen'
 
 function settingLabel(
   dialog: Dialog,
@@ -368,6 +368,7 @@ export function FilmStoryboardPage() {
   const [styles, setStyles] = useState<Record<string, string>>({})
   const [sceneDetailsOpen, setSceneDetailsOpen] = useState<Record<string, boolean | undefined>>({})
   const [openPanelId, setOpenPanelId] = useState<string | null>(null)
+  useQuietStoryOpen(dialog, setDialog, Boolean(dialog))
 
   const load = async () => {
     if (!id) return
@@ -668,49 +669,54 @@ export function FilmStoryboardPage() {
                           planRows.find((row) => row.panelId === panel.id)?.people.length ?? 0
                         const shot = watchPicture(dialog, board, panel)
                         const view = frameViewPercents(shot.frame)
+                        const told = dialog.sections
+                          .flatMap((section) => section.lines)
+                          .filter((line) => (panel.lineIds ?? []).includes(line.id))
+                          .filter((line) => {
+                            const kind = inferDialogLineKind(line)
+                            return kind === 'action' || kind === 'narrator'
+                          })
+                          .map((line) => `${line.nativeText || ''} ${line.text || ''}`)
+                          .join(' ')
+                        const heard = [panel.caption, panel.stagePlaceKey, scene.title, told]
+                          .filter(Boolean)
+                          .join(' ')
                         return (
-                          <button
-                            key={panel.id}
-                            type="button"
-                            className={`film-shot${openPanelId === panel.id ? ' is-open' : ''}`}
-                            onClick={() => setOpenPanelId((current) => (current === panel.id ? null : panel.id))}
-                          >
-                            {shot.url ? (
-                              <span className="film-shot-window">
-                                <SmallImg
-                                  src={shot.url}
-                                  alt=""
-                                  style={{
-                                    left: `${view.left}%`,
-                                    top: `${view.top}%`,
-                                    width: `${view.width}%`,
-                                    height: `${view.height}%`,
-                                  }}
-                                />
-                              </span>
-                            ) : (
-                              <span className="film-shot-empty">{index + 1}</span>
-                            )}
-                            <span>{settingLabel(dialog, board, panel, people, t)}</span>
-                            <span>
-                              {(() => {
-                                const told = dialog.sections
-                                  .flatMap((section) => section.lines)
-                                  .filter((line) => (panel.lineIds ?? []).includes(line.id))
-                                  .filter((line) => {
-                                    const kind = inferDialogLineKind(line)
-                                    return kind === 'action' || kind === 'narrator'
-                                  })
-                                  .map((line) => `${line.nativeText || ''} ${line.text || ''}`)
-                                  .join(' ')
-                                const story = [panel.caption, panel.stagePlaceKey, scene.title, told]
-                                  .filter(Boolean)
-                                  .join(' ')
-                                const kind = foleyForPicture(panel.soundCue, story)[0]
-                                return kind ? shownFoleyName(kind, t) : ''
-                              })()}
-                            </span>
-                          </button>
+                          <div key={panel.id} className="film-shot-wrap">
+                            <button
+                              type="button"
+                              className={`film-shot${openPanelId === panel.id ? ' is-open' : ''}`}
+                              onClick={() => setOpenPanelId((current) => (current === panel.id ? null : panel.id))}
+                            >
+                              {shot.url ? (
+                                <span className="film-shot-window">
+                                  <SmallImg
+                                    src={shot.url}
+                                    alt=""
+                                    style={{
+                                      left: `${view.left}%`,
+                                      top: `${view.top}%`,
+                                      width: `${view.width}%`,
+                                      height: `${view.height}%`,
+                                    }}
+                                  />
+                                </span>
+                              ) : (
+                                <span className="film-shot-empty">{index + 1}</span>
+                              )}
+                              <span>{settingLabel(dialog, board, panel, people, t)}</span>
+                            </button>
+                            <FoleyChip
+                              soundCue={panel.soundCue}
+                              heard={heard}
+                              disabled={locked}
+                              onChange={(soundCue) => {
+                                void api.ai
+                                  .filmStoryboardCues(dialog.id, panel.id, { soundCue })
+                                  .then(({ dialog: next, board: nextBoard }) => apply(next, nextBoard))
+                              }}
+                            />
+                          </div>
                         )
                       })}
                     </div>

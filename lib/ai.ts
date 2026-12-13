@@ -36,6 +36,7 @@ import {
   normalizeFilmInventory,
   uniqueStable,
 } from '../shared/film-inventory.js'
+import { titleIsShort, titleWords } from '../shared/film-draft.js'
 import { spokenSpeakerName } from '../shared/speakers.js'
 import { inferSoundCueDe, orderTeaBeats } from '../shared/film-scene-foley.js'
 import {
@@ -475,6 +476,24 @@ Antworte IMMER als JSON mit diesem Schema:
 }
 Zwei Sprecher wechseln sich ab. Keine Markdown-Formatierung.`
 
+export async function suggestShortFilmTitle(prompt: string): Promise<string> {
+  const result = await chatJson<{ title?: string }>(
+    'Ein Filmtitel auf Deutsch, 2 bis 5 Wörter, kein ganzer Satz. JSON: {"title":"…"}',
+    prompt.trim().slice(0, 2000),
+    { temperature: 0.4 },
+  )
+  const raw = (result.title || '').replace(/[.!?]+$/g, '').trim()
+  const words = raw.split(/\s+/).filter(Boolean).slice(0, 5)
+  if (words.length >= 2) return words.join(' ')
+  const first = prompt
+    .split('\n')
+    .map((line) => line.trim())
+    .find(Boolean)
+  const fallback = (first || '').split(/\s+/).filter(Boolean).slice(0, 4)
+  if (fallback.length >= 2) return fallback.join(' ')
+  return 'Kurzer Film'
+}
+
 export async function generateFilmFromPrompt(
   prompt: string,
   targetLanguage: string,
@@ -522,7 +541,7 @@ Lies den Prompt selbst: was Dialog ist, was dazwischen passiert, was Erzähler, 
 ${modeHint}
 JSON:
 {
-  "title": "Kurzer Titel auf Deutsch",
+  "title": "2 bis 5 Wörter, kein ganzer Satz",
   "imageDirection": "Ort, Licht, wer wo steht — auf Deutsch",
   "soundDirection": "Geräusche und Musik — auf Deutsch",
   "speechDirection": "laut, flüstern, Tempo — auf Deutsch",
@@ -658,8 +677,18 @@ Figuren mit klaren Namen. Länge unbegrenzt — so viel wie die Geschichte brauc
   const withContinuity = applyContinuityCues(sections, filmInventory)
   const nativeFirst = applyNativeFirstDraftSections(withContinuity)
 
+  let title = result.title?.trim() || ''
+  if (!titleIsShort(title)) {
+    try {
+      title = await suggestShortFilmTitle(prompt)
+    } catch {
+      const words = titleWords(title).slice(0, 5)
+      title = words.length >= 2 ? words.join(' ') : 'Kurzer Film'
+    }
+  }
+
   return {
-    title: result.title?.trim() || 'Film',
+    title,
     sections: nativeFirst,
     imageDirection: result.imageDirection?.trim(),
     soundDirection: result.soundDirection?.trim(),

@@ -49,12 +49,14 @@ import {
 } from '../../shared/film-dialog-native'
 import { normalizeStoryMeta } from '../../shared/story-project'
 import { patchFilmDraft } from '../lib/filmDraftSave'
+import { useQuietStoryOpen } from '../story/quietStoryOpen'
 import type { Dialog, DialogLineKind, FilmDraftMode, StoryMeta, VisualQuestion } from '../types'
 
 export function DialogEditorPage() {
   const { t, lang } = useI18n()
   const { id } = useParams<{ id: string }>()
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  useQuietStoryOpen(dialog, setDialog, Boolean(dialog))
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')

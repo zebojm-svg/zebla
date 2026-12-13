@@ -89,7 +89,15 @@ if (!clientPlan.includes('cheapAi = false')) fail('Client schickt Storyboard-Pla
 
 if (resolvedFilmTitle('Park', 'langer prompt') !== 'Park') fail('gesetzter Titel bleibt')
 if (resolvedFilmTitle('  ', 'Julien im Park\nTara kommt') !== 'Julien im Park') {
-  fail('leerer Titel → erste Prompt-Zeile')
+  fail('kurzer erster Satz bleibt der Titel')
+}
+if (
+  resolvedFilmTitle(
+    '',
+    'Ramo und Schöme sitzen auf der Bank und reden über den ganzen Tag.',
+  ) !== EMPTY_FILM_TITLE
+) {
+  fail('langer Auftragssatz wird nicht der Titel')
 }
 if (resolvedFilmTitle('', '   \n  ') !== EMPTY_FILM_TITLE) fail('gar nichts → Ohne Titel')
 if (displayFilmTitle('') !== EMPTY_FILM_TITLE) fail('Anzeige leer → Ohne Titel')

@@ -73,6 +73,7 @@ import {
   handleBirkenbihl,
   handleFillSource,
   handleWordPhonetic,
+  handleShortTitle,
   handleRewriteLine,
   handleSplit,
   handleImage,
@@ -1804,6 +1805,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if ((route === 'word-phonetic' || route === 'ai/word-phonetic') && req.method === 'POST') {
       return handleWordPhonetic(req, res)
+    }
+
+    if ((route === 'short-title' || route === 'ai/short-title') && req.method === 'POST') {
+      return handleShortTitle(req, res)
     }
 
     if ((route === 'line-native' || route === 'ai/line-native') && req.method === 'POST') {
