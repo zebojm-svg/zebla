@@ -40,6 +40,8 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Ursprungssprache nachholen.** Live. Fehlt der Satz in der Ursprungssprache, weil die Zeile schon in der Zielsprache steht, gibt es den Knopf «Ursprungssprache nachholen (N Zeilen)». Ein Text-Aufruf, nur diese Zeilen. Ist das Guthaben alle, die bekannte Meldung. Birkenbihl und die Untertitel nehmen die Ursprungssprache der Geschichte.
 
+**Geräusch-Schild.** Im Abspielen liegt es in der rechten Leiste, nicht über dem Bild. Zuschauer sehen es nur in der Pause. Der Ersteller sieht es immer. Die Namen der Geräusche folgen der Oberflächen-Sprache. Gespeichert bleibt der deutsche Satz, damit die Erkennung gleich bleibt.
+
 **Geräusche und Musik.** Live. Etwa 20 Geräusche, synthetisch im Browser, ohne KI und ohne fremde Dateien. Erkannt aus Handlung, Erzähler und Ort. Pro Bild ein kleines Schild, änderbar und entfernbar. Leiser Teppich: Park Vögel, Küche Brummen, Strasse Verkehr. Musik als ein Satz aus Stimmung und Zielsprache, änderbar. Unter der Sprache leiser. Schalter Musik an und aus im Abspielen.
 
 **Regeln.** Der Browser darf Benutzer und Dialoge in Firestore nur lesen. Rolle, Admin, Pro und «öffentlich» setzt nur der Server. Ein Speichern übernimmt filmPublish, projectPublish, forks und userId nicht aus der Anfrage.

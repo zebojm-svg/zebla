@@ -1206,22 +1206,6 @@ export function SlideshowPage() {
               </div>
             )}
           </PinchZoomSurface>
-          {picture ? (
-            <FoleyChip
-              soundCue={picture.soundCue}
-              heard={pictureHeard(
-                dialog,
-                picture,
-                board?.scenes.find((scene) => scene.id === picture.sceneId)?.title,
-              )}
-              disabled={isPublic}
-              onChange={(soundCue) => {
-                void api.ai.filmStoryboardCues(dialog.id, picture.id, { soundCue }).then(({ dialog: next }) => {
-                  setDialog(next)
-                })
-              }}
-            />
-          ) : null}
         </div>
 
         <PinchZoomSurface className="slideshow-preview">
@@ -1322,6 +1306,22 @@ export function SlideshowPage() {
       </div>
 
       <div className="slideshow-controls slideshow-controls--dock slideshow-rail">
+        {picture && (!isPublic || (!playingPictures && !speaking)) ? (
+          <FoleyChip
+            soundCue={picture.soundCue}
+            heard={pictureHeard(
+              dialog,
+              picture,
+              board?.scenes.find((scene) => scene.id === picture.sceneId)?.title,
+            )}
+            disabled={isPublic}
+            onChange={(soundCue) => {
+              void api.ai.filmStoryboardCues(dialog.id, picture.id, { soundCue }).then(({ dialog: next }) => {
+                setDialog(next)
+              })
+            }}
+          />
+        ) : null}
         <div className="slideshow-nav-row">
           <button
             type="button"

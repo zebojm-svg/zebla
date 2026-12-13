@@ -65,7 +65,8 @@ import {
 } from '../../shared/story-art-styles'
 import { estimatePrintPagesDe } from '../../shared/film-print'
 import { stageCastNames, stageLineInput } from '../../shared/film-stage-suggest'
-import { foleyEventsFromText, foleyLabel } from '../../shared/film-scene-foley'
+import { foleyEventsFromText } from '../../shared/film-scene-foley'
+import { shownFoleyName } from './FoleyChip'
 import { FilmDetails } from './FilmDetails'
 
 function settingLabel(
@@ -676,7 +677,7 @@ export function FilmStoryboardPage() {
                                   .filter(Boolean)
                                   .join(' ')
                                 const kind = foleyEventsFromText(heard)[0]
-                                return kind ? foleyLabel(kind) : ''
+                                return kind ? shownFoleyName(kind, t) : ''
                               })()}
                             </span>
                           </button>
