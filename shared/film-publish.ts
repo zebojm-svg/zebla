@@ -58,6 +58,7 @@ const CLIENT_DIALOG_FIELDS = [
   'filmPlan',
   'soundDirection',
   'speechDirection',
+  'speechEngine',
   'filmStoryboard',
   'referenceImageUrl',
   'referenceImagePrompt',

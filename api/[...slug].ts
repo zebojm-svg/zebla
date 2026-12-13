@@ -90,6 +90,7 @@ import { quoteAiFor, settleAiRequest } from '../lib/ai-authorize.js'
 import {
   ensureDialogAudio,
   getOrCreateLineAudio,
+  hearLineBoth,
   regenerateSpeakerAudio,
 } from '../lib/dialog-audio.js'
 import { exportDialogAudioZip } from '../lib/dialog-audio-export.js'
@@ -1751,6 +1752,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? result.failedIds
           : [...new Set([...result.failedIds, ...freshIds])]
         res.json({ ...result, failedIds, freshIds })
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'dialog-hear-both' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await gateAi(user.uid)
+      const { dialogId, lineId } = req.body as { dialogId?: string; lineId?: string }
+      if (!dialogId?.trim() || !lineId?.trim()) {
+        res.status(400).json({ error: 'dialogId und lineId fehlen.' })
+        return
+      }
+      try {
+        const result = await hearLineBoth(dialogId.trim(), user.uid, lineId.trim())
+        res.json(result)
       } catch (err) {
         sendError(res, err)
       }

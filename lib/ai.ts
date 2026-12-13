@@ -20,6 +20,7 @@ import type {
   VisualBrief,
 } from '../shared/types.js'
 import { inferDialogLineKind, isRtlLanguage, languageName, needsRomanization } from '../shared/types.js'
+import { targetSpeechHint } from '../shared/eleven-voices.js'
 import { googleCreditMessageDe } from '../shared/google-credit.js'
 import {
   applyPhoneticRows,
@@ -1080,6 +1081,7 @@ export async function translateDialog(
       `Du übersetzt gesprochene Dialogzeilen von der Ursprungssprache ${sourceName} (${sourceLanguage}) ins ${targetName} (Code: ${targetLanguage}).
 Feld "text" jedes Eintrags ist die Ursprungssprache — noch NICHT die Zielsprache.
 Schreibe in "text" NUR die Übersetzung auf ${targetName}. Nicht in ${sourceName} stehen lassen. Hallo, Ja und Auslassungspunkte werden mitübersetzt, die drei Punkte dürfen bleiben. Kein Birkenbihl, keine Lautschrift, keine Umschrift.
+${targetSpeechHint(targetLanguage)}
 Sprecher-Namen bleiben in lateinischer Schrift (Ramo, Khan, Ubai, Schöme).
 Gleiche Anzahl Zeilen. JSON: { "lines": [{ "speaker": "...", "text": "Satz auf ${targetName}" }] }`,
       JSON.stringify(payload),
@@ -1257,7 +1259,7 @@ export async function applyBirkenbihl(
   const wantRoman =
     includeRomanization && targetLanguage && needsRomanization(targetLanguage)
   const romanHint = wantRoman
-    ? `\nZusätzlich pro Wort "romanization": wie man das Wort in ${targetName} in lateinischen Buchstaben ausspricht (Lautumschrift zum Mitsprechen, z. B. Persisch/Dari: salām, chetoreh). Keine Übersetzung, nur Aussprache-Hilfe.\n`
+    ? `\nZusätzlich pro Wort "romanization": wie man das Wort in ${targetName} in lateinischen Buchstaben ausspricht (Lautumschrift zum Mitsprechen, z. B. Persisch: salām, chetori). Keine Übersetzung, nur Aussprache-Hilfe. ${targetSpeechHint(targetLanguage || '')}\n`
     : ''
 
   const lockNative = lines.every((l) => Boolean(l.nativeText?.trim()))

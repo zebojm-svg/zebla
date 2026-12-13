@@ -27,7 +27,8 @@ import {
 } from './speaker-voice.js'
 import { voicePromptHash } from '../shared/voice-stamp.js'
 import { lineSpeechDirection } from '../shared/line-direction.js'
-import { elevenSpeakWithTimes, elevenSpeechReady, elevenVoiceId } from './eleven-speech.js'
+import { elevenNativeVoice, elevenSpeakWithTimes, elevenSpeechReady } from './eleven-speech.js'
+import { isDariLanguage } from '../shared/eleven-voices.js'
 import { TTS_STORAGE_SPEAKING_RATE } from './tts-storage.js'
 import { isGeminiTtsVoiceName, usesGeminiTts } from '../shared/tts-routing.js'
 import { mp3DurationSeconds } from '../shared/mp3-duration.js'
@@ -57,6 +58,12 @@ function voiceSpeaker(
   return spokenSpeakerName(line) || line.speaker
 }
 
+type SpokenMark = {
+  engine: 'google' | 'elevenlabs'
+  model: string
+  voiceLabel: string
+}
+
 function lineWithVoice(
   line: DialogLine,
   audioUrl: string,
@@ -64,6 +71,7 @@ function lineWithVoice(
   pace?: { seconds: number; pace: 'ok' | 'slow' },
   wordTimes?: number[],
   passId?: string,
+  spoken?: SpokenMark,
 ): DialogLine {
   return {
     ...line,
@@ -78,10 +86,26 @@ function lineWithVoice(
     audioVoice: {
       voiceName: voice.voiceName,
       promptHash: voicePromptHash(voice.voicePrompt || ''),
+      ...(spoken
+        ? { engine: spoken.engine, model: spoken.model, voiceLabel: spoken.voiceLabel }
+        : {}),
     },
     audioRegenAt: Date.now(),
     ...(passId ? { audioRegenPass: passId } : {}),
   }
+}
+
+function googleMark(voiceName: string): SpokenMark {
+  if (voiceName.includes('/')) {
+    const [model, voiceLabel] = voiceName.split('/')
+    return { engine: 'google', model: model || 'google', voiceLabel: voiceLabel || voiceName }
+  }
+  return { engine: 'google', model: 'google', voiceLabel: voiceName }
+}
+
+function wantsEleven(dialog: Dialog): boolean {
+  if (dialog.speechEngine === 'google') return false
+  return elevenSpeechReady()
 }
 
 async function speakLine(
@@ -90,12 +114,19 @@ async function speakLine(
   speechText: string,
   voice: SpeakerVoiceProfile,
   speakerIdx: number,
-): Promise<{ audioBase64: string; seconds: number; pace: 'ok' | 'slow'; wordTimes?: number[] }> {
+  engine?: 'google' | 'elevenlabs',
+): Promise<{
+  audioBase64: string
+  seconds: number
+  pace: 'ok' | 'slow'
+  wordTimes?: number[]
+  spoken: SpokenMark
+}> {
   const line = dialog.sections.flatMap((section) => section.lines).find((item) => item.id === lineId)
   const direction = line ? lineSpeechDirection(line) : 'natürlich, wie im Alltag'
   const request = {
     text: speechText,
-    languageCode: dialog.targetLanguage,
+    languageCode: isDariLanguage(dialog.targetLanguage) ? 'fa-AF' : dialog.targetLanguage,
     rate: TTS_STORAGE_SPEAKING_RATE,
     gender: voice.gender,
     speakerIndex: speakerIdx,
@@ -103,30 +134,47 @@ async function speakLine(
     voicePrompt: `${voice.voicePrompt || ''} ${direction}. Natürliches Sprechtempo.`.trim(),
     pitch: 0,
   }
-  if (elevenSpeechReady()) {
-    const spoken = await elevenSpeakWithTimes(
-      speechText,
-      direction,
-      elevenVoiceId(voice.gender, speakerIdx),
-    )
-    const seconds = mp3DurationSeconds(Uint8Array.from(Buffer.from(spoken.audioBase64, 'base64')))
-    return { audioBase64: spoken.audioBase64, seconds, pace: 'ok', wordTimes: spoken.wordTimes }
+  const useEleven = engine ? engine === 'elevenlabs' : wantsEleven(dialog)
+  if (useEleven) {
+    const native = await elevenNativeVoice(dialog.targetLanguage, voice.gender, speakerIdx)
+    if (native) {
+      try {
+        const spoken = await elevenSpeakWithTimes(speechText, direction, native.id, dialog.targetLanguage)
+        const seconds = mp3DurationSeconds(Uint8Array.from(Buffer.from(spoken.audioBase64, 'base64')))
+        const accent = native.accent ? `, ${native.accent}` : ''
+        return {
+          audioBase64: spoken.audioBase64,
+          seconds,
+          pace: 'ok',
+          wordTimes: spoken.wordTimes,
+          spoken: { engine: 'elevenlabs', model: spoken.model, voiceLabel: `${native.name}${accent}` },
+        }
+      } catch (err) {
+        if (engine === 'elevenlabs') {
+          throw err instanceof Error ? err : new Error('ElevenLabs hat nicht gesprochen.')
+        }
+      }
+    }
+    if (engine === 'elevenlabs') {
+      throw new Error('ElevenLabs hat für diese Sprache keine muttersprachliche Stimme.')
+    }
   }
   const gemini = usesGeminiTts(dialog.targetLanguage) || isGeminiTtsVoiceName(voice.voiceName)
   const spoken = await synthesizeSpeech(request)
-  if (!gemini) return { audioBase64: spoken.audioBase64, seconds: 0, pace: 'ok' }
+  const mark = googleMark(spoken.voiceName)
+  if (!gemini) return { audioBase64: spoken.audioBase64, seconds: 0, pace: 'ok', spoken: mark }
   const chars = speechCharCount(speechText)
   const median = paceMedian(paceSamples(dialog, lineId))
   const secondsOf = (audioBase64: string) =>
     mp3DurationSeconds(Uint8Array.from(Buffer.from(audioBase64, 'base64')))
   let seconds = secondsOf(spoken.audioBase64)
   if (!paceTooSlow(charsPerSecond(chars, seconds), median)) {
-    return { audioBase64: spoken.audioBase64, seconds, pace: 'ok' }
+    return { audioBase64: spoken.audioBase64, seconds, pace: 'ok', spoken: mark }
   }
   const again = await synthesizeSpeech(request)
   seconds = secondsOf(again.audioBase64)
   const pace = paceTooSlow(charsPerSecond(chars, seconds), median) ? 'slow' : 'ok'
-  return { audioBase64: again.audioBase64, seconds, pace }
+  return { audioBase64: again.audioBase64, seconds, pace, spoken: googleMark(again.voiceName) }
 }
 
 async function ensureSpeakerVoicesOnDialog(
@@ -230,7 +278,7 @@ export async function getOrCreateLineAudio(
       ? {
           ...section,
           lines: section.lines.map((line, li) =>
-            li === found.lineIndex ? lineWithVoice(line, audioUrl, voice, tts, tts.wordTimes) : line,
+            li === found.lineIndex ? lineWithVoice(line, audioUrl, voice, tts, tts.wordTimes, undefined, tts.spoken) : line,
           ),
         }
       : section,
@@ -314,7 +362,7 @@ export async function ensureDialogAudio(
       const sections = dialog.sections.map((sec) => ({
         ...sec,
         lines: sec.lines.map((l) =>
-          l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes, passId) : l,
+          l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes, passId, tts.spoken) : l,
         ),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
@@ -357,7 +405,7 @@ export async function regenerateSpeakerAudio(
 
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes) : l)),
+        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes, undefined, tts.spoken) : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
@@ -365,4 +413,46 @@ export async function regenerateSpeakerAudio(
   }
 
   return { dialog, generated }
+}
+
+export type HeardTake = { audioBase64: string; model: string; voiceLabel: string; engine: 'google' | 'elevenlabs' }
+
+/** Eine Zeile mit Google und mit ElevenLabs. Speichert die Geschichte nicht. */
+export async function hearLineBoth(
+  dialogId: string,
+  userId: string,
+  lineId: string,
+): Promise<{ google: HeardTake; eleven: HeardTake | { error: string } }> {
+  let dialog = await getDialog(dialogId, userId)
+  if (!dialog) throw new Error('Dialog nicht gefunden.')
+  dialog = await ensureSpeakerVoicesOnDialog(dialogId, userId, dialog)
+  const found = findLineInDialog(dialog, lineId)
+  if (!found) throw new Error('Zeile nicht gefunden.')
+  const speechText = linePlaybackSpeech(found.line, dialog.targetLanguage, dialog.sourceLanguage).trim()
+  if (!speechText) throw new Error('Diese Zeile hat noch keine Zielsprache.')
+  const who = voiceSpeaker(found.line)
+  const speakerIdx = speakerSlot(dialog, who)
+  const voice = getSpeakerVoice(dialog, who)
+  const google = await speakLine(dialog, lineId, speechText, voice, speakerIdx, 'google')
+  let eleven: HeardTake | { error: string }
+  try {
+    const spoken = await speakLine(dialog, lineId, speechText, voice, speakerIdx, 'elevenlabs')
+    eleven = {
+      audioBase64: spoken.audioBase64,
+      model: spoken.spoken.model,
+      voiceLabel: spoken.spoken.voiceLabel,
+      engine: 'elevenlabs',
+    }
+  } catch (err) {
+    eleven = { error: err instanceof Error ? err.message : 'ElevenLabs hat nicht gesprochen.' }
+  }
+  return {
+    google: {
+      audioBase64: google.audioBase64,
+      model: google.spoken.model,
+      voiceLabel: google.spoken.voiceLabel,
+      engine: 'google',
+    },
+    eleven,
+  }
 }

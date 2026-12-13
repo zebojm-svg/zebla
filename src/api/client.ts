@@ -405,6 +405,17 @@ export const api = {
         },
         timeoutMs,
       ),
+    hearBoth: (dialogId: string, lineId: string) =>
+      request<{
+        google: { audioBase64: string; model: string; voiceLabel: string; engine: 'google' | 'elevenlabs' }
+        eleven:
+          | { audioBase64: string; model: string; voiceLabel: string; engine: 'elevenlabs' }
+          | { error: string }
+      }>(
+        '/dialog-hear-both',
+        { method: 'POST', body: JSON.stringify({ dialogId, lineId }) },
+        90_000,
+      ),
     ensureAll: (
       dialogId: string,
       rate?: number,
