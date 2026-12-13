@@ -476,6 +476,59 @@ Antworte IMMER als JSON mit diesem Schema:
 }
 Zwei Sprecher wechseln sich ab. Keine Markdown-Formatierung.`
 
+/** Zweiter Durchgang: klingt das wie echte Muttersprachler im Alltag? */
+export async function naturalizeDialogSpeech(
+  sections: DialogSection[],
+  sourceLanguage: string,
+): Promise<DialogSection[]> {
+  const spoken = sections.flatMap((section) =>
+    section.lines.filter((line) => {
+      const kind = inferDialogLineKind(line)
+      return kind !== 'action' && kind !== 'narrator' && Boolean((line.nativeText || line.text || '').trim())
+    }),
+  )
+  if (spoken.length < 2) return sections
+  const result = await chatJson<{ lines?: Array<{ id?: string; text?: string }> }>(
+    `Du hörst Muttersprachler im Alltag. Klingen diese Sätze so?
+Kurze Antworten, Füllwörter, Umgangssprache passend zur Situation.
+Keine Lehrbuchsätze. Wiederhole nicht, was gerade gesagt wurde.
+Namen bleiben. Nur gesprochene Zeilen.
+JSON: {"lines":[{"id":"…","text":"…"}]} für jede gesprochene Zeile, auch wenn sie gleich bleibt.
+Sprache: ${languageName(sourceLanguage)}.`,
+    JSON.stringify(
+      spoken.map((line) => ({
+        id: line.id,
+        speaker: line.speaker,
+        text: (line.nativeText || line.text || '').trim(),
+      })),
+    ),
+    { temperature: 0.7, model: REGIE_MODEL },
+  )
+  const byId = new Map(
+    (result.lines ?? [])
+      .filter((row) => row.id && row.text?.trim())
+      .map((row) => [row.id as string, row.text!.trim()]),
+  )
+  return sections.map((section) => ({
+    ...section,
+    lines: section.lines.map((line) => {
+      const next = byId.get(line.id)
+      const current = (line.nativeText || line.text || '').trim()
+      if (!next || next === current) return line
+      const kind = inferDialogLineKind(line)
+      if (kind === 'action' || kind === 'narrator') return line
+      return {
+        ...line,
+        nativeText: next,
+        text: '',
+        birkenbihl: undefined,
+        audioUrl: undefined,
+        wordTimes: undefined,
+      }
+    }),
+  }))
+}
+
 export async function suggestShortFilmTitle(prompt: string): Promise<string> {
   const result = await chatJson<{ title?: string }>(
     'Ein Filmtitel auf Deutsch, 2 bis 5 Wörter, kein ganzer Satz. JSON: {"title":"…"}',
@@ -611,7 +664,7 @@ Figuren mit klaren Namen. Länge unbegrenzt — so viel wie die Geschichte brauc
         propIds?: string[]
       }>
     }>
-  }>(system, `${prompt.trim()}${extra}`)
+  }>(system, `${prompt.trim()}${extra}`, { model: REGIE_MODEL, temperature: 0.7 })
 
   const aiInventory = normalizeFilmInventory(result.filmInventory)
 
@@ -675,7 +728,10 @@ Figuren mit klaren Namen. Länge unbegrenzt — so viel wie die Geschichte brauc
     filmInventory: aiInventory,
   })
   const withContinuity = applyContinuityCues(sections, filmInventory)
-  const nativeFirst = applyNativeFirstDraftSections(withContinuity)
+  const nativeFirst = await naturalizeDialogSpeech(
+    applyNativeFirstDraftSections(withContinuity),
+    sourceLanguage,
+  )
 
   let title = result.title?.trim() || ''
   if (!titleIsShort(title)) {

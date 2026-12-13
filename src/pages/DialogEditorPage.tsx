@@ -860,6 +860,34 @@ export function DialogEditorPage() {
         <h2>{t('editor.tools')}</h2>
         <div className="toolbar-grid">
           <div className="tool-group">
+            <span className="tool-label">{t('editor.natural')}</span>
+            <p className="tool-hint muted">{t('editor.naturalHint')}</p>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={!!busy}
+              onClick={() =>
+                void runAction('natural-dialog', async () => {
+                  if (
+                    !(await confirmCost({
+                      title: t('editor.natural'),
+                      description: t('editor.naturalHint'),
+                      items: [],
+                      totalHint: '',
+                    }))
+                  ) {
+                    return
+                  }
+                  const { dialog: next, changed } = await api.ai.naturalDialog(dialog.id)
+                  setDialog(next)
+                  setStatus(changed ? `${changed}` : t('editor.natural'))
+                })
+              }
+            >
+              {busy === 'natural-dialog' ? t('editor.thinking') : t('editor.natural')}
+            </button>
+          </div>
+          <div className="tool-group">
             <span className="tool-label">{t('editor.makeTarget')}</span>
             <p className="tool-hint muted">{t('editor.makeHint')}</p>
             <div className="tool-controls">

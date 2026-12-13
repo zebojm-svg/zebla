@@ -289,6 +289,8 @@ const de = {
   'slideshow.phoneticBtn': 'Lautschrift pro Wort nachholen',
   'slideshow.wait': 'Bitte warten …',
   'slideshow.audioFail': 'Audio-Vorbereitung fehlgeschlagen',
+  'editor.natural': 'Dialog natürlicher machen',
+  'editor.naturalHint': 'Gesprochene Sätze klingen danach wie im Alltag. Geänderte Zeilen bekommen eine neue Zielsprache und eine neue Stimme.',
   'slideshow.living': 'Lebendig',
   'slideshow.bookends': 'Vorspann',
   'slideshow.bookendLine':
