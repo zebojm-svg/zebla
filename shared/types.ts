@@ -259,6 +259,17 @@ export interface Dialog {
   /** Gesetzt wenn Dialog im Klassenbereich liegt (für Klassenmitglieder lesbar). */
   classId?: string | null
   shareToken?: string | null
+  /** Film veröffentlichen: none, Antrag oder live (nur Abspielen). */
+  filmPublish?: 'none' | 'pending' | 'live'
+  /** Projekt veröffentlichen: Dialog, Regie, Bilder, Szenenplan lesbar. */
+  projectPublish?: 'none' | 'pending' | 'live'
+  /** Kopie eines offenen Projekts. */
+  forkedFromId?: string | null
+  forkedFromTitle?: string | null
+  /** Wer schon eine Kopie hat: Benutzer-Id → Dialog-Id. */
+  forks?: Record<string, string>
+  /** Nur in der Antwort, wenn diese Änderung eine eigene Kopie angelegt hat. */
+  forked?: boolean
   /** Wie der Dialog erstellt wurde: topic | dictate | chat */
   creationMode?: CreateMode
   /** Ursprüngliche Eingabe (Thema, Diktat, …). */
@@ -420,6 +431,8 @@ export interface User {
   email?: string
   authType: 'google' | 'student'
   role: UserRole
+  /** true, wenn dieser Benutzer Freigaben sieht. Kommt aus Firestore, nicht aus einer E-Mail. */
+  publishAdmin?: boolean
   /** Klasse(n) des Schülers bzw. Lehrer-Klassen (IDs). */
   classIds: string[]
   subscriptionStatus: SubscriptionStatus

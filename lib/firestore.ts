@@ -9,6 +9,14 @@ import type {
   UserRole,
 } from '../shared/types.js'
 import { isProActive, resolveRole } from './roles.js'
+import {
+  forkSnapshot,
+  isPublishAdmin,
+  nextPublishState,
+  previewUrlFromDialog,
+  type PublishLevel,
+  type PublishState,
+} from '../shared/film-publish.js'
 import { getClassByCode, getClass } from './classes.js'
 import { getFolder } from './folders.js'
 
@@ -22,6 +30,8 @@ export interface UserProfile {
   subscriptionStatus: SubscriptionStatus
   stripeCustomerId?: string
   stripeSubscriptionId?: string
+  /** Gesetzt in Firestore. Login überschreibt das nicht. */
+  admin?: boolean
   createdAt: string
 }
 
@@ -35,6 +45,11 @@ interface DialogDoc {
   folderId?: string | null
   classId?: string | null
   shareToken?: string | null
+  filmPublish?: PublishState
+  projectPublish?: PublishState
+  forkedFromId?: string | null
+  forkedFromTitle?: string | null
+  forks?: Record<string, string>
   creationMode?: Dialog['creationMode']
   creationPrompt?: string
   creationChat?: Dialog['creationChat']
@@ -97,6 +112,11 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     folderId: data.folderId ?? null,
     classId: data.classId ?? null,
     shareToken: data.shareToken ?? null,
+    filmPublish: data.filmPublish ?? 'none',
+    projectPublish: data.projectPublish ?? 'none',
+    forkedFromId: data.forkedFromId ?? null,
+    forkedFromTitle: data.forkedFromTitle ?? null,
+    forks: data.forks,
     creationMode: data.creationMode,
     creationPrompt: data.creationPrompt,
     creationChat: data.creationChat,
@@ -143,6 +163,7 @@ function mapProfile(uid: string, data: Record<string, unknown>): UserProfile {
     authType,
     role,
     classIds: Array.isArray(data.classIds) ? (data.classIds as string[]) : [],
+    admin: data.admin === true,
     subscriptionStatus,
     stripeCustomerId: data.stripeCustomerId as string | undefined,
     stripeSubscriptionId: data.stripeSubscriptionId as string | undefined,
@@ -157,6 +178,7 @@ export function profileToClientUser(profile: UserProfile) {
     email: profile.email,
     authType: profile.authType,
     role: profile.role,
+    publishAdmin: isPublishAdmin(profile),
     classIds: profile.classIds,
     subscriptionStatus: profile.subscriptionStatus,
     proActive: isProActive(profile.role, profile.subscriptionStatus),
@@ -329,7 +351,16 @@ async function canAccessDialog(
   profile?: UserProfile | null,
 ): Promise<boolean> {
   if (data.userId === userId) return true
+  if (data.projectPublish === 'live') return true
   if (profile?.role === 'master') return true
+  if (
+    isPublishAdmin(profile) &&
+    (data.filmPublish === 'pending' ||
+      data.projectPublish === 'pending' ||
+      data.filmPublish === 'live')
+  ) {
+    return true
+  }
   if (!data.classId) return false
   if (profile?.classIds.includes(data.classId)) return true
   const classroom = await getClass(data.classId)
@@ -452,6 +483,9 @@ export async function updateDialog(
   if (!existing) return null
 
   const isOwner = existing.userId === userId
+  if (!isOwner && existing.projectPublish === 'live') {
+    return forkOpenEdit(id, existing, userId, data, profile)
+  }
   let isClassTeacher = profile?.role === 'master'
   if (!isOwner && existing.classId) {
     const classroom = await getClass(existing.classId)
@@ -489,6 +523,11 @@ export async function updateDialog(
     folderId,
     classId,
     shareToken: existing.shareToken ?? null,
+    filmPublish: existing.filmPublish ?? 'none',
+    projectPublish: existing.projectPublish ?? 'none',
+    forkedFromId: existing.forkedFromId ?? null,
+    forkedFromTitle: existing.forkedFromTitle ?? null,
+    forks: existing.forks,
     creationMode: data.creationMode !== undefined ? data.creationMode : existing.creationMode,
     creationPrompt:
       data.creationPrompt !== undefined ? data.creationPrompt : existing.creationPrompt,
@@ -707,6 +746,185 @@ export async function cloneDialog(
   }
   const ref = await adminDb().collection('dialogs').add(doc)
   return docToDialog(ref.id, doc)
+}
+
+async function forkOpenEdit(
+  sourceId: string,
+  source: Dialog,
+  editorId: string,
+  data: Parameters<typeof updateDialog>[2],
+  profile?: UserProfile | null,
+): Promise<Dialog | null> {
+  const known = source.forks?.[editorId]
+  if (known) {
+    const dialog = await updateDialog(known, editorId, data, profile)
+    if (dialog && dialog.userId === editorId) return { ...dialog, forked: true }
+  }
+  const now = new Date().toISOString()
+  const snap = forkSnapshot(source, editorId, sourceId)
+  const doc: DialogDoc = stripUndefined({
+    userId: editorId,
+    title: snap.title,
+    sourceLanguage: snap.sourceLanguage,
+    targetLanguage: snap.targetLanguage,
+    length: snap.length,
+    sections: sanitizeSections(JSON.parse(JSON.stringify(snap.sections)) as DialogSection[]),
+    folderId: null,
+    classId: null,
+    shareToken: null,
+    filmPublish: 'none',
+    projectPublish: 'none',
+    forkedFromId: sourceId,
+    forkedFromTitle: source.title,
+    creationMode: snap.creationMode,
+    creationPrompt: snap.creationPrompt,
+    imageDirection: snap.imageDirection,
+    filmPrompt: snap.filmPrompt,
+    filmPlan: snap.filmPlan ? JSON.parse(JSON.stringify(snap.filmPlan)) : undefined,
+    soundDirection: snap.soundDirection,
+    speechDirection: snap.speechDirection,
+    filmStoryboard: snap.filmStoryboard ? JSON.parse(JSON.stringify(snap.filmStoryboard)) : undefined,
+    referenceImageUrl: snap.referenceImageUrl,
+    referenceImagePrompt: snap.referenceImagePrompt,
+    speakerProfiles: snap.speakerProfiles ? JSON.parse(JSON.stringify(snap.speakerProfiles)) : undefined,
+    characterBible: snap.characterBible ? JSON.parse(JSON.stringify(snap.characterBible)) : undefined,
+    speakerVoices: snap.speakerVoices ? JSON.parse(JSON.stringify(snap.speakerVoices)) : undefined,
+    visualScript: snap.visualScript ? JSON.parse(JSON.stringify(snap.visualScript)) : undefined,
+    visualBrief: snap.visualBrief ? JSON.parse(JSON.stringify(snap.visualBrief)) : undefined,
+    storyMeta: snap.storyMeta ? JSON.parse(JSON.stringify(snap.storyMeta)) : undefined,
+    filmInventory: snap.filmInventory ? JSON.parse(JSON.stringify(snap.filmInventory)) : undefined,
+    catalogCast: snap.catalogCast ? JSON.parse(JSON.stringify(snap.catalogCast)) : undefined,
+    paintStyleId: snap.paintStyleId,
+    stageStyleSentence: snap.stageStyleSentence,
+    stageStyleImageUrl: snap.stageStyleImageUrl,
+    stageRooms: snap.stageRooms ? JSON.parse(JSON.stringify(snap.stageRooms)) : undefined,
+    stagePlaces: snap.stagePlaces ? JSON.parse(JSON.stringify(snap.stagePlaces)) : undefined,
+    stageFigures: snap.stageFigures ? JSON.parse(JSON.stringify(snap.stageFigures)) : undefined,
+    stageFigurePoses: snap.stageFigurePoses
+      ? JSON.parse(JSON.stringify(snap.stageFigurePoses))
+      : undefined,
+    stageLooks: snap.stageLooks ? JSON.parse(JSON.stringify(snap.stageLooks)) : undefined,
+    stageScenePlan: snap.stageScenePlan ? JSON.parse(JSON.stringify(snap.stageScenePlan)) : undefined,
+    createdAt: now,
+    updatedAt: now,
+  })
+  const created = await adminDb().collection('dialogs').add(doc)
+  await adminDb()
+    .collection('dialogs')
+    .doc(sourceId)
+    .update({ [`forks.${editorId}`]: created.id })
+  const dialog = await updateDialog(created.id, editorId, data, profile)
+  if (!dialog) return docToDialog(created.id, doc)
+  return { ...dialog, forked: true }
+}
+
+export interface FilmCard {
+  id: string
+  title: string
+  previewUrl: string
+  ownerName: string
+  filmLive: boolean
+  projectLive: boolean
+  filmPending: boolean
+  projectPending: boolean
+  shareToken: string | null
+  forkedFromTitle: string | null
+}
+
+async function ownerName(userId: string, cache: Map<string, string>): Promise<string> {
+  const known = cache.get(userId)
+  if (known !== undefined) return known
+  const profile = await getUserProfile(userId)
+  const name = profile?.name?.trim() || ''
+  cache.set(userId, name)
+  return name
+}
+
+function toCard(dialog: Dialog, ownerNameText: string): FilmCard {
+  return {
+    id: dialog.id,
+    title: dialog.title,
+    previewUrl: previewUrlFromDialog(dialog),
+    ownerName: ownerNameText,
+    filmLive: dialog.filmPublish === 'live',
+    projectLive: dialog.projectPublish === 'live',
+    filmPending: dialog.filmPublish === 'pending',
+    projectPending: dialog.projectPublish === 'pending',
+    shareToken: dialog.shareToken ?? null,
+    forkedFromTitle: dialog.forkedFromTitle ?? null,
+  }
+}
+
+async function dialogsWhere(field: 'filmPublish' | 'projectPublish', state: PublishState) {
+  const snap = await adminDb().collection('dialogs').where(field, '==', state).get()
+  return snap.docs.map((doc) => docToDialog(doc.id, doc.data() as DialogDoc))
+}
+
+export async function listPublishedFilms(): Promise<FilmCard[]> {
+  const [byFilm, byProject] = await Promise.all([
+    dialogsWhere('filmPublish', 'live'),
+    dialogsWhere('projectPublish', 'live'),
+  ])
+  const byId = new Map<string, Dialog>()
+  for (const dialog of [...byFilm, ...byProject]) byId.set(dialog.id, dialog)
+  const names = new Map<string, string>()
+  const cards: FilmCard[] = []
+  for (const dialog of byId.values()) {
+    cards.push(toCard(dialog, await ownerName(dialog.userId, names)))
+  }
+  return cards.sort((a, b) => a.title.localeCompare(b.title, 'de'))
+}
+
+export async function listPublishQueue(): Promise<FilmCard[]> {
+  const [films, projects] = await Promise.all([
+    dialogsWhere('filmPublish', 'pending'),
+    dialogsWhere('projectPublish', 'pending'),
+  ])
+  const byId = new Map<string, Dialog>()
+  for (const dialog of [...films, ...projects]) byId.set(dialog.id, dialog)
+  const names = new Map<string, string>()
+  const cards: FilmCard[] = []
+  for (const dialog of byId.values()) {
+    cards.push(toCard(dialog, await ownerName(dialog.userId, names)))
+  }
+  return cards
+}
+
+export async function requestPublish(
+  id: string,
+  userId: string,
+  level: PublishLevel,
+  profile?: UserProfile | null,
+): Promise<Dialog | null> {
+  const existing = await getDialog(id, userId, profile)
+  if (!existing || existing.userId !== userId || existing.classId) return null
+  const state = nextPublishState(isPublishAdmin(profile))
+  const patch: Record<string, unknown> = {
+    updatedAt: new Date().toISOString(),
+  }
+  if (level === 'film' || level === 'project') patch.filmPublish = state
+  if (level === 'project') patch.projectPublish = state
+  if (state === 'live' && !existing.shareToken) patch.shareToken = randomUUID()
+  await adminDb().collection('dialogs').doc(id).update(patch)
+  return getDialog(id, userId, profile)
+}
+
+export async function reviewPublish(
+  id: string,
+  level: PublishLevel,
+  decision: 'live' | 'none',
+  profile?: UserProfile | null,
+): Promise<Dialog | null> {
+  if (!isPublishAdmin(profile)) return null
+  const snap = await adminDb().collection('dialogs').doc(id).get()
+  if (!snap.exists) return null
+  const data = snap.data() as DialogDoc
+  const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() }
+  if (level === 'film' || (level === 'project' && decision === 'live')) patch.filmPublish = decision
+  if (level === 'project') patch.projectPublish = decision
+  if (decision === 'live' && !data.shareToken) patch.shareToken = randomUUID()
+  await snap.ref.update(patch)
+  return docToDialog(snap.id, { ...data, ...patch } as DialogDoc)
 }
 
 export async function seedStudentCodes(codes: string[]): Promise<void> {

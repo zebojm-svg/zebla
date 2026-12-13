@@ -20,7 +20,12 @@ import {
   upsertUserProfile,
   getUserProfile,
   profileToClientUser,
+  listPublishedFilms,
+  listPublishQueue,
+  requestPublish,
+  reviewPublish,
 } from '../lib/firestore.js'
+import { isPublishAdmin, type PublishLevel } from '../shared/film-publish.js'
 import {
   createFolder,
   updateFolder,
@@ -909,6 +914,67 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const dialog = await cloneDialog(source, user.uid, folderId ?? null)
       res.status(201).json({ dialog })
+      return
+    }
+
+    if (route === 'films' && req.method === 'GET') {
+      await requireAuth(req)
+      const films = await listPublishedFilms()
+      res.json({ films })
+      return
+    }
+
+    if (route === 'publish-queue' && req.method === 'GET') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      if (!isPublishAdmin(profile)) {
+        res.status(403).json({ error: 'Nur der Admin sieht die Warteschlange.' })
+        return
+      }
+      const queue = await listPublishQueue()
+      res.json({ queue })
+      return
+    }
+
+    if (route === 'publish' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, level } = req.body as { dialogId?: string; level?: PublishLevel }
+      if (!dialogId?.trim() || (level !== 'film' && level !== 'project')) {
+        res.status(400).json({ error: 'dialogId und level fehlen.' })
+        return
+      }
+      const dialog = await requestPublish(dialogId.trim(), user.uid, level, profile)
+      if (!dialog) {
+        res.status(404).json({ error: 'Projekt nicht gefunden.' })
+        return
+      }
+      res.json({ dialog })
+      return
+    }
+
+    if (route === 'publish-review' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, level, decision } = req.body as {
+        dialogId?: string
+        level?: PublishLevel
+        decision?: 'live' | 'none'
+      }
+      if (!dialogId?.trim() || (level !== 'film' && level !== 'project')) {
+        res.status(400).json({ error: 'dialogId und level fehlen.' })
+        return
+      }
+      if (decision !== 'live' && decision !== 'none') {
+        res.status(400).json({ error: 'Freigeben oder ablehnen.' })
+        return
+      }
+      const dialog = await reviewPublish(dialogId.trim(), level, decision, profile)
+      if (!dialog) {
+        res.status(403).json({ error: 'Nur der Admin gibt frei.' })
+        return
+      }
+      res.json({ dialog })
       return
     }
 
