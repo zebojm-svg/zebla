@@ -432,7 +432,11 @@ if (!oneLookFn.includes('Hinweis der Person') || oneLookFn.split('chatJson').len
   fail('ein Text-Aufruf, der Hinweis der Person gilt zuerst')
 }
 const redo = readFileSync(new URL('../src/story/RedoFix.tsx', import.meta.url), 'utf8')
-if (!redo.includes("phase === 'wait' ? 'wartet'") || !redo.includes('redo-fix-error') || !redo.includes("setNote('')")) {
+if (
+  (!redo.includes("phase === 'wait' ? 'wartet'") && !redo.includes('board.waits')) ||
+  !redo.includes('redo-fix-error') ||
+  !redo.includes("setNote('')")
+) {
   fail('wartet, die Meldung unter dem Knopf, das Feld wird leer')
 }
 const { createRedoQueue } = await import('../src/story/redo-queue.ts')

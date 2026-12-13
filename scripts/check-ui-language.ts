@@ -88,5 +88,120 @@ assert.match(editor, /dialog\.sourceLanguage \|\| lang/)
 
 const playPage = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
 assert.match(playPage, /slideshow\.speaksSource/)
+assert.match(playPage, /shownSpeaker/)
 
-console.log('Oberflächen-Sprache: zehn Sprachen, Arabisch und Persisch von rechts nach links, Ursprungssprache neben der Zielsprache.')
+const mustDiffer = [
+  'nav.stories',
+  'nav.public',
+  'nav.classes',
+  'story.box',
+  'story.cast',
+  'story.look',
+  'editor.speakerSex',
+  'editor.askPictures',
+  'chrome.narrator',
+  'board.again',
+  'board.base',
+  'board.wrong',
+  'board.stylePlaces',
+  'board.planFigures',
+  'board.sendPaint',
+  'board.checkScene',
+  'board.playScene',
+  'board.sceneMore',
+  'board.findPeople',
+  'board.collapse',
+  'dashboard.rename',
+  'dashboard.move',
+  'dash.public',
+  'common.delete',
+  'editor.stopShare',
+  'dash.story',
+  'chrome.play',
+] as const
+for (const code of ['en', 'fr', 'fa', 'tr', 'ar', 'uk', 'ti', 'so', 'es'] as UiLanguage[]) {
+  for (const key of mustDiffer) {
+    assert.notEqual(translate(code, key), translate('de', key), `${code} ${key}`)
+  }
+}
+assert.equal(translate('de', 'chrome.narrator'), 'Erzähler')
+assert.equal(translate('en', 'nav.pro'), 'Pro')
+assert.notEqual(translate('en', 'chrome.catalog'), 'Katalog')
+assert.notEqual(translate('fr', 'chrome.catalog'), 'Katalog')
+assert.equal(translate('tr', 'chrome.catalog'), 'Katalog')
+
+function withoutComments(src: string): string {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+    .replace(/\|\| 'Erzähler'/g, '')
+}
+
+function hasFixedGerman(src: string, phrase: string): boolean {
+  const esc = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (new RegExp(`['"\`]${esc}(?:\\s*[.…!?]*)?['"\`]`).test(src)) return true
+  return src.split('\n').some((line) => {
+    const text = line.trim()
+    return text === phrase || text === `${phrase}.` || text === `${phrase} …`
+  })
+}
+
+const pageFiles = [
+  'src/components/Layout.tsx',
+  'src/pages/DashboardPage.tsx',
+  'src/pages/DialogEditorPage.tsx',
+  'src/pages/SlideshowPage.tsx',
+  'src/story/StoryMetaSheet.tsx',
+  'src/components/VisualBriefPanel.tsx',
+  'src/story/FilmStoryboardPage.tsx',
+  'src/story/FilmStoryboardPrintPage.tsx',
+  'src/story/FilmEvening.tsx',
+  'src/story/FilmSceneBase.tsx',
+  'src/story/FilmStageSetup.tsx',
+  'src/story/FilmStageBeautify.tsx',
+  'src/story/FilmSceneGenerate.tsx',
+  'src/story/FilmScenePreview.tsx',
+  'src/story/RedoFix.tsx',
+  'src/story/FilmKonfigWorkbench.tsx',
+]
+const fixedGerman = [
+  'Geschichten',
+  'Diese Geschichte',
+  'Noch kein Klick',
+  'Geschlecht der Sprecher',
+  'Vor den Bildern nachfragen',
+  'Alle zuklappen',
+  'Szene weiter erzeugen',
+  'Szene neu erzeugen',
+  'Szene prüfen',
+  'Szene abspielen',
+  'Grundbild dieser Szene',
+  'Personen und Dinge im Grundbild neu finden',
+  'Figuren planen',
+  'Senden — jetzt malen',
+  'Was stimmt nicht',
+  'Stil und Orte',
+  'Mimik malen',
+  'Wer spielt mit',
+  'Licht und Blick',
+  'Freigabe beenden',
+  'Umbenennen',
+  'Verschieben',
+  'Nochmals',
+  'Totale',
+  'Abspielen',
+  'Katalog',
+  'Öffentlich',
+  'Klassen',
+  'Löschen',
+  'Geschichte',
+  'Erzähler',
+]
+for (const file of pageFiles) {
+  const src = withoutComments(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'))
+  for (const phrase of fixedGerman) {
+    assert.equal(hasFixedGerman(src, phrase), false, `${file} ${phrase}`)
+  }
+}
+
+console.log('Oberflächen-Sprache: zehn Sprachen, Arabisch und Persisch von rechts nach links, Ursprungssprache neben der Zielsprache. Text, Bilder, Abspielen und Übersicht ohne feste deutsche Beschriftung.')

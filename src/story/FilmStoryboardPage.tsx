@@ -699,7 +699,7 @@ export function FilmStoryboardPage() {
             </div>
           </section>
 
-          <section className="film-strip-block" aria-label="Orte">
+          <section className="film-strip-block" aria-label={t('board.places')}>
             <h2>{t('board.places')}</h2>
             <div className="film-strip">
               {stageCatalog(dialog)
@@ -795,7 +795,7 @@ export function FilmStoryboardPage() {
                         className="btn btn-ghost btn-sm"
                         to={`/dialog/${dialog.id}/board/druck?szene=${encodeURIComponent(scene.id)}`}
                       >
-                        Druckansicht
+                        {t('board.print')}
                       </Link>
                       <button
                         type="button"
@@ -809,7 +809,7 @@ export function FilmStoryboardPage() {
                         className="btn btn-ghost btn-sm"
                         onClick={() => setSceneDetailsOpen((prev) => ({ ...prev, [scene.id]: false }))}
                       >
-                        Alle zuklappen
+                        {t('board.collapse')}
                       </button>
                     </div>
                   ) : null}

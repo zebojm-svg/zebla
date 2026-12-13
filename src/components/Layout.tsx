@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useI18n } from '../i18n/I18nContext'
 import { LanguageSwitcher } from './LanguageSwitcher'
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth()
+  const { t } = useI18n()
   const location = useLocation()
   const navigate = useNavigate()
   const isSlideshow = location.pathname.includes('/slideshow')
@@ -16,9 +18,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       ? 'Master'
       : user?.role === 'teacher'
         ? user.proActive
-          ? 'Lehrkraft · Pro'
-          : 'Lehrkraft'
-        : 'Schüler'
+          ? t('nav.roleTeacherPro')
+          : t('nav.roleTeacher')
+        : t('nav.roleStudent')
 
   useEffect(() => {
     if (!menuOpen) return
@@ -54,27 +56,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {user && (
             <>
               {(user.role === 'teacher' || user.role === 'master') && (
-                <nav className="zebo-shell-header__nav zebo-tabs" aria-label="Hauptnavigation">
-                  <Link to="/" className={tabClass('/', true)} title="Geschichten">
-                    Geschichten
+                <nav className="zebo-shell-header__nav zebo-tabs" aria-label={t('nav.main')}>
+                  <Link to="/" className={tabClass('/', true)} title={t('nav.stories')}>
+                    {t('nav.stories')}
                   </Link>
-                  <Link to="/library" className={tabClass('/library')} title="Katalog">
-                    Katalog
+                  <Link to="/library" className={tabClass('/library')} title={t('chrome.catalog')}>
+                    {t('chrome.catalog')}
                   </Link>
-                  <Link to="/explore" className={tabClass('/explore')} title="Öffentlich">
-                    Öffentlich
+                  <Link to="/explore" className={tabClass('/explore')} title={t('nav.public')}>
+                    {t('nav.public')}
                   </Link>
-                  <Link to="/classes" className={tabClass('/classes')} title="Klassen">
-                    Klassen
+                  <Link to="/classes" className={tabClass('/classes')} title={t('nav.classes')}>
+                    {t('nav.classes')}
                   </Link>
-                  <Link to="/pro" className={tabClass('/pro')} title="Pro">
-                    Pro
+                  <Link to="/pro" className={tabClass('/pro')} title={t('nav.pro')}>
+                    {t('nav.pro')}
                   </Link>
                 </nav>
               )}
               <div className="zebo-shell-header__right">
                 <Link to="/library" className="btn btn-story-studio btn-sm">
-                  Katalog
+                  {t('chrome.catalog')}
                 </Link>
                 <LanguageSwitcher className="lang-switcher--topbar" />
                 <a className="zebo-hub-link" href="https://zebotools.ch">
@@ -105,7 +107,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                           void logout().then(() => navigate('/login'))
                         }}
                       >
-                        Als anderer Benutzer anmelden
+                        {t('nav.switchUser')}
                       </button>
                       <button
                         type="button"
@@ -116,7 +118,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                           void logout()
                         }}
                       >
-                        Abmelden
+                        {t('nav.logout')}
                       </button>
                     </div>
                   ) : null}

@@ -304,22 +304,24 @@ for (const label of ['Ganze Szene', 'Nur dieses Bild']) {
   if (!arrange.includes(label)) fail(`Frage fehlt: ${label}`)
 }
 const baseUi = readFileSync(new URL('../src/story/FilmSceneBase.tsx', import.meta.url), 'utf8')
-for (const label of [
-  'Totale',
-  'Beide halbnah',
-  'Grundbild dieser Szene',
-  'Nah:',
-  'Personen und Dinge im Grundbild neu finden',
-  'Blickwinkel über die Schulter malen (2 KI-Bilder)',
-  'malen (1 KI-Bild)',
-  'Entfernen',
-  'Über die Schulter:',
-  'noch nicht gemalt',
-  'Übernehmen',
-  'Nochmals',
-  'Verwerfen',
-]) {
-  if (!baseUi.includes(label)) fail(`Einstellung fehlt: ${label}`)
+const messagesDe = readFileSync(new URL('../src/i18n/messages.ts', import.meta.url), 'utf8')
+for (const [key, label] of [
+  ['board.shotWide', 'Totale'],
+  ['board.shotBoth', 'Beide halbnah'],
+  ['board.base', 'Grundbild dieser Szene'],
+  ['board.shotCloseOf', 'Nah:'],
+  ['board.findPeople', 'Personen und Dinge im Grundbild neu finden'],
+  ['board.shoulderPaint', 'Blickwinkel über die Schulter malen (2 KI-Bilder)'],
+  ['board.shoulderOne', 'malen (1 KI-Bild)'],
+  ['board.remove', 'Entfernen'],
+  ['board.shotShoulderOf', 'Über die Schulter:'],
+  ['board.notYet', 'noch nicht gemalt'],
+  ['board.take', 'Übernehmen'],
+  ['board.again', 'Nochmals'],
+  ['board.drop', 'Verwerfen'],
+] as const) {
+  if (!baseUi.includes(key)) fail(`Einstellung fehlt: ${label}`)
+  if (!messagesDe.includes(label)) fail(`deutscher Text fehlt: ${label}`)
 }
 if (!baseUi.includes('humans.length === 2') || !baseUi.includes('isAnimalFigure')) {
   fail('der Schulter-Knopf gilt nur bei zwei Personen, eine Katze zählt nicht')
@@ -1000,7 +1002,9 @@ if (!comic.includes('variant="card"') || !comic.includes('hideMasterTools')) {
   fail('Nochmals steht unter dem grossen Grundbild')
 }
 const sceneBase = readFileSync(new URL('../src/story/FilmSceneBase.tsx', import.meta.url), 'utf8')
-if (!sceneBase.includes('Blickwinkel über die Schulter malen')) fail('der Schulter-Knopf fehlt in der Szenen-Karte')
+if (!sceneBase.includes('board.shoulderPaint') && !sceneBase.includes('board.shoulderShort')) {
+  fail('der Schulter-Knopf fehlt in der Szenen-Karte')
+}
 const minkaDialog = {
   id: 'leo',
   stageLooks: [{ name: 'Minka', appearance: 'Katze, rot getigert' }],

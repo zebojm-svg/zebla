@@ -141,7 +141,7 @@ if (mastersMissingPeople(ready, done).join(',') !== 'p1,p2') fail('Grundbilder o
 
 const page = readFileSync(new URL('../src/story/FilmEvening.tsx', import.meta.url), 'utf8')
 if (!page.includes('Alles vorbereiten') || !page.includes('Alle Grundbilder malen')) fail('die beiden Knöpfe fehlen')
-if (!page.includes('Bitte anschauen') || !page.includes('Nochmals')) fail('die Liste zum Anschauen fehlt')
+if (!page.includes('Bitte anschauen') || !page.includes('board.again')) fail('die Liste zum Anschauen fehlt')
 if (!page.includes('scrollIntoView') || !page.includes('<img')) fail('die Liste zeigt Bilder und springt hin')
 if (!page.includes('Ort ${i + 1} von ${places.length}')) fail('der Fortschritt nennt Ort 1 von 2')
 if (!page.includes('filmStageSceneBeautifyAccept')) fail('das Grundbild wird übernommen, ohne Prüfschleife')
