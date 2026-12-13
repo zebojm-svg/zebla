@@ -1587,25 +1587,29 @@ html[dir='rtl'] .slideshow-topbar {
 }
 
 .foley-chip {
-  position: absolute;
-  left: 0.5rem;
-  bottom: 0.5rem;
-  z-index: 3;
   display: flex;
-  gap: 0.35rem;
-  align-items: center;
-  max-width: calc(100% - 1rem);
+  flex-direction: column;
+  gap: 0.15rem;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
   background: var(--bg);
+  color: var(--text);
   border-radius: var(--radius);
-  padding: 0.15rem 0.45rem;
-  font-size: 0.85rem;
+  padding: 0.2rem 0.25rem;
+  font-size: 0.72rem;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .foley-chip select {
   font: inherit;
-  max-width: 12rem;
+  width: 100%;
+  max-width: 100%;
   background: transparent;
+  color: inherit;
   border: 0;
+  text-align: center;
 }
 
 .slideshow-watch-picture {

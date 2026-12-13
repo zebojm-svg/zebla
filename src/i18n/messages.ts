@@ -1,5 +1,6 @@
 import type { UiLanguage } from '../lib/preferences'
 import { costUi } from './cost-ui'
+import { foleyUi } from './foley-ui'
 import { restUi } from './rest-ui'
 import { moreUi, storyChrome } from './ui-langs'
 
@@ -296,6 +297,28 @@ const de = {
   'slideshow.sound': 'Geräusch',
   'slideshow.soundNone': 'keins',
   'slideshow.soundAuto': 'automatisch',
+  'foley.fill': 'Wasser läuft in den Teekessel',
+  'foley.whistle': 'Der Teekessel pfeift',
+  'foley.pour': 'Tee plätschert in die Kanne',
+  'foley.knock': 'Klopfen an der Tür',
+  'foley.crackle': 'Nuss knackt',
+  'foley.steps': 'Schritte',
+  'foley.doorOpen': 'Tür auf',
+  'foley.doorClose': 'Tür zu',
+  'foley.birds': 'Vögel',
+  'foley.wind': 'Wind',
+  'foley.rain': 'Regen',
+  'foley.water': 'Wasser',
+  'foley.ducks': 'Enten',
+  'foley.dog': 'Hund',
+  'foley.cat': 'Katze',
+  'foley.phone': 'Telefon',
+  'foley.keys': 'Schlüssel',
+  'foley.shopBell': 'Ladenglocke',
+  'foley.car': 'Auto',
+  'foley.dishes': 'Geschirr',
+  'foley.laugh': 'Lachen',
+  'foley.children': 'Kinder',
   'create.loading': 'Lade Entwurf …',
   'create.filmTitle': 'Titel',
   'create.yourFilm': 'Dein Film',
@@ -1097,15 +1120,15 @@ const pageBits: Record<Exclude<UiLanguage, 'de'>, Partial<Record<MessageKey, str
 
 const catalogs: Record<UiLanguage, Record<MessageKey, string>> = {
   de,
-  en: complete({ ...en, ...storyChrome.en, ...pageBits.en, ...(restUi.en as Partial<Record<MessageKey, string>>), ...(costUi.en as Partial<Record<MessageKey, string>>) }),
-  fr: complete({ ...fr, ...storyChrome.fr, ...pageBits.fr, ...(restUi.fr as Partial<Record<MessageKey, string>>), ...(costUi.fr as Partial<Record<MessageKey, string>>) }),
-  fa: complete({ ...fa, ...storyChrome.fa, ...pageBits.fa, ...(restUi.fa as Partial<Record<MessageKey, string>>), ...(costUi.fa as Partial<Record<MessageKey, string>>) }),
-  tr: complete({ ...moreUi.tr, ...storyChrome.tr, ...pageBits.tr, ...(restUi.tr as Partial<Record<MessageKey, string>>), ...(costUi.tr as Partial<Record<MessageKey, string>>) }),
-  ar: complete({ ...moreUi.ar, ...storyChrome.ar, ...pageBits.ar, ...(restUi.ar as Partial<Record<MessageKey, string>>), ...(costUi.ar as Partial<Record<MessageKey, string>>) }),
-  uk: complete({ ...moreUi.uk, ...storyChrome.uk, ...pageBits.uk, ...(restUi.uk as Partial<Record<MessageKey, string>>), ...(costUi.uk as Partial<Record<MessageKey, string>>) }),
-  ti: complete({ ...moreUi.ti, ...storyChrome.ti, ...pageBits.ti, ...(restUi.ti as Partial<Record<MessageKey, string>>), ...(costUi.ti as Partial<Record<MessageKey, string>>) }),
-  so: complete({ ...moreUi.so, ...storyChrome.so, ...pageBits.so, ...(restUi.so as Partial<Record<MessageKey, string>>), ...(costUi.so as Partial<Record<MessageKey, string>>) }),
-  es: complete({ ...moreUi.es, ...storyChrome.es, ...pageBits.es, ...(restUi.es as Partial<Record<MessageKey, string>>), ...(costUi.es as Partial<Record<MessageKey, string>>) }),
+  en: complete({ ...en, ...storyChrome.en, ...pageBits.en, ...(restUi.en as Partial<Record<MessageKey, string>>), ...(costUi.en as Partial<Record<MessageKey, string>>), ...(foleyUi.en as Partial<Record<MessageKey, string>>) }),
+  fr: complete({ ...fr, ...storyChrome.fr, ...pageBits.fr, ...(restUi.fr as Partial<Record<MessageKey, string>>), ...(costUi.fr as Partial<Record<MessageKey, string>>), ...(foleyUi.fr as Partial<Record<MessageKey, string>>) }),
+  fa: complete({ ...fa, ...storyChrome.fa, ...pageBits.fa, ...(restUi.fa as Partial<Record<MessageKey, string>>), ...(costUi.fa as Partial<Record<MessageKey, string>>), ...(foleyUi.fa as Partial<Record<MessageKey, string>>) }),
+  tr: complete({ ...moreUi.tr, ...storyChrome.tr, ...pageBits.tr, ...(restUi.tr as Partial<Record<MessageKey, string>>), ...(costUi.tr as Partial<Record<MessageKey, string>>), ...(foleyUi.tr as Partial<Record<MessageKey, string>>) }),
+  ar: complete({ ...moreUi.ar, ...storyChrome.ar, ...pageBits.ar, ...(restUi.ar as Partial<Record<MessageKey, string>>), ...(costUi.ar as Partial<Record<MessageKey, string>>), ...(foleyUi.ar as Partial<Record<MessageKey, string>>) }),
+  uk: complete({ ...moreUi.uk, ...storyChrome.uk, ...pageBits.uk, ...(restUi.uk as Partial<Record<MessageKey, string>>), ...(costUi.uk as Partial<Record<MessageKey, string>>), ...(foleyUi.uk as Partial<Record<MessageKey, string>>) }),
+  ti: complete({ ...moreUi.ti, ...storyChrome.ti, ...pageBits.ti, ...(restUi.ti as Partial<Record<MessageKey, string>>), ...(costUi.ti as Partial<Record<MessageKey, string>>), ...(foleyUi.ti as Partial<Record<MessageKey, string>>) }),
+  so: complete({ ...moreUi.so, ...storyChrome.so, ...pageBits.so, ...(restUi.so as Partial<Record<MessageKey, string>>), ...(costUi.so as Partial<Record<MessageKey, string>>), ...(foleyUi.so as Partial<Record<MessageKey, string>>) }),
+  es: complete({ ...moreUi.es, ...storyChrome.es, ...pageBits.es, ...(restUi.es as Partial<Record<MessageKey, string>>), ...(costUi.es as Partial<Record<MessageKey, string>>), ...(foleyUi.es as Partial<Record<MessageKey, string>>) }),
 }
 
 export function translate(

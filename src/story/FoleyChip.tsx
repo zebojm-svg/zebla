@@ -1,5 +1,35 @@
 import { FOLEY_KINDS, FOLEY_NONE, foleyEventsFromText, foleyLabel, type FoleyKind } from '../../shared/film-scene-foley'
 import { useI18n } from '../i18n/I18nContext'
+import type { MessageKey } from '../i18n/messages'
+
+const FOLEY_KEY: Record<FoleyKind, MessageKey> = {
+  fill: 'foley.fill',
+  whistle: 'foley.whistle',
+  pour: 'foley.pour',
+  knock: 'foley.knock',
+  crackle: 'foley.crackle',
+  steps: 'foley.steps',
+  doorOpen: 'foley.doorOpen',
+  doorClose: 'foley.doorClose',
+  birds: 'foley.birds',
+  wind: 'foley.wind',
+  rain: 'foley.rain',
+  water: 'foley.water',
+  ducks: 'foley.ducks',
+  dog: 'foley.dog',
+  cat: 'foley.cat',
+  phone: 'foley.phone',
+  keys: 'foley.keys',
+  shopBell: 'foley.shopBell',
+  car: 'foley.car',
+  dishes: 'foley.dishes',
+  laugh: 'foley.laugh',
+  children: 'foley.children',
+}
+
+export function shownFoleyName(kind: FoleyKind, t: (key: MessageKey) => string): string {
+  return t(FOLEY_KEY[kind])
+}
 
 export function foleyChoice(soundCue: string | undefined, heard: string): FoleyKind | 'off' | 'auto' {
   const cue = (soundCue || '').trim()
@@ -23,11 +53,18 @@ export function FoleyChip({
 }) {
   const { t } = useI18n()
   const value = foleyChoice(soundCue, heard)
+  const current =
+    value === 'off'
+      ? t('slideshow.soundNone')
+      : value === 'auto'
+        ? t('slideshow.soundAuto')
+        : shownFoleyName(value, t)
   return (
     <label className="foley-chip">
       <span>{t('slideshow.sound')}</span>
       <select
         aria-label={t('slideshow.sound')}
+        title={current}
         disabled={disabled}
         value={value === 'auto' ? '' : value}
         onChange={(e) => {
@@ -41,7 +78,7 @@ export function FoleyChip({
         <option value="off">{t('slideshow.soundNone')}</option>
         {FOLEY_KINDS.map((kind) => (
           <option key={kind} value={kind}>
-            {foleyLabel(kind)}
+            {shownFoleyName(kind, t)}
           </option>
         ))}
       </select>
