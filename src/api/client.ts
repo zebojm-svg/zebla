@@ -98,6 +98,20 @@ async function request<T>(
       text.slice(0, 300) || `Server-Fehler (${res.status}). Bitte später erneut versuchen.`,
     )
   }
+  if (res.ok && data && typeof data === 'object' && 'dialog' in data) {
+    const dialog = (data as { dialog?: { id?: string; forked?: boolean } }).dialog
+    if (dialog?.forked && dialog.id && typeof window !== 'undefined') {
+      delete dialog.forked
+      const found = window.location.pathname.match(/\/dialog\/([^/]+)/)
+      if (found && found[1] !== dialog.id) {
+        window.location.assign(
+          window.location.pathname.replace(found[1], dialog.id) +
+            window.location.search +
+            window.location.hash,
+        )
+      }
+    }
+  }
   if (!res.ok) {
     const err = data as { error?: string; refApprovalBlock?: import('../../shared/film-ref-approval').RefApprovalBlock }
     if (err.refApprovalBlock?.messageDe) {
@@ -175,6 +189,35 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ name }),
       }),
+  },
+  films: {
+    list: () =>
+      request<{
+        films: Array<{
+          id: string
+          title: string
+          previewUrl: string
+          ownerName: string
+          filmLive: boolean
+          projectLive: boolean
+          shareToken: string | null
+          forkedFromTitle: string | null
+        }>
+      }>('/films'),
+    queue: () =>
+      request<{
+        queue: Array<{
+          id: string
+          title: string
+          previewUrl: string
+          ownerName: string
+          filmLive: boolean
+          projectLive: boolean
+          filmPending: boolean
+          projectPending: boolean
+          shareToken: string | null
+        }>
+      }>('/publish-queue'),
   },
   library: {
     list: () =>
@@ -307,6 +350,16 @@ export const api = {
       }),
     delete: (id: string) =>
       request<{ ok: boolean }>(`/dialog?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    publish: (id: string, level: 'film' | 'project') =>
+      request<{ dialog: import('../types').Dialog }>('/publish', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId: id, level }),
+      }),
+    review: (id: string, level: 'film' | 'project', decision: 'live' | 'none') =>
+      request<{ dialog: import('../types').Dialog }>('/publish-review', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId: id, level, decision }),
+      }),
     setSharing: (id: string, enabled: boolean) =>
       request<{ dialog: import('../types').Dialog; shareToken: string | null }>(
         '/dialog-share',

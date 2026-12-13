@@ -555,6 +555,48 @@ html[dir='rtl'] .slideshow-topbar {
   gap: 1rem;
 }
 
+.film-shelf-title {
+  margin: 0.25rem 0 0.6rem;
+}
+
+.film-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.film-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.film-card img,
+.film-card-fallback {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #020617;
+}
+
+.film-card-body {
+  padding: 0.7rem 0.8rem 0.85rem;
+}
+
+.film-shield {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
 .library-card {
   background: var(--surface);
   border: 1px solid var(--border);

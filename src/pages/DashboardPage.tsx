@@ -109,6 +109,30 @@ export function DashboardPage() {
   const [shareBusyId, setShareBusyId] = useState<string | null>(null)
   const [shareCopiedId, setShareCopiedId] = useState<string | null>(null)
   const [wrapBusyId, setWrapBusyId] = useState<string | null>(null)
+  const [films, setFilms] = useState<
+    Array<{
+      id: string
+      title: string
+      previewUrl: string
+      ownerName: string
+      filmLive: boolean
+      projectLive: boolean
+      shareToken: string | null
+      forkedFromTitle: string | null
+    }>
+  >([])
+  const [queue, setQueue] = useState<
+    Array<{
+      id: string
+      title: string
+      ownerName: string
+      filmLive: boolean
+      projectLive: boolean
+      filmPending: boolean
+      projectPending: boolean
+      shareToken: string | null
+    }>
+  >([])
 
   const loadLibrary = useCallback(async () => {
     const [libRes, statusRes] = await Promise.all([
@@ -119,7 +143,15 @@ export function DashboardPage() {
     setDialogs(libRes.dialogs)
     setClasses(libRes.classes)
     setAiReady(statusRes.configured)
-  }, [])
+    const filmRes = await api.films.list()
+    setFilms(filmRes.films)
+    if (user?.publishAdmin) {
+      const waiting = await api.films.queue()
+      setQueue(waiting.queue)
+    } else {
+      setQueue([])
+    }
+  }, [user?.publishAdmin])
 
   useEffect(() => {
     loadLibrary()
@@ -259,6 +291,38 @@ export function DashboardPage() {
       await copyTextToClipboard(url)
       setShareCopiedId(dialog.id)
       setTimeout(() => setShareCopiedId(null), 2500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('dash.shareError'))
+    } finally {
+      setShareBusyId(null)
+    }
+  }
+
+  const publishProject = async (dialog: Dialog, level: 'film' | 'project') => {
+    if (dialog.userId !== user?.id || dialog.classId) return
+    setError('')
+    setShareBusyId(dialog.id)
+    try {
+      const { dialog: updated } = await api.dialogs.publish(dialog.id, level)
+      setDialogs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
+      await loadLibrary()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('dash.shareError'))
+    } finally {
+      setShareBusyId(null)
+    }
+  }
+
+  const reviewProject = async (
+    id: string,
+    level: 'film' | 'project',
+    decision: 'live' | 'none',
+  ) => {
+    setError('')
+    setShareBusyId(id)
+    try {
+      await api.dialogs.review(id, level, decision)
+      await loadLibrary()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('dash.shareError'))
     } finally {
@@ -523,6 +587,112 @@ export function DashboardPage() {
 
       {error && <div className="alert alert-warn">{error}</div>}
 
+      {!currentFolderId && user?.publishAdmin && queue.length > 0 && (
+        <section>
+          <h2 className="film-shelf-title">{t('dash.waiting')}</h2>
+          <div className="film-shelf">
+            {queue.map((item) => (
+              <article key={item.id} className="film-card">
+                <div className="film-card-body">
+                  <h3>{item.title}</h3>
+                  {item.ownerName ? <p className="dialog-meta">{item.ownerName}</p> : null}
+                  <div className="library-card-actions">
+                    <Link
+                      to={item.shareToken ? `/share/${item.shareToken}` : `/dialog/${item.id}`}
+                      className="btn btn-ghost btn-sm"
+                    >
+                      {t('dash.view')}
+                    </Link>
+                    {item.projectPending ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={shareBusyId === item.id}
+                          onClick={() => void reviewProject(item.id, 'project', 'live')}
+                        >
+                          {t('dash.approve')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={shareBusyId === item.id}
+                          onClick={() => void reviewProject(item.id, 'project', 'none')}
+                        >
+                          {t('dash.reject')}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={shareBusyId === item.id}
+                          onClick={() => void reviewProject(item.id, 'film', 'live')}
+                        >
+                          {t('dash.approve')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={shareBusyId === item.id}
+                          onClick={() => void reviewProject(item.id, 'film', 'none')}
+                        >
+                          {t('dash.reject')}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!currentFolderId && (
+        <section>
+          <h2 className="film-shelf-title">{t('dash.films')}</h2>
+          {films.length === 0 ? (
+            <p className="muted">{t('dash.emptyHome')}</p>
+          ) : (
+            <div className="film-shelf">
+              {films.map((film) => (
+                <article key={film.id} className="film-card">
+                  {film.previewUrl ? (
+                    <img src={film.previewUrl} alt="" />
+                  ) : (
+                    <div className="film-card-fallback" />
+                  )}
+                  <div className="film-card-body">
+                    <h3>{film.title}</h3>
+                    {film.ownerName ? <p className="dialog-meta">{film.ownerName}</p> : null}
+                    {film.filmLive ? <span className="film-shield">{t('dash.filmPublic')}</span> : null}
+                    {film.projectLive ? (
+                      <span className="film-shield">{t('dash.projectOpen')}</span>
+                    ) : null}
+                    <div className="library-card-actions">
+                      {film.shareToken ? (
+                        <Link to={`/share/${film.shareToken}`} className="btn btn-primary btn-sm">
+                          {t('chrome.play')}
+                        </Link>
+                      ) : null}
+                      {film.projectLive ? (
+                        <Link to={`/dialog/${film.id}`} className="btn btn-ghost btn-sm">
+                          {t('dash.view')}
+                        </Link>
+                      ) : null}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {!currentFolderId ? <h2 className="film-shelf-title">{t('dash.myProjects')}</h2> : null}
+
       {inClassFolder && (
         <div className="alert alert-info">
           {t('dash.classNote')}
@@ -712,6 +882,18 @@ export function DashboardPage() {
                     {d.title?.trim() ? d.title : t('chrome.untitled')}
                   </Link>
                 </h3>
+                {d.forkedFromTitle ? (
+                  <p className="dialog-meta">{t('dash.afterTemplate', { name: d.forkedFromTitle })}</p>
+                ) : null}
+                {d.filmPublish === 'live' ? (
+                  <span className="film-shield">{t('dash.filmPublic')}</span>
+                ) : null}
+                {d.projectPublish === 'live' ? (
+                  <span className="film-shield">{t('dash.projectOpen')}</span>
+                ) : null}
+                {d.filmPublish === 'pending' || d.projectPublish === 'pending' ? (
+                  <span className="film-shield">{t('dash.waiting')}</span>
+                ) : null}
                 <p className="dialog-meta">
                   {languageLabel(d.targetLanguage)} ·{' '}
                   {d.sections.length === 1
@@ -771,6 +953,26 @@ export function DashboardPage() {
                       >
                         {t('dashboard.move')}
                       </button>
+                      {isPersonal && d.userId === user?.id && d.filmPublish !== 'live' && d.filmPublish !== 'pending' && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={shareBusyId === d.id}
+                          onClick={() => void publishProject(d, 'film')}
+                        >
+                          {t('dash.publishFilm')}
+                        </button>
+                      )}
+                      {isPersonal && d.userId === user?.id && d.projectPublish !== 'live' && d.projectPublish !== 'pending' && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={shareBusyId === d.id}
+                          onClick={() => void publishProject(d, 'project')}
+                        >
+                          {t('dash.publishProject')}
+                        </button>
+                      )}
                       {isPersonal && isTeacherOrMaster && (
                         <button
                           type="button"

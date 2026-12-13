@@ -7,7 +7,12 @@ service cloud.firestore {
     }
 
     match /dialogs/{dialogId} {
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      // Eigenes Projekt, oder ein offenes Projekt (nur lesen).
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid
+        || resource.data.projectPublish == 'live'
+      );
+      // Eine Kopie trägt die Id des Bearbeitenden. Fremdes bleibt unschreibbar.
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
