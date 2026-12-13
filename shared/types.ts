@@ -284,6 +284,8 @@ export interface Dialog {
   soundDirection?: string
   /** Regie für Sprache (laut, Tempo, Pausen). */
   speechDirection?: string
+  /** Vorspann und Abspann. Fehlt das Feld, sind sie an. */
+  filmBookends?: boolean
   /** Billiges Film-Storyboard: Bibliothek zuerst, fehlende Posen merken. */
   filmStoryboard?: FilmStoryboard | null
   /** Film-Schritt: Stil pro Szene, Zielsprache, Timeline-Notizen. */

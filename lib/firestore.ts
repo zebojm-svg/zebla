@@ -59,6 +59,7 @@ interface DialogDoc {
   filmPlan?: Dialog['filmPlan']
   soundDirection?: string
   speechDirection?: string
+  filmBookends?: boolean
   filmStoryboard?: Dialog['filmStoryboard']
   referenceImageUrl?: string
   referenceImagePrompt?: string
@@ -126,6 +127,7 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     filmPlan: data.filmPlan ?? null,
     soundDirection: data.soundDirection,
     speechDirection: data.speechDirection,
+    filmBookends: data.filmBookends,
     filmStoryboard: data.filmStoryboard ?? null,
     referenceImageUrl: data.referenceImageUrl,
     referenceImagePrompt: data.referenceImagePrompt,
@@ -544,6 +546,7 @@ export async function updateDialog(
       data.soundDirection !== undefined ? data.soundDirection : existing.soundDirection,
     speechDirection:
       data.speechDirection !== undefined ? data.speechDirection : existing.speechDirection,
+    filmBookends: data.filmBookends !== undefined ? data.filmBookends : existing.filmBookends,
     filmStoryboard: pick(data.filmStoryboard, existing.filmStoryboard ?? undefined),
     referenceImageUrl: pick(data.referenceImageUrl, existing.referenceImageUrl),
     referenceImagePrompt: pick(data.referenceImagePrompt, existing.referenceImagePrompt),
@@ -706,6 +709,7 @@ export async function cloneDialog(
       : undefined,
     soundDirection: source.soundDirection,
     speechDirection: source.speechDirection,
+    filmBookends: source.filmBookends,
     filmStoryboard: source.filmStoryboard
       ? JSON.parse(JSON.stringify(source.filmStoryboard))
       : undefined,
