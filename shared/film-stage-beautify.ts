@@ -30,6 +30,12 @@ export function characterSheetPreface(name: string, colorName?: string): string 
   return `Character reference for ${name.trim()} (${who} on the stage): use ONLY the look of this person (face, hair, skin, clothes). Ignore the layout of this sheet. Ignore the background of the character sheet.`
 }
 
+/** Für die Mimik: das Gesicht auf dem Bogen gilt, auch wenn der Ausschnitt jünger wirkt. */
+export function characterFacePreface(name: string, colorName?: string): string {
+  const who = colorName?.trim() ? `the ${colorName.trim()} figure` : 'this person'
+  return `FACE of ${name.trim()} (${who} on the character sheet). This face wins over every other photo: same age, same beard or the same clean chin, same hair, same skin. Do not make the person younger. Do not thin the beard. Ignore the sheet layout and its background.`
+}
+
 /** Ortsname aus dem Plan, danach der Gegenstand. Zum Beispiel «Im Park, Holzbank». */
 export function placeOrderLine(label: string, things?: string): string {
   const place = label.trim()

@@ -27,13 +27,23 @@ export function isLivingTry(dialogId?: string, name?: string): boolean {
   return (dialogId || '') === LIVING_DIALOG_ID && person === LIVING_PERSON.toLowerCase()
 }
 
-/** Zwei KI-Bilder pro Nahaufnahme «spricht»: Mund zu und Augen zu. */
-export function livingEditCount(dialogId: string | undefined, shots: StageMimicShot[] | undefined): number {
-  if ((dialogId || '') !== LIVING_DIALOG_ID) return 0
-  const ready = (shots ?? []).filter(
-    (shot) => shot.mood === 'spricht' && shot.url?.trim() && isLivingTry(dialogId, shot.name),
-  )
-  return ready.length * 2
+/** Personen mit einem fertigen Bild «spricht». Zwei KI-Bilder je Person: Mund zu und Augen zu. */
+export function livingShotNames(shots: StageMimicShot[] | undefined): string[] {
+  const names: string[] = []
+  for (const shot of shots ?? []) {
+    const name = shot.name.trim()
+    if (shot.mood !== 'spricht' || !shot.url?.trim() || !name) continue
+    if (names.some((have) => have.toLowerCase() === name.toLowerCase())) continue
+    names.push(name)
+  }
+  return names
+}
+
+export function livingEditCount(
+  shots: StageMimicShot[] | undefined,
+  allow: (name: string) => boolean = () => true,
+): number {
+  return livingShotNames(shots).filter((name) => allow(name)).length * 2
 }
 
 export function livingMouthPrompt(name: string): string {
@@ -74,8 +84,9 @@ export function peopleFaceEachOther(input: { sceneText: string; sideBySide: bool
   return input.sideBySide === false
 }
 
-export function mimicForBench(input: { sceneText: string; people: number; sideBySide: boolean | null }): boolean {
-  return input.people >= 2 && sceneMentionsBench(input.sceneText) && !peopleFaceEachOther(input)
+/** Mimik, sobald mindestens eine Person in der Szene spricht. Tiere zählen nicht. */
+export function sceneWantsMimic(speakerCount: number): boolean {
+  return speakerCount >= 1
 }
 
 /** Frage oder Überlegung: dann «denkt nach», sonst «spricht». */
@@ -132,9 +143,10 @@ export function mimicPrompt(input: { name: string; mood: MimicMood; placeLabel?:
         ? 'A slight smile and a small nod, listening and agreeing. The mouth stays closed.'
         : 'The gaze goes slightly upward, thinking. The mouth stays closed. No big hand gesture.'
   return [
-    `Close-up of ${input.name.trim()}, painted from the attached crop of the wide picture.`,
-    'Same person, same clothes, same light, same background. Only closer, with this expression.',
-    'Do not invent a new face, a new outfit, or a new place. Do not show a second person.',
+    `Close-up of ${input.name.trim()}.`,
+    'If a character sheet is attached, that face wins: same age, same beard or the same clean chin, same hair, same skin. Do not make the person younger. Do not thin the beard.',
+    'The crop of the wide picture only gives the clothes, the light and the place. Do not copy the age or the beard from the crop.',
+    'Do not invent a new outfit or a new place. Do not show a second person.',
     face,
     input.placeLabel?.trim() ? `Place: ${input.placeLabel.trim()}.` : '',
     'Whole picture, no text, no speech bubbles.',

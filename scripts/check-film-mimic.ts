@@ -8,18 +8,19 @@ import { sameFigureName } from '../shared/film-figure-sheet.ts'
 import {
   lineIsReflection,
   mimicCropFractions,
-  mimicForBench,
   mimicPrompt,
   nextMimic,
   peopleFaceEachOther,
+  sceneWantsMimic,
 } from '../shared/film-mimic.ts'
-import { suggestFramesForScene } from '../shared/film-stage-scene.ts'
+import { frameSetByHand, sceneCastMode, suggestFramesForScene } from '../shared/film-stage-scene.ts'
+import type { FilmStoryboard } from '../shared/film-storyboard.ts'
 
 const bench = 'Im Park, Holzbank. Ramo und Schöme sitzen nebeneinander.'
 assert.equal(peopleFaceEachOther({ sceneText: bench, sideBySide: true }), false)
-assert.equal(mimicForBench({ sceneText: bench, people: 2, sideBySide: true }), true)
+assert.equal(sceneWantsMimic(1), true)
+assert.equal(sceneWantsMimic(0), false)
 assert.equal(peopleFaceEachOther({ sceneText: 'Sie sitzen sich gegenüber.', sideBySide: true }), true)
-assert.equal(mimicForBench({ sceneText: 'Sie sitzen sich gegenüber.', people: 2, sideBySide: true }), false)
 assert.equal(peopleFaceEachOther({ sceneText: 'Am Tisch', sideBySide: false }), true)
 assert.equal(lineIsReflection('Warum sitzt du hier?'), true)
 assert.equal(lineIsReflection('Hallo.'), false)
@@ -58,6 +59,87 @@ assert.equal(hints.get('4')?.mood, 'hoert')
 assert.notEqual(`${hints.get('5')?.name}:${hints.get('5')?.mood}`, `${hints.get('6')?.name}:${hints.get('6')?.mood}`)
 assert.equal(hints.get('2')?.kind === 'schulter', false)
 
+const solo = suggestFramesForScene({
+  panels: [
+    { id: '1', isFirst: true, lineKind: 'narrator', speaker: 'Erzähler', people: ['Ramo'], lineText: 'Ramo sitzt.' },
+    { id: '2', isFirst: false, lineKind: 'speech', speaker: 'Ramo', people: ['Ramo'], lineText: 'Hallo.' },
+  ],
+  shoulderFaces: [],
+  mimicPeople: ['Ramo'],
+})
+assert.equal(solo.get('2')?.kind, 'mimik')
+assert.equal(solo.get('2')?.name, 'Ramo')
+assert.equal(solo.get('2')?.mood, 'spricht')
+
+const kept = suggestFramesForScene({
+  panels: [
+    {
+      id: '1',
+      isFirst: false,
+      lineKind: 'speech',
+      speaker: 'Ramo',
+      people,
+      lineText: 'Hallo.',
+      chosen: { kind: 'nah', name: 'Ramo' },
+    },
+  ],
+  shoulderFaces: [],
+  mimicPeople: people,
+})
+assert.equal(kept.get('1')?.kind, 'nah')
+assert.match(mimicPrompt({ name: 'Ramo', mood: 'hoert' }), /character sheet/)
+assert.match(mimicPrompt({ name: 'Ramo', mood: 'hoert' }), /Do not thin the beard/)
+
+assert.equal(frameSetByHand(undefined), false)
+assert.equal(frameSetByHand({ kind: 'nah', name: 'Ramo', x: 0, y: 0, w: 1, h: 1, hand: true }), true)
+assert.equal(
+  frameSetByHand({ kind: 'mimik', name: 'Ramo', mood: 'spricht', x: 0, y: 0, w: 1, h: 1, plan: true }),
+  false,
+)
+assert.equal(frameSetByHand({ kind: 'nah', name: 'Ramo', x: 0, y: 0, w: 1, h: 1 }), true)
+
+const castDialog = {
+  id: 'probe',
+  stageLooks: [
+    { name: 'Minka', appearance: 'Katze, grau' },
+    { name: 'Sami', appearance: 'Junge, 8 Jahre, blaues Hemd' },
+  ],
+  sections: [
+    {
+      id: 's',
+      title: 'Park',
+      lines: [
+        { id: 'a', speaker: 'Sami', kind: 'speech' as const, text: 'Hallo' },
+        { id: 'b', speaker: 'Minka', kind: 'speech' as const, text: 'Miau' },
+      ],
+    },
+  ],
+}
+const castBoard = {
+  panels: [
+    {
+      id: 'p1',
+      lineIds: ['a'],
+      placements: [
+        { name: 'Sami', x: 0.2, y: 0.5, scale: 1 },
+        { name: 'Minka', x: 0.7, y: 0.8, scale: 0.4 },
+      ],
+    },
+    {
+      id: 'p2',
+      lineIds: ['b'],
+      placements: [
+        { name: 'Sami', x: 0.2, y: 0.5, scale: 1 },
+        { name: 'Minka', x: 0.7, y: 0.8, scale: 0.4 },
+      ],
+    },
+  ],
+} as FilmStoryboard
+const cast = sceneCastMode(castDialog, castBoard, 'p1')
+assert.deepEqual(cast.speakers, ['Sami'])
+assert.equal(cast.mimic, true)
+assert.equal(cast.humans.includes('Minka'), false)
+
 const crop = mimicCropFractions({
   head: { x: 0.2, y: 0.2, w: 0.12, h: 0.14 },
   body: { x: 0.15, y: 0.3, w: 0.22, h: 0.5 },
@@ -68,12 +150,13 @@ assert.match(mimicPrompt({ name: 'Ramo', mood: 'denkt' }), /slightly upward/)
 
 const ui = readFileSync('src/story/FilmSceneBase.tsx', 'utf8')
 assert.match(ui, /board\.mimic/)
-assert.match(ui, /cast\.humans\.length \* 3/)
+assert.match(ui, /cast\.speakers\.length \* 3/)
+assert.match(ui, /board\.mimicLay/)
 assert.match(ui, /cast\.facing && humans\.length === 2/)
 const api = readFileSync('api/[...slug].ts', 'utf8')
 assert.match(api, /film-stage-mimic/)
 const painter = readFileSync('lib/film-stage-beautify.ts', 'utf8')
 assert.match(painter, /mimicCropFractions/)
-assert.match(painter, /characterSheetPreface/)
+assert.match(painter, /characterFacePreface/)
 
 console.log('check-film-mimic ok')

@@ -55,7 +55,7 @@ import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
-import { frameViewBox, watchMove, watchPicture } from '../../shared/film-stage-scene'
+import { frameViewBox, isAnimalFigure, watchMove, watchPicture } from '../../shared/film-stage-scene'
 import type { DialogLine } from '../../shared/types'
 
 function actionSentence(line: DialogLine): string {
@@ -1171,7 +1171,12 @@ export function SlideshowPage() {
                 frame={shownPicture.frame}
                 alt={picture?.caption || 'Bild'}
                 playing={playingPictures}
-                alive={living && shownPicture.frame.kind === 'mimik'}
+                alive={
+                  living &&
+                  shownPicture.frame.kind === 'mimik' &&
+                  shownPicture.frame.mood === 'spricht' &&
+                  !isAnimalFigure(dialog, shownPicture.frame.name || '')
+                }
                 mouthUrl={mimicFace?.mouthUrl}
                 eyesUrl={mimicFace?.eyesUrl}
                 mouthOpen={mouthOpen}

@@ -16,6 +16,7 @@ import {
   parseThingBoxes,
   personAnswerNote,
   sceneAskedThings,
+  plannedMimicFrames,
   sceneBaseUrl,
   stageSceneOf,
   stageSceneGroups,
@@ -113,6 +114,8 @@ function cleanFrame(raw: Partial<StageFrame> | null | undefined): StageFrame {
     w: full ? 1 : w,
     h,
     ...(raw?.moved && !full && !(w >= 0.99 && h >= 0.99) ? { moved: true } : {}),
+    ...(raw?.hand ? { hand: true } : {}),
+    ...(raw?.plan && !raw?.hand ? { plan: true } : {}),
   }
 }
 
@@ -131,6 +134,28 @@ export async function saveStageFrame(
     panels: board.panels.map((panel) =>
       panel.id === panelId ? { ...panel, stageFrame: cleanFrame(frame) } : panel,
     ),
+  }
+  return saveBoard(dialogId, userId, next, profile)
+}
+
+/** Mimik auf die Dialogbilder der Szene. Eine von Hand gesetzte Einstellung bleibt. */
+export async function applyMimicPlan(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadBoard(dialogId, userId, profile)
+  if (!board.panels.some((panel) => panel.id === panelId)) throw new Error('Dieses Bild gibt es nicht.')
+  const writes = plannedMimicFrames(dialog, board, panelId)
+  if (!writes.length) return { dialog, board }
+  const next: FilmStoryboard = {
+    ...board,
+    updatedAt: new Date().toISOString(),
+    panels: board.panels.map((panel) => {
+      const hit = writes.find((item) => item.id === panel.id)
+      return hit ? { ...panel, stageFrame: hit.frame } : panel
+    }),
   }
   return saveBoard(dialogId, userId, next, profile)
 }

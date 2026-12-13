@@ -7,9 +7,9 @@ import { sameFigureName } from './film-figure-sheet.js'
 import { shoulderHeadsSideBySide } from './film-stage-beautify.js'
 import {
   acceptedMimicUrl,
-  mimicForBench,
   nextMimic,
   peopleFaceEachOther,
+  sceneWantsMimic,
   type MimicMood,
 } from './film-mimic.js'
 import { appearanceText } from './film-figure-look.js'
@@ -41,6 +41,17 @@ export type StageFrame = {
   w: number
   h: number
   moved?: boolean
+  /** Von Hand im Menü gewählt oder am Ausschnitt gezogen. Der Plan lässt das stehen. */
+  hand?: boolean
+  /** Vom Plan «Mimik auf die Dialogbilder» geschrieben. Darf neu gelegt werden. */
+  plan?: boolean
+}
+
+/** Eine gespeicherte Einstellung bleibt, ausser der Plan hat sie selbst geschrieben. */
+export function frameSetByHand(frame: StageFrame | undefined): boolean {
+  if (!frame?.kind) return false
+  if (frame.hand || frame.moved) return true
+  return frame.plan !== true
 }
 
 export type StageSceneGroup = {
@@ -663,13 +674,13 @@ export function suggestFramesForScene(input: {
   }>
   shoulderFaces: string[]
   foundThings?: string[]
-  /** Bei einer Bank: diese Personen, statt Schulter-Bilder. */
+  /** Sprechende Personen. Dann legt der Plan die Mimik auf die Dialogzeilen. */
   mimicPeople?: string[]
 }): Map<string, FrameHint> {
   const ready = input.shoulderFaces.map((name) => name.trim()).filter(Boolean)
   const useShoulder = ready.length > 0
   const mimicPeople = (input.mimicPeople ?? []).map((name) => name.trim()).filter(Boolean)
-  const useMimic = mimicPeople.length >= 2
+  const useMimic = mimicPeople.length >= 1
   const found = input.foundThings ?? []
   const out = new Map<string, FrameHint>()
   const spoken = new Map<string, number>()
@@ -1241,6 +1252,7 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
           ...(item.stageFrame.mood ? { mood: item.stageFrame.mood } : {}),
         }
       : undefined
+    const hand = frameSetByHand(item.stageFrame)
     const sentence = line ? germanOf(line) : ''
     return [
       {
@@ -1255,6 +1267,7 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
         ...(item.stageThings?.trim() ? { stageThings: item.stageThings } : {}),
         ...(actionText ? { actionText } : {}),
         ...(chosen ? { chosen } : {}),
+        hand,
       },
     ]
   })
@@ -1262,24 +1275,95 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
   const faces = cast.facing
     ? (master?.stageShoulderShots ?? []).filter((shot) => shot.url?.trim()).map((shot) => shot.faceName)
     : []
+  const mimicReady = (master?.stageMimicShots ?? []).some((shot) => shot.url?.trim())
   return (
     suggestFramesForScene({
-      panels: described,
+      panels: described.map(({ hand: _hand, ...item }) => item),
       shoulderFaces: faces,
       foundThings,
-      ...(cast.mimic ? { mimicPeople: cast.humans } : {}),
+      ...(cast.mimic && mimicReady ? { mimicPeople: cast.speakers } : {}),
     }).get(panel.id) ?? {
       kind: 'totale' as const,
     }
   )
 }
 
-/** Bank nebeneinander: Mimik. Gegenüber: Schulter. */
+/** Dialogbilder der Szene, die nicht von Hand gesetzt sind, auf die Mimik legen. */
+export function plannedMimicFrames(
+  dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
+  board: FilmStoryboard,
+  panelId: string,
+): Array<{ id: string; frame: StageFrame }> {
+  const cast = sceneCastMode(dialog, board, panelId)
+  if (!cast.speakers.length) return []
+  const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
+  const ids = group?.panelIds ?? [panelId]
+  const described = ids.flatMap((id) => {
+    const item = board.panels.find((candidate) => candidate.id === id)
+    if (!item) return []
+    const line = lineForPanel(dialog, board, item)
+    return [
+      {
+        id,
+        hand: frameSetByHand(item.stageFrame),
+        chosen: item.stageFrame?.kind
+          ? {
+              kind: item.stageFrame.kind,
+              ...(item.stageFrame.name ? { name: item.stageFrame.name } : {}),
+              ...(item.stageFrame.mood ? { mood: item.stageFrame.mood } : {}),
+            }
+          : undefined,
+        lineKind: line ? inferDialogLineKind(line) : 'action',
+        speaker: line?.speaker,
+        isFirst: id === ids[0],
+      },
+    ]
+  })
+  const hints = suggestFramesForScene({
+    panels: described.map((item) => {
+      const full = board.panels.find((candidate) => candidate.id === item.id)
+      const line = full ? lineForPanel(dialog, board, full) : undefined
+      const onStage = full ? poseOf(dialog, board, full).posePanel.placements.map((person) => person.name) : []
+      return {
+        id: item.id,
+        isFirst: item.isFirst,
+        lineKind: item.lineKind,
+        speaker: item.speaker,
+        people: onStage,
+        lineText: full ? panelLineText(dialog, board, full) : '',
+        ...(line ? { lineSentence: germanOf(line) } : {}),
+        ...(item.hand && item.chosen ? { chosen: item.chosen } : {}),
+      }
+    }),
+    shoulderFaces: [],
+    mimicPeople: cast.speakers,
+  })
+  const out: Array<{ id: string; frame: StageFrame }> = []
+  for (const item of described) {
+    if (item.hand) continue
+    const hint = hints.get(item.id)
+    if (!hint || hint.kind !== 'mimik' || !hint.name || !hint.mood) continue
+    out.push({
+      id: item.id,
+      frame: { kind: 'mimik', name: hint.name, mood: hint.mood, x: 0, y: 0, w: 1, h: 1, plan: true },
+    })
+  }
+  return out
+}
+
+/** Mimik, sobald jemand spricht. Schulter bleibt zusätzlich, wenn sich Personen gegenüber sind. */
 export function sceneCastMode(
   dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
   board: FilmStoryboard,
   panelId: string,
-): { humans: string[]; sideBySide: boolean | null; mimic: boolean; facing: boolean; sceneText: string } {
+): {
+  humans: string[]
+  speakers: string[]
+  sideBySide: boolean | null
+  mimic: boolean
+  facing: boolean
+  sceneText: string
+} {
   const master = sceneMaster(dialog, board, panelId)
   const holder = master ?? board.panels.find((item) => item.id === panelId)
   const humans = namesOnStage(holder?.placements ?? []).filter(
@@ -1289,6 +1373,18 @@ export function sceneCastMode(
   const sideBySide = boxes.length === 2 ? shoulderHeadsSideBySide(boxes) : humans.length === 2 ? null : false
   const group = stageSceneOf(stageSceneGroups(dialog, board), panelId)
   const ids = group?.panelIds ?? [panelId]
+  const speakers: string[] = []
+  for (const id of ids) {
+    const item = board.panels.find((candidate) => candidate.id === id)
+    if (!item) continue
+    const line = lineForPanel(dialog, board, item)
+    if (!line || inferDialogLineKind(line) !== 'speech') continue
+    const speaker = (line.speaker || '').trim()
+    if (!speaker || isNarratorName(speaker)) continue
+    const human = humans.find((name) => sameFigureName(name, speaker))
+    if (!human || speakers.some((name) => sameFigureName(name, human))) continue
+    speakers.push(human)
+  }
   const places = stageCatalog(dialog)
   const rows = scenePlanRows(dialog, board).rows
   const planKey = rows.find((row) => row.panelId === (holder?.id ?? panelId))?.placeKey
@@ -1307,10 +1403,11 @@ export function sceneCastMode(
   const facing = peopleFaceEachOther({ sceneText, sideBySide })
   return {
     humans,
+    speakers,
     sideBySide,
     sceneText,
     facing,
-    mimic: mimicForBench({ sceneText, people: humans.length, sideBySide }),
+    mimic: sceneWantsMimic(speakers.length),
   }
 }
 
