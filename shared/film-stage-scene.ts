@@ -446,6 +446,16 @@ export function boxesForShoulder(boxes: StagePersonBoxes[], humanNames: string[]
   return []
 }
 
+/** Kopf und Körper einer Person, auch wenn mehr als zwei im Bild sind. */
+export function boxesForMimic(boxes: StagePersonBoxes[], names: string[]): StagePersonBoxes[] {
+  const out: StagePersonBoxes[] = []
+  for (const name of names) {
+    const hit = boxes.find((box) => sameFigureName(box.name, name) && !out.includes(box))
+    if (hit) out.push(hit)
+  }
+  return out
+}
+
 /** Tiere und gross geschriebene Dinge aus einer Handlungs- oder Erzählerzeile. Personen bleiben draussen. */
 export function storyThingWords(text: string, people: string[] = []): string[] {
   const out: string[] = []
@@ -702,14 +712,21 @@ export function suggestFramesForScene(input: {
     const told = (panel.actionText ?? '').trim()
     const bare = !told || /^(steht|sitzt)([. ]+(steht|sitzt))*$/i.test(told)
     const focus = (bare ? panel.lineText : told) ?? ''
-    const things = thingsNamedIn(focus, found)
+    const animals =
+      panel.lineKind === 'action' || panel.lineKind === 'narrator'
+        ? ANIMAL_WORDS.filter((animal) =>
+            animal.words.some((word) => thingAt(`${panel.lineText ?? ''} ${panel.lineSentence ?? ''}`, word) >= 0),
+          ).map((animal) => animal.name)
+        : []
+    const pool = [...found, ...animals]
+    const things = thingsNamedIn(focus, pool)
     const actor = personNamedIn(focus, panel.people)
     const speakerOff =
       Boolean(speaker) && (panel.lineKind === 'speech' || !panel.lineKind) && !hit
     const here = mimicPeople.filter((name) => panel.people.some((person) => sameFigureName(person, name)))
     const namedHere = [
-      ...thingsNamedIn(panel.lineSentence ?? '', found),
-      ...thingsNamedIn(panel.stageThings ?? '', found),
+      ...thingsNamedIn(panel.lineSentence ?? '', pool),
+      ...thingsNamedIn(panel.stageThings ?? '', pool),
     ].filter(
       (name, index, all) =>
         all.findIndex((other) => other.toLowerCase() === name.toLowerCase() || sameThingName(other, name)) === index,
@@ -766,8 +783,6 @@ export function suggestFramesForScene(input: {
             ? { kind: 'schulter', name: hit }
             : { kind: 'halbnah' }
       options = [preferred, swap, { kind: 'halbnah' }, { kind: 'totale' }]
-    } else if (here.length && !panel.isFirst) {
-      options = [listenerMimic({ people: here, previous, sameName: sameFigureName })]
     } else if (panel.lineKind === 'narrator' || panel.lineKind === 'speech' || !panel.lineKind) {
       options = [{ kind: 'totale' }, { kind: 'halbnah' }]
     } else {
@@ -1323,12 +1338,21 @@ export function plannedMimicFrames(
       },
     ]
   })
+  const master = sceneMaster(dialog, board, panelId)
+  const foundThings = [
+    ...new Set((master?.stageThingBoxes ?? []).map((item) => canonicalThingName(item.name))),
+  ]
+  const plan = scenePlanRows(dialog, board)
   const hints = suggestFramesForScene({
     panels: described.map((item) => {
       const full = board.panels.find((candidate) => candidate.id === item.id)
       const line = full ? lineForPanel(dialog, board, full) : undefined
       const onStage = full ? poseOf(dialog, board, full).posePanel.placements.map((person) => person.name) : []
       const planned = full ? planPeopleOf(dialog, board, item.id) : []
+      const actionText = (plan.rows.find((row) => row.panelId === item.id)?.people ?? [])
+        .map((person) => person.action)
+        .filter((part) => part.trim())
+        .join('. ')
       return {
         id: item.id,
         isFirst: item.isFirst,
@@ -1337,21 +1361,108 @@ export function plannedMimicFrames(
         people: planned.length ? planned : onStage,
         lineText: full ? panelLineText(dialog, board, full) : '',
         ...(line ? { lineSentence: germanOf(line) } : {}),
+        ...(full?.stageThings?.trim() ? { stageThings: full.stageThings } : {}),
+        ...(actionText ? { actionText } : {}),
         ...(item.hand && item.chosen ? { chosen: item.chosen } : {}),
       }
     }),
     shoulderFaces: [],
+    foundThings,
     mimicPeople: cast.speakers,
   })
   const out: Array<{ id: string; frame: StageFrame }> = []
   for (const item of described) {
     if (item.hand) continue
+    if (item.lineKind && item.lineKind !== 'speech') continue
     const hint = hints.get(item.id)
     if (!hint || hint.kind !== 'mimik' || !hint.name || !hint.mood) continue
     out.push({
       id: item.id,
       frame: { kind: 'mimik', name: hint.name, mood: hint.mood, x: 0, y: 0, w: 1, h: 1, plan: true },
     })
+  }
+  return out
+}
+
+/**
+ * Plan-Mimik auf Erzähler- und Handlungszeilen wieder zum Ding oder Tier,
+ * sonst zur Totale. Dialogzeilen bleiben Mimik.
+ */
+export function thingFramesInsteadOfMimic(
+  dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
+  board: FilmStoryboard,
+): Array<{ id: string; frame: StageFrame }> {
+  const out: Array<{ id: string; frame: StageFrame }> = []
+  const plan = scenePlanRows(dialog, board)
+  for (const group of stageSceneGroups(dialog, board)) {
+    const described = group.panelIds.flatMap((id, index) => {
+      const panel = board.panels.find((item) => item.id === id)
+      if (!panel) return []
+      const line = lineForPanel(dialog, board, panel)
+      const lineKind = line ? inferDialogLineKind(line) : 'action'
+      const restore =
+        panel.stageFrame?.kind === 'mimik' &&
+        !frameSetByHand(panel.stageFrame) &&
+        (lineKind === 'narrator' || lineKind === 'action')
+      const onStage = poseOf(dialog, board, panel).posePanel.placements.map((person) => person.name)
+      const planned = planPeopleOf(dialog, board, id)
+      const actionText = (plan.rows.find((row) => row.panelId === id)?.people ?? [])
+        .map((person) => person.action)
+        .filter((part) => part.trim())
+        .join('. ')
+      const chosen = panel.stageFrame?.kind
+        ? {
+            kind: panel.stageFrame.kind,
+            ...(panel.stageFrame.name ? { name: panel.stageFrame.name } : {}),
+            ...(panel.stageFrame.mood ? { mood: panel.stageFrame.mood } : {}),
+          }
+        : undefined
+      return [
+        {
+          id,
+          restore,
+          panel,
+          isFirst: index === 0,
+          lineKind,
+          speaker: line?.speaker,
+          people: planned.length ? planned : onStage,
+          lineText: panelLineText(dialog, board, panel),
+          ...(line ? { lineSentence: germanOf(line) } : {}),
+          ...(panel.stageThings?.trim() ? { stageThings: panel.stageThings } : {}),
+          ...(actionText ? { actionText } : {}),
+          ...(!restore && chosen ? { chosen } : {}),
+        },
+      ]
+    })
+    if (!described.some((item) => item.restore)) continue
+    const master = sceneMaster(dialog, board, group.panelIds[0] ?? '')
+    const foundThings = [
+      ...new Set((master?.stageThingBoxes ?? []).map((item) => canonicalThingName(item.name))),
+    ]
+    const hints = suggestFramesForScene({
+      panels: described.map(({ restore: _restore, panel: _panel, ...item }) => item),
+      shoulderFaces: [],
+      foundThings,
+    })
+    for (const item of described) {
+      if (!item.restore) continue
+      const hint = hints.get(item.id)
+      if (!hint || hint.kind === 'mimik') continue
+      let rect: Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> = { x: 0, y: 0, w: 1, h: 1 }
+      try {
+        rect = rectForPanel(dialog, board, item.panel, hint.kind, hint.name)
+      } catch {
+        rect = { x: 0, y: 0, w: 1, h: 1 }
+      }
+      out.push({
+        id: item.id,
+        frame: {
+          kind: hint.kind,
+          ...(hint.name ? { name: hint.name } : {}),
+          ...rect,
+        },
+      })
+    }
   }
   return out
 }
@@ -1476,6 +1587,8 @@ export function absentMimicFrames(
       const panel = board.panels.find((item) => item.id === id)
       const frame = panel?.stageFrame
       if (!frame || frame.kind !== 'mimik' || !frame.name) continue
+      const line = lineForPanel(dialog, board, panel)
+      if (!line || inferDialogLineKind(line) !== 'speech') continue
       const present = planPeopleOf(dialog, board, id).filter(
         (name) => !isAnimalFigure({ id: dialog.id ?? '', stageLooks: dialog.stageLooks }, name),
       )
@@ -1501,6 +1614,8 @@ export function frameForPanel(
   board: FilmStoryboard,
   panel: FilmStoryboardPanel,
 ): StageFrame {
+  const kept = thingFramesInsteadOfMimic(dialog, board).find((item) => item.id === panel.id)
+  if (kept) return kept.frame
   const fixed = absentMimicFrames(dialog, board).find((item) => item.id === panel.id)
   if (fixed) return fixed.frame
   const marks = marksFor(dialog, board, panel)

@@ -50,6 +50,7 @@ import {
 } from '../shared/film-mimic.js'
 import {
   acceptedShoulderUrl,
+  boxesForMimic,
   boxesForShoulder,
   isAnimalFigure,
   namesOnStage,
@@ -768,10 +769,10 @@ export async function paintMimicShot(
     throw new Error('Diese Person spricht in der Szene nicht.')
   }
   if (mood !== 'spricht' && mood !== 'hoert' && mood !== 'denkt') throw new Error('Diese Mimik gibt es nicht.')
-  const box = boxesForShoulder(master.stagePeopleBoxes ?? [], cast.speakers).find((item) =>
+  const box = boxesForMimic(master.stagePeopleBoxes ?? [], cast.speakers).find((item) =>
     sameFigureName(item.name, name),
   )
-  if (!box) throw new Error('Zuerst unter Mehr die Personen im Grundbild finden.')
+  if (!box) throw new Error(`${name} wurde im Grundbild nicht gefunden.`)
   const got = await fetchImageBuffer(baseUrl, 15_000)
   if (!got) throw new Error('Das Grundbild lässt sich nicht lesen.')
   const crop = mimicCropFractions(box)
