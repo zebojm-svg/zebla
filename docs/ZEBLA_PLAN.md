@@ -32,7 +32,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Ausschnitt füllt.** Live. Ein breiter Ausschnitt im hohen Fenster zeigt etwas mehr vom Grundbild oben und unten, damit kein schwarzer Rand bleibt. Ist das Grundbild schon ganz zu sehen, sitzt es in der Mitte.
 
-**Sprache der Seite.** Übersicht, Ordner, Text, Bilder, Szenenplan, Abspielen und die Meldungen folgen der Oberflächen-Sprache. Dazu Deutsch, Englisch, Französisch, Persisch, Türkisch, Arabisch, Ukrainisch, Tigrinisch, Somali und Spanisch. Persisch und Arabisch von rechts nach links. Oben auf der Text-Seite steht die Ursprungssprache neben der Zielsprache. Eine neue Geschichte nimmt als Ursprungssprache die Sprache der Oberfläche.
+**Sprache der Seite.** Live. Übersicht, Ordner, Text, Bilder, Szenenplan, Abspielen und die Meldungen folgen der Oberflächen-Sprache. Dazu Deutsch, Englisch, Französisch, Persisch, Türkisch, Arabisch, Ukrainisch, Tigrinisch, Somali und Spanisch. Persisch und Arabisch von rechts nach links. Oben auf der Text-Seite steht die Ursprungssprache neben der Zielsprache. Eine neue Geschichte nimmt als Ursprungssprache die Sprache der Oberfläche.
 
 **Abspielen, eine Zeile.** Live. Im Abspielen eine schmale Zeile: Zurück, Titel, Bildnummer, Zahnrad für die Einstellungen. Reiter und Zoom-Hinweis sind weg. Die Kamera fährt nur von der Totale in einen Ausschnitt. Zwischen zwei Ausschnitten eine kurze Überblendung, derselbe Ausschnitt bleibt stehen. Spricht jemand, der nicht im Bild ist, Totale oder Nah auf den Zuhörer, nie Nah auf ein Ding. Bei Französisch, Spanisch, Englisch und Italienisch steht oben das Wort der Zielsprache, darunter Deutsch, ohne Lautschrift und ohne den Knopf dafür.
 
