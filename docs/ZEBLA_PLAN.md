@@ -26,9 +26,9 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Sprachtempo.** Live. Nach jedem Gemini-Sprechen wird die Dauer geprüft. Liegt die Zeile unter 0,6 mal dem Median dieser Sprache oder unter 5 Zeichen pro Sekunde, spricht sie sofort noch einmal. Bleibt sie langsam, heisst es «Zeile N klingt zu lang». «Stimmen angleichen» zählt diese Zeilen mit. Die erste Zeile der Park-Geschichte wird dabei neu gesprochen.
 
-**Kleine Vorschaubilder.** Beim Speichern jedes Bildes liegt daneben eine WebP-Vorschau, etwa 320 px, etwa 20 KB. Bilder-Seite, Kacheln, Figuren, Orte und Übersicht nehmen die Vorschau. Volle Grösse nur im Abspielen und beim Vergrössern. Unter Pro holt der Master die Vorschauen der alten Bilder einmal nach. Kleine Bilder laden träge, ausser dem ersten grossen. Zugeklapptes «Mehr einstellen» steht erst beim Aufklappen auf der Seite.
+**Kleine Vorschaubilder.** Live. Beim Speichern jedes Bildes liegt daneben eine WebP-Vorschau, etwa 320 px, etwa 20 KB. Bilder-Seite, Kacheln, Figuren, Orte und Übersicht nehmen die Vorschau. Volle Grösse nur im Abspielen und beim Vergrössern. Unter Pro holt der Master die Vorschauen der alten Bilder einmal nach. Kleine Bilder laden träge, ausser dem ersten grossen. Zugeklapptes «Mehr einstellen» steht erst beim Aufklappen auf der Seite.
 
-**Öffentlich.** Nur Filme mit filmPublish live. Ein Teilen-Link bleibt privat und erscheint dort nicht.
+**Öffentlich.** Live. Nur Filme mit filmPublish live. Ein Teilen-Link bleibt privat und erscheint dort nicht.
 
 **Lebendig 2.** Live. Nur die Park-Geschichte. Für jede Mimik-Nahaufnahme höchstens drei zusätzliche Fassungen derselben Vorlage: Augen zu, Blick leicht zur Seite oder nach oben, und bei «spricht» eine kleine Hand. Nach dem Malen vergleicht eine Text-KI beide Bilder. Weicht ausser Augen oder Hand etwas ab, einmal neu malen, sonst die Fassung weglassen. Abspielen: Blinzeln alle 3 bis 6 Sekunden für etwa 150 ms, Blick ab und zu 1 bis 2 Sekunden, Geste einmal pro längerer Zeile. Übergang 80 ms. Knopf «Lebendig machen» nennt die Zahl der KI-Bilder. Kein Video.
 
