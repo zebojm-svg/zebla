@@ -6,12 +6,14 @@ import { quietMusicLabel, type Dialog } from '../types'
 import type { FilmScene, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import { scenePlayBeats } from '../../shared/film-storyboard'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
-import { foleyDurationMs, foleyFlagsFromNote, SCENE_ESTABLISHING_MS } from '../../shared/film-scene-foley'
+import { foleyDurationMs, moodForScene, SCENE_ESTABLISHING_MS } from '../../shared/film-scene-foley'
+import { placeBedFromText } from '../../shared/sound-library'
 import { panelHasStagePicture } from '../../shared/film-still-arrange'
 import { watchPicture } from '../../shared/film-stage-scene'
 import { isFilmStoryboard } from '../../shared/film-storyboard'
 import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
 import { createSceneBedMusic } from './sceneBedMusic'
+import { loadLibraryClip, loadLibraryClips } from './libraryAudio'
 import { api, FILM_PLAN_TIMEOUT_MS } from '../api/client'
 
 function sleep(ms: number): Promise<void> {
@@ -56,14 +58,10 @@ export function FilmScenePreviewPlayer({
   const [waitingVoice, setWaitingVoice] = useState(false)
   const [playError, setPlayError] = useState<string | null>(null)
   const [musicOn, setMusicOn] = useState(true)
-  const [musicKind, setMusicKind] = useState<'ki' | 'einfach'>('einfach')
-  const [waitingMusic, setWaitingMusic] = useState(false)
   const runId = useRef(0)
   const cancelled = useRef(false)
   const musicOnRef = useRef(true)
   const musicRef = useRef<ReturnType<typeof createSceneBedMusic> | null>(null)
-  const bedReady = useRef(false)
-
   musicOnRef.current = musicOn
 
   const getMusic = () => {
@@ -110,7 +108,6 @@ export function FilmScenePreviewPlayer({
     stop()
     musicRef.current?.pause()
     setWaitingVoice(false)
-    setWaitingMusic(false)
     setPlaying(false)
   }
 
@@ -154,25 +151,13 @@ export function FilmScenePreviewPlayer({
     await speakFrom([speakLine], buildSpeakerIndexMap([speakLine]), 0, 0.95, false)
   }
 
-  const ensureKiBed = async () => {
-    if (bedReady.current) return
+  const layLibrary = async () => {
     const bed = getMusic()
-    setWaitingMusic(true)
-    try {
-      const result = await api.ai.filmSceneMusic(dialogId)
-      if (result.fallback) {
-        setMusicKind('einfach')
-        return
-      }
-      const blob = await api.ai.filmSceneMusicAudio(dialogId)
-      const ok = await bed.loadBed(await blob.arrayBuffer())
-      bedReady.current = ok
-      setMusicKind(ok ? 'ki' : 'einfach')
-    } catch {
-      setMusicKind('einfach')
-    } finally {
-      setWaitingMusic(false)
-    }
+    await bed.prepare()
+    bed.setMusic(musicOnRef.current)
+    const mood = moodForScene(scene)
+    bed.playMusic(await loadLibraryClip(bed, 'music', mood))
+    bed.playRoom(await loadLibraryClip(bed, 'room', placeBedFromText(`${scene.title} ${soundNote}`)))
   }
 
   const play = async (from: number) => {
@@ -181,12 +166,8 @@ export function FilmScenePreviewPlayer({
     setPlayError(null)
     unlockPlayback()
     setPlaying(true)
-    const bed = getMusic()
-    await bed.prepare()
-    if (musicOnRef.current) await ensureKiBed()
+    await layLibrary()
     if (cancelled.current || id !== runId.current) return
-    const foley = foleyFlagsFromNote(soundNote)
-    if (musicOnRef.current) await bed.start(foley)
     for (let i = from; i < beats.length; i++) {
       if (cancelled.current || id !== runId.current) break
       setIndex(i)
@@ -200,7 +181,8 @@ export function FilmScenePreviewPlayer({
           })
         }
         const events = beat.foley ?? []
-        if (events.length) getMusic().playFoley(events)
+        const clips = events.length ? await loadLibraryClips(getMusic(), 'foley', events) : []
+        if (clips.length) getMusic().playFoley(clips)
         await sleep(events.length ? foleyDurationMs(events) : SCENE_ESTABLISHING_MS)
         continue
       }
@@ -248,13 +230,8 @@ export function FilmScenePreviewPlayer({
     const next = !musicOn
     setMusicOn(next)
     if (playing || speaking) {
-      if (next) {
-        void (async () => {
-          await ensureKiBed()
-          await getMusic().start(foleyFlagsFromNote(soundNote))
-        })()
-      }
-      else musicRef.current?.pauseBed()
+      if (next) void layLibrary()
+      else musicRef.current?.setMusic(false)
     }
   }
 
@@ -269,16 +246,11 @@ export function FilmScenePreviewPlayer({
       </p>
       <p className="muted film-scene-player-voice">
         {voiceLabel}
-        {musicOn ? (musicKind === 'ki' ? ' · KI-Musik an' : ' · Musik an') : ' · Musik aus'}
+        {musicOn ? ' · Musik an' : ' · Musik aus'}
         {soundNote ? ` · ${soundNote}` : ''}
       </p>
       {ttsError ? <div className="alert alert-error">{ttsError}</div> : null}
       {playError ? <div className="alert alert-warn">{playError}</div> : null}
-      {waitingMusic ? (
-        <p className="film-scene-player-wait">
-          Musik wird vorbereitet — beim ersten Mal etwa eine Minute, dann kommt die Szene.
-        </p>
-      ) : null}
       {waitingVoice ? (
         <p className="film-scene-player-wait">Stimme wird vorbereitet — bitte warten, dann kommt der Dialog.</p>
       ) : null}

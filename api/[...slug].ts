@@ -197,8 +197,8 @@ import {
   konfigRestorePanelStill,
   konfigUploadAttach,
 } from '../lib/film-konfig.js'
-import { getOrCreateSceneBed, readSceneBed } from '../lib/scene-bed.js'
-import { sceneBedExists } from '../lib/audio-storage.js'
+import { readSceneBed } from '../lib/scene-bed.js'
+import { generateLibraryClip, libraryStatus, readLibraryClip } from '../lib/sound-library.js'
 import { generateFilmFromPrompt, regieModelHealth } from '../lib/ai.js'
 import type { DialogSection, Dialog } from '../shared/types.js'
 
@@ -2172,14 +2172,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (route === 'film-scene-music' && req.method === 'POST') {
-      const user = await requireAuth(req)
-      const { dialogId } = req.body as { dialogId?: string }
-      if (!dialogId?.trim()) {
-        res.status(400).json({ error: 'dialogId fehlt.' })
+      await requireAuth(req)
+      res.json({ cached: true, fallback: true, library: true })
+      return
+    }
+
+    if (route === 'sound-library' && req.method === 'GET') {
+      res.json(await libraryStatus())
+      return
+    }
+
+    if (route === 'sound-library-file' && req.method === 'GET') {
+      const slot = String(req.query.slot || '')
+      const id = String(req.query.id || '')
+      const file = await readLibraryClip(slot, id)
+      if (!file) {
+        res.status(404).json({ error: 'Dieses Stück fehlt.' })
         return
       }
-      if (!(await sceneBedExists(dialogId.trim()))) await gateAi(user.uid)
-      const result = await getOrCreateSceneBed(dialogId.trim(), user.uid)
+      res.setHeader('Content-Type', file.mime)
+      res.setHeader('Cache-Control', 'public, max-age=86400')
+      res.send(file.buffer)
+      return
+    }
+
+    if (route === 'sound-library' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await requireRole(user.uid, ['master'])
+      const { slot, id } = req.body as { slot?: string; id?: string }
+      if (!slot?.trim() || !id?.trim()) {
+        res.status(400).json({ error: 'slot und id fehlen.' })
+        return
+      }
+      const result = await generateLibraryClip(slot.trim(), id.trim())
       res.json(result)
       return
     }

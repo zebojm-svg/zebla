@@ -42,7 +42,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Geräusch-Schild.** Live. Im Abspielen liegt es in der rechten Leiste, nicht über dem Bild. Zuschauer sehen es nur in der Pause. Der Ersteller sieht es immer. Die Namen der Geräusche folgen der Oberflächen-Sprache. Gespeichert bleibt der deutsche Satz, damit die Erkennung gleich bleibt.
 
-**Geräusche und Musik.** Live. Etwa 20 Geräusche, synthetisch im Browser, ohne KI und ohne fremde Dateien. Erkannt aus Handlung, Erzähler und Ort. Pro Bild ein kleines Schild, änderbar und entfernbar. Leiser Teppich: Park Vögel, Küche Brummen, Strasse Verkehr. Musik als ein Satz aus Stimmung und Zielsprache, änderbar. Unter der Sprache leiser. Schalter Musik an und aus im Abspielen.
+**Geräusche und Musik.** Musik und Geräusche kommen aus einer Bibliothek, keine Synthese im Browser. Zwölf Stimmungen (Lyria, nur Instrumente), alle Geräusche und sechs Orts-Teppiche (Park mit Vögeln, Küche, Stadt, Wohnung, Schulhof, See) einmal mit ElevenLabs. In Storage, für alle Filme. Der Plan wählt pro Szene eine Stimmung. Abspielen: Schleife, weicher Übergang, leise, beim Sprechen deutlich leiser. Ein Film kostet dafür nichts. Fehlt der Geräusch-Schlüssel, bleibt es still, und unter Pro steht das. Der Master erzeugt die Bibliothek dort und kann ein Stück neu erzeugen. Schild, Namen und Schalter Musik bleiben.
 
 **Regeln.** Der Browser darf Benutzer und Dialoge in Firestore nur lesen. Rolle, Admin, Pro und «öffentlich» setzt nur der Server. Ein Speichern übernimmt filmPublish, projectPublish, forks und userId nicht aus der Anfrage.
 

@@ -50,3 +50,41 @@ export async function downloadSceneBed(dialogId: string): Promise<Buffer> {
 export async function uploadSceneBed(audioBase64: string, dialogId: string): Promise<string> {
   return uploadMp3(sceneBedPath(dialogId), audioBase64)
 }
+
+export function libraryClipPath(slot: string, id: string): string {
+  return `library/${slot}/${id}`
+}
+
+export async function libraryClipExists(slot: string, id: string): Promise<boolean> {
+  const bucket = adminStorage().bucket()
+  const [exists] = await bucket.file(libraryClipPath(slot, id)).exists()
+  return exists
+}
+
+export async function uploadLibraryClip(
+  slot: string,
+  id: string,
+  audioBase64: string,
+  mime: string,
+): Promise<void> {
+  const buffer = Buffer.from(audioBase64, 'base64')
+  const bucket = adminStorage().bucket()
+  const file = bucket.file(libraryClipPath(slot, id))
+  await file.save(buffer, {
+    metadata: { contentType: mime || 'audio/mpeg', cacheControl: 'public, max-age=86400' },
+  })
+  await file.makePublic()
+}
+
+export async function downloadLibraryClip(
+  slot: string,
+  id: string,
+): Promise<{ buffer: Buffer; mime: string } | null> {
+  const bucket = adminStorage().bucket()
+  const file = bucket.file(libraryClipPath(slot, id))
+  const [exists] = await file.exists()
+  if (!exists) return null
+  const [buffer] = await file.download()
+  const [meta] = await file.getMetadata()
+  return { buffer, mime: meta.contentType || 'audio/mpeg' }
+}
