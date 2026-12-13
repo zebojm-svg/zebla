@@ -38,7 +38,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Stimmen und Gleichlauf.** Live. Die Zielsprache spricht Gemini Pro, mit einer kurzen Regie pro Zeile (Gefühl aus dem Satz) und natürlichem Tempo. Ist der Schlüssel für ElevenLabs da, spricht die Zielsprache damit, mit festen Stimmen pro Person und gespeicherten Wortzeiten. Sonst schätzt das Mitleuchten nach Silben, mit Pause bei Satzzeichen, und lässt die Stille am Anfang und Ende der Aufnahme weg.
 
-**Dialog natürlicher.** Neue Geschichten schreibt das stärkere Textmodell, danach ein zweiter Durchgang: kurze Antworten, Füllwörter, Umgangssprache, keine Lehrbuchsätze, keine Wiederholung. Der Knopf «Dialog natürlicher machen» macht das auch bei einer bestehenden Geschichte und spricht die geänderten Zeilen neu, inklusive Zielsprache.
+**Dialog natürlicher.** Live. Neue Geschichten schreibt das stärkere Textmodell, danach ein zweiter Durchgang: kurze Antworten, Füllwörter, Umgangssprache, keine Lehrbuchsätze, keine Wiederholung. Der Knopf «Dialog natürlicher machen» macht das auch bei einer bestehenden Geschichte und spricht die geänderten Zeilen neu, inklusive Zielsprache.
 
 **Lebendig 2.** Live. Nur die Park-Geschichte. Für jede Mimik-Nahaufnahme höchstens drei zusätzliche Fassungen derselben Vorlage: Augen zu, Blick leicht zur Seite oder nach oben, und bei «spricht» eine kleine Hand. Nach dem Malen vergleicht eine Text-KI beide Bilder. Weicht ausser Augen oder Hand etwas ab, einmal neu malen, sonst die Fassung weglassen. Abspielen: Blinzeln alle 3 bis 6 Sekunden für etwa 150 ms, Blick ab und zu 1 bis 2 Sekunden, Geste einmal pro längerer Zeile. Übergang 80 ms. Knopf «Lebendig machen» nennt die Zahl der KI-Bilder. Kein Video.
 
