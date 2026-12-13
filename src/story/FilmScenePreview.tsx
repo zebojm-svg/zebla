@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useI18n } from '../i18n/I18nContext'
 import { buildSpeakerIndexMap, useSpeechReader } from '../hooks/useSpeechReader'
 import { quietMusicLabel, type Dialog } from '../types'
 import type { FilmScene, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -31,6 +32,7 @@ export function FilmScenePreviewPlayer({
   panels,
   onDialogUpdated,
 }: Props) {
+  const { t } = useI18n()
   const beats = scenePlayBeats(panels, dialog, scene.title)
   const board = isFilmStoryboard(dialog.filmStoryboard) ? dialog.filmStoryboard : null
   const hasPicture = panels.some(
@@ -350,8 +352,8 @@ export function FilmScenePreviewPlayer({
             targetLanguage={dialog.targetLanguage}
             sourceLanguage={dialog.sourceLanguage}
             kind={nowLine.kind}
-            missingNativeHint="Noch kein Deutsch — oben «Deutsch unter die Zeilen»."
-            missingTargetHint="Zielsprache machst du unter Text"
+            missingNativeHint={t('editor.noNative')}
+            missingTargetHint={t('board.targetOnText')}
           />
         </div>
       ) : (

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { displayFilmTitle, EMPTY_FILM_TITLE, resolvedFilmTitle } from '../../shared/film-draft'
 import { languageName } from '../../shared/types'
+import { useI18n } from '../i18n/I18nContext'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 
 type Step = 'dialog' | 'board' | 'play'
@@ -13,12 +14,6 @@ function editionLabel(source: string, target: string): string {
   if (!to || to === from) return from
   return `${from} → ${to}`
 }
-
-const STEPS: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
-  { id: 'dialog', title: 'Text', icon: 'text' },
-  { id: 'board', title: 'Bilder', icon: 'pictures' },
-  { id: 'play', title: 'Abspielen', icon: 'play' },
-]
 
 export type FilmSaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -63,6 +58,7 @@ function fieldTitle(title: string | undefined, prompt: string | undefined): stri
 }
 
 export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveStatus, compact }: Props) {
+  const { t } = useI18n()
   const location = useLocation()
   const navigate = useNavigate()
   const path = location.pathname
@@ -161,9 +157,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
     if (!dialogId) return
     const label = displayFilmTitle(shownTitle || loadedTitleRef.current)
     if (
-      !window.confirm(
-        `„${label}“ wirklich löschen? Das kann man nicht rückgängig machen.`,
-      )
+      !window.confirm(t('chrome.deleteConfirm', { title: label }))
     ) {
       return
     }
@@ -173,9 +167,15 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
       navigate('/')
     } catch (err) {
       setBusyDelete(false)
-      window.alert(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.')
+      window.alert(err instanceof Error ? err.message : t('chrome.deleteError'))
     }
   }
+
+  const steps: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
+    { id: 'dialog', title: t('chrome.text'), icon: 'text' },
+    { id: 'board', title: t('chrome.pictures'), icon: 'pictures' },
+    { id: 'play', title: t('chrome.play'), icon: 'play' },
+  ]
 
   return (
     <div className="film-project-shell">
@@ -183,12 +183,12 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
         <div className="film-project-bar">
           <div className="film-project-title-row">
             <label className="film-project-title">
-              <span className="film-project-title-label">Titel</span>
+              <span className="film-project-title-label">{t('chrome.title')}</span>
               <input
                 className="film-title-input"
                 value={shownTitle}
-                placeholder={EMPTY_FILM_TITLE}
-                aria-label="Filmtitel"
+                placeholder={t('chrome.untitled')}
+                aria-label={t('chrome.filmTitle')}
                 onChange={(e) => onTitleInput(e.target.value)}
               />
             </label>
@@ -198,8 +198,8 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
               className="btn btn-ghost btn-sm btn-danger"
               disabled={busyDelete}
               onClick={() => void handleDelete()}
-              title="Löschen"
-              aria-label="Geschichte löschen"
+              title={t('common.delete')}
+              aria-label={t('chrome.deleteStory')}
             >
               {busyDelete ? '…' : '×'}
             </button>
@@ -208,14 +208,14 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
             <div className="film-lang-row">
               <span className="film-lang-chip">{editionLabel(edition.source, edition.target)}</span>
               <button type="button" className="film-lang-add" disabled>
-                + Sprachfassung – kommt bald
+                {t('chrome.editionSoon')}
               </button>
             </div>
           ) : null}
         </div>
       ) : null}
-      <nav className="story-workflow film-project-nav is-pictogram" aria-label="Geschichte">
-        {STEPS.map((step) => {
+      <nav className="story-workflow film-project-nav is-pictogram" aria-label={t('dashboard.title')}>
+        {steps.map((step) => {
           const isActive = active === step.id
           return (
             <Link
@@ -233,13 +233,13 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
         <Link
           to={dialogId ? `/library?dialog=${dialogId}` : '/library'}
           className={`story-workflow-step film-nav-library${worldActive ? ' is-active' : ''}`}
-          title="Bibliothek: Bilder speichern und holen"
+          title={t('chrome.library')}
           aria-current={worldActive ? 'page' : undefined}
         >
           <StoryPictogram name="world" />
           <span className="story-workflow-caption">
-            <span className="film-nav-library-short">Katalog</span>
-            <span className="film-nav-library-long">Bibliothek: Bilder speichern &amp; holen</span>
+            <span className="film-nav-library-short">{t('chrome.catalog')}</span>
+            <span className="film-nav-library-long">{t('chrome.library')}</span>
           </span>
         </Link>
       </nav>

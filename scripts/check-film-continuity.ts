@@ -196,9 +196,14 @@ if (!printUi.includes('Ausführlich drucken') || !printUi.includes('compact')) {
 }
 const boardUi = readFileSync('src/story/FilmStoryboardPage.tsx', 'utf8')
 if (!boardUi.includes('FilmKonfigWorkbench')) fail('Konfig-Seite eingebunden')
-if (!boardUi.includes('Experimentell (alter Weg)')) fail('Alter Weg unter Experimentell')
+if (!boardUi.includes('Experimentell (alter Weg)') && !boardUi.includes('board.experimental')) {
+  fail('Alter Weg unter Experimentell')
+}
 const navUi = readFileSync('src/story/FilmProjectNav.tsx', 'utf8')
-if (!navUi.includes('+ Sprachfassung – kommt bald') || !navUi.includes('film-lang-chip')) {
+if (
+  (!navUi.includes('+ Sprachfassung – kommt bald') && !navUi.includes('chrome.editionSoon')) ||
+  !navUi.includes('film-lang-chip')
+) {
   fail('unter dem Titel die eine Sprache, die nächste Fassung kommt später')
 }
 if (!navUi.includes('className="film-lang-add" disabled')) {
@@ -540,7 +545,10 @@ if (!konfigLib.includes('skipRefApproval: true')) {
 if (!readFileSync('api/[...slug].ts', 'utf8').includes('film-konfig-active-refs')) {
   fail('API: aktive Referenzen speichern')
 }
-if (!boardUi.includes('Alle Details aufklappen') || !boardUi.includes('estimatePrintPagesDe')) {
+if (
+  (!boardUi.includes('Alle Details aufklappen') && !boardUi.includes('board.expandAll')) ||
+  !boardUi.includes('estimatePrintPagesDe')
+) {
   fail('Bilder-Seite: Seitenschätzung und alle Details aufklappen')
 }
 if (!contSrc.includes('VORGABEN VON JEAN-MARIE')) fail('Regie liest Jean-Maries Änderungen als Vorgabe')

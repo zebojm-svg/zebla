@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useI18n } from '../i18n/I18nContext'
 import { Link } from 'react-router-dom'
 import {
   STORY_ART_STYLES,
@@ -427,8 +428,9 @@ export function FilmBeatText({
   nativeSlotFor?: (line: FilmPanelDialogueLine) => ReactNode
   hideSpeaker?: boolean
 }) {
+  const { t } = useI18n()
   if (lines.length === 0) {
-    return <p className="muted">Kein Dialog zu diesem Bild</p>
+    return <p className="muted">{t('board.noShots')}</p>
   }
   return (
     <div className="film-beat-lines">
@@ -443,8 +445,8 @@ export function FilmBeatText({
             kind={line.kind}
             speaker={hideSpeaker ? undefined : line.speaker}
             nativeSlot={nativeSlotFor?.(line)}
-            missingNativeHint="Noch kein Deutsch — oben «Deutsch unter die Zeilen»."
-            missingTargetHint="Zielsprache machst du unter Text"
+            missingNativeHint={t('editor.noNative')}
+            missingTargetHint={t('board.targetOnText')}
           />
         </div>
       ))}

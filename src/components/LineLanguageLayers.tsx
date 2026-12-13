@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import type { BirkenbihlWord, DialogLineKind } from '../types'
-import { isRtlLanguage, languageName } from '../types'
+import { isRtlLanguage, languageLabel } from '../types'
+import { useI18n } from '../i18n/I18nContext'
 
 export function nativeLayerLabel(sourceLanguage?: string): string {
   if (!sourceLanguage || sourceLanguage === 'de') return 'Deutsch'
-  return languageName(sourceLanguage)
+  return languageLabel(sourceLanguage)
 }
 
 export function targetLayerLabel(_targetLanguage?: string): string {
@@ -36,6 +37,7 @@ export function LineLanguageLayers({
   missingNativeHint?: string
   missingTargetHint?: string
 }) {
+  const { t } = useI18n()
   const native = (nativeText || '').trim()
   const target = (targetText || '').trim()
   const speech = kind !== 'action'
@@ -68,7 +70,7 @@ export function LineLanguageLayers({
             </p>
           ) : (
             <p className="muted line-lang-text">
-              {missingNativeHint || 'Noch kein Deutsch — «Deutsch unter die Zeilen».'}
+              {missingNativeHint || t('editor.noNative')}
             </p>
           ))}
       </div>
@@ -76,7 +78,7 @@ export function LineLanguageLayers({
       {speech ? (
         <>
           <div className="line-lang-block">
-            <p className="line-lang-label">{targetLayerLabel(targetLanguage)}</p>
+            <p className="line-lang-label">{t('editor.layerTarget')}</p>
             {target ? (
               <p
                 className="line-lang-text"
@@ -87,7 +89,7 @@ export function LineLanguageLayers({
               </p>
             ) : (
               <p className="muted line-lang-text">
-                {missingTargetHint || 'Noch keine Zielsprache — «Zielsprache machen».'}
+                {missingTargetHint || t('editor.noTarget')}
               </p>
             )}
           </div>
@@ -115,16 +117,14 @@ export function LineLanguageLayers({
               </div>
             ) : (
               <p className="muted line-lang-text">
-                {target
-                  ? 'Noch kein Birkenbihl — «Deutsch unter die Zeilen».'
-                  : 'Birkenbihl kommt mit der Zielsprache.'}
+                {target ? t('editor.noBirken') : t('editor.birkenWithTarget')}
               </p>
             )}
           </div>
 
           {roman ? (
             <div className="line-lang-block">
-              <p className="line-lang-label">Lautschrift</p>
+              <p className="line-lang-label">{t('editor.phonetic')}</p>
               <p className="line-lang-text line-lang-roman" lang="de">
                 {roman}
               </p>

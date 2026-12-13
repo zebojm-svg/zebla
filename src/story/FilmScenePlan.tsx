@@ -17,6 +17,7 @@ import {
 } from '../../shared/film-stage-plan'
 import { stillPackNumber } from '../../shared/film-still-pack'
 import { eveningAnchor } from '../../shared/film-evening'
+import { useI18n } from '../i18n/I18nContext'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
 
 type Draft = { placeKey: string; who: string; actions: string }
@@ -60,6 +61,7 @@ export function FilmScenePlan({
   disabled?: boolean
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }) {
+  const { t } = useI18n()
   const places = stageCatalog(dialog)
   const cast = useMemo(() => stageStoryCast(dialog, board), [dialog, board])
   const planned = scenePlanRows(dialog, board)
@@ -118,7 +120,7 @@ export function FilmScenePlan({
         onUpdated(result.dialog, result.board)
       } catch (err) {
         kitchenOnce.current = false
-        setError(err instanceof Error ? err.message : 'Der Plan konnte nicht auf die Bühnen.')
+        setError(err instanceof Error ? err.message : t('plan.applyError'))
       } finally {
         setBusy('')
       }
@@ -158,7 +160,7 @@ export function FilmScenePlan({
         const result = await api.ai.filmStagePlanApply(dialog.id, liveRows(), includeTouched)
         onUpdated(result.dialog, result.board)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Der Plan konnte nicht auf die Bühnen.')
+        setError(err instanceof Error ? err.message : t('plan.applyError'))
       } finally {
         setBusy('')
       }
@@ -185,21 +187,18 @@ export function FilmScenePlan({
 
   return (
     <section id={eveningAnchor('plan')} className="film-scene-plan">
-      <h2>Szenenplan</h2>
+      <h2>{t('plan.title')}</h2>
       <p className="muted">
-        {source === 'gelesen'
-          ? 'Die Geschichte ist einmal gelesen. Du kannst jede Zelle ändern.'
-          : 'Noch die einfache Regel: wer in der Szene vorkommt, ist von Anfang an da. Kommt jemand erst an, ist er vorher nicht auf dem Bild. Ein gesprochener Satz ist keine Handlung. «Geschichte einmal lesen» schaut den ganzen Dialog an.'}{' '}
-        Ein Text-Aufruf, kein Bild.
+        {source === 'gelesen' ? t('plan.read') : t('plan.simple')} {t('plan.noImage')}
       </p>
       <div className="film-scene-plan-scroll">
         <table>
           <thead>
             <tr>
-              <th>Bild</th>
-              <th>Ort</th>
-              <th>Wer</th>
-              <th>Pose und Handlung</th>
+              <th>{t('plan.picture')}</th>
+              <th>{t('plan.place')}</th>
+              <th>{t('plan.who')}</th>
+              <th>{t('plan.pose')}</th>
             </tr>
           </thead>
           <tbody>
@@ -213,10 +212,10 @@ export function FilmScenePlan({
               const number = panel ? stillPackNumber(board, panel) : 0
               return (
                 <tr key={row.panelId}>
-                  <th>Bild {number}</th>
+                  <th>{t('plan.pictureN', { n: number })}</th>
                   <td>
                     <select
-                      aria-label={`Ort von Bild ${number}`}
+                      aria-label={t('plan.placeOf', { n: number })}
                       value={places.some((place) => place.key === draft.placeKey) ? draft.placeKey : ''}
                       disabled={disabled || busy !== ''}
                       onFocus={() => {
@@ -226,11 +225,11 @@ export function FilmScenePlan({
                       onBlur={() => {
                         if (focusRef.current === row.panelId) focusRef.current = ''
                         void save(liveRows(), source).catch((err) =>
-                          setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.'),
+                          setError(err instanceof Error ? err.message : t('plan.saveError')),
                         )
                       }}
                     >
-                      {places.some((place) => place.key === draft.placeKey) ? null : <option value="">Ort</option>}
+                      {places.some((place) => place.key === draft.placeKey) ? null : <option value="">{t('plan.place')}</option>}
                       {places.map((place) => (
                         <option key={place.key} value={place.key}>
                           {place.label}
@@ -240,7 +239,7 @@ export function FilmScenePlan({
                   </td>
                   <td>
                     <input
-                      aria-label={`Wer auf Bild ${number}`}
+                      aria-label={t('plan.whoOn', { n: number })}
                       value={draft.who}
                       disabled={disabled || busy !== ''}
                       onFocus={() => {
@@ -259,14 +258,14 @@ export function FilmScenePlan({
                             if (warning) setError(warning)
                           })
                           .catch((err) =>
-                            setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.'),
+                            setError(err instanceof Error ? err.message : t('plan.saveError')),
                           )
                       }}
                     />
                   </td>
                   <td>
                     <textarea
-                      aria-label={`Pose und Handlung auf Bild ${number}`}
+                      aria-label={t('plan.poseOn', { n: number })}
                       rows={Math.max(2, row.people.length || 2)}
                       value={draft.actions}
                       disabled={disabled || busy !== ''}
@@ -277,7 +276,7 @@ export function FilmScenePlan({
                       onBlur={() => {
                         if (focusRef.current === row.panelId) focusRef.current = ''
                         void save(liveRows(), source).catch((err) =>
-                          setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.'),
+                          setError(err instanceof Error ? err.message : t('plan.saveError')),
                         )
                       }}
                     />
@@ -292,19 +291,19 @@ export function FilmScenePlan({
         <div className="film-scene-plan-ask alert alert-warn">
           <p>{ask}</p>
           <button type="button" className="btn btn-primary btn-sm" disabled={busy !== ''} onClick={() => void apply(true)}>
-            Auch diese ändern
+            {t('plan.changeThese')}
           </button>
           <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== ''} onClick={() => setAsk('')}>
-            Diese behalten
+            {t('plan.keepThese')}
           </button>
         </div>
       ) : null}
       <div className="film-scene-plan-actions">
         <button type="button" className="btn btn-secondary" disabled={disabled || busy !== ''} onClick={() => void readStory()}>
-          {busy === 'lesen' ? 'Lese …' : source === 'gelesen' ? 'Nochmal lesen' : 'Geschichte einmal lesen'}
+          {busy === 'lesen' ? t('plan.reading') : source === 'gelesen' ? t('plan.readAgain') : t('plan.readOnce')}
         </button>
         <button type="button" className="btn btn-secondary" disabled={disabled || busy !== ''} onClick={startApply}>
-          {busy === 'anwenden' ? 'Stelle …' : 'Auf alle Bühnen anwenden'}
+          {busy === 'anwenden' ? t('plan.applying') : t('plan.applyAll')}
         </button>
       </div>
       {error ? <p className="alert alert-error">{error}</p> : null}

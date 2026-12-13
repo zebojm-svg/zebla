@@ -46,7 +46,7 @@ const hook = readFileSync(new URL('../src/hooks/useSpeechReader.ts', import.meta
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
 const ui = readFileSync(new URL('../src/story/FilmSceneBase.tsx', import.meta.url), 'utf8')
 const api = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
-if (!page.includes('Lebendig')) fail('Schalter Lebendig im Abspielen')
+if (!page.includes('Lebendig') && !page.includes('slideshow.living')) fail('Schalter Lebendig im Abspielen')
 if (!page.includes('120')) fail('Blinzeln dauert 120 ms')
 if (!hook.includes('AnalyserNode')) fail('Mund folgt der Lautstärke')
 if (!hook.includes('100')) fail('Mund wechselt etwa zehnmal pro Sekunde')

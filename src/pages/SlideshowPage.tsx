@@ -716,7 +716,7 @@ export function SlideshowPage() {
         missed > 0 ? `${ready}. ${missed} Zeile${missed === 1 ? '' : 'n'} nicht geschafft.` : ready,
       )
     } catch (err) {
-      setAudioStatus(err instanceof Error ? err.message : 'Audio-Vorbereitung fehlgeschlagen')
+      setAudioStatus(err instanceof Error ? err.message : t('slideshow.audioFail'))
     } finally {
       setAudioBusy(false)
     }
@@ -726,7 +726,7 @@ export function SlideshowPage() {
     if (!dialog || !cloudTtsReady) return
     const missing = allLines.filter((l) => lineNeedsAudio(l)).length
     if (missing === 0) {
-      setAudioStatus(audioLine || 'Alles bereit')
+      setAudioStatus(audioLine || t('slideshow.ready'))
       return
     }
     if (!(await confirmCost(estimateMissingTts(dialog)))) return
@@ -766,12 +766,12 @@ export function SlideshowPage() {
     <div className="slideshow-page">
       <div className="slideshow-topbar">
         <Link to={backHref} className="btn btn-ghost slideshow-back">
-          {isPublic ? '← Zurück' : t('nav.edit')}
+          {isPublic ? t('slideshow.backPublic') : t('nav.edit')}
         </Link>
         <span className="slideshow-title">{dialog.title}</span>
         <span className="slideshow-counter">
           {pictures.length
-            ? `Bild ${safePicture + 1} von ${pictures.length}`
+            ? t('slideshow.picture', { current: safePicture + 1, total: pictures.length })
             : t('slideshow.section', {
                 current: slideIndex + 1,
                 total: dialog.sections.length,
@@ -780,8 +780,8 @@ export function SlideshowPage() {
         <button
           type="button"
           className="slideshow-gear"
-          aria-label="Einstellungen"
-          title="Einstellungen"
+          aria-label={t('slideshow.settings')}
+          title={t('slideshow.settings')}
           aria-expanded={toolsOpen}
           onClick={() => setToolsOpen((open) => !open)}
         >
@@ -931,7 +931,7 @@ export function SlideshowPage() {
               disabled={audioBusy || speaking || exportBusy || audioComplete}
               onClick={() => void handleEnsureAudio()}
             >
-              {audioBusy ? t('slideshow.audioBusy') : audioComplete ? 'Alles bereit' : t('slideshow.prepareAudio')}
+              {audioBusy ? t('slideshow.audioBusy') : audioComplete ? t('slideshow.ready') : t('slideshow.prepareAudio')}
             </button>
             {hasStoredAudio && (
               <button
@@ -1172,11 +1172,7 @@ export function SlideshowPage() {
                         inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
                     ),
                   )
-                  setPhoneticNote(
-                    still
-                      ? 'Ein Teil der Lautschrift fehlt noch.'
-                      : 'Die Lautschrift steht jetzt über den Wörtern.',
-                  )
+                  setPhoneticNote(still ? t('slideshow.phoneticPartial') : t('slideshow.phoneticDone'))
                 } catch (err) {
                   setPhoneticNote(err instanceof Error ? err.message : t('common.error'))
                 } finally {
@@ -1185,7 +1181,7 @@ export function SlideshowPage() {
               })()
             }}
           >
-            {audioBusy ? 'Bitte warten …' : 'Lautschrift pro Wort nachholen'}
+            {audioBusy ? t('slideshow.wait') : t('slideshow.phoneticBtn')}
           </button>
         ) : null}
         {phoneticNote ? <p className="play-phonetic-note">{phoneticNote}</p> : null}
@@ -1296,7 +1292,7 @@ export function SlideshowPage() {
               checked={living}
               onChange={(e) => setLiving(e.target.checked)}
             />
-            Lebendig
+            {t('slideshow.living')}
           </label>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { LanguageFlag } from '../components/LanguageFlag'
 import type { FilmDraftMode } from '../types'
-import { LANGUAGES } from '../types'
+import { LANGUAGES, languageLabel } from '../types'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../story/FilmProjectNav'
 import { FILM_DRAFT_MODES, EMPTY_FILM_TITLE, resolvedFilmTitle } from '../../shared/film-draft'
@@ -12,7 +12,7 @@ import { createFilmDraft, patchFilmDraft } from '../lib/filmDraftSave'
 const SAVE_WAIT_MS = 1000
 
 export function CreateDialogPage() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const folderId = searchParams.get('folder')
@@ -148,13 +148,13 @@ export function CreateDialogPage() {
     filmInventory?: import('../types').FilmInventory | null
   }) => {
     if (!result.title || !result.sections?.length) {
-      throw new Error('Kein Dialog gekommen.')
+      throw new Error(t('create.noDialog'))
     }
     const keptPrompt = promptRef.current
     const keptTitle = resolvedFilmTitle(titleRef.current, keptPrompt)
     const payload = {
       title: titleRef.current.trim() ? keptTitle : result.title.trim() || keptTitle,
-      sourceLanguage: 'de' as const,
+      sourceLanguage: lang,
       targetLanguage: langRef.current,
       length: 'long' as const,
       sections: result.sections,
@@ -208,7 +208,7 @@ export function CreateDialogPage() {
         targetLanguage,
         asking ? 'ask' : draftMode === 'ask' ? 'embellish' : draftMode,
         asking ? undefined : answersText || undefined,
-        'de',
+        lang,
       )
       if (result.questions?.length) {
         setQuestions(result.questions)
@@ -238,10 +238,10 @@ export function CreateDialogPage() {
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
-      {booting && <p className="muted">Lade Entwurf …</p>}
+      {booting && <p className="muted">{t('create.loading')}</p>}
 
       <label>
-        Titel
+        {t('create.filmTitle')}
         <input
           className="film-title-input"
           value={title}
@@ -262,7 +262,7 @@ export function CreateDialogPage() {
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
-                {l.name}
+                {languageLabel(l.code)}
               </option>
             ))}
           </select>
@@ -271,12 +271,12 @@ export function CreateDialogPage() {
 
       <section className="panel story-sofa-cta film-prompt-panel">
         <div className="film-prompt-head">
-          <h2>Dein Film</h2>
+          <h2>{t('create.yourFilm')}</h2>
           <button
             type="button"
             className="film-info-btn"
             aria-expanded={infoOpen}
-            aria-label="Hinweis zu diesem Feld"
+            aria-label={t('create.fieldHint')}
             onClick={() => setInfoOpen((v) => !v)}
           >
             i
@@ -307,7 +307,7 @@ export function CreateDialogPage() {
         />
 
         <fieldset className="film-draft-modes">
-          <legend>Dialog und Szenen aus dem Text</legend>
+          <legend>{t('editor.legend')}</legend>
           {FILM_DRAFT_MODES.map((m) => (
             <label key={m.id} className={`film-draft-mode${draftMode === m.id ? ' is-on' : ''}`}>
               <input
@@ -321,8 +321,20 @@ export function CreateDialogPage() {
                 }}
               />
               <span>
-                <strong>{m.label}</strong>
-                <span className="muted">{m.hint}</span>
+                <strong>
+                  {m.id === 'embellish'
+                    ? t('editor.modeEmbellish')
+                    : m.id === 'ask'
+                      ? t('editor.modeAsk')
+                      : t('editor.modeLucky')}
+                </strong>
+                <span className="muted">
+                  {m.id === 'embellish'
+                    ? t('editor.modeEmbellishHint')
+                    : m.id === 'ask'
+                      ? t('editor.modeAskHint')
+                      : t('editor.modeLuckyHint')}
+                </span>
               </span>
             </label>
           ))}
@@ -330,7 +342,7 @@ export function CreateDialogPage() {
 
         {questions.length > 0 && (
           <div className="film-questions">
-            <h3>Rückfragen</h3>
+            <h3>{t('editor.modeAsk')}</h3>
             {questions.map((q, i) => (
               <label key={`${q}-${i}`}>
                 {q}

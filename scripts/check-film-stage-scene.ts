@@ -280,7 +280,13 @@ if (peopleRoute.indexOf('assertScenePeopleReady') < 0 || peopleRoute.indexOf('as
   fail('ohne Grundbild wird kein KI-Punkt verbraucht')
 }
 const pageSrc = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
-const mehr = pageSrc.slice(pageSrc.indexOf('<summary>Mehr</summary>'), pageSrc.indexOf('Experimentell'))
+const mehrAt = pageSrc.includes('<summary>Mehr</summary>')
+  ? pageSrc.indexOf('<summary>Mehr</summary>')
+  : pageSrc.indexOf("t('board.more')")
+const experimentAt = pageSrc.includes('Experimentell')
+  ? pageSrc.indexOf('Experimentell')
+  : pageSrc.indexOf('board.experimental')
+const mehr = pageSrc.slice(mehrAt, experimentAt)
 if (!mehr.includes('FilmScenePeopleButton') || mehr.indexOf('FilmScenePeopleButton') > mehr.indexOf('<FilmStageBeautify')) {
   fail('der Knopf steht unter Mehr')
 }
@@ -321,7 +327,9 @@ if (!baseUi.includes('humans.length === 2') || !baseUi.includes('isAnimalFigure'
 if (!baseUi.includes('planPeople.length > 1')) fail('Beide halbnah nur, wenn der Plan beide für dieses Bild nennt')
 if (!baseUi.includes('saveFrame(fresh)')) fail('Wechsel der Einstellung verwirft den alten Rahmen')
 const page = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
-if (!page.includes('>Mehr<') || !page.includes('FilmStageBeautify')) fail('Bild verschönern bleibt unter Mehr')
+if ((!page.includes('>Mehr<') && !page.includes('board.more')) || !page.includes('FilmStageBeautify')) {
+  fail('Bild verschönern bleibt unter Mehr')
+}
 if (!page.includes('watchPicture(dialog, board, panel)') || !page.includes('frameViewPercents(shot.frame)')) {
   fail('die kleine Reihe zeigt dasselbe Bild wie Abspielen')
 }
