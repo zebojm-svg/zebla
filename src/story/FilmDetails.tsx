@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
-/** Wie <details>, mit optional allem auf- oder zuklappen (Szene). */
+/** Wie <details>. Zugeklappt steht der Inhalt noch nicht auf der Seite. */
 export function FilmDetails({
   className,
   summary,
@@ -14,13 +14,20 @@ export function FilmDetails({
   openOverride?: boolean
 }) {
   const ref = useRef<HTMLDetailsElement>(null)
+  const [open, setOpen] = useState(openOverride === true)
   useEffect(() => {
-    if (openOverride !== undefined && ref.current) ref.current.open = openOverride
+    if (openOverride === undefined || !ref.current) return
+    ref.current.open = openOverride
+    setOpen(openOverride)
   }, [openOverride])
   return (
-    <details ref={ref} className={className}>
+    <details
+      ref={ref}
+      className={className}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary>{summary}</summary>
-      {children}
+      {open ? children : null}
     </details>
   )
 }

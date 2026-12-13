@@ -93,8 +93,7 @@ export function PublicHomePage() {
       <main className="main">
         <h1>Öffentliche Dialoge</h1>
         <p className="muted">
-          Freigegebene Dialoge (inkl. Diashow/Video) — ansehen und in die eigene Bibliothek
-          kopieren. Zum Freigeben: in der Bibliothek «Teilen» bzw. Ordner «Öffentlich».
+          Veröffentlichte Filme. Ein Teilen-Link bleibt privat und steht hier nicht.
         </p>
         {error ? <p className="error-box">{error}</p> : null}
         {importMsg ? <p className="muted">{importMsg}</p> : null}

@@ -1722,6 +1722,20 @@ export const api = {
       ),
     pdfUrl: (itemId: string) => `/api/public-catalog/pdf?item=${encodeURIComponent(itemId)}`,
   },
+  imageThumbs: {
+    backfill: (cursor?: string) =>
+      request<{
+        made: number
+        already: number
+        missing: number
+        cursor: string | null
+        done: boolean
+      }>(
+        '/image-thumbs',
+        { method: 'POST', body: JSON.stringify({ cursor: cursor ?? '' }) },
+        170_000,
+      ),
+  },
   soundLibrary: {
     status: () =>
       request<{

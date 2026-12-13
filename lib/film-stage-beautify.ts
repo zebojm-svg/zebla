@@ -332,14 +332,8 @@ async function loadPlannedRefs(
 }
 
 async function uploadPng(buffer: Buffer, path: string): Promise<string> {
-  const { adminStorage } = await import('./firebase-admin.js')
-  const bucket = adminStorage().bucket()
-  const file = bucket.file(path)
-  await file.save(buffer, {
-    metadata: { contentType: 'image/png', cacheControl: 'public, max-age=86400' },
-  })
-  await file.makePublic()
-  return `https://storage.googleapis.com/${bucket.name}/${path}`
+  const { savePublicImage } = await import('./image-storage.js')
+  return savePublicImage(buffer, path, 'image/png')
 }
 
 async function loadOwnedBoard(

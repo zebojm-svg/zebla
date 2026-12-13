@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SmallImg } from './SmallImg'
 import { api } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
 import { arrangeLayersFromPanel } from '../../shared/film-still-arrange'
@@ -79,7 +80,7 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey
       {pending ? (
         <div className="film-beautify-proposal">
           <p className="muted">Vorschlag</p>
-          <img src={pending} alt="Vorschlag zum Verschönern" />
+          <SmallImg src={pending} alt="Vorschlag zum Verschönern" />
           <div className="film-beautify-actions">
             <button
               type="button"
@@ -117,7 +118,7 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey
       {accepted ? (
         <div className="film-beautify-accepted">
           <p className="muted">Schönes Bild</p>
-          <img src={accepted} alt="Übernommenes Bild" />
+          <SmallImg src={accepted} alt="Übernommenes Bild" />
           {stageMoved ? <p className="muted">{t('board.beautifyMoved')}</p> : null}
           <button
             type="button"

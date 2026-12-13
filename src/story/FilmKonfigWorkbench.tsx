@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SmallImg } from './SmallImg'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
@@ -940,7 +941,7 @@ export function FilmKonfigWorkbench({
                     title={`${person.name}: Referenzbild in gross`}
                     onClick={() => openRefPreview(options.find((a) => a.id === value)?.imageUrl, person.name)}
                   >
-                    <img
+                    <SmallImg
                       className="film-konfig-active-thumb"
                       src={options.find((a) => a.id === value)?.imageUrl}
                       alt=""
@@ -979,7 +980,7 @@ export function FilmKonfigWorkbench({
                     title={`${place.name}: Referenzbild in gross`}
                     onClick={() => openRefPreview(options.find((a) => a.id === value)?.imageUrl, place.name)}
                   >
-                    <img
+                    <SmallImg
                       className="film-konfig-active-thumb"
                       src={options.find((a) => a.id === value)?.imageUrl}
                       alt=""
@@ -1345,7 +1346,7 @@ export function FilmKonfigWorkbench({
                       className="film-konfig-preview-thumb-btn"
                       onClick={() => openRefPreview(a.url, konfigAttachUiLabel(a, i))}
                     >
-                      <img src={a.url} alt="" className="film-konfig-preview-thumb" />
+                      <SmallImg src={a.url} alt="" className="film-konfig-preview-thumb" />
                     </button>
                     <figcaption>
                       {konfigAttachUiLabel(a, i)}
@@ -1373,7 +1374,7 @@ export function FilmKonfigWorkbench({
                               title={`${item.labelDe} — gross ansehen`}
                               onClick={() => openRefPreview(item.stillUrl, item.labelDe)}
                             >
-                              <img src={item.stillUrl} alt="" className="film-konfig-preview-thumb" />
+                              <SmallImg src={item.stillUrl} alt="" className="film-konfig-preview-thumb" />
                             </button>
                             <button
                               type="button"
@@ -1400,7 +1401,7 @@ export function FilmKonfigWorkbench({
                             <span className="film-konfig-catalog-num" aria-hidden>
                               {n}
                             </span>
-                            <img src={asset.imageUrl} alt="" className="film-konfig-preview-thumb" />
+                            <SmallImg src={asset.imageUrl} alt="" className="film-konfig-preview-thumb" />
                           </button>
                           <button
                             type="button"
@@ -1641,7 +1642,7 @@ export function FilmKonfigWorkbench({
                           className="film-konfig-preview-thumb-btn"
                           onClick={() => openRefPreview(entry.url, `Versuch ${n}`)}
                         >
-                          <img src={entry.url} alt="" className="film-konfig-result-img" loading="lazy" />
+                          <SmallImg src={entry.url} alt="" className="film-konfig-result-img" />
                         </button>
                         <span className="film-konfig-archive-meta">
                           Versuch {n}
@@ -1680,7 +1681,7 @@ export function FilmKonfigWorkbench({
                   className="film-konfig-preview-thumb-btn film-konfig-result-thumb-btn"
                   onClick={() => openRefPreview(resultUrl, 'Vorschau des Bildes')}
                 >
-                  <img
+                  <SmallImg
                     src={resultUrlDisplay}
                     alt="Vorschau des Bildes"
                     className="film-konfig-result-img"

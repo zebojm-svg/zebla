@@ -12,6 +12,7 @@ import { resolveStagePlace, shownPlaceKey, type StagePlaceRef } from '../../shar
 import type { ScenePlanRow } from '../../shared/film-stage-plan'
 import { stageSuggestionDe, suggestPeopleForLine } from '../../shared/film-stage-suggest'
 import type { FilmPlacement, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
+import { SmallImg } from './SmallImg'
 import {
   ARRANGE_CANVAS,
   arrangeLayersFromPanel,
@@ -77,7 +78,7 @@ export function FilmWatchStill({
   const box = frameViewPercents(shot.frame)
   return (
     <div className="stage-frame">
-      <img
+      <SmallImg
         src={shot.url}
         alt={panel.caption || 'Bild'}
         style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}
@@ -112,7 +113,7 @@ export function FilmStillPicture({
 
   if (watch) {
     if (watchUrl) {
-      return <img className="film-watch-still" src={watchUrl} alt={panel.caption || 'Bild'} />
+      return <SmallImg className="film-watch-still" src={watchUrl} alt={panel.caption || 'Bild'} />
     }
     if (hasStage || panelHasStagePicture(panel)) {
       return (
@@ -162,7 +163,7 @@ export function FilmStillPicture({
           <p className="muted film-arrange-hint">
             Früheres gemaltes Bild. Die Bühne (Raum und Figuren) ist hier noch leer.
           </p>
-          <img src={panel.stillUrl} alt={panel.caption} />
+          <SmallImg src={panel.stillUrl} alt={panel.caption} />
         </div>
       ) : !interactive ? (
         <div className="film-still-placeholder">Bühne leer</div>

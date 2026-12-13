@@ -12,6 +12,7 @@ import { panelHasStagePicture } from '../../shared/film-still-arrange'
 import { watchPicture } from '../../shared/film-stage-scene'
 import { isFilmStoryboard } from '../../shared/film-storyboard'
 import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
+import { SmallImg } from './SmallImg'
 import { createSceneBedMusic } from './sceneBedMusic'
 import { loadLibraryClip, loadLibraryClips } from './libraryAudio'
 import { api, FILM_PLAN_TIMEOUT_MS } from '../api/client'
@@ -269,7 +270,7 @@ export function FilmScenePreviewPlayer({
             stageLooks={dialog.stageLooks}
           />
         ) : current?.stillUrl ? (
-          <img src={current.stillUrl} alt={current.caption || 'Standbild'} />
+          <SmallImg src={current.stillUrl} alt={current.caption || 'Standbild'} />
         ) : (
           <div className="film-still-placeholder">Noch kein gemaltes Bild</div>
         )}
@@ -290,7 +291,7 @@ export function FilmScenePreviewPlayer({
                 {panel && board && shot?.url ? (
                   <FilmWatchStill dialog={dialog} board={board} panel={panel} />
                 ) : beat.stillUrl ? (
-                  <img src={beat.stillUrl} alt={beat.caption || 'Standbild'} />
+                  <SmallImg src={beat.stillUrl} alt={beat.caption || 'Standbild'} />
                 ) : (
                   <span className="film-still-placeholder">–</span>
                 )}

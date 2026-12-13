@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SmallImg } from '../story/SmallImg'
 import type { Dialog, VisualQuestion } from '../types'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -78,7 +79,7 @@ export function VisualBriefPanel({
           <p className="visual-brief-lead">
             Testbild — stimmen Stil, Alter und Szene? Wenn ja, die restlichen Bilder danach.
           </p>
-          <img src={brief.testImageUrl} alt="Testbild" className="visual-brief-test-img" />
+          <SmallImg src={brief.testImageUrl} alt="Testbild" className="visual-brief-test-img" />
           <textarea
             rows={2}
             value={comment}

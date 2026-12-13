@@ -319,7 +319,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const { adminDb } = await import('../lib/firebase-admin.js')
       const snap = await adminDb()
         .collection('dialogs')
-        .where('shareToken', '>', '')
+        .where('filmPublish', '==', 'live')
         .limit(60)
         .get()
       const items = snap.docs
@@ -2193,6 +2193,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.setHeader('Content-Type', file.mime)
       res.setHeader('Cache-Control', 'public, max-age=86400')
       res.send(file.buffer)
+      return
+    }
+
+    if (route === 'image-thumbs' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await requireRole(user.uid, ['master'])
+      const { cursor } = (req.body ?? {}) as { cursor?: string }
+      const { backfillImageThumbs } = await import('../lib/image-thumb-backfill.js')
+      const result = await backfillImageThumbs(typeof cursor === 'string' ? cursor : undefined)
+      res.json(result)
       return
     }
 

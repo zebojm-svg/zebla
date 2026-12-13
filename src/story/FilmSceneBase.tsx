@@ -29,6 +29,7 @@ import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
 import { acceptedMimicUrl, isLivingStory, livingJobs, MIMIC_MOODS } from '../../shared/film-mimic'
+import { SmallImg } from './SmallImg'
 import { RedoFix } from './RedoFix'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -347,7 +348,7 @@ export function FilmSceneBase({
         {pending ? (
           <div className="film-beautify-proposal">
             <p className="muted">{t('board.suggest')}</p>
-            <img src={pending} alt={t('board.suggestAlt')} />
+            <SmallImg src={pending} alt={t('board.suggestAlt')} />
             <div className="film-beautify-actions">
               <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void acceptBase()}>
                 {t('board.take')}
@@ -489,7 +490,7 @@ export function FilmSceneBase({
             window.addEventListener('pointerup', up)
           }}
         >
-          <img
+          <SmallImg
             src={showUrl}
             alt={
               frame.kind === 'schulter'
@@ -543,7 +544,7 @@ export function FilmSceneBase({
           {pending ? (
             <div className="film-beautify-proposal">
               <p className="muted">{t('board.suggest')}</p>
-              <img src={pending} alt={t('board.suggestAlt')} />
+              <SmallImg src={pending} alt={t('board.suggestAlt')} />
               <div className="film-beautify-actions">
                 <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void acceptBase()}>
                   {t('board.take')}
@@ -614,7 +615,7 @@ export function FilmSceneBase({
                   return (
                     <div key={item.faceName} className="film-beautify-proposal">
                       <p className="muted">{t('board.shotShoulderOf', { name: item.faceName })}</p>
-                      <img src={proposal} alt={t('board.shotShoulderOf', { name: item.faceName })} />
+                      <SmallImg src={proposal} alt={t('board.shotShoulderOf', { name: item.faceName })} />
                       <div className="film-beautify-actions">
                         <button
                           type="button"
@@ -661,7 +662,7 @@ export function FilmSceneBase({
                   return (
                     <div key={item.faceName} className="film-shoulder-kept">
                       <p className="muted">{t('board.shotShoulderOf', { name: item.faceName })}</p>
-                      <img src={kept} alt={t('board.shotShoulderOf', { name: item.faceName })} />
+                      <SmallImg src={kept} alt={t('board.shotShoulderOf', { name: item.faceName })} />
                       <div className="film-beautify-actions">
                         <div className="redo-fix">
                           <button

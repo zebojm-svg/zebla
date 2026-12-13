@@ -12,6 +12,7 @@ import {
   type LegPoseId,
 } from '../../shared/character-parts'
 import { HEAD_TWIST_MAX, HEAD_TWIST_MIN } from '../../shared/character-rig'
+import { SmallImg } from './SmallImg'
 import type { ScenePreset } from '../../shared/scene-presets'
 import type { StoryLibraryAsset } from '../../shared/story-types'
 import {
@@ -339,7 +340,7 @@ export function StorySceneDock({
                 className={`story-dock-thumb${activeEnvironmentUrl === env.imageUrl ? ' is-active' : ''}`}
                 onClick={() => onPickEnvironment(env.name, env.imageUrl)}
               >
-                <img src={env.imageUrl} alt="" />
+                <SmallImg src={env.imageUrl} alt="" />
                 <span>{env.name}</span>
               </button>
             ))}
@@ -391,7 +392,7 @@ export function StorySceneDock({
                     e.dataTransfer.effectAllowed = 'copy'
                   }}
                 >
-                  <img src={item.imageUrl} alt="" />
+                  <SmallImg src={item.imageUrl} alt="" />
                   <span>{name}</span>
                 </button>
               )

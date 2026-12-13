@@ -214,7 +214,7 @@ const de = {
   'editor.allTitles': 'Alle Titelbilder',
   'editor.generating': 'Generiere …',
   'editor.shareHint':
-    'Ein Link für Kolleginnen und Kollegen. Sie erhalten eine eigene Kopie, dein Original bleibt. Freigegebene Dialoge stehen auch unter Öffentliche Dialoge.',
+    'Ein Link für Kolleginnen und Kollegen. Sie erhalten eine eigene Kopie, dein Original bleibt. Der Link ist privat und steht nicht unter Öffentlich.',
   'editor.copied': 'Kopiert!',
   'editor.stopShare': 'Freigabe beenden',
   'editor.makeShare': 'Freigabe-Link erstellen',

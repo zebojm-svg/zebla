@@ -46,14 +46,8 @@ function lockAppearanceSex(name: string, appearance: string): string {
 }
 
 async function uploadStoryAsset(buffer: Buffer, assetPath: string): Promise<string> {
-  const { adminStorage } = await import('./firebase-admin.js')
-  const bucket = adminStorage().bucket()
-  const file = bucket.file(assetPath)
-  await file.save(buffer, {
-    metadata: { contentType: 'image/png', cacheControl: 'public, max-age=86400' },
-  })
-  await file.makePublic()
-  return `https://storage.googleapis.com/${bucket.name}/${assetPath}`
+  const { savePublicImage } = await import('./image-storage.js')
+  return savePublicImage(buffer, assetPath, 'image/png')
 }
 
 function requireGeminiKey(): string {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { SmallImg } from '../story/SmallImg'
 import { useAuth } from '../context/AuthContext'
 import type { PublicCatalogItem } from '../../shared/public-catalog'
 
@@ -82,7 +83,7 @@ export function PublicWatchPage() {
             poster={item.thumbnailUrl}
           />
         ) : item.thumbnailUrl ? (
-          <img src={item.thumbnailUrl} alt="" className="explore-watch__poster" />
+          <SmallImg src={item.thumbnailUrl} alt="" className="explore-watch__poster" />
         ) : (
           <p className="muted">Noch kein Video hochgeladen.</p>
         )}

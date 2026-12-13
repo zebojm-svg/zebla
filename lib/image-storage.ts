@@ -1,4 +1,22 @@
 import { adminStorage } from './firebase-admin.js'
+import { writeImageThumb } from './image-thumb.js'
+
+/** Volles Bild öffentlich speichern und daneben die kleine WebP-Vorschau. */
+export async function savePublicImage(
+  buffer: Buffer,
+  path: string,
+  contentType: string,
+  cacheControl = 'public, max-age=86400',
+): Promise<string> {
+  const bucket = adminStorage().bucket()
+  const file = bucket.file(path)
+  await file.save(buffer, {
+    metadata: { contentType, cacheControl },
+  })
+  await file.makePublic()
+  if (contentType.startsWith('image/')) await writeImageThumb(buffer, path, cacheControl)
+  return `https://storage.googleapis.com/${bucket.name}/${path}`
+}
 
 export async function uploadDialogImage(
   dataUrl: string,
@@ -19,13 +37,7 @@ export async function uploadDialogImage(
   const safeKey = sectionId.replace(/[^\w.\-]+/g, '_').slice(0, 80)
   const path = `dialog-images/${dialogId}/${safeKey}-${unique}.${ext}`
 
-  const bucket = adminStorage().bucket()
-  const file = bucket.file(path)
-  await file.save(buffer, {
-    metadata: { contentType, cacheControl: 'public, max-age=3600' },
-  })
-  await file.makePublic()
-  return `https://storage.googleapis.com/${bucket.name}/${path}`
+  return savePublicImage(buffer, path, contentType, 'public, max-age=3600')
 }
 
 /** Bildbytes für Export (umgeht Browser-CORS auf Storage-URLs). */

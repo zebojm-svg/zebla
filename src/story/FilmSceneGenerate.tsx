@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SmallImg } from './SmallImg'
 import { useI18n } from '../i18n/I18nContext'
 import { Link } from 'react-router-dom'
 import {
@@ -879,7 +880,7 @@ function HistoryThumb({ url, children }: { url: string; children: ReactNode }) {
   return (
     <figure>
       <a href={url} target="_blank" rel="noreferrer" title="Gross öffnen">
-        <img src={url} alt="" loading="lazy" />
+        <SmallImg src={url} alt="" />
       </a>
       <figcaption>{children}</figcaption>
     </figure>

@@ -7,6 +7,7 @@ import {
 } from '../../shared/story-stills'
 import type { StoryCharacterLook } from '../../shared/story-character-looks'
 import { normalizeCharacterLookName } from '../../shared/story-character-looks'
+import { SmallImg } from './SmallImg'
 
 type Props = {
   looks: StoryCharacterLook[]
@@ -116,7 +117,7 @@ export function StoryStillsPanel({
 
       {masterUrl && (
         <div className="story-master-preview">
-          <img src={masterUrl} alt={`Stamm-Bild ${masterName ?? characterName}`} />
+          <SmallImg src={masterUrl} alt={`Stamm-Bild ${masterName ?? characterName}`} />
           <p className="muted">
             Stamm-Bild von <strong>{masterName ?? characterName}</strong>. Nächste Posen nehmen
             genau dieses Foto.
@@ -152,7 +153,7 @@ export function StoryStillsPanel({
           <div className="story-character-grid">
             {recent.map((item) => (
               <article key={item.imageUrl} className="story-character-card">
-                <img src={item.imageUrl} alt={item.name} />
+                <SmallImg src={item.imageUrl} alt={item.name} />
                 <p>{item.label}</p>
                 <div className="story-character-card-actions">
                   <button

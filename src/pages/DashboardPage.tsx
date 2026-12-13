@@ -9,6 +9,7 @@ import { languageLabel } from '../types'
 import { useI18n } from '../i18n/I18nContext'
 import { isStoryFolder } from '../../shared/story-project'
 import { StoryPictogram } from '../story/StoryPictogram'
+import { SmallImg } from '../story/SmallImg'
 
 function folderPath(
   folderId: string | null,
@@ -660,7 +661,7 @@ export function DashboardPage() {
               {films.map((film) => (
                 <article key={film.id} className="film-card">
                   {film.previewUrl ? (
-                    <img src={film.previewUrl} alt="" />
+                    <SmallImg src={film.previewUrl} alt="" />
                   ) : (
                     <div className="film-card-fallback" />
                   )}

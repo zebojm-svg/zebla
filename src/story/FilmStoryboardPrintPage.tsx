@@ -179,7 +179,7 @@ export function FilmStoryboardPrintPage() {
                       <h3 className="film-beat-pack-num">Bild {packNumber}</h3>
                       {panel.stillUrl ? (
                         <figure className="film-print-figure">
-                          <img src={panel.stillUrl} alt="" />
+                          <img src={panel.stillUrl} alt="" loading="lazy" decoding="async" />
                         </figure>
                       ) : (
                         <p className="muted">Noch kein Bild</p>

@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import type { User } from '../types'
 import { SoundLibraryAdmin } from '../story/SoundLibraryAdmin'
+import { ImageThumbAdmin } from '../story/ImageThumbAdmin'
 
 export function ProPage() {
   const { user, firebaseReady } = useAuth()
@@ -159,6 +160,7 @@ export function ProPage() {
         )}
       </section>
       {statusUser?.role === 'master' ? <SoundLibraryAdmin /> : null}
+      {statusUser?.role === 'master' ? <ImageThumbAdmin /> : null}
     </div>
   )
 }

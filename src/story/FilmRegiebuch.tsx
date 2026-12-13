@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SmallImg } from './SmallImg'
 import { api } from '../api/client'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -212,7 +213,7 @@ export function FilmRegiebuch({
                 <div className="film-room-plate-row">
                   {stamp?.url ? (
                     <a href={stamp.url} target="_blank" rel="noreferrer" className="film-room-plate-thumb">
-                      <img src={stamp.url} alt="" width={68} height={120} />
+                      <SmallImg src={stamp.url} alt="" />
                     </a>
                   ) : (
                     <p className="muted">Noch kein Stammbild geprüft.</p>
@@ -271,7 +272,7 @@ export function FilmRegiebuch({
                 <div className="film-room-plate-row">
                   {plate?.url ? (
                     <a href={plate.url} target="_blank" rel="noreferrer" className="film-room-plate-thumb">
-                      <img src={plate.url} alt="" width={120} height={68} />
+                      <SmallImg src={plate.url} alt="" />
                     </a>
                   ) : (
                     <p className="muted">Noch kein Raumbild.</p>

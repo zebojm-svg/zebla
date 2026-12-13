@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SmallImg } from './SmallImg'
 import { useI18n } from '../i18n/I18nContext'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
@@ -368,7 +369,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
               return (
                 <div key={place.key} className="film-evening-card">
                   <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('ort', place.key))}>
-                    {url ? <img src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
+                    {url ? <SmallImg src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
                     <span>{place.label}</span>
                   </button>
                   <div className="redo-fix">
@@ -395,7 +396,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
               return (
                 <div key={name} className="film-evening-card">
                   <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('figur', name))}>
-                    {url ? <img src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
+                    {url ? <SmallImg src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
                     <span>{name}</span>
                   </button>
                   <div className="redo-fix">
@@ -419,7 +420,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
             {masters.map((item) => (
               <div key={item.panelId} className="film-evening-card">
                 <button type="button" className="film-figure-zoom" onClick={() => jumpTo(`film-panel-${item.panelId}`)}>
-                  <img src={item.url} alt="" />
+                  <SmallImg src={item.url} alt="" />
                   <span>{item.label}</span>
                 </button>
                 <div className="redo-fix">
