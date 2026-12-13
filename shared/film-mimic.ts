@@ -246,8 +246,10 @@ export function mimicPrompt(input: {
       : 'The mouth stays closed. Do not move either hand. Never put a hand near the face or the ear.'
   return [
     input.again
-      ? 'The previous edit was wrong: the person moved, the bench disappeared, or a hand went to the face or the ear.'
+      ? 'The previous edit was wrong: the person moved, the bench disappeared, a hand went to the face or the ear, or the same person appeared twice.'
       : '',
+    'The frame is 16:9.',
+    'a single image of one scene, not a collage, not two panels, the person appears only once.',
     'Keep everything exactly as in this image: pose, seat, bench, background, clothes, the neighbour at the edge.',
     `Only change the face expression to ${expression}`,
     hands,
@@ -257,11 +259,11 @@ export function mimicPrompt(input: {
     .join(' ')
 }
 
-/** true, wenn Sitz, Bank und die Hand weg vom Gesicht geblieben sind. */
+/** true, wenn Sitz, Bank und die Hand weg vom Gesicht geblieben sind und niemand doppelt vorkommt. */
 export function mimicEditHolds(raw: unknown): boolean {
   if (!raw || typeof raw !== 'object') return false
-  const row = raw as { sitzt?: unknown; bank?: unknown; handWeg?: unknown }
-  return row.sitzt === true && row.bank === true && row.handWeg === true
+  const row = raw as { sitzt?: unknown; bank?: unknown; handWeg?: unknown; doppelt?: unknown; felder?: unknown }
+  return row.sitzt === true && row.bank === true && row.handWeg === true && row.doppelt === false && row.felder === false
 }
 
 /** true, wenn die Prüfung ein grosses Gesicht zur Kamera gesehen hat. */
@@ -318,12 +320,70 @@ export function mimicSeatCrop(
   const far = clamp01(Math.max(x + 0.08, right))
   const y = top
   const low = Math.max(bottom, y + 0.08)
+  return roundBox({
+    x,
+    y,
+    w: Math.max(0.08, far - x),
+    h: Math.max(0.08, Math.min(1, low) - y),
+  })
+}
+
+const OUTPUT_W_OVER_H = 16 / 9
+
+function roundBox(box: FractionBox): FractionBox {
   return {
-    x: Math.round(x * 10000) / 10000,
-    y: Math.round(y * 10000) / 10000,
-    w: Math.round(Math.max(0.08, far - x) * 10000) / 10000,
-    h: Math.round(Math.max(0.08, Math.min(1, low) - y) * 10000) / 10000,
+    x: Math.round(box.x * 10000) / 10000,
+    y: Math.round(box.y * 10000) / 10000,
+    w: Math.round(box.w * 10000) / 10000,
+    h: Math.round(box.h * 10000) / 10000,
   }
+}
+
+/**
+ * Der Ausschnitt bekommt das Seitenverhältnis des Ausgabebilds (16:9).
+ * Lieber mehr Umgebung als ein schmales Hochformat, das die Bild-KI zur Seite kopiert.
+ */
+export function cropToOutputFrame(
+  box: FractionBox,
+  sourceWidth: number,
+  sourceHeight: number,
+): FractionBox {
+  if (sourceWidth < 8 || sourceHeight < 8 || box.w < 0.01 || box.h < 0.01) return box
+  const target = OUTPUT_W_OVER_H / (sourceWidth / sourceHeight)
+  const ratio = box.w / box.h
+  if (Math.abs(ratio - target) <= 0.02) return box
+  if (ratio < target) {
+    const need = Math.min(1, box.h * target)
+    const cx = box.x + box.w / 2
+    let x = cx - need / 2
+    if (x < 0) x = 0
+    if (x + need > 1) x = Math.max(0, 1 - need)
+    let y = box.y
+    let h = box.h
+    if (need < box.h * target - 0.001) {
+      h = need / target
+      const cy = box.y + box.h / 2
+      y = cy - h / 2
+      if (y < 0) y = 0
+      if (y + h > 1) y = Math.max(0, 1 - h)
+    }
+    return roundBox({ x, y, w: need, h })
+  }
+  const need = Math.min(1, box.w / target)
+  const cy = box.y + box.h / 2
+  let y = cy - need / 2
+  if (y < 0) y = 0
+  if (y + need > 1) y = Math.max(0, 1 - need)
+  let x = box.x
+  let w = box.w
+  if (need < box.w / target - 0.001) {
+    w = need * target
+    const cx = box.x + box.w / 2
+    x = cx - w / 2
+    if (x < 0) x = 0
+    if (x + w > 1) x = Math.max(0, 1 - w)
+  }
+  return roundBox({ x, y, w, h: need })
 }
 
 /** Ausschnitt um Kopf und Schultern, mit etwas Hintergrund. Anteile von 0 bis 1. */
