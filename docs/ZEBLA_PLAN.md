@@ -38,7 +38,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Stimmen und Gleichlauf.** Live. Die Zielsprache spricht Gemini Pro, mit einer kurzen Regie pro Zeile (Gefühl aus dem Satz) und natürlichem Tempo. Ist der Schlüssel für ElevenLabs da, spricht die Zielsprache damit, mit festen Stimmen pro Person und gespeicherten Wortzeiten. Sonst schätzt das Mitleuchten nach Silben, mit Pause bei Satzzeichen, und lässt die Stille am Anfang und Ende der Aufnahme weg.
 
-**Audio nicht endlos.** «Audio neu erstellen», «Stimmen angleichen» und «Stimme neu» sprechen jede Zeile in einem Lauf nur einmal. Der Server merkt sich den Lauf. Höchstens so viele Aufrufe wie Zeilen geteilt durch 3, plus zwei. Danach Abbruch: «Abgebrochen. Zu viele Versuche.»
+**Audio nicht endlos.** Live. «Audio neu erstellen», «Stimmen angleichen» und «Stimme neu» sprechen jede Zeile in einem Lauf nur einmal. Der Server merkt sich den Lauf. Höchstens so viele Aufrufe wie Zeilen geteilt durch 3, plus zwei. Danach Abbruch: «Abgebrochen. Zu viele Versuche.»
 
 **Dialog natürlicher.** Live. Neue Geschichten schreibt das stärkere Textmodell, danach ein zweiter Durchgang: kurze Antworten, Füllwörter, Umgangssprache, keine Lehrbuchsätze, keine Wiederholung. Der Knopf «Dialog natürlicher machen» macht das auch bei einer bestehenden Geschichte und spricht die geänderten Zeilen neu, inklusive Zielsprache.
 
