@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { useI18n } from '../i18n/I18nContext'
+import type { MessageKey } from '../i18n/messages'
 import { FilmProjectNav } from './FilmProjectNav'
 import {
   FilmBeatColumns,
@@ -66,16 +68,26 @@ function settingLabel(
   board: FilmStoryboard,
   panel: FilmStoryboardPanel,
   people: number,
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string,
 ): string {
   const frame = frameForPanel(dialog, board, panel)
-  if (frame.kind === 'nah') return frame.name ? `Nah: ${frame.name}` : 'Nah'
-  if (frame.kind === 'schulter') return frame.name ? `Über die Schulter: ${frame.name}` : 'Über die Schulter'
-  if (frame.kind === 'mimik') {
-    const mood = frame.mood === 'hoert' ? 'hört zu' : frame.mood === 'denkt' ? 'denkt nach' : frame.mood === 'spricht' ? 'spricht' : ''
-    return frame.name ? `Mimik: ${frame.name} ${mood}`.trim() : 'Mimik'
+  if (frame.kind === 'nah') return frame.name ? t('board.shotCloseOf', { name: frame.name }) : t('board.shotClose')
+  if (frame.kind === 'schulter') {
+    return frame.name ? t('board.shotShoulderOf', { name: frame.name }) : t('board.shotShoulder')
   }
-  if (frame.kind === 'halbnah') return people > 1 ? 'Beide halbnah' : 'Halbnah'
-  return 'Totale'
+  if (frame.kind === 'mimik') {
+    const mood =
+      frame.mood === 'hoert'
+        ? t('board.moodListen')
+        : frame.mood === 'denkt'
+          ? t('board.moodThink')
+          : frame.mood === 'spricht'
+            ? t('board.moodSpeak')
+            : ''
+    return frame.name ? `${t('board.shotFaceOf', { name: frame.name })} ${mood}`.trim() : t('board.shotFace')
+  }
+  if (frame.kind === 'halbnah') return people > 1 ? t('board.shotBoth') : t('board.shotMedium')
+  return t('board.shotWide')
 }
 
 function matchClass(kind: string) {
@@ -149,6 +161,7 @@ function PanelCard({
   planned?: ScenePlanRow
   planRows?: ScenePlanRow[]
 }) {
+  const { t } = useI18n()
   const [comment, setComment] = useState(panel.comment ?? '')
   const [nativeBusy, setNativeBusy] = useState(false)
   const bg = panel.background
@@ -224,8 +237,8 @@ function PanelCard({
         underPicture={
           <>
           <details className="film-more">
-            <summary>Mehr</summary>
-            <p className="muted">Ausnahme: nur dieses Bild, ein eigener KI-Aufruf.</p>
+            <summary>{t('board.more')}</summary>
+            <p className="muted">{t('board.moreHint')}</p>
             {sceneBaseUrl(dialog, board, panel.id) && (!sceneMaster || sceneMaster.id === panel.id) ? (
               <FilmScenePeopleButton
                 dialogId={dialog.id}
@@ -333,6 +346,7 @@ function PanelCard({
 }
 
 export function FilmStoryboardPage() {
+  const { t } = useI18n()
   const { id } = useParams<{ id: string }>()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [board, setBoard] = useState<FilmStoryboard | null>(null)
@@ -455,7 +469,7 @@ export function FilmStoryboardPage() {
   if (loading) {
     return (
       <div className="page-center">
-        <p className="muted">Lade Storyboard …</p>
+        <p className="muted">{t('board.loading')}</p>
       </div>
     )
   }
@@ -463,8 +477,8 @@ export function FilmStoryboardPage() {
   if (!dialog || !id) {
     return (
       <div className="page-center">
-        <p>Dialog nicht gefunden.</p>
-        <Link to="/">Zurück</Link>
+        <p>{t('board.missing')}</p>
+        <Link to="/">{t('board.back')}</Link>
       </div>
     )
   }
@@ -497,13 +511,13 @@ export function FilmStoryboardPage() {
     void api.dialogs
       .update(dialog.id, { paintStyleId: next, filmPlan: plan })
       .then(({ dialog: saved }) => setDialog(saved))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Stil konnte nicht gespeichert werden.'))
+      .catch((err) => setError(err instanceof Error ? err.message : t('board.styleError')))
   }
 
   const planPictures = () => {
     if (board) {
       const ok = window.confirm(
-        'Alte Bilder und den Bildplan löschen und nur aus dem Dialog neu bauen? Pro Dialogzeile entsteht ein leerer Bildplatz. Es wird nichts gemalt.',
+        t('board.resetAsk'),
       )
       if (!ok) return
       void run(() => api.ai.filmStoryboardReset(id))
@@ -520,12 +534,12 @@ export function FilmStoryboardPage() {
         prompt={dialog.filmPrompt || dialog.creationPrompt || ''}
       />
       <div className="page-header film-board-head">
-        <h1>Bilder</h1>
+        <h1>{t('board.title')}</h1>
       </div>
 
       {board ? (
-        <section className="film-next" aria-label="Nächster Schritt">
-          <p className="film-next-label">Nächster Schritt</p>
+        <section className="film-next" aria-label={t('board.next')}>
+          <p className="film-next-label">{t('board.next')}</p>
           <FilmEvening
             quiet
             dialog={dialog}
@@ -544,26 +558,21 @@ export function FilmStoryboardPage() {
         </p>
       ) : null}
       {dialog && needsTarget ? (
-        <p className="alert alert-warn">Zielsprache machst du unter Text</p>
+        <p className="alert alert-warn">{t('board.targetOnText')}</p>
       ) : null}
       {dialog && needsNativeFill ? (
         <p className="alert alert-warn">
-          {needsGerman
-            ? 'Deutsch fehlt noch. «Deutsch unter die Zeilen» schreibt Deutsch (ganze Sätze) und Birkenbihl aus der Zielsprache — die Bilder bleiben.'
-            : 'Birkenbihl fehlt noch. «Deutsch unter die Zeilen» füllt es aus der Zielsprache — die Bilder bleiben.'}
+          {needsGerman ? t('board.needGerman') : t('board.needBirkenbihl')}
         </p>
       ) : null}
       {repeatedTitles.length > 0 ? (
         <p className="alert alert-warn">
-          {repeatedTitles.join(', ')} {repeatedTitles.length === 1 ? 'hat' : 'haben'} denselben
-          Dialog wie eine frühere Szene. Unter Text «Dialog daraus machen» drücken — Szenen
-          entstehen dort, nicht auf den Bildern.
+          {t('board.repeated', { names: repeatedTitles.join(', ') })}
         </p>
       ) : null}
       {board && dialog && !boardFitsDialog ? (
         <p className="alert alert-warn">
-          Der Dialog ist neu — die alten Bilder passen nicht mehr. Oben «Bilder planen» drücken,
-          dann entstehen die Bilder zur neuen Regie (Nahaufnahme, Zwischenbild).
+          {t('board.stale')}
         </p>
       ) : null}
 
@@ -581,9 +590,9 @@ export function FilmStoryboardPage() {
                 <section key={scene.id} className="film-scene-card">
                   <h2>{scene.title}</h2>
                   {hero ? (
-                    <img className="film-scene-hero" src={hero} alt={`Grundbild ${scene.title}`} />
+                    <img className="film-scene-hero" src={hero} alt={t('board.heroAlt', { title: scene.title })} />
                   ) : (
-                    <p className="film-scene-hero film-scene-hero-empty">Noch kein Grundbild</p>
+                    <p className="film-scene-hero film-scene-hero-empty">{t('board.noHero')}</p>
                   )}
                   {master ? (
                     <FilmSceneBase
@@ -628,13 +637,13 @@ export function FilmStoryboardPage() {
                             ) : (
                               <span className="film-shot-empty">{index + 1}</span>
                             )}
-                            <span>{settingLabel(dialog, board, panel, people)}</span>
+                            <span>{settingLabel(dialog, board, panel, people, t)}</span>
                           </button>
                         )
                       })}
                     </div>
                   ) : (
-                    <p className="muted">Noch keine Bilder für diese Szene.</p>
+                    <p className="muted">{t('board.noShots')}</p>
                   )}
                   {open ? (
                     <div className="film-shot-open">
@@ -656,15 +665,15 @@ export function FilmStoryboardPage() {
             })}
           </div>
 
-          <section className="film-strip-block" aria-label="Figuren">
-            <h2>Figuren</h2>
+          <section className="film-strip-block" aria-label={t('board.figures')}>
+            <h2>{t('board.figures')}</h2>
             <div className="film-strip">
               {eveningFigureNames(dialog, board).map((name) => {
                 const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
                 const url = sheet?.sheetUrl?.trim()
                 return (
                   <figure key={name}>
-                    {url ? <img src={url} alt="" /> : <span className="film-strip-empty">Noch leer</span>}
+                    {url ? <img src={url} alt="" /> : <span className="film-strip-empty">{t('board.empty')}</span>}
                     <figcaption>{name}</figcaption>
                     {url ? (
                       <StripRedo
@@ -681,7 +690,7 @@ export function FilmStoryboardPage() {
           </section>
 
           <section className="film-strip-block" aria-label="Orte">
-            <h2>Orte</h2>
+            <h2>{t('board.places')}</h2>
             <div className="film-strip">
               {stageCatalog(dialog)
                 .filter((place) => place.label !== 'Ort')
@@ -689,7 +698,7 @@ export function FilmStoryboardPage() {
                   const url = roomPlateFor(dialog.stageRooms, place.key)?.imageUrl
                   return (
                     <figure key={place.key}>
-                      {url ? <img src={url} alt="" /> : <span className="film-strip-empty">Noch leer</span>}
+                      {url ? <img src={url} alt="" /> : <span className="film-strip-empty">{t('board.empty')}</span>}
                       <figcaption>{place.label}</figcaption>
                       {url ? (
                         <StripRedo
@@ -706,7 +715,7 @@ export function FilmStoryboardPage() {
           </section>
 
           <details className="film-more-settings">
-            <summary>Mehr einstellen</summary>
+            <summary>{t('board.moreSettings')}</summary>
             <FilmStyleTabs value={activeStyle} disabled={locked} onChange={(next) => chooseStyle(next)} />
             <div className="film-more-actions">
               <Link className="btn btn-ghost" to={`/dialog/${dialog.id}/board/druck`} title="Alle Bilder mit Regie zum Ausdruck">
@@ -719,7 +728,7 @@ export function FilmStoryboardPage() {
                 onClick={() => planPictures()}
                 title="Alte Bilder löschen, vom deutschen Dialog neu"
               >
-                {busy ? '…' : 'Bilder planen'}
+                {busy ? '…' : t('board.planPictures')}
               </button>
               {needsNativeFill ? (
                 <button
@@ -729,7 +738,7 @@ export function FilmStoryboardPage() {
                   onClick={() => void fetchGerman()}
                   title="Deutsches und Birkenbihl aus der Zielsprache schreiben — Bilder bleiben"
                 >
-                  {nativeBusy ? '…' : 'Deutsch unter die Zeilen'}
+                  {nativeBusy ? '…' : t('editor.germanUnder')}
                 </button>
               ) : null}
             </div>
@@ -783,7 +792,7 @@ export function FilmStoryboardPage() {
                         className="btn btn-ghost btn-sm"
                         onClick={() => setSceneDetailsOpen((prev) => ({ ...prev, [scene.id]: true }))}
                       >
-                        Alle Details aufklappen
+                        {t('board.expandAll')}
                       </button>
                       <button
                         type="button"
@@ -796,7 +805,7 @@ export function FilmStoryboardPage() {
                   ) : null}
                 </header>
                 {panels.length === 0 ? (
-                  <p className="muted">Noch keine Bilder für diese Szene. Oben «Bilder planen».</p>
+                  <p className="muted">{t('board.noShotsPlan')}</p>
                 ) : null}
                 <FilmSceneGenerateBar
                     dialogId={dialog.id}
@@ -959,7 +968,7 @@ export function FilmStoryboardPage() {
             )
           })}
           <details className="film-experimental">
-            <summary>Experimentell (alter Weg)</summary>
+            <summary>{t('board.experimental')}</summary>
             <p className="muted">
               Regie, Konfig und 3D. Nicht der normale Weg. Die Bühne oben ist das Bild.
             </p>
@@ -989,15 +998,15 @@ export function FilmStoryboardPage() {
         </>
       ) : (
         <div className="empty-state">
-          <p>Noch kein Bildplan. Deutsch reicht.</p>
+          <p>{t('board.germanEnough')}</p>
           <button
             type="button"
             className="btn btn-primary"
             disabled={locked}
             onClick={() => planPictures()}
-            title="Bildplan aus dem deutschen Dialog"
+            title={t('board.planPictures')}
           >
-            {busy ? 'Plane …' : 'Bilder planen'}
+            {busy ? t('board.planning') : t('board.planPictures')}
           </button>
         </div>
       )}

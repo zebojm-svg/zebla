@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
 import { LanguageFlag } from '../components/LanguageFlag'
-import { inferDialogLineKind, LANGUAGES, languageName, needsRomanization } from '../types'
+import { inferDialogLineKind, LANGUAGES, languageLabel, languageName, needsRomanization } from '../types'
+import { useI18n } from '../i18n/I18nContext'
 import { getIncludeRomanization, setIncludeRomanization, getAskVisualQuestions, setAskVisualQuestions } from '../lib/preferences'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
@@ -19,11 +20,7 @@ import {
   estimateVisualTest,
   lineCount,
 } from '../lib/costEstimates'
-import {
-  translateTargetUntilDone,
-  translateTimeoutHintDe,
-  zielspracheBusyLabel,
-} from '../lib/translateTarget'
+import { translateTargetUntilDone, translateTimeoutHintDe } from '../lib/translateTarget'
 import { VisualBriefPanel } from '../components/VisualBriefPanel'
 import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../story/FilmProjectNav'
 import { VoiceAlignButton } from '../story/VoiceAlignButton'
@@ -50,6 +47,7 @@ import { patchFilmDraft } from '../lib/filmDraftSave'
 import type { Dialog, DialogLineKind, FilmDraftMode, StoryMeta, VisualQuestion } from '../types'
 
 export function DialogEditorPage() {
+  const { t, lang } = useI18n()
   const { id } = useParams<{ id: string }>()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [loading, setLoading] = useState(true)
@@ -241,8 +239,8 @@ export function DialogEditorPage() {
           const msg =
             (info.message ||
               (info.remainingCount > 0
-                ? `Zielsprache läuft … noch ${info.remainingCount} Zeilen`
-                : `${info.translatedCount} Zeile${info.translatedCount === 1 ? '' : 'n'}`)).trim() ||
+                ? `${t('editor.targetRunning')} ${t('editor.linesLeft', { n: info.remainingCount })}`
+                : t('editor.manyScenes', { n: info.translatedCount }))).trim() ||
             '0 Zeilen'
           setTargetFeedback(msg)
           setStatus(msg)
@@ -260,7 +258,7 @@ export function DialogEditorPage() {
   if (loading) {
     return (
       <div className="page-center">
-        <p className="muted">Lade Dialog …</p>
+        <p className="muted">{t('common.loading')}</p>
       </div>
     )
   }
@@ -268,8 +266,8 @@ export function DialogEditorPage() {
   if (!dialog) {
     return (
       <div className="page-center">
-        <p>Dialog nicht gefunden.</p>
-        <Link to="/">Zurück</Link>
+        <p>{t('board.missing')}</p>
+        <Link to="/">{t('nav.back')}</Link>
       </div>
     )
   }
@@ -458,31 +456,58 @@ export function DialogEditorPage() {
             <span className="dialog-lang-flag-inline" aria-hidden>
               <LanguageFlag code={dialog.targetLanguage} size="md" />
             </span>{' '}
-            {languageName(dialog.targetLanguage)} · {dialog.sections.length} Szene
-            {dialog.sections.length !== 1 ? 'n' : ''}{' '}
+            {languageLabel(dialog.targetLanguage)} ·{' '}
+            {dialog.sections.length === 1
+              ? t('editor.oneScene', { n: dialog.sections.length })
+              : t('editor.manyScenes', { n: dialog.sections.length })}{' '}
             <FilmSaveStatusText status={saveStatus} />
           </p>
         </div>
         <div className="header-actions">
-          <select
-            value={dialog.targetLanguage}
-            disabled={!!busy}
-            aria-label="Zielsprache"
-            onChange={(e) => {
-              const lang = e.target.value
-              void runAction('lang', async () => {
-                const { dialog: d } = await api.dialogs.update(dialog.id, { targetLanguage: lang })
-                setDialog(d)
-                setTranslateLang(lang)
-              })
-            }}
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.name}
-              </option>
-            ))}
-          </select>
+          <label className="lang-select-row">
+            <span>{t('create.sourceLang')}</span>
+            <select
+              value={dialog.sourceLanguage || lang}
+              disabled={!!busy}
+              aria-label={t('create.sourceLang')}
+              onChange={(e) => {
+                const sourceLanguage = e.target.value
+                void runAction('source-lang', async () => {
+                  const { dialog: d } = await api.dialogs.update(dialog.id, { sourceLanguage })
+                  setDialog(d)
+                  setBirkenbihlLang(sourceLanguage)
+                })
+              }}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {languageLabel(l.code)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="lang-select-row">
+            <span>{t('create.targetLang')}</span>
+            <select
+              value={dialog.targetLanguage}
+              disabled={!!busy}
+              aria-label={t('create.targetLang')}
+              onChange={(e) => {
+                const next = e.target.value
+                void runAction('lang', async () => {
+                  const { dialog: d } = await api.dialogs.update(dialog.id, { targetLanguage: next })
+                  setDialog(d)
+                  setTranslateLang(next)
+                })
+              }}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {languageLabel(l.code)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
@@ -490,13 +515,12 @@ export function DialogEditorPage() {
       {status && <div className="alert alert-warn">{status}</div>}
       {dialogNeedsNativeFill(dialog) ? (
         <p className="alert alert-warn">
-          Deutsch oder Birkenbihl fehlt. Oben «Deutsch unter die Zeilen» drücken — die Bilder bleiben.
+          {t('editor.missingNative')}
         </p>
       ) : null}
       {repeatedDialogSectionTitles(dialog).length > 0 ? (
         <p className="alert alert-warn">
-          Spätere Szenen haben denselben Dialog wie die erste. Oben «Dialog daraus machen»
-          drücken — die Szenen entstehen hier aus dem Prompt, nicht auf den Bildern.
+          {t('editor.sameDialog')}
         </p>
       ) : null}
 
@@ -507,56 +531,56 @@ export function DialogEditorPage() {
       />
 
       <section className="panel dialog-meta-panel">
-        <h2>Text</h2>
+        <h2>{t('chrome.text')}</h2>
         <VoiceAlignButton dialog={dialog} disabled={!!busy} onDialog={setDialog} />
         <label className="dialog-meta-block">
-          <span className="dialog-meta-label">Was geschieht</span>
+          <span className="dialog-meta-label">{t('editor.what')}</span>
           <textarea
             rows={8}
             value={filmPromptDraft}
             onChange={(e) => setFilmPromptDraft(e.target.value)}
-            placeholder="Was soll man sehen, hören, sagen? Beliebig viele Figuren …"
+            placeholder={t('editor.whatPh')}
           />
         </label>
         {formatCreationPromptForDisplay(dialog) && (
           <details className="dialog-meta-block">
-            <summary className="dialog-meta-label">Ursprüngliche Eingabe</summary>
+            <summary className="dialog-meta-label">{t('editor.original')}</summary>
             <pre className="dialog-meta-pre">{formatCreationPromptForDisplay(dialog)}</pre>
           </details>
         )}
         <details className="dialog-meta-block">
-          <summary className="dialog-meta-label">Bild · Ton · Sprache</summary>
+          <summary className="dialog-meta-label">{t('editor.senses')}</summary>
           <label className="dialog-meta-block">
-            <span className="dialog-meta-label">Bild</span>
+            <span className="dialog-meta-label">{t('editor.picture')}</span>
             <textarea
               rows={2}
               value={imageDirectionDraft}
               onChange={(e) => setImageDirectionDraft(e.target.value)}
-              placeholder="Ort, Figuren, Posen …"
+              placeholder={t('editor.picturePh')}
             />
           </label>
           <label className="dialog-meta-block">
-            <span className="dialog-meta-label">Ton</span>
+            <span className="dialog-meta-label">{t('editor.sound')}</span>
             <textarea
               rows={2}
               value={soundDirectionDraft}
               onChange={(e) => setSoundDirectionDraft(e.target.value)}
-              placeholder="Vögel, Straßenlärm, Stille …"
+              placeholder={t('editor.soundPh')}
             />
           </label>
           <label className="dialog-meta-block">
-            <span className="dialog-meta-label">Sprache</span>
+            <span className="dialog-meta-label">{t('editor.speech')}</span>
             <textarea
               rows={2}
               value={speechDirectionDraft}
               onChange={(e) => setSpeechDirectionDraft(e.target.value)}
-              placeholder="laut, flüstern, Pause …"
+              placeholder={t('editor.speechPh')}
             />
           </label>
         </details>
         <div className="dialog-meta-block">
           <fieldset className="film-draft-modes">
-            <legend>Dialog und Szenen aus dem Text oben machen</legend>
+            <legend>{t('editor.legend')}</legend>
             {FILM_DRAFT_MODES.map((m) => (
               <label key={m.id} className={`film-draft-mode${draftMode === m.id ? ' is-on' : ''}`}>
                 <input
@@ -566,8 +590,20 @@ export function DialogEditorPage() {
                   onChange={() => setDraftMode(m.id)}
                 />
                 <span>
-                  <strong>{m.label}</strong>
-                  <span className="muted">{m.hint}</span>
+                  <strong>
+                    {m.id === 'embellish'
+                      ? t('editor.modeEmbellish')
+                      : m.id === 'ask'
+                        ? t('editor.modeAsk')
+                        : t('editor.modeLucky')}
+                  </strong>
+                  <span className="muted">
+                    {m.id === 'embellish'
+                      ? t('editor.modeEmbellishHint')
+                      : m.id === 'ask'
+                        ? t('editor.modeAskHint')
+                        : t('editor.modeLuckyHint')}
+                  </span>
                 </span>
               </label>
             ))}
@@ -586,7 +622,7 @@ export function DialogEditorPage() {
                     dialog.sections.some((s) =>
                       s.lines.some((l) => (l.nativeText || l.text || '').trim()),
                     ) &&
-                    !window.confirm('Den bisherigen Dialog ersetzen? Dein Text oben bleibt gespeichert.')
+                    !window.confirm(t('editor.replaceAsk'))
                   ) {
                     return
                   }
@@ -623,13 +659,11 @@ export function DialogEditorPage() {
                   if (result.soundDirection) setSoundDirectionDraft(result.soundDirection)
                   if (result.speechDirection) setSpeechDirectionDraft(result.speechDirection)
                   const n = d.sections.length
-                  setStatus(
-                    `${n} Szene${n === 1 ? '' : 'n'} auf Deutsch. Dein Text oben ist geblieben. Bilder → «Bilder planen» (Deutsch reicht). «Zielsprache machen» bleibt ein eigener Knopf.`,
-                  )
+                  setStatus(t('editor.madeScenes', { n }))
                 })
               }
             >
-              {busy === 'film-from-prompt' ? 'Denke nach …' : 'Dialog daraus machen'}
+              {busy === 'film-from-prompt' ? t('editor.thinking') : t('editor.makeDialog')}
             </button>
             <button
               type="button"
@@ -641,7 +675,11 @@ export function DialogEditorPage() {
                 })
               }
             >
-              {busy === 'target-lang' ? zielspracheBusyLabel(remainingLines) : 'Zielsprache machen'}
+              {busy === 'target-lang'
+                ? remainingLines && remainingLines > 0
+                  ? t('editor.linesLeft', { n: remainingLines })
+                  : t('editor.targetRunning')
+                : t('editor.makeTarget')}
             </button>
             <button
               type="button"
@@ -656,13 +694,11 @@ export function DialogEditorPage() {
                     includeRomanization,
                   )
                   setDialog(d)
-                  setStatus(
-                    'Deutsch, Birkenbihl und Lautschrift stehen als eigene Zeilen. Die Bilder bleiben.',
-                  )
+                  setStatus(t('editor.underDone'))
                 })
               }}
             >
-              {busy === 'native-fill' ? 'Bitte warten …' : 'Deutsch unter die Zeilen'}
+              {busy === 'native-fill' ? t('slideshow.wait') : t('editor.germanUnder')}
             </button>
             <button
               type="button"
@@ -679,31 +715,26 @@ export function DialogEditorPage() {
                     visualBrief: null,
                   })
                   setDialog(d)
-                  setStatus('Vorstellung gespeichert. Danach «Ins Storyboard».')
+                  setStatus(t('editor.visionSaved'))
                 })
               }
             >
-              {busy === 'image-direction' ? '…' : 'Vorstellung speichern'}
+              {busy === 'image-direction' ? '…' : t('editor.saveVision')}
             </button>
             <FilmSaveStatusText status={saveStatus} />
           </div>
           <div className="dialog-target-feedback" aria-live="polite">
             {busy === 'target-lang' || busy === 'translate' ? (
               <p className="alert alert-warn">
-                Zielsprache läuft … {targetFeedback || status || '0 Zeilen'}
+                {t('editor.targetRunning')} {targetFeedback || status || '0'}
               </p>
             ) : error ? (
               <p className="alert alert-error">{error || targetFeedback || '0 Zeilen'}</p>
             ) : (
-              <p className="alert alert-warn">{targetFeedback || status || 'Noch kein Klick.'}</p>
+              <p className="alert alert-warn">{targetFeedback || status || t('editor.noClick')}</p>
             )}
           </div>
-          <p className="muted dialog-meta-hint">
-            Titel und Text werden laufend gespeichert. «Dialog daraus machen» schreibt alles auf Deutsch.
-            Bilder kannst du schon ohne Zielsprache planen. «Zielsprache machen» bleibt ein eigener Knopf.
-            Bei alten Filmen ohne Deutsch: «Deutsch unter die Zeilen» — die Bilder bleiben. Pro Zeile stehen
-            unten Deutsch, Zielsprache und Birkenbihl getrennt.
-          </p>
+          <p className="muted dialog-meta-hint">{t('editor.hint')}</p>
         </div>
 
         <VisualBriefPanel
@@ -779,9 +810,9 @@ export function DialogEditorPage() {
                       })
                     }}
                   >
-                    <option value="">Automatisch</option>
-                    <option value="female">Weiblich</option>
-                    <option value="male">Männlich</option>
+                    <option value="">{t('editor.auto')}</option>
+                    <option value="female">{t('editor.female')}</option>
+                    <option value="male">{t('editor.male')}</option>
                   </select>
                 </label>
               ))}
@@ -791,22 +822,18 @@ export function DialogEditorPage() {
       </section>
 
       <section className="panel toolbar-panel" id="ki-werkzeuge">
-        <h2>KI-Werkzeuge</h2>
+        <h2>{t('editor.tools')}</h2>
         <div className="toolbar-grid">
           <div className="tool-group">
-            <span className="tool-label">Zielsprache machen</span>
-            <p className="tool-hint muted">
-              Der Dialog bleibt auf Deutsch. Die KI schreibt {languageName(dialog.targetLanguage)}{' '}
-              und Birkenbihl als eigene Zeilen dazu — und bei Bedarf Lautschrift. Regie bleibt
-              Deutsch.
-            </p>
+            <span className="tool-label">{t('editor.makeTarget')}</span>
+            <p className="tool-hint muted">{t('editor.makeHint')}</p>
             <div className="tool-controls">
               <span className="lang-select-row">
                 <LanguageFlag code={translateLang} size="sm" />
                 <select value={translateLang} onChange={(e) => setTranslateLang(e.target.value)}>
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
-                      {l.name}
+                      {languageLabel(l.code)}
                     </option>
                   ))}
                 </select>
@@ -821,24 +848,25 @@ export function DialogEditorPage() {
                   })
                 }
               >
-                {busy === 'translate' ? zielspracheBusyLabel(remainingLines) : 'Zielsprache machen'}
+                {busy === 'translate'
+                  ? remainingLines && remainingLines > 0
+                    ? t('editor.linesLeft', { n: remainingLines })
+                    : t('editor.targetRunning')
+                  : t('editor.makeTarget')}
               </button>
             </div>
           </div>
 
           <div className="tool-group tool-group--stack">
-            <span className="tool-label">Deutsch unter die Zeilen</span>
-            <p className="tool-hint muted">
-              Für alte Filme: lässt {languageName(dialog.targetLanguage)} und die Bilder. Schreibt
-              Deutsch (ganze Sätze) und Birkenbihl als eigene Zeilen. Kann bis zu zwei Minuten dauern.
-            </p>
+            <span className="tool-label">{t('editor.germanUnder')}</span>
+            <p className="tool-hint muted">{t('editor.underHint')}</p>
             <div className="tool-controls">
               <span className="lang-select-row">
                 <LanguageFlag code={birkenbihlLang} size="sm" />
                 <select value={birkenbihlLang} onChange={(e) => setBirkenbihlLang(e.target.value)}>
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
-                      {l.name}
+                      {languageLabel(l.code)}
                     </option>
                   ))}
                 </select>
@@ -858,12 +886,12 @@ export function DialogEditorPage() {
                     )
                     setDialog(d)
                     setStatus(
-                      'Deutsch und Birkenbihl stehen als eigene Zeilen. Die Bilder bleiben.',
+                      t('editor.underDone'),
                     )
                   })
                 }}
               >
-                {busy === 'birkenbihl' ? 'Bitte warten …' : 'Deutsch unter die Zeilen'}
+                {busy === 'birkenbihl' ? t('slideshow.wait') : t('editor.germanUnder')}
               </button>
             </div>
             {needsRomanization(dialog.targetLanguage) && (
@@ -877,13 +905,13 @@ export function DialogEditorPage() {
                     setIncludeRomanization(on)
                   }}
                 />
-                Lautschrift (lateinische Aussprache) mit erzeugen
+                {t('editor.romanize')}
               </label>
             )}
           </div>
 
           <div className="tool-group">
-            <span className="tool-label">Abschnitte</span>
+            <span className="tool-label">{t('editor.sections')}</span>
             <div className="tool-controls tool-controls--single">
               <button
                 type="button"
@@ -896,13 +924,13 @@ export function DialogEditorPage() {
                   })
                 }
               >
-                {busy === 'split' ? '…' : 'In Abschnitte teilen'}
+                {busy === 'split' ? '…' : t('editor.split')}
               </button>
             </div>
           </div>
 
           <div className="tool-group">
-            <span className="tool-label">Bilder</span>
+            <span className="tool-label">{t('chrome.pictures')}</span>
             <FilmStyleTabs
               value={
                 dialog.paintStyleId && isStoryArtStyleId(dialog.paintStyleId)
@@ -910,7 +938,7 @@ export function DialogEditorPage() {
                   : DEFAULT_STORY_ART_STYLE
               }
               disabled={!!busy}
-              lead="Zeichenstil für diese Bilder"
+              lead={t('editor.styleLead')}
               onChange={(next: StoryArtStyleId) => {
                 const plan = dialog.filmPlan
                   ? {
@@ -992,7 +1020,7 @@ export function DialogEditorPage() {
                   })
                 }}
               >
-                {busy === 'scenes-all' ? 'Generiere …' : 'Alle Dialogbilder neu'}
+                {busy === 'scenes-all' ? t('editor.generating') : t('editor.allDialogPics')}
               </button>
               <button
                 type="button"
@@ -1022,7 +1050,7 @@ export function DialogEditorPage() {
                   })
                 }}
               >
-                {busy === 'images' ? 'Generiere …' : 'Alle Titelbilder'}
+                {busy === 'images' ? t('editor.generating') : t('editor.allTitles')}
               </button>
             </div>
           </div>
@@ -1030,12 +1058,8 @@ export function DialogEditorPage() {
       </section>
 
       <section className="panel share-panel">
-        <h2>Teilen</h2>
-        <p className="muted share-hint">
-          Erstelle einen Link für Kolleginnen und Kollegen (eingeloggt): Sie erhalten eine eigene
-          Kopie, dein Original bleibt unverändert. Freigegebene Dialoge erscheinen auch unter{' '}
-          <Link to="/explore">Öffentliche Dialoge</Link>. Prompt-Historie wird nicht mitkopiert.
-        </p>
+        <h2>{t('editor.share')}</h2>
+        <p className="muted share-hint">{t('editor.shareHint')}</p>
         {dialog.shareToken ? (
           <div className="share-active">
             <div className="share-link-row">
@@ -1051,7 +1075,7 @@ export function DialogEditorPage() {
                 disabled={shareBusy}
                 onClick={() => void copyShareLink()}
               >
-                {shareCopied ? 'Kopiert!' : 'Link kopieren'}
+                {shareCopied ? t('editor.copied') : t('dash.copyLink')}
               </button>
             </div>
             <button
@@ -1060,7 +1084,7 @@ export function DialogEditorPage() {
               disabled={shareBusy}
               onClick={() => void toggleSharing(false)}
             >
-              Freigabe beenden
+              {t('editor.stopShare')}
             </button>
           </div>
         ) : (
@@ -1071,11 +1095,11 @@ export function DialogEditorPage() {
             onClick={() => void toggleSharing(true)}
             title={
               dialog.classId
-                ? 'Klassen-Dialoge können nicht öffentlich geteilt werden'
+                ? t('editor.classNoShare')
                 : undefined
             }
           >
-            {shareBusy ? '…' : 'Freigabe-Link erstellen'}
+            {shareBusy ? '…' : t('editor.makeShare')}
           </button>
         )}
       </section>
@@ -1130,7 +1154,7 @@ export function DialogEditorPage() {
                       className="input dialog-line-kind"
                       value={inferDialogLineKind(line)}
                       disabled={!!busy}
-                      aria-label="Zeilenart"
+                      aria-label={t('editor.lineKind')}
                       onChange={(e) => {
                         const kind = e.target.value as DialogLineKind
                         if (kind !== inferDialogLineKind(line)) {

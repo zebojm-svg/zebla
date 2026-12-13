@@ -15,9 +15,9 @@ export function setAskVisualQuestions(value: boolean): void {
   localStorage.setItem(KEY_ASK_VISUAL, value ? '1' : '0')
 }
 
-export type UiLanguage = 'de' | 'en' | 'fr' | 'fa'
+export type UiLanguage = 'de' | 'en' | 'fr' | 'fa' | 'tr' | 'ar' | 'uk' | 'ti' | 'so' | 'es'
 
-const UI_LANGUAGES: UiLanguage[] = ['de', 'en', 'fr', 'fa']
+const UI_LANGUAGES: UiLanguage[] = ['de', 'en', 'fr', 'fa', 'tr', 'ar', 'uk', 'ti', 'so', 'es']
 
 export function getIncludeRomanization(): boolean {
   const v = localStorage.getItem(KEY_ROMANIZATION)
@@ -98,4 +98,10 @@ export const UI_LANGUAGE_OPTIONS: { code: UiLanguage; label: string }[] = [
   { code: 'en', label: 'English' },
   { code: 'fr', label: 'Français' },
   { code: 'fa', label: 'فارسی' },
+  { code: 'tr', label: 'Türkçe' },
+  { code: 'ar', label: 'العربية' },
+  { code: 'uk', label: 'Українська' },
+  { code: 'ti', label: 'ትግርኛ' },
+  { code: 'so', label: 'Soomaali' },
+  { code: 'es', label: 'Español' },
 ]

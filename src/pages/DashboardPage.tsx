@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { copyTextToClipboard } from '../utils/clipboard'
 import { LanguageFlag } from '../components/LanguageFlag'
 import type { ClassRoom, Dialog, DialogFolder } from '../types'
-import { languageName } from '../types'
+import { languageLabel } from '../types'
 import { useI18n } from '../i18n/I18nContext'
 import { isStoryFolder } from '../../shared/story-project'
 import { StoryPictogram } from '../story/StoryPictogram'
@@ -123,7 +123,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     loadLibrary()
-      .catch((err) => setError(err instanceof Error ? err.message : 'Fehler beim Laden'))
+      .catch((err) => setError(err instanceof Error ? err.message : t('dash.loadError')))
       .finally(() => setLoading(false))
   }, [loadLibrary])
 
@@ -205,40 +205,40 @@ export function DashboardPage() {
 
   const createFolder = async () => {
     if (!canCreateFolder) return
-    const name = window.prompt('Name des neuen Ordners:')
+    const name = window.prompt(t('dash.folderAsk'))
     if (!name?.trim()) return
     setError('')
     try {
       const { folder } = await api.folders.create(name.trim(), currentFolderId)
       setFolders((prev) => [...prev, folder].sort((a, b) => a.name.localeCompare(b.name, 'de')))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ordner konnte nicht erstellt werden.')
+      setError(err instanceof Error ? err.message : t('dash.folderCreateError'))
     }
   }
 
   const renameFolder = async (folder: DialogFolder) => {
     if (!canManageFolder(folder)) return
-    const name = window.prompt('Neuer Ordnername:', folder.name)
+    const name = window.prompt(t('dash.folderRename'), folder.name)
     if (!name?.trim() || name.trim() === folder.name) return
     setError('')
     try {
       const { folder: updated } = await api.folders.update(folder.id, { name: name.trim() })
       setFolders((prev) => prev.map((f) => (f.id === updated.id ? updated : f)))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Umbenennen fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.renameError'))
     }
   }
 
   const renameDialog = async (dialog: Dialog) => {
     if (!canEditDialog(dialog)) return
-    const title = window.prompt('Neuer Dialogtitel:', dialog.title)
+    const title = window.prompt(t('dash.storyRename'), dialog.title)
     if (!title?.trim() || title.trim() === dialog.title) return
     setError('')
     try {
       const { dialog: updated } = await api.dialogs.update(dialog.id, { title: title.trim() })
       setDialogs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Umbenennen fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.renameError'))
     }
   }
 
@@ -254,13 +254,13 @@ export function DashboardPage() {
         setDialogs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
         token = updated.shareToken ?? null
       }
-      if (!token) throw new Error('Freigabe fehlgeschlagen.')
+      if (!token) throw new Error(t('dash.shareFail'))
       const url = `${window.location.origin}/share/${token}`
       await copyTextToClipboard(url)
       setShareCopiedId(dialog.id)
       setTimeout(() => setShareCopiedId(null), 2500)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Teilen fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.shareError'))
     } finally {
       setShareBusyId(null)
     }
@@ -274,7 +274,7 @@ export function DashboardPage() {
       const { dialog: updated } = await api.dialogs.setSharing(dialog.id, false)
       setDialogs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Freigabe beenden fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.shareStopError'))
     } finally {
       setShareBusyId(null)
     }
@@ -287,7 +287,7 @@ export function DashboardPage() {
     try {
       const { updated, dialogs: touched } = await api.folders.setSharing(folder.id, true)
       if (updated === 0) {
-        setError('Ordner enthält keine persönlichen Dialoge zum Freigeben.')
+        setError(t('dash.folderShareEmpty'))
         return
       }
       setDialogs((prev) => {
@@ -299,7 +299,7 @@ export function DashboardPage() {
       setShareCopiedId(folder.id)
       setTimeout(() => setShareCopiedId(null), 2500)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ordner-Freigabe fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.folderShareError'))
     } finally {
       setShareBusyId(null)
     }
@@ -316,7 +316,7 @@ export function DashboardPage() {
         return prev.map((d) => byId.get(d.id) ?? d)
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Freigabe beenden fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.shareStopError'))
     } finally {
       setShareBusyId(null)
     }
@@ -336,7 +336,7 @@ export function DashboardPage() {
       })
       setDialogs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Konnte die Geschichte nicht in einen Ordner legen.')
+      setError(err instanceof Error ? err.message : t('dash.moveIntoError'))
     } finally {
       setWrapBusyId(null)
     }
@@ -348,8 +348,8 @@ export function DashboardPage() {
     if (
       !confirm(
         story
-          ? `Geschichte „${folder.name}" wirklich löschen? Dialog, Storyboard und Film sind dann weg.`
-          : `Ordner „${folder.name}" löschen? Unterordner und Dialoge werden eine Ebene nach oben verschoben.`,
+          ? t('dash.deleteStoryAsk', { name: folder.name })
+          : t('dash.deleteFolderAsk', { name: folder.name }),
       )
     ) {
       return
@@ -364,19 +364,19 @@ export function DashboardPage() {
         else goToRoot()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.deleteError'))
     }
   }
 
   const deleteDialog = async (dialog: Dialog) => {
     if (!canEditDialog(dialog)) return
-    if (!confirm(`„${dialog.title}“ wirklich löschen? Das kann man nicht rückgängig machen.`)) return
+    if (!confirm(t('chrome.deleteConfirm', { title: dialog.title }))) return
     setError('')
     try {
       await api.dialogs.delete(dialog.id)
       setDialogs((d) => d.filter((x) => x.id !== dialog.id))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.deleteError'))
     }
   }
 
@@ -422,7 +422,7 @@ export function DashboardPage() {
       }
       setMoveItem(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verschieben fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.moveError'))
     }
   }
 
@@ -436,7 +436,7 @@ export function DashboardPage() {
     if (!copyDialog || !copyTargetFolderId) return
     const targetFolder = folders.find((f) => f.id === copyTargetFolderId)
     if (!targetFolder?.classId) {
-      setError('Zielordner ist kein Klassenordner.')
+      setError(t('dash.classOnly'))
       return
     }
     setCopyBusy(true)
@@ -450,7 +450,7 @@ export function DashboardPage() {
       setDialogs((prev) => [...prev, dialog])
       setCopyDialog(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kopieren fehlgeschlagen.')
+      setError(err instanceof Error ? err.message : t('dash.copyError'))
     } finally {
       setCopyBusy(false)
     }
@@ -467,7 +467,7 @@ export function DashboardPage() {
   if (loading) {
     return (
       <div className="page-center">
-        <p className="muted">Lade Bibliothek …</p>
+        <p className="muted">{t('dash.loading')}</p>
       </div>
     )
   }
@@ -486,11 +486,11 @@ export function DashboardPage() {
       <div className="page-header">
         <div>
           <h1>{t('dashboard.title')}</h1>
-          <p className="muted">Text, Bilder, Abspielen. Figuren und Räume im Katalog.</p>
+          <p className="muted">{t('dash.lead')}</p>
         </div>
         <div className="header-actions">
-          <Link to="/library" className="btn btn-secondary" title="Katalog">
-            Katalog
+          <Link to="/library" className="btn btn-secondary" title={t('chrome.catalog')}>
+            {t('chrome.catalog')}
           </Link>
           {canCreateFolder && (
             <button type="button" className="btn btn-ghost" onClick={createFolder}>
@@ -498,12 +498,12 @@ export function DashboardPage() {
             </button>
           )}
           <Link to={createLink} className="btn btn-primary">
-            {inStoryFolder && storyDialog ? 'Öffnen' : `+ ${t('dashboard.newDialog')}`}
+            {inStoryFolder && storyDialog ? t('dashboard.open') : `+ ${t('dashboard.newDialog')}`}
           </Link>
         </div>
       </div>
 
-      <nav className="breadcrumb" aria-label="Ordnerpfad">
+      <nav className="breadcrumb" aria-label={t('dash.path')}>
         <button type="button" className="breadcrumb-link" onClick={goToRoot}>
           {t('dashboard.root')}
         </button>
@@ -525,15 +525,13 @@ export function DashboardPage() {
 
       {inClassFolder && (
         <div className="alert alert-info">
-          Klassenordner: Alle Klassenmitglieder sehen die Dialoge hier. Unterordner anlegen,
-          umbenennen, verschieben und löschen können nur Lehrkräfte. Dialoge können von der
-          Eigentümerin/dem Eigentümer sowie von der Lehrkraft bearbeitet werden.
+          {t('dash.classNote')}
         </div>
       )}
 
       {!aiReady && (
         <div className="alert alert-warn">
-          GEMINI_API_KEY ist nicht gesetzt – KI-Funktionen sind deaktiviert.
+          {t('dash.aiOff')}
         </div>
       )}
 
@@ -541,34 +539,34 @@ export function DashboardPage() {
         <div className="empty-state">
           <h2>
             {inStoryFolder
-              ? 'Diese Geschichte ist noch leer'
+              ? t('dash.emptyStory')
               : currentFolderId
-                ? 'Ordner ist leer'
-                : 'Noch keine Geschichte'}
+                ? t('dash.emptyFolder')
+                : t('dash.emptyHome')}
           </h2>
           <p>
             {inStoryFolder
-              ? 'Text, Bilder und Abspielen liegen in diesem Ordner.'
+              ? t('dash.emptyStoryHint')
               : currentFolderId
                 ? inClassFolder
                   ? canManageClassFolders
-                    ? 'Ordner oder Geschichte hier anlegen.'
-                    : 'Geschichte starten – Ordner legt die Lehrkraft an.'
-                  : 'Ordner oder Geschichte hier anlegen.'
-                : 'Neue Geschichte = neuer Ordner. Figuren im Katalog.'}
+                    ? t('dash.emptyClassTeacher')
+                    : t('dash.emptyClassStudent')
+                  : t('dash.emptyHere')
+                : t('dash.emptyHomeHint')}
           </p>
           <div className="empty-state-actions">
             <Link to="/library" className="btn btn-secondary">
-              Katalog
+              {t('chrome.catalog')}
             </Link>
             {canCreateFolder && (
               <button type="button" className="btn btn-ghost" onClick={createFolder}>
-                Ordner anlegen
+                {t('dash.newFolder')}
               </button>
             )}
             {showNewStory && (
               <Link to={createLink} className="btn btn-primary">
-                Geschichte starten
+                {t('dash.newStory')}
               </Link>
             )}
           </div>
@@ -599,33 +597,31 @@ export function DashboardPage() {
                   <h3>{folder.name}</h3>
                 </button>
                 {story && (
-                  <p className="dialog-meta">
-                    Geschichte
-                  </p>
+                  <p className="dialog-meta">{t('dash.story')}</p>
                 )}
                 {story && storyDialog && (
                   <div className="library-card-actions">
                     <Link
                       to={`/dialog/${storyDialog.id}`}
                       className="story-icon-link"
-                      title="Text"
-                      aria-label="Text"
+                      title={t('chrome.text')}
+                      aria-label={t('chrome.text')}
                     >
                       <StoryPictogram name="text" />
                     </Link>
                     <Link
                       to={`/dialog/${storyDialog.id}/board`}
                       className="story-icon-link"
-                      title="Bilder"
-                      aria-label="Bilder"
+                      title={t('chrome.pictures')}
+                      aria-label={t('chrome.pictures')}
                     >
                       <StoryPictogram name="pictures" />
                     </Link>
                     <Link
                       to={`/dialog/${storyDialog.id}/slideshow`}
                       className="story-icon-link"
-                      title="Abspielen"
-                      aria-label="Abspielen"
+                      title={t('chrome.play')}
+                      aria-label={t('chrome.play')}
                     >
                       <StoryPictogram name="play" />
                     </Link>
@@ -637,7 +633,7 @@ export function DashboardPage() {
                       to={`/create?folder=${folder.id}`}
                       className="btn btn-primary btn-sm"
                     >
-                      Fortsetzen
+                      {t('dash.continue')}
                     </Link>
                   </div>
                 )}
@@ -648,14 +644,14 @@ export function DashboardPage() {
                       className="btn btn-ghost btn-sm"
                       onClick={() => renameFolder(folder)}
                     >
-                      Umbenennen
+                      {t('dashboard.rename')}
                     </button>
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={() => openMoveFolder(folder)}
                     >
-                      Verschieben
+                      {t('dashboard.move')}
                     </button>
                     {folder.scope !== 'class' && isTeacherOrMaster && (
                       <>
@@ -664,13 +660,13 @@ export function DashboardPage() {
                           className="btn btn-ghost btn-sm"
                           disabled={shareBusyId === folder.id}
                           onClick={() => void shareFolder(folder)}
-                          title="Alle Dialoge im Ordner öffentlich freigeben"
+                          title={t('dash.publicAll')}
                         >
                           {shareBusyId === folder.id
                             ? '…'
                             : shareCopiedId === folder.id
-                              ? 'Link kopiert'
-                              : 'Öffentlich'}
+                              ? t('dash.linkCopied')
+                              : t('dash.public')}
                         </button>
                         {dialogs.some(
                           (d) => d.folderId === folder.id && !d.classId && d.shareToken,
@@ -681,7 +677,7 @@ export function DashboardPage() {
                             disabled={shareBusyId === folder.id}
                             onClick={() => void stopShareFolder(folder)}
                           >
-                            Freigabe beenden
+                            {t('editor.stopShare')}
                           </button>
                         )}
                       </>
@@ -691,7 +687,7 @@ export function DashboardPage() {
                       className="btn btn-ghost btn-sm btn-danger"
                       onClick={() => deleteFolder(folder)}
                     >
-                      Löschen
+                      {t('common.delete')}
                     </button>
                   </div>
                 )}
@@ -706,20 +702,22 @@ export function DashboardPage() {
               <article key={d.id} className="library-card dialog-card">
                 <span
                   className="dialog-lang-flag"
-                  title={languageName(d.targetLanguage)}
-                  aria-label={languageName(d.targetLanguage)}
+                  title={languageLabel(d.targetLanguage)}
+                  aria-label={languageLabel(d.targetLanguage)}
                 >
                   <LanguageFlag code={d.targetLanguage} size="lg" />
                 </span>
                 <h3>
                   <Link to={`/dialog/${d.id}`} className="library-card-title-link">
-                    {d.title?.trim() ? d.title : 'Ohne Titel'}
+                    {d.title?.trim() ? d.title : t('chrome.untitled')}
                   </Link>
                 </h3>
                 <p className="dialog-meta">
-                  {languageName(d.targetLanguage)} · {d.sections.length} Abschnitt
-                  {d.sections.length !== 1 ? 'e' : ''}
-                  {inStoryFolder ? ' · in diesem Geschichten-Ordner' : ''}
+                  {languageLabel(d.targetLanguage)} ·{' '}
+                  {d.sections.length === 1
+                    ? t('dash.sectionOne', { n: d.sections.length })
+                    : t('dash.sectionMany', { n: d.sections.length })}
+                  {inStoryFolder ? ` · ${t('dash.inThisStory')}` : ''}
                 </p>
                 <div className="library-card-actions">
                   {editable ? (
@@ -727,24 +725,24 @@ export function DashboardPage() {
                       <Link
                         to={`/dialog/${d.id}`}
                         className="story-icon-link"
-                        title="Text"
-                        aria-label="Text"
+                        title={t('chrome.text')}
+                        aria-label={t('chrome.text')}
                       >
                         <StoryPictogram name="text" />
                       </Link>
                       <Link
                         to={`/dialog/${d.id}/board`}
                         className="story-icon-link"
-                        title="Bilder"
-                        aria-label="Bilder"
+                        title={t('chrome.pictures')}
+                        aria-label={t('chrome.pictures')}
                       >
                         <StoryPictogram name="pictures" />
                       </Link>
                       <Link
                         to={`/dialog/${d.id}/slideshow`}
                         className="story-icon-link"
-                        title="Abspielen"
-                        aria-label="Abspielen"
+                        title={t('chrome.play')}
+                        aria-label={t('chrome.play')}
                       >
                         <StoryPictogram name="play" />
                       </Link>
@@ -754,9 +752,9 @@ export function DashboardPage() {
                           className="btn btn-ghost btn-sm"
                           disabled={wrapBusyId === d.id}
                           onClick={() => void wrapDialog(d)}
-                          title="Legt Dialog, Storyboard und Film in einen Geschichten-Ordner"
+                          title={t('dash.asStoryTitle')}
                         >
-                          {wrapBusyId === d.id ? '…' : 'Als Geschichte'}
+                          {wrapBusyId === d.id ? '…' : t('dash.asStory')}
                         </button>
                       )}
                       <button
@@ -764,14 +762,14 @@ export function DashboardPage() {
                         className="btn btn-ghost btn-sm"
                         onClick={() => renameDialog(d)}
                       >
-                        Umbenennen
+                        {t('dashboard.rename')}
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => openMoveDialog(d)}
                       >
-                        Verschieben
+                        {t('dashboard.move')}
                       </button>
                       {isPersonal && isTeacherOrMaster && (
                         <button
@@ -779,15 +777,15 @@ export function DashboardPage() {
                           className="btn btn-ghost btn-sm"
                           disabled={shareBusyId === d.id}
                           onClick={() => void shareDialog(d)}
-                          title="Öffentlich teilen — Link + Eintrag unter Öffentliche Dialoge"
+                          title={t('dash.shareTitle')}
                         >
                           {shareBusyId === d.id
                             ? '…'
                             : shareCopiedId === d.id
-                              ? 'Link kopiert'
+                              ? t('dash.linkCopied')
                               : d.shareToken
-                                ? 'Link kopieren'
-                                : 'Teilen'}
+                                ? t('dash.copyLink')
+                                : t('dash.share')}
                         </button>
                       )}
                       {isPersonal && isTeacherOrMaster && d.shareToken && (
@@ -797,7 +795,7 @@ export function DashboardPage() {
                           disabled={shareBusyId === d.id}
                           onClick={() => void stopSharing(d)}
                         >
-                          Freigabe beenden
+                          {t('editor.stopShare')}
                         </button>
                       )}
                       {isPersonal && hasClassFolders && isTeacherOrMaster && (
@@ -806,7 +804,7 @@ export function DashboardPage() {
                           className="btn btn-ghost btn-sm"
                           onClick={() => openCopyToClass(d)}
                         >
-                          In Klasse kopieren
+                          {t('dash.copyTitle')}
                         </button>
                       )}
                       <button
@@ -814,19 +812,19 @@ export function DashboardPage() {
                         className="btn btn-ghost btn-sm btn-danger"
                         onClick={() => deleteDialog(d)}
                       >
-                        Löschen
+                        {t('common.delete')}
                       </button>
                     </>
                   ) : (
                     <>
                       <Link to={`/dialog/${d.id}`} className="btn btn-secondary btn-sm">
-                        Ansehen
+                        {t('dash.view')}
                       </Link>
                       <Link
                         to={`/dialog/${d.id}/slideshow`}
                         className="btn btn-secondary btn-sm"
                       >
-                        Diashow
+                        {t('dash.slideshow')}
                       </Link>
                     </>
                   )}
@@ -840,8 +838,8 @@ export function DashboardPage() {
       {moveItem && (
         <div className="modal-backdrop" onClick={() => setMoveItem(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Verschieben</h2>
-            <p className="muted">„{moveItem.name}" nach:</p>
+            <h2>{t('dashboard.move')}</h2>
+            <p className="muted">{t('dash.moveTo', { name: moveItem.name })}</p>
             <select
               className="input"
               value={moveTargetId}
@@ -855,10 +853,10 @@ export function DashboardPage() {
             </select>
             <div className="modal-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setMoveItem(null)}>
-                Abbrechen
+                {t('common.cancel')}
               </button>
               <button type="button" className="btn btn-primary" onClick={confirmMove}>
-                Verschieben
+                {t('dashboard.move')}
               </button>
             </div>
           </div>
@@ -868,9 +866,9 @@ export function DashboardPage() {
       {copyDialog && (
         <div className="modal-backdrop" onClick={() => !copyBusy && setCopyDialog(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>In Klasse kopieren</h2>
+            <h2>{t('dash.copyTitle')}</h2>
             <p className="muted">
-              „{copyDialog.title}" in einen Klassenordner kopieren:
+              {t('dash.copyAsk', { name: copyDialog.title })}
             </p>
             <select
               className="input"
@@ -890,7 +888,7 @@ export function DashboardPage() {
                 disabled={copyBusy}
                 onClick={() => setCopyDialog(null)}
               >
-                Abbrechen
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -898,7 +896,7 @@ export function DashboardPage() {
                 disabled={copyBusy || !copyTargetFolderId}
                 onClick={confirmCopyToClass}
               >
-                {copyBusy ? 'Kopiere …' : 'Kopieren'}
+                {copyBusy ? t('dash.copying') : t('dash.copy')}
               </button>
             </div>
           </div>

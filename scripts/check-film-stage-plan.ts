@@ -685,12 +685,22 @@ if (api.slice(saveAt, applyAt).includes('gateAi') || api.slice(applyAt, afterApp
   fail('Speichern und Anwenden verbrauchen keine KI-Punkte')
 }
 const page = readFileSync(new URL('../src/story/FilmScenePlan.tsx', import.meta.url), 'utf8')
-if (!page.includes('Auf alle Bühnen anwenden') || !page.includes('Geschichte einmal lesen')) fail('die Knöpfe fehlen')
+if (
+  (!page.includes('Auf alle Bühnen anwenden') && !page.includes('plan.applyAll')) ||
+  (!page.includes('Geschichte einmal lesen') && !page.includes('plan.readOnce'))
+) {
+  fail('die Knöpfe fehlen')
+}
 if (!page.includes('mergePlanDrafts') || !page.includes('onFocus') || !page.includes('onBlur')) {
   fail('Entwürfe bleiben, gespeichert wird beim Verlassen')
 }
 if (!page.includes('parkKitchenPending')) fail('die Küche wird auf die Bühnen gelegt')
-if (!page.includes('Auch diese ändern') || !page.includes('Diese behalten')) fail('die Rückfrage fehlt')
+if (
+  (!page.includes('Auch diese ändern') && !page.includes('plan.changeThese')) ||
+  (!page.includes('Diese behalten') && !page.includes('plan.keepThese'))
+) {
+  fail('die Rückfrage fehlt')
+}
 const planDoc = readFileSync(new URL('../docs/ZEBLA_PLAN.md', import.meta.url), 'utf8')
 if (!planDoc.includes('Szenenplan') || !planDoc.includes('Prüfschleife')) fail('der Plan nennt den Szenenplan')
 

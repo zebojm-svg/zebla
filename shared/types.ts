@@ -462,6 +462,9 @@ export const LANGUAGES = [
   { code: 'cs', name: 'Tschechisch' },
   { code: 'hu', name: 'Ungarisch' },
   { code: 'ko', name: 'Koreanisch' },
+  { code: 'uk', name: 'Ukrainisch' },
+  { code: 'ti', name: 'Tigrinisch' },
+  { code: 'so', name: 'Somali' },
 ] as const
 
 export const RTL_LANGUAGES = new Set(['ar', 'fa'])
@@ -483,6 +486,7 @@ export const ROMANIZATION_LANGUAGES = new Set([
   'th',
   'hi',
   'uk',
+  'ti',
 ])
 
 export function needsRomanization(code: string): boolean {
@@ -491,6 +495,39 @@ export function needsRomanization(code: string): boolean {
 
 export function languageName(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.name ?? code
+}
+
+/** Name in der eigenen Schrift, für die Sprachwahl. */
+const LANGUAGE_ENDOYNYM: Record<string, string> = {
+  de: 'Deutsch',
+  en: 'English',
+  fr: 'Français',
+  es: 'Español',
+  it: 'Italiano',
+  pt: 'Português',
+  nl: 'Nederlands',
+  pl: 'Polski',
+  tr: 'Türkçe',
+  ja: '日本語',
+  zh: '中文',
+  ar: 'العربية',
+  fa: 'فارسی',
+  ru: 'Русский',
+  sv: 'Svenska',
+  da: 'Dansk',
+  no: 'Norsk',
+  el: 'Ελληνικά',
+  cs: 'Čeština',
+  hu: 'Magyar',
+  ko: '한국어',
+  uk: 'Українська',
+  ti: 'ትግርኛ',
+  so: 'Soomaali',
+}
+
+export function languageLabel(code: string): string {
+  const key = code.slice(0, 2).toLowerCase()
+  return LANGUAGE_ENDOYNYM[key] ?? languageName(code)
 }
 
 const QUIET_MUSIC: Record<string, string> = {
@@ -515,6 +552,9 @@ const QUIET_MUSIC: Record<string, string> = {
   cs: 'tschechische',
   hu: 'ungarische',
   ko: 'koreanische',
+  uk: 'ukrainische',
+  ti: 'tigrinische',
+  so: 'somalische',
 }
 
 /** Knopf für die leise Musik, benannt nach der Zielsprache. */
@@ -556,6 +596,8 @@ const LANGUAGE_COUNTRY_CODES: Record<string, string> = {
   th: 'th',
   hi: 'in',
   uk: 'ua',
+  ti: 'er',
+  so: 'so',
 }
 
 /** Ländercode für Flaggen-CDN (z. B. flagcdn.com/w40/{code}.png). */

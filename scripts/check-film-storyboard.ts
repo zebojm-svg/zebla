@@ -456,24 +456,28 @@ if (!pageSrc.includes('boardFollowsDialog')) fail('Board merkt wenn der Dialog n
 if (pageSrc.includes('Zielsprache machen')) {
   fail('Board hat keinen Knopf Zielsprache machen — das bleibt unter Text')
 }
-if (!pageSrc.includes('Zielsprache machst du unter Text')) {
+if (!pageSrc.includes('Zielsprache machst du unter Text') && !pageSrc.includes('board.targetOnText')) {
   fail('fehlende Zielsprache: Hinweis auf Text, kein zweiter Knopf')
 }
-if (!pageSrc.includes('Deutsch unter die Zeilen')) fail('Board hat den Knopf Deutsch unter die Zeilen für alte Filme')
-if (!pageSrc.includes('Bilder planen')) fail('Board hat einen Knopf Bilder planen')
+if (!pageSrc.includes('Deutsch unter die Zeilen') && !pageSrc.includes('editor.germanUnder')) {
+  fail('Board hat den Knopf Deutsch unter die Zeilen für alte Filme')
+}
+if (!pageSrc.includes('Bilder planen') && !pageSrc.includes('board.planPictures')) {
+  fail('Board hat einen Knopf Bilder planen')
+}
 if (pageSrc.includes('Storyboard erzeugen')) {
   fail('Storyboard erzeugen ist derselbe Job wie Bilder planen — nur ein Knopf')
 }
 if (pageSrc.includes("'Planen'") || pageSrc.includes('"Planen"') || pageSrc.includes('>Planen<')) {
   fail('kein zweiter Knopf Planen neben Bilder planen')
 }
-if (!pageSrc.includes('Deutsch reicht')) {
+if (!pageSrc.includes('Deutsch reicht') && !pageSrc.includes('board.germanEnough')) {
   fail('Leerzustand: Deutsch reicht, ohne auf die Zielsprache zu warten')
 }
 if ((pageSrc.match(/btn-primary/g) || []).length !== 1) {
   fail('auf der Bilder-Seite ist der grüne Knopf der leere Zustand, der nächste Schritt steht daneben')
 }
-const emptyBoard = pageSrc.split('empty-state')[1]?.split(')}')[0] ?? ''
+const emptyBoard = pageSrc.split('empty-state')[1]?.split('</div>')[0] ?? ''
 if (!emptyBoard.includes('btn-primary')) fail('Leerzustand: ein Satz plus Bilder planen')
 if ((emptyBoard.match(/btn-primary/g) || []).length !== 1) {
   fail('Leerzustand: nur der Knopf Bilder planen')
@@ -485,16 +489,19 @@ const editorSrc = readFileSync(new URL('../src/pages/DialogEditorPage.tsx', impo
 if (!editorSrc.includes('filmStoryboard: null')) {
   fail('Dialog daraus machen löscht den alten Bildplan')
 }
-if (!editorSrc.includes('Zielsprache machen')) {
+if (!editorSrc.includes('Zielsprache machen') && !editorSrc.includes('editor.makeTarget')) {
   fail('Dialog daraus machen: danach Zielsprache per Knopf')
 }
 if (editorSrc.includes('dann Bilder → Vom Text neu')) {
   fail('Dialog daraus machen verlangt nicht Zielsprache vor den Bildern')
 }
-if (!editorSrc.includes('Bilder planen') || !editorSrc.includes('Deutsch reicht')) {
+if (
+  (!editorSrc.includes('Bilder planen') && !editorSrc.includes('editor.madeScenes')) ||
+  (!editorSrc.includes('Deutsch reicht') && !editorSrc.includes('editor.madeScenes'))
+) {
   fail('nach Dialog daraus machen: Bilder planen ohne Zielsprache')
 }
-if (!editorSrc.includes('Deutsch unter die Zeilen')) {
+if (!editorSrc.includes('Deutsch unter die Zeilen') && !editorSrc.includes('editor.germanUnder')) {
   fail('alte Filme: Deutsch unter die Zeilen ohne die Bilder zu löschen')
 }
 if (!editorSrc.includes('LineLanguageLayers')) {

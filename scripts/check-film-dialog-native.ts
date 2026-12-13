@@ -229,13 +229,13 @@ if (!aiSrc.includes('ALLE Regie auf Deutsch')) {
 }
 
 const editorSrc = readFileSync(new URL('../src/pages/DialogEditorPage.tsx', import.meta.url), 'utf8')
-if (!editorSrc.includes('Zielsprache machen')) {
+if (!editorSrc.includes('Zielsprache machen') && !editorSrc.includes('editor.makeTarget')) {
   fail('Dialog-Seite hat den Knopf Zielsprache machen')
 }
 if (editorSrc.includes('disabled={!!busy || !dialogNeedsTargetTranslation')) {
   fail('linker Knopf Zielsprache machen darf nicht stumm disabled sein — sonst passiert beim Klick nichts')
 }
-if (!editorSrc.includes('Zielsprache läuft')) {
+if (!editorSrc.includes('Zielsprache läuft') && !editorSrc.includes('editor.targetRunning')) {
   fail('Knopf zeigt «Zielsprache läuft …», nicht stilles Warten')
 }
 if (!editorSrc.includes('applyTranslateResult')) {
@@ -244,7 +244,7 @@ if (!editorSrc.includes('applyTranslateResult')) {
 if (!editorSrc.includes('dialog-target-feedback')) {
   fail('Fehler und Ergebnis stehen neben dem Knopf, nicht nur oben auf der Seite')
 }
-if (!editorSrc.includes('Deutsch unter die Zeilen')) {
+if (!editorSrc.includes('Deutsch unter die Zeilen') && !editorSrc.includes('editor.germanUnder')) {
   fail('Dialog-Seite hat den Knopf Deutsch unter die Zeilen für alte Filme')
 }
 if (!editorSrc.includes('LineLanguageLayers')) {
@@ -259,7 +259,11 @@ if (!editorSrc.includes('includeRomanization')) {
 if (!editorSrc.includes('translateTargetUntilDone')) {
   fail('Dialog-Seite macht Zielsprache in Runden, nicht in einem Rutsch')
 }
-if (!editorSrc.includes('noch ${remainingLines} Zeilen') && !editorSrc.includes('zielspracheBusyLabel')) {
+if (
+  !editorSrc.includes('noch ${remainingLines} Zeilen') &&
+  !editorSrc.includes('zielspracheBusyLabel') &&
+  !editorSrc.includes('editor.linesLeft')
+) {
   fail('Knopf zeigt «noch X Zeilen» während die Runden laufen')
 }
 if (!editorSrc.includes('translateTimeoutHintDe')) {
@@ -272,13 +276,13 @@ if (boardSrc.includes('Zielsprache machen')) {
 if (boardSrc.includes('translateTargetUntilDone')) {
   fail('Bilder-Seite übersetzt nicht — Zielsprache bleibt unter Text')
 }
-if (!boardSrc.includes('Zielsprache machst du unter Text')) {
+if (!boardSrc.includes('Zielsprache machst du unter Text') && !boardSrc.includes('board.targetOnText')) {
   fail('fehlende Zielsprache: Hinweis auf Text, kein zweiter Knopf')
 }
-if (!boardSrc.includes('Deutsch unter die Zeilen')) {
+if (!boardSrc.includes('Deutsch unter die Zeilen') && !boardSrc.includes('editor.germanUnder')) {
   fail('Bilder-Seite hat den Knopf Deutsch unter die Zeilen für alte Filme')
 }
-if (!boardSrc.includes('Bilder planen')) {
+if (!boardSrc.includes('Bilder planen') && !boardSrc.includes('board.planPictures')) {
   fail('Bilder-Seite hat einen Knopf Bilder planen')
 }
 if (boardSrc.includes('Storyboard erzeugen')) {
@@ -287,7 +291,7 @@ if (boardSrc.includes('Storyboard erzeugen')) {
 if (boardSrc.includes("'Planen'") || boardSrc.includes('"Planen"') || boardSrc.includes('>Planen<')) {
   fail('kein zweiter Knopf Planen — Bilder planen reicht')
 }
-if (!boardSrc.includes('Deutsch reicht')) {
+if (!boardSrc.includes('Deutsch reicht') && !boardSrc.includes('board.germanEnough')) {
   fail('Leerzustand: Deutsch reicht für den Bildplan, ohne Persisch')
 }
 if (boardSrc.includes('erst dann spricht')) {
@@ -296,7 +300,7 @@ if (boardSrc.includes('erst dann spricht')) {
 if (!boardSrc.includes('{board ? (')) {
   fail('Bilder planen oben nur wenn schon ein Plan da ist — Leerzustand hat denselben Knopf')
 }
-const emptyBlock = boardSrc.split('empty-state')[1]?.split(')}')[0] ?? ''
+const emptyBlock = boardSrc.split('empty-state')[1]?.split('</div>')[0] ?? ''
 if (!emptyBlock.includes('btn-primary')) fail('Leerzustand: ein grüner Knopf')
 if ((emptyBlock.match(/btn-primary/g) || []).length !== 1) {
   fail('Leerzustand: nur ein grüner Knopf')
@@ -307,7 +311,10 @@ if (emptyBlock.includes('Zielsprache machen')) {
 if (editorSrc.includes('dann Bilder → Vom Text neu')) {
   fail('Dialog daraus machen verlangt nicht Zielsprache vor den Bildern')
 }
-if (!editorSrc.includes('Bilder planen') || !editorSrc.includes('Deutsch reicht')) {
+if (
+  (!editorSrc.includes('Bilder planen') && !editorSrc.includes('editor.madeScenes')) ||
+  (!editorSrc.includes('Deutsch reicht') && !editorSrc.includes('editor.madeScenes'))
+) {
   fail('nach Dialog daraus machen: Bilder ohne Zielsprache')
 }
 const layersSrc = readFileSync(
@@ -321,7 +328,9 @@ if (layersSrc.includes('Zielsprache (')) fail('Schild heißt Zielsprache, Sprach
 if (!/return 'Deutsch'\s*$/m.test(layersSrc)) fail('Deutsch-Schicht hat ein eigenes Schild')
 if (!/return 'Zielsprache'\s*$/m.test(layersSrc)) fail('Zielsprache hat ein eigenes Schild')
 if (!layersSrc.includes('>Birkenbihl<')) fail('Birkenbihl hat ein eigenes Schild')
-if (!layersSrc.includes('>Lautschrift<')) fail('Lautschrift hat ein eigenes Schild')
+if (!layersSrc.includes('>Lautschrift<') && !layersSrc.includes('editor.phonetic')) {
+  fail('Lautschrift hat ein eigenes Schild')
+}
 const beatSrc = readFileSync(new URL('../src/story/FilmSceneGenerate.tsx', import.meta.url), 'utf8')
 if (!beatSrc.includes('LineLanguageLayers')) {
   fail('Board-Comic-Zeile zeigt die drei Sprachschichten')
@@ -335,17 +344,20 @@ if (!beatSrc.includes('Bilder planen')) {
 if (beatSrc.includes('Zielsprache machen')) {
   fail('Comic-Zeile hat keinen Knopf Zielsprache machen — das bleibt unter Text')
 }
-if (!beatSrc.includes('Zielsprache machst du unter Text')) {
+if (!beatSrc.includes('Zielsprache machst du unter Text') && !beatSrc.includes('board.targetOnText')) {
   fail('Comic-Zeile: fehlende Zielsprache verweist auf Text')
 }
 const previewSrc = readFileSync(new URL('../src/story/FilmScenePreview.tsx', import.meta.url), 'utf8')
 if (previewSrc.includes('Zielsprache machen')) {
   fail('Szene-Abspielen hat keinen Knopf Zielsprache machen — das bleibt unter Text')
 }
-if (!previewSrc.includes('Zielsprache machst du unter Text')) {
+if (!previewSrc.includes('Zielsprache machst du unter Text') && !previewSrc.includes('board.targetOnText')) {
   fail('Szene-Abspielen: fehlende Zielsprache verweist auf Text')
 }
-if (!editorSrc.includes('id="ki-werkzeuge"') || !editorSrc.includes('Zielsprache machen')) {
+if (
+  !editorSrc.includes('id="ki-werkzeuge"') ||
+  (!editorSrc.includes('Zielsprache machen') && !editorSrc.includes('editor.makeTarget'))
+) {
   fail('Zielsprache machen bleibt unter Text bei den KI-Werkzeugen')
 }
 
@@ -566,11 +578,15 @@ const oneBad = linesPendingAudio(audioLines, {
 if (oneBad.batch.length !== 3 || oneBad.batch.some((line) => line.id === 'z6')) {
   fail('auch eine Liste wird auf 3 Zeilen gekürzt')
 }
-if (!slideshowPage.includes('Sprachzeilen gespeichert') || !slideshowPage.includes('Alles bereit') || !slideshowPage.includes('TTS_ENSURE_BATCH')) {
+if (
+  !slideshowPage.includes('Sprachzeilen gespeichert') ||
+  (!slideshowPage.includes('Alles bereit') && !slideshowPage.includes('slideshow.ready')) ||
+  !slideshowPage.includes('TTS_ENSURE_BATCH')
+) {
   fail('Abspielen zählt Sprachzeilen und holt sie in Paketen')
 }
-if (!slideshowCss.includes('min-aspect-ratio: 13/10') || !slideshowCss.includes('flex: 0 0 60%')) {
-  fail('bei einem breiten Fenster steht der Text rechts neben dem Bild')
+if (!slideshowCss.includes('height: 100dvh') || !slideshowCss.includes('object-fit: fill')) {
+  fail('das Bild füllt den Bereich, der Text steht darunter')
 }
 const audioRoute = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 if (!audioRoute.includes('followUp') || !audioRoute.includes('failedIds') && !readFileSync(new URL('../lib/dialog-audio.ts', import.meta.url), 'utf8').includes('failedIds')) {
