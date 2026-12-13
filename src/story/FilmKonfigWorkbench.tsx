@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import { useI18n } from '../i18n/I18nContext'
+import { shownSpeaker } from '../i18n/shownSpeaker'
 import type { Dialog } from '../types'
 import { inferDialogLineKind } from '../../shared/types'
 import { lineGermanText } from '../../shared/film-dialog-native'
@@ -51,10 +53,10 @@ const FilmKonfigStage3d = lazy(() =>
 )
 import type { StoryArtStyleId } from '../../shared/story-art-styles'
 
-const MODES: Array<{ id: KonfigWorkbenchMode; label: string }> = [
-  { id: 'figures', label: 'Figuren planen' },
-  { id: 'rooms', label: 'Räume planen' },
-  { id: 'stills', label: 'Szenenbilder' },
+const MODES: Array<{ id: KonfigWorkbenchMode; label: 'board.planFigures' | 'board.planRooms' | 'board.sceneStills' }> = [
+  { id: 'figures', label: 'board.planFigures' },
+  { id: 'rooms', label: 'board.planRooms' },
+  { id: 'stills', label: 'board.sceneStills' },
 ]
 
 type Props = {
@@ -82,6 +84,7 @@ export function FilmKonfigWorkbench({
   jumpPlace,
   jumpPanelId,
 }: Props) {
+  const { t } = useI18n()
   const [mode, setMode] = useState<KonfigWorkbenchMode>(initialMode)
   const [selectedPerson, setSelectedPerson] = useState('')
   const [selectedPlace, setSelectedPlace] = useState('')
@@ -1056,7 +1059,7 @@ export function FilmKonfigWorkbench({
             disabled={locked}
             onClick={() => setMode(item.id)}
           >
-            {item.label}
+            {t(item.label)}
           </button>
         ))}
       </div>
@@ -1475,7 +1478,13 @@ export function FilmKonfigWorkbench({
                     {sceneDialogLines.map((line) => {
                       const kind = line.kind ?? inferDialogLineKind(line)
                       const text = lineGermanText(line, dialog.targetLanguage, dialog.sourceLanguage)
-                      const speaker = kind === 'action' ? 'Handlung' : line.speaker?.trim() || '—'
+                      const rawSpeaker = line.speaker?.trim() || ''
+                      const speaker =
+                        kind === 'action'
+                          ? t('editor.lineAction')
+                          : rawSpeaker
+                            ? shownSpeaker(rawSpeaker, t('chrome.narrator'))
+                            : '—'
                       const active = currentPanelLineIds.has(line.id)
                       return (
                         <li
@@ -1484,7 +1493,7 @@ export function FilmKonfigWorkbench({
                         >
                           <span className="film-konfig-dialog-who">
                             {speaker}
-                            {kind === 'narrator' ? ' (Erzähler)' : kind === 'action' ? '' : null}
+                            {kind === 'narrator' ? ` (${t('chrome.narrator')})` : kind === 'action' ? '' : null}
                           </span>
                           <span className="film-konfig-dialog-text">{text || '—'}</span>
                         </li>
@@ -1563,7 +1572,7 @@ export function FilmKonfigWorkbench({
                 disabled={locked || !paintDraft.trim()}
                 onClick={() => void sendPaint()}
               >
-                {busy === 'paint' ? 'Maler läuft …' : 'Senden — jetzt malen'}
+                {busy === 'paint' ? 'Maler läuft …' : t('board.sendPaint')}
               </button>
             </div>
             {busy === 'regie-review' ? (

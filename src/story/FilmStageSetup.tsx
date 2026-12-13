@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { useI18n } from '../i18n/I18nContext'
 import { uniqueNames } from '../../shared/film-stage-beautify'
 import { newPlaceKey, stageCatalog, type StagePlaceRef } from '../../shared/film-stage-places'
 import { stageRoomFor } from '../../shared/film-stage-rooms'
@@ -63,6 +64,7 @@ function imageSize(url: string): Promise<{ w: number; h: number } | null> {
 }
 
 export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: Props) {
+  const { t } = useI18n()
   const [sentence, setSentence] = useState(dialog.stageStyleSentence ?? '')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -398,7 +400,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
 
   return (
     <section className="film-stage-setup">
-      <h2>Stil und Orte</h2>
+      <h2>{t('board.stylePlaces')}</h2>
       <p className="muted">
         Ein Satz und ein Beispielbild gelten für die ganze Geschichte. Die Orte kommen aus der Geschichte.
         Jeder Ort wird einmal leer gezeichnet, drinnen oder draussen, ohne Personen. Das ist der Hintergrund
@@ -436,7 +438,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
         ) : null}
       </div>
       {error ? <p className="alert alert-error">{error}</p> : null}
-      <h2>Orte</h2>
+      <h2>{t('board.places')}</h2>
       <p className="muted">
         Ein Abschnitt ist ein Ort. Der Name kommt aus dem Titel oder dem Erzählersatz. Du kannst ihn ändern,
         Orte zusammenlegen oder einen neuen dazufügen.
@@ -639,7 +641,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       >
         {busy === 'vorschlag' ? 'Stelle …' : 'Vorschlag für alle Zeilen'}
       </button>
-      <h2>Figuren</h2>
+      <h2>{t('board.figures')}</h2>
       <p className="muted">
         Unter dem Namen steht, wie die Person aussieht. Der Figurenbogen bleibt ganz.
         Beim Verschönern ist er die Vorlage für Gesicht, Haar und Kleidung.

@@ -52,7 +52,7 @@ if (!hook.includes('AnalyserNode')) fail('Mund folgt der Lautstärke')
 if (!hook.includes('100')) fail('Mund wechselt etwa zehnmal pro Sekunde')
 if (!css.includes('scale(1.006)')) fail('leichtes Atmen')
 if (!css.includes('4s')) fail('Atemzug vier Sekunden')
-if (!ui.includes('Lebendig machen (${livingN} KI-Bilder)')) fail('Knopf nennt die Zahl der KI-Bilder')
+if (!ui.includes('board.living') || !ui.includes('livingN')) fail('Knopf nennt die Zahl der KI-Bilder')
 if (!api.includes('Zuerst nur Ramo in der Park-Geschichte.')) fail('der Versuch bleibt bei Ramo')
 if (!api.includes('livingMouthPrompt') || !api.includes('livingEyesPrompt')) fail('Edits nutzen die enge Vorlage')
 

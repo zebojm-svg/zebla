@@ -5,6 +5,7 @@ import { LineLanguageLayers } from '../components/LineLanguageLayers'
 import { LanguageFlag } from '../components/LanguageFlag'
 import { inferDialogLineKind, LANGUAGES, languageLabel, languageName, needsRomanization } from '../types'
 import { useI18n } from '../i18n/I18nContext'
+import { shownSpeaker } from '../i18n/shownSpeaker'
 import { getIncludeRomanization, setIncludeRomanization, getAskVisualQuestions, setAskVisualQuestions } from '../lib/preferences'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
@@ -56,7 +57,7 @@ export function DialogEditorPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  const [targetFeedback, setTargetFeedback] = useState('Noch kein Klick.')
+  const [targetFeedback, setTargetFeedback] = useState('')
   const [remainingLines, setRemainingLines] = useState<number | null>(null)
   const [translateLang, setTranslateLang] = useState('en')
   const [includeRomanization, setIncludeRomanizationState] = useState(true)
@@ -798,14 +799,12 @@ export function DialogEditorPage() {
 
         {uniqueSpeakersInDialog(dialog).length > 0 && (
           <div className="dialog-meta-block speaker-gender-block">
-            <h3 className="dialog-meta-label">Geschlecht der Sprecher</h3>
-            <p className="muted dialog-meta-hint">
-              Falls die KI das Geschlecht aus dem Namen nicht erkennt – wichtig für Stimme und Erscheinungsbild.
-            </p>
+            <h3 className="dialog-meta-label">{t('editor.speakerSex')}</h3>
+            <p className="muted dialog-meta-hint">{t('editor.speakerSexHint')}</p>
             <div className="speaker-gender-grid">
               {uniqueSpeakersInDialog(dialog).map((speaker) => (
                 <label key={speaker} className="speaker-gender-row">
-                  <span className="speaker-gender-name">{speaker}</span>
+                  <span className="speaker-gender-name">{shownSpeaker(speaker, t('chrome.narrator'))}</span>
                   <select
                     value={speakerGender(dialog, speaker) ?? ''}
                     disabled={!!busy}
@@ -823,9 +822,7 @@ export function DialogEditorPage() {
                           characterBible,
                         })
                         setDialog(d)
-                        setStatus(
-                          'Geschlecht gespeichert. Bei Bedarf „Bilder / Bilderskript (KI)“ und Audio neu erstellen.',
-                        )
+                        setStatus(t('editor.sexSaved'))
                       })
                     }}
                   >
@@ -1162,7 +1159,7 @@ export function DialogEditorPage() {
               <div key={line.id} className="dialog-line">
                 <div className="dialog-line-body">
                   <div className="dialog-line-head">
-                    <strong className="speaker">{line.speaker}</strong>
+                    <strong className="speaker">{shownSpeaker(line.speaker, t('chrome.narrator'))}</strong>
                     <select
                       className="input dialog-line-kind"
                       value={inferDialogLineKind(line)}
@@ -1175,9 +1172,9 @@ export function DialogEditorPage() {
                         }
                       }}
                     >
-                      <option value="speech">Dialog</option>
-                      <option value="action">Handlung</option>
-                      <option value="narrator">Erzähler</option>
+                      <option value="speech">{t('editor.lineSpeech')}</option>
+                      <option value="action">{t('editor.lineAction')}</option>
+                      <option value="narrator">{t('chrome.narrator')}</option>
                     </select>
                   </div>
                   <LineLanguageLayers

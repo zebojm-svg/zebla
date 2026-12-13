@@ -213,7 +213,7 @@ if (!readFileSync('src/story/FilmStillArrange.tsx', 'utf8').includes('Bühne —
   fail('Bühne ist das Bild, nicht das gemalte Foto')
 }
 const konfigUi = readFileSync('src/story/FilmKonfigWorkbench.tsx', 'utf8')
-if (!konfigUi.includes('Figuren planen')) fail('Konfig: Figuren planen')
+if (!konfigUi.includes('Figuren planen') && !konfigUi.includes('board.planFigures')) fail('Konfig: Figuren planen')
 if (!readFileSync('lib/film-storyboard.ts', 'utf8').includes('filmKonfigModeActive')) {
   fail('Konfig-Modus stoppt stillen Stammbild-Lauf')
 }
@@ -815,7 +815,7 @@ if (!readFileSync('shared/film-room-plate.ts', 'utf8').includes('placesMissingRo
 }
 if (!boardSrc.includes('reviewFilmScene')) fail('Gesamtschau: ein Schritt je Anfrage')
 const sceneGenUi = readFileSync('src/story/FilmSceneGenerate.tsx', 'utf8')
-if (!sceneGenUi.includes('Szene prüfen')) {
+if (!sceneGenUi.includes('Szene prüfen') && !sceneGenUi.includes('board.checkScene')) {
   fail('Szene prüfen: Knopf in der Szene-Leiste')
 }
 if (!sceneGenUi.includes('film-scene-action-row') || !sceneGenUi.includes('stats.done > 0')) {

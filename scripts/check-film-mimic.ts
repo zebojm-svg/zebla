@@ -67,7 +67,8 @@ assert.match(mimicPrompt({ name: 'Schöme', mood: 'spricht', placeLabel: 'Im Par
 assert.match(mimicPrompt({ name: 'Ramo', mood: 'denkt' }), /slightly upward/)
 
 const ui = readFileSync('src/story/FilmSceneBase.tsx', 'utf8')
-assert.match(ui, /Mimik malen \(\$\{cast\.humans\.length \* 3\} KI-Bilder\)/)
+assert.match(ui, /board\.mimic/)
+assert.match(ui, /cast\.humans\.length \* 3/)
 assert.match(ui, /cast\.facing && humans\.length === 2/)
 const api = readFileSync('api/[...slug].ts', 'utf8')
 assert.match(api, /film-stage-mimic/)

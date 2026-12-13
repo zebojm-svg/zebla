@@ -150,6 +150,7 @@ export function FilmSceneGenerateBar({
   onApproveSceneRefs,
   konfigMode,
 }: Props) {
+  const { t } = useI18n()
   const stats = sceneStillProgress(panels, styleId)
   const hint = stillLibraryHintDe(panels)
   const harvestNotes = sceneHarvestNotesDe(panels)
@@ -165,17 +166,17 @@ export function FilmSceneGenerateBar({
     ? paintingOne
       ? 'Bild wird neu gemalt …'
       : progress?.reviewing
-        ? progress.stepDe || 'Szene prüfen …'
+        ? progress.stepDe || `${t('board.checkScene')} …`
         : progress?.preparing
           ? 'Vorbereitung …'
           : progress && progress.current > 0
             ? `Erzeuge Szene … Bild ${progress.current} von ${progress.total}`
             : 'Erzeuge Szene …'
     : allDone
-      ? 'Szene neu erzeugen'
+      ? t('board.sceneNew')
       : stats.done > 0
-        ? 'Szene weiter erzeugen'
-        : 'Diese Szene erzeugen'
+        ? t('board.sceneMore')
+        : t('board.sceneMake')
 
   const batchBlocked = konfigMode === true
 
@@ -272,7 +273,7 @@ export function FilmSceneGenerateBar({
               disabled={extraDisabled}
               onClick={onReview}
             >
-              Szene prüfen
+              {t('board.checkScene')}
             </button>
           ) : null}
           {batchRepaintIds.length && onRepaintReview ? (
@@ -336,7 +337,7 @@ export function FilmSceneGenerateBar({
           {paintingOne
             ? `Bild in «${scene.title}» wird neu gemalt …`
             : progress?.reviewing
-              ? `«${scene.title}» — ${progress.stepDe || status || 'Szene prüfen …'}`
+              ? `«${scene.title}» — ${progress.stepDe || status || `${t('board.checkScene')} …`}`
               : progress?.preparing
                 ? `Erzeuge Szene «${scene.title}» — ${progress.stepDe || status || 'Bibliothek und Stammbilder …'}`
                 : `Erzeuge Szene «${scene.title}»${
@@ -718,6 +719,7 @@ export function FilmPackActions({
   onRemove?: () => void
   onInsert?: (text: string) => void
 }) {
+  const { t } = useI18n()
   const [insertText, setInsertText] = useState('')
   if (!onRemove && !onInsert) return null
   return (
@@ -753,7 +755,7 @@ export function FilmPackActions({
             if (window.confirm('Dieses Bild-Päckchen löschen?')) onRemove()
           }}
         >
-          Löschen
+          {t('common.delete')}
         </button>
       ) : null}
     </div>

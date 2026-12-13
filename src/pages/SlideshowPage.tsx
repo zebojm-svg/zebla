@@ -49,6 +49,7 @@ import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { FoleyChip } from '../story/FoleyChip'
 import { useI18n } from '../i18n/I18nContext'
+import { shownSpeaker } from '../i18n/shownSpeaker'
 import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
@@ -106,6 +107,8 @@ function PlayBeat({
   showTarget?: boolean
   showGerman?: boolean
 }) {
+  const { t } = useI18n()
+  const who = shownSpeaker(speaker, t('chrome.narrator'))
   if (inferDialogLineKind(line) === 'action') {
     const sentence = actionSentence(line)
     if (!showGerman || !sentence) return null
@@ -114,7 +117,7 @@ function PlayBeat({
   return (
     <PlayWords
       line={line}
-      speaker={speaker}
+      speaker={who}
       targetLanguage={targetLanguage}
       sourceLanguage={sourceLanguage}
       highlightIndex={highlightIndex}
@@ -1254,7 +1257,7 @@ export function SlideshowPage() {
                 </div>
               ))
             ) : (
-              <p className="muted">Zu diesem Bild gibt es noch keinen Text.</p>
+              <p className="muted">{t('slideshow.noLine')}</p>
             )
           ) : atSectionEnd && !dialogFinished ? (
             <p className="slideshow-done-hint">{t('slideshow.sectionEnd')}</p>

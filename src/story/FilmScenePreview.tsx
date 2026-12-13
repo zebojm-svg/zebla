@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/I18nContext'
+import { shownSpeaker } from '../i18n/shownSpeaker'
 import { buildSpeakerIndexMap, useSpeechReader } from '../hooks/useSpeechReader'
 import { quietMusicLabel, type Dialog } from '../types'
 import type { FilmScene, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -369,7 +370,7 @@ export function FilmScenePreviewPlayer({
               (activeLineId === line.lineId || current?.line?.lineId === line.lineId)
             return (
               <li key={line.lineId || beat.panelId + beat.lineIndex} className={isNow ? 'is-now' : undefined}>
-                <strong>{line.speaker}</strong>
+                <strong>{shownSpeaker(line.speaker, t('chrome.narrator'))}</strong>
                 {line.nativeDe ? ` — ${line.nativeDe}` : ` — ${line.text}`}
               </li>
             )
@@ -378,7 +379,7 @@ export function FilmScenePreviewPlayer({
       ) : null}
       <div className="film-scene-player-controls">
         <button type="button" className="btn btn-story-studio" onClick={onToggle}>
-          {playing || speaking ? 'Pause' : 'Szene abspielen'}
+          {playing || speaking ? t('board.pause') : t('board.playScene')}
         </button>
         <button
           type="button"

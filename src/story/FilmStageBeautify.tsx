@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api/client'
+import { useI18n } from '../i18n/I18nContext'
 import { arrangeLayersFromPanel } from '../../shared/film-still-arrange'
 import { stageLayoutKey } from '../../shared/film-stage-beautify'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
@@ -18,6 +19,7 @@ type Props = {
 }
 
 export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey, disabled, onUpdated }: Props) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const hasStage = arrangeLayersFromPanel(panel).length > 0
@@ -64,11 +66,11 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey
           void run(() => api.ai.filmStageBeautify(dialogId, panel.id))
         }}
       >
-        {busy ? 'Verschönere …' : 'Bild verschönern'}
+        {busy ? t('board.beautifyBusy') : t('board.beautify')}
       </button>
-      <p className="muted">Die Bühne bleibt. Erst «Übernehmen» ersetzt das Bild.</p>
+      <p className="muted">{t('board.beautifyHint')}</p>
       {!stamm && pending ? (
-        <p className="muted">Übernehmen merkt dieses Bild als Stammbild des Orts.</p>
+        <p className="muted">{t('board.beautifyPlace')}</p>
       ) : null}
       {isStamm ? (
         <p className="muted">Stammbild dieses Orts. Die nächsten Bilder nehmen Möbel und Farben davon.</p>
@@ -85,7 +87,7 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey
               disabled={disabled || busy}
               onClick={() => void run(() => api.ai.filmStageBeautifyAccept(dialogId, panel.id))}
             >
-              Übernehmen
+              {t('board.take')}
             </button>
             <button
               type="button"
@@ -99,7 +101,7 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey
                 void run(() => api.ai.filmStageBeautify(dialogId, panel.id))
               }}
             >
-              Nochmals
+              {t('board.again')}
             </button>
             <button
               type="button"
@@ -107,7 +109,7 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey
               disabled={disabled || busy}
               onClick={() => void run(() => api.ai.filmStageBeautifyDiscard(dialogId, panel.id))}
             >
-              Bühne behalten
+              {t('board.beautifyKeep')}
             </button>
           </div>
         </div>
@@ -116,7 +118,7 @@ export function FilmStageBeautify({ dialogId, panel, stageRooms, places, planKey
         <div className="film-beautify-accepted">
           <p className="muted">Schönes Bild</p>
           <img src={accepted} alt="Übernommenes Bild" />
-          {stageMoved ? <p className="muted">Bühne geändert – nochmals verschönern?</p> : null}
+          {stageMoved ? <p className="muted">{t('board.beautifyMoved')}</p> : null}
           <button
             type="button"
             className="btn btn-ghost btn-sm"

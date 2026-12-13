@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useI18n } from '../i18n/I18nContext'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import {
@@ -47,6 +48,7 @@ function costLine(count: number): string {
 }
 
 export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, onUpdated }: Props) {
+  const { t } = useI18n()
   const [step, setStep] = useState('')
   const [error, setError] = useState('')
   const [notes, setNotes] = useState<Record<string, string>>({})
@@ -318,7 +320,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
           </button>
         ) : (
           <Link className="btn btn-primary film-next-btn" to={`/dialog/${dialog.id}/slideshow`}>
-            Abspielen
+            {t('chrome.play')}
           </Link>
         )}
       </div>
@@ -376,7 +378,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
                       disabled={locked}
                       onClick={() => void redoPlace(place.key, notes[`ort:${place.key}`])}
                     >
-                      Nochmals
+                      {t('board.again')}
                     </button>
                     <RedoFix
                       value={notes[`ort:${place.key}`] ?? ''}
@@ -403,7 +405,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
                       disabled={locked}
                       onClick={() => void redoSheet(name, notes[`figur:${name}`])}
                     >
-                      Nochmals
+                      {t('board.again')}
                     </button>
                     <RedoFix
                       value={notes[`figur:${name}`] ?? ''}
@@ -427,7 +429,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
                     disabled={locked}
                     onClick={() => void redoMaster(item.panelId, notes[`bild:${item.panelId}`])}
                   >
-                    Nochmals
+                    {t('board.again')}
                   </button>
                   <RedoFix
                     value={notes[`bild:${item.panelId}`] ?? ''}
@@ -442,7 +444,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
                 Plan
               </button>
               <button type="button" className="btn btn-secondary btn-sm" disabled={locked} onClick={() => void redoPlan()}>
-                Nochmals
+                {t('board.again')}
               </button>
             </div>
           </div>

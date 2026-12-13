@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Dialog, VisualQuestion } from '../types'
+import { useI18n } from '../i18n/I18nContext'
 
 type Props = {
   dialog: Dialog
@@ -22,6 +23,7 @@ export function VisualBriefPanel({
   onApproveTest,
   onCommentTest,
 }: Props) {
+  const { t } = useI18n()
   const [picks, setPicks] = useState<Record<string, string>>({})
   const [comment, setComment] = useState('')
   const brief = dialog.visualBrief
@@ -36,7 +38,7 @@ export function VisualBriefPanel({
           disabled={busy}
           onChange={(e) => onAskQuestionsChange(e.target.checked)}
         />
-        <span>Vor den Bildern nachfragen (Stil, Alter, Bildergeschichte)</span>
+        <span>{t('editor.askPictures')}</span>
       </label>
 
       {questions.length > 0 && (

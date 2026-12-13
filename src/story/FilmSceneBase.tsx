@@ -26,8 +26,9 @@ import {
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
-import { acceptedMimicUrl, isLivingTry, livingEditCount, MIMIC_MOODS, mimicMoodLabel } from '../../shared/film-mimic'
+import { acceptedMimicUrl, isLivingTry, livingEditCount, MIMIC_MOODS } from '../../shared/film-mimic'
 import { RedoFix } from './RedoFix'
+import { useI18n } from '../i18n/I18nContext'
 
 type Props = {
   dialog: Dialog
@@ -56,6 +57,7 @@ export function FilmSceneBase({
   hideMasterTools,
   onUpdated,
 }: Props) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [baseNote, setBaseNote] = useState('')
@@ -281,7 +283,7 @@ export function FilmSceneBase({
   }
   const livingButton = livingN > 0 ? (
     <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintLiving()}>
-      {busy ? 'Zeichne …' : `Lebendig machen (${livingN} KI-Bilder)`}
+      {busy ? t('board.drawing') : t('board.living', { n: livingN })}
     </button>
   ) : null
 
@@ -301,11 +303,11 @@ export function FilmSceneBase({
       <div className="film-scene-master-tools">
         {pending ? (
           <div className="film-beautify-proposal">
-            <p className="muted">Vorschlag</p>
-            <img src={pending} alt="Vorschlag für das Grundbild" />
+            <p className="muted">{t('board.suggest')}</p>
+            <img src={pending} alt={t('board.suggestAlt')} />
             <div className="film-beautify-actions">
               <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void acceptBase()}>
-                Übernehmen
+                {t('board.take')}
               </button>
               <div className="redo-fix">
                 <button
@@ -314,12 +316,12 @@ export function FilmSceneBase({
                   disabled={disabled || busy}
                   onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
                 >
-                  Nochmals
+                  {t('board.again')}
                 </button>
                 <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
               </div>
               <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautifyDiscard(dialog.id, panel.id))}>
-                Verwerfen
+                {t('board.drop')}
               </button>
             </div>
           </div>
@@ -331,20 +333,20 @@ export function FilmSceneBase({
               disabled={disabled || busy}
               onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
             >
-              Nochmals
+              {t('board.again')}
             </button>
             <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
           </div>
         )}
         {accepted && !pending && cast.mimic ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintMimic()}>
-            {busy ? 'Zeichne …' : `Mimik malen (${cast.humans.length * 3} KI-Bilder)`}
+            {busy ? t('board.drawing') : t('board.mimic', { n: cast.humans.length * 3 })}
           </button>
         ) : null}
         {accepted && !pending ? livingButton : null}
         {accepted && !pending && cast.facing && humans.length === 2 ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintShoulders()}>
-            {busy ? 'Zeichne …' : 'Blickwinkel über die Schulter malen'}
+            {busy ? t('board.drawing') : t('board.shoulderShort')}
           </button>
         ) : null}
         {error ? <p className="redo-fix-error">{error}</p> : null}
@@ -355,30 +357,38 @@ export function FilmSceneBase({
   return (
     <div className="film-scene-base">
       <label>
-        Einstellung
+        {t('board.setting')}
         <select
-          aria-label="Einstellung"
+          aria-label={t('board.setting')}
           value={value}
           disabled={disabled || busy}
           onChange={(event) => choose(event.target.value)}
         >
-          <option value="totale">Totale</option>
+          <option value="totale">{t('board.shotWide')}</option>
           {people.map((name) => (
             <option key={name} value={`nah:${name}`}>
-              Nah: {name}
+              {t('board.shotCloseOf', { name })}
             </option>
           ))}
           {thingNamesOnMaster(master?.stageThingBoxes ?? []).map((name) => (
             <option key={`ding-${name}`} value={`nah:${name}`}>
-              Nah: {name}
+              {t('board.shotCloseOf', { name })}
             </option>
           ))}
-          <option value="halbnah">{planPeople.length > 1 ? 'Beide halbnah' : 'Halbnah'}</option>
+          <option value="halbnah">{planPeople.length > 1 ? t('board.shotBoth') : t('board.shotMedium')}</option>
           {cast.mimic
             ? cast.humans.flatMap((name) =>
                 MIMIC_MOODS.map((mood) => (
                   <option key={`mimik:${name}:${mood}`} value={`mimik:${name}:${mood}`}>
-                    {`Mimik: ${name} ${mimicMoodLabel(mood)}`}
+                    {t('board.shotFaceOf', {
+                      name: `${name} ${
+                        mood === 'spricht'
+                          ? t('board.moodSpeak')
+                          : mood === 'hoert'
+                            ? t('board.moodListen')
+                            : t('board.moodThink')
+                      }`,
+                    })}
                   </option>
                 )),
               )
@@ -388,15 +398,15 @@ export function FilmSceneBase({
                 const ready = Boolean(acceptedShoulderUrl(master?.stageShoulderShots, name))
                 return (
                   <option key={`schulter:${name}`} value={`schulter:${name}`}>
-                    {`Über die Schulter: ${name}${ready ? '' : ' (noch nicht gemalt)'}`}
+                    {`${t('board.shotShoulderOf', { name })}${ready ? '' : t('board.notYetParen')}`}
                   </option>
                 )
               })
             : null}
         </select>
       </label>
-      {frame.kind === 'schulter' && !shotUrl ? <p className="muted">noch nicht gemalt</p> : null}
-      {frame.kind === 'mimik' && !mimicUrl ? <p className="muted">noch nicht gemalt</p> : null}
+      {frame.kind === 'schulter' && !shotUrl ? <p className="muted">{t('board.notYet')}</p> : null}
+      {frame.kind === 'mimik' && !mimicUrl ? <p className="muted">{t('board.notYet')}</p> : null}
       {showUrl ? (
         <div
           ref={cropRef}
@@ -404,11 +414,11 @@ export function FilmSceneBase({
           title={
             frame.kind === 'schulter'
               ? shotUrl
-                ? `Über die Schulter: ${frame.name ?? ''}`
-                : 'noch nicht gemalt'
+                ? t('board.shotShoulderOf', { name: frame.name ?? '' })
+                : t('board.notYet')
               : frame.kind === 'totale'
-                ? 'Totale'
-                : 'Ausschnitt ziehen, Mausrad vergrössert'
+                ? t('board.shotWide')
+                : t('board.cropHint')
           }
           onPointerDown={(event) => {
             if (frame.kind === 'totale' || frame.kind === 'schulter') return
@@ -435,16 +445,16 @@ export function FilmSceneBase({
             src={showUrl}
             alt={
               frame.kind === 'schulter'
-                ? `Über die Schulter: ${frame.name ?? ''}`
+                ? t('board.shotShoulderOf', { name: frame.name ?? '' })
                 : frame.kind === 'totale'
-                  ? 'Totale'
-                  : 'Ausschnitt'
+                  ? t('board.shotWide')
+                  : t('board.crop')
             }
             style={{ left: `${view.left}%`, top: `${view.top}%`, width: `${view.width}%`, height: `${view.height}%` }}
           />
         </div>
       ) : (
-        <p className="muted">Der Ausschnitt gilt, sobald das Grundbild da ist.</p>
+        <p className="muted">{t('board.cropWait')}</p>
       )}
       {isMaster && hideMasterTools && !accepted && !pending ? (
         <>
@@ -460,9 +470,9 @@ export function FilmSceneBase({
               void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id))
             }}
           >
-            {busy ? 'Zeichne …' : 'Grundbild dieser Szene'}
+            {busy ? t('board.drawing') : t('board.base')}
           </button>
-          <p className="muted">Ein Bild für die ganze Szene. Nah und halbnah sind Ausschnitte daraus.</p>
+          <p className="muted">{t('board.baseHint')}</p>
         </>
       ) : null}
       {isMaster && !hideMasterTools ? (
@@ -479,32 +489,32 @@ export function FilmSceneBase({
               void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id))
             }}
           >
-            {busy ? 'Zeichne …' : 'Grundbild dieser Szene'}
+            {busy ? t('board.drawing') : t('board.base')}
           </button>
-          <p className="muted">Ein Bild für die ganze Szene. Nah und halbnah sind Ausschnitte daraus.</p>
+          <p className="muted">{t('board.baseHint')}</p>
           {pending ? (
             <div className="film-beautify-proposal">
-              <p className="muted">Vorschlag</p>
-              <img src={pending} alt="Vorschlag für das Grundbild" />
+              <p className="muted">{t('board.suggest')}</p>
+              <img src={pending} alt={t('board.suggestAlt')} />
               <div className="film-beautify-actions">
                 <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void acceptBase()}>
-                  Übernehmen
+                  {t('board.take')}
                 </button>
                 <div className="redo-fix">
                   <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}>
-                    Nochmals
+                    {t('board.again')}
                   </button>
                   <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
                 </div>
                 <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautifyDiscard(dialog.id, panel.id))}>
-                  Verwerfen
+                  {t('board.drop')}
                 </button>
               </div>
             </div>
           ) : null}
           {accepted && !pending ? (
             <>
-              <p className="muted">Grundbild dieser Szene.</p>
+              <p className="muted">{t('board.baseDone')}</p>
               <div className="redo-fix">
                 <button
                   type="button"
@@ -512,7 +522,7 @@ export function FilmSceneBase({
                   disabled={disabled || busy}
                   onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
                 >
-                  Nochmals
+                  {t('board.again')}
                 </button>
                 <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
               </div>
@@ -520,7 +530,7 @@ export function FilmSceneBase({
           ) : null}
           {accepted && !pending && cast.mimic ? (
             <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void paintMimic()}>
-              {busy ? 'Zeichne …' : `Mimik malen (${cast.humans.length * 3} KI-Bilder)`}
+              {busy ? t('board.drawing') : t('board.mimic', { n: cast.humans.length * 3 })}
             </button>
           ) : null}
           {accepted && !pending ? livingButton : null}
@@ -538,7 +548,7 @@ export function FilmSceneBase({
                   disabled={disabled || busy}
                   onClick={() => void paintShoulders()}
                 >
-                  {busy ? 'Zeichne …' : 'Blickwinkel über die Schulter malen (2 KI-Bilder)'}
+                  {busy ? t('board.drawing') : t('board.shoulderPaint')}
                 </button>
               )}
               {views.map((item) => {
@@ -550,8 +560,8 @@ export function FilmSceneBase({
                 if (proposal) {
                   return (
                     <div key={item.faceName} className="film-beautify-proposal">
-                      <p className="muted">Über die Schulter: {item.faceName}</p>
-                      <img src={proposal} alt={`Über die Schulter: ${item.faceName}`} />
+                      <p className="muted">{t('board.shotShoulderOf', { name: item.faceName })}</p>
+                      <img src={proposal} alt={t('board.shotShoulderOf', { name: item.faceName })} />
                       <div className="film-beautify-actions">
                         <button
                           type="button"
@@ -561,7 +571,7 @@ export function FilmSceneBase({
                             void run(() => api.ai.filmStageShoulderAccept(dialog.id, panel.id, item.faceName))
                           }
                         >
-                          Übernehmen
+                          {t('board.take')}
                         </button>
                         <div className="redo-fix">
                           <button
@@ -570,7 +580,7 @@ export function FilmSceneBase({
                             disabled={disabled || busy}
                             onClick={() => void paintShoulders(item.faceName)}
                           >
-                            Nochmals
+                            {t('board.again')}
                           </button>
                           <RedoFix
                             value={shoulderNotes[item.faceName] ?? ''}
@@ -588,7 +598,7 @@ export function FilmSceneBase({
                             void run(() => api.ai.filmStageShoulderDiscard(dialog.id, panel.id, item.faceName))
                           }
                         >
-                          Verwerfen
+                          {t('board.drop')}
                         </button>
                       </div>
                     </div>
@@ -597,8 +607,8 @@ export function FilmSceneBase({
                 if (kept) {
                   return (
                     <div key={item.faceName} className="film-shoulder-kept">
-                      <p className="muted">Über die Schulter: {item.faceName}</p>
-                      <img src={kept} alt={`Über die Schulter: ${item.faceName}`} />
+                      <p className="muted">{t('board.shotShoulderOf', { name: item.faceName })}</p>
+                      <img src={kept} alt={t('board.shotShoulderOf', { name: item.faceName })} />
                       <div className="film-beautify-actions">
                         <div className="redo-fix">
                           <button
@@ -607,7 +617,7 @@ export function FilmSceneBase({
                             disabled={disabled || busy}
                             onClick={() => void paintShoulders(item.faceName)}
                           >
-                            Nochmals
+                            {t('board.again')}
                           </button>
                           <RedoFix
                             value={shoulderNotes[item.faceName] ?? ''}
@@ -625,7 +635,7 @@ export function FilmSceneBase({
                             void run(() => api.ai.filmStageShoulderRemove(dialog.id, panel.id, item.faceName))
                           }
                         >
-                          Entfernen
+                          {t('board.remove')}
                         </button>
                       </div>
                     </div>
@@ -639,7 +649,7 @@ export function FilmSceneBase({
                     disabled={disabled || busy}
                     onClick={() => void paintShoulders(item.faceName)}
                   >
-                    {busy ? 'Zeichne …' : `Über die Schulter: ${item.faceName} malen (1 KI-Bild)`}
+                    {busy ? t('board.drawing') : t('board.shoulderOne', { name: item.faceName })}
                   </button>
                 )
               })}
@@ -647,7 +657,7 @@ export function FilmSceneBase({
           ) : null}
         </>
       ) : (
-        <p className="muted">Das Grundbild gilt für die ganze Szene.</p>
+        <p className="muted">{t('board.baseAll')}</p>
       )}
       {error ? <p className="alert alert-error">{error}</p> : null}
     </div>
@@ -673,6 +683,7 @@ export function FilmScenePeopleButton({
   disabled?: boolean
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [others, setOthers] = useState(peopleFindBusy)
   const [error, setError] = useState('')
@@ -697,7 +708,7 @@ export function FilmScenePeopleButton({
             .filmStageScenePeople(dialogId, panelId)
             .then((result) => onUpdated(result.dialog, result.board))
             .catch((err) =>
-              setError(err instanceof Error ? err.message : 'Die Personen im Grundbild wurden nicht gefunden.'),
+              setError(err instanceof Error ? err.message : t('board.findFail')),
             )
             .finally(() => {
               setBusy(false)
@@ -705,7 +716,7 @@ export function FilmScenePeopleButton({
             })
         }}
       >
-        {busy ? 'Suche Personen und Dinge …' : 'Personen und Dinge im Grundbild neu finden'}
+        {busy ? t('board.findBusy') : t('board.findPeople')}
       </button>
       {error ? <p className="alert alert-error">{error}</p> : null}
     </div>

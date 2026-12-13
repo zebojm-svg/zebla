@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { useI18n } from '../i18n/I18nContext'
 import { FilmBeatText, FilmStillHistory, FilmStillMehrCompact } from './FilmSceneGenerate'
 import { stillPackNumber } from '../../shared/film-still-pack'
 import {
@@ -30,6 +31,7 @@ function sceneFilterFromParams(params: URLSearchParams): string {
 }
 
 export function FilmStoryboardPrintPage() {
+  const { t } = useI18n()
   const { id } = useParams<{ id: string }>()
   const [params] = useSearchParams()
   const sceneFilter = sceneFilterFromParams(params)
@@ -139,7 +141,7 @@ export function FilmStoryboardPrintPage() {
             disabled={verbose}
             onClick={() => setHistoryOpen(false)}
           >
-            Alle zuklappen
+            {t('board.collapse')}
           </button>
           <Link className="btn btn-ghost" to={`/dialog/${id}/board`}>
             Zurück zu Bilder

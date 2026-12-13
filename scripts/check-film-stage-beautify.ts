@@ -242,8 +242,14 @@ if (!beautifySrc.includes('stageBeautifyLayout: stageLayoutKey')) fail('Überneh
 if (!beautifySrc.includes('objectNotesForPicture')) fail('Dinge kommen aus diesem Bild')
 
 const page = readFileSync(new URL('../src/story/FilmStageBeautify.tsx', import.meta.url), 'utf8')
-for (const label of ['Bild verschönern', 'Übernehmen', 'Nochmals', 'Bühne behalten', 'Bühne geändert – nochmals verschönern?']) {
-  if (!page.includes(label)) fail(`Knopf fehlt: ${label}`)
+for (const [label, key] of [
+  ['Bild verschönern', 'board.beautify'],
+  ['Übernehmen', 'board.take'],
+  ['Nochmals', 'board.again'],
+  ['Bühne behalten', 'board.beautifyKeep'],
+  ['Bühne geändert – nochmals verschönern?', 'board.beautifyMoved'],
+] as const) {
+  if (!page.includes(label) && !page.includes(key)) fail(`Knopf fehlt: ${label}`)
 }
 if (page.includes('filmJudge') || page.includes('reviewScene')) fail('keine Prüfung des Ergebnisses')
 
