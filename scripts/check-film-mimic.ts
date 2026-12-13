@@ -8,9 +8,13 @@ import { sameFigureName } from '../shared/film-figure-sheet.ts'
 import {
   lineIsReflection,
   listenerMimic,
+  livingPictureSrc,
   mimicCropFractions,
+  mimicEditHolds,
   mimicFaceIsClose,
+  mimicFacePreface,
   mimicPrompt,
+  mimicSeatCrop,
   nextMimic,
   peopleFaceEachOther,
   sceneWantsMimic,
@@ -112,8 +116,8 @@ const kept = suggestFramesForScene({
   mimicPeople: people,
 })
 assert.equal(kept.get('1')?.kind, 'nah')
-assert.match(mimicPrompt({ name: 'Ramo', mood: 'hoert' }), /character sheet/)
-assert.match(mimicPrompt({ name: 'Ramo', mood: 'hoert' }), /Do not thin the beard/)
+assert.match(mimicFacePreface('Ramo'), /Face template only/)
+assert.match(mimicFacePreface('Ramo'), /Do not copy the pose/)
 
 assert.equal(frameSetByHand(undefined), false)
 assert.equal(frameSetByHand({ kind: 'nah', name: 'Ramo', x: 0, y: 0, w: 1, h: 1, hand: true }), true)
@@ -337,12 +341,88 @@ const crop = mimicCropFractions({
   body: { x: 0.15, y: 0.3, w: 0.22, h: 0.5 },
 })
 assert.ok(crop.x >= 0 && crop.y >= 0 && crop.x + crop.w <= 1.001 && crop.y + crop.h <= 1.001)
-assert.match(mimicPrompt({ name: 'Schöme', mood: 'spricht', placeLabel: 'Im Park, Holzbank' }), /mouth is clearly open/)
-assert.match(mimicPrompt({ name: 'Mia', mood: 'hoert' }), /face is large/)
-assert.match(mimicPrompt({ name: 'Mia', mood: 'hoert', again: true }), /previous picture was wrong/)
+const spricht = mimicPrompt({ name: 'Schöme', mood: 'spricht', placeLabel: 'Im Park, Holzbank' })
+assert.match(spricht, /Keep everything exactly as in this image/)
+assert.match(spricht, /chest height/)
+assert.match(spricht, /never near the face or ear/)
+assert.match(spricht, /neighbour at the edge/)
+assert.doesNotMatch(spricht, /second person/)
+assert.doesNotMatch(spricht, /face is large/)
+const hoert = mimicPrompt({ name: 'Mia', mood: 'hoert' })
+assert.match(hoert, /mouth stays closed/)
+assert.doesNotMatch(hoert, /hand gesture/)
+assert.match(mimicPrompt({ name: 'Mia', mood: 'hoert', again: true }), /previous edit was wrong/)
 assert.equal(mimicFaceIsClose({ nah: true }), true)
 assert.equal(mimicFaceIsClose({ nah: false }), false)
 assert.match(mimicPrompt({ name: 'Ramo', mood: 'denkt' }), /slightly upward/)
+assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: true }), true)
+assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: false }), false)
+assert.equal(mimicEditHolds({ sitzt: false, bank: true, handWeg: true }), false)
+const seat = mimicSeatCrop(
+  {
+    head: { x: 0.18, y: 0.22, w: 0.12, h: 0.14 },
+    body: { x: 0.14, y: 0.34, w: 0.22, h: 0.48 },
+  },
+  [
+    {
+      head: { x: 0.62, y: 0.22, w: 0.12, h: 0.14 },
+      body: { x: 0.55, y: 0.34, w: 0.22, h: 0.48 },
+    },
+  ],
+)
+assert.ok(seat.y < 0.22)
+assert.ok(seat.y + seat.h > 0.34 + 0.48 * 0.5)
+assert.ok(seat.x + seat.w > 0.55)
+assert.ok(seat.x + seat.w < 0.55 + 0.22)
+assert.ok(seat.x < 0.18)
+assert.ok(seat.x >= 0 && seat.y >= 0 && seat.x + seat.w <= 1.001 && seat.y + seat.h <= 1.001)
+assert.equal(
+  livingPictureSrc({
+    alive: true,
+    url: 'open.png',
+    pose: 'base',
+    mouthOpen: false,
+    mouthClosedUrl: 'zu.png',
+  }),
+  'zu.png',
+)
+assert.equal(
+  livingPictureSrc({
+    alive: true,
+    url: 'open.png',
+    pose: 'base',
+    mouthOpen: true,
+    mouthClosedUrl: 'zu.png',
+  }),
+  'open.png',
+)
+assert.equal(
+  livingPictureSrc({
+    alive: true,
+    url: 'open.png',
+    pose: 'blink',
+    blinkUrl: 'eyes.png',
+    mouthOpen: true,
+    mouthClosedUrl: 'zu.png',
+  }),
+  'eyes.png',
+)
+assert.equal(
+  livingPictureSrc({
+    alive: true,
+    url: 'weit.png',
+    pose: 'base',
+    mouthOpen: true,
+    mouthUrl: 'mund.png',
+  }),
+  'mund.png',
+)
+const paintFile = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
+assert.match(paintFile, /mimicSeatCrop/)
+assert.match(paintFile, /Sitzt die Person noch/)
+assert.match(paintFile, /mimicFacePreface\(name\)/)
+assert.match(paintFile, /livingClosedPrompt/)
+assert.doesNotMatch(paintFile, /Do not copy the age/)
 
 const parkLines = [
   { id: 'l0', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Sie sitzen auf der Bank.' },
@@ -400,10 +480,12 @@ assert.match(ui, /filmStageScenePeople/)
 const api = readFileSync('api/[...slug].ts', 'utf8')
 assert.match(api, /film-stage-mimic/)
 const painter = readFileSync('lib/film-stage-beautify.ts', 'utf8')
-assert.match(painter, /mimicCropFractions/)
-assert.match(painter, /characterFacePreface/)
-assert.match(painter, /mimicLooksClose/)
-assert.match(painter, /again: true/)
+assert.match(painter, /mimicSeatCrop/)
+assert.match(painter, /mimicFacePreface/)
+assert.match(painter, /mimicKeepsSeat/)
+assert.match(painter, /paintOnce\(true\)/)
 assert.match(painter, /boxesForMimic/)
+assert.match(painter, /livingClosedPrompt/)
+assert.doesNotMatch(painter, /Do not copy the age/)
 
 console.log('check-film-mimic ok')

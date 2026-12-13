@@ -82,7 +82,12 @@ export function livingGazePrompt(name: string): string {
 }
 
 export function livingGesturePrompt(name: string): string {
-  return `Edit this close-up of ${name}. One hand makes a small gesture, as if saying a single word. Change only that hand. Every other pixel stays the same: eyes, mouth, face, hair, clothes, light, background, crop.`
+  return `Edit this picture of ${name}. One hand makes a small gesture at chest height, as if saying a single word. Never near the face or the ear. Change only that hand. Every other pixel stays the same: eyes, mouth, face, hair, clothes, the bench, the neighbour, light, background, crop.`
+}
+
+/** Mund zu, vom Mimik-Bild aus. Alles andere bleibt. */
+export function livingClosedPrompt(name: string): string {
+  return `Edit this picture of ${name.trim()}. Close the mouth. Keep everything exactly as in this image: pose, seat, bench, background, clothes, the neighbour at the edge, the eyes, the hands. Do not put a hand near the face or the ear.`
 }
 
 export function livingMouthPrompt(name: string, others: string[]): string {
@@ -216,35 +221,47 @@ export function nextMimic(input: {
   return { kind: 'mimik', name: other(desired.name), mood: 'spricht' }
 }
 
+/** Figurenbogen nur als Gesicht. Pose und Ort kommen aus dem Ausschnitt. */
+export function mimicFacePreface(name: string): string {
+  return `Face template only for ${name.trim()}. Same age, same beard or the same clean chin, same hair, same skin. Do not copy the pose, the seat or the background from this sheet.`
+}
+
+/** Der Ausdruck. Beim Sprechen dazu der offene Mund und die Hand auf Brusthöhe. */
 export function mimicPrompt(input: {
   name: string
   mood: MimicMood
   placeLabel?: string
-  /** Das vorige Bild zeigte kein grosses Gesicht. Einmal neu, strenger. */
+  /** Die vorige Bearbeitung hat Sitz, Bank oder die Hand verfehlt. Einmal neu. */
   again?: boolean
 }): string {
-  const face =
+  const expression =
     input.mood === 'spricht'
-      ? 'The mouth is clearly open, as if speaking one word. One hand is raised in a small gesture.'
+      ? 'speaking'
       : input.mood === 'hoert'
-        ? 'A slight smile and a small nod, listening and agreeing. The mouth stays closed.'
-        : 'The gaze goes slightly upward, thinking. The mouth stays closed. No big hand gesture.'
+        ? 'listening with a slight smile'
+        : 'thinking, with the gaze slightly upward'
+  const hands =
+    input.mood === 'spricht'
+      ? 'and, for speaking, the mouth open and one small hand gesture at chest height (never near the face or ear).'
+      : 'The mouth stays closed. Do not move either hand. Never put a hand near the face or the ear.'
   return [
-    `Close-up of ${input.name.trim()}.`,
-    'Head and shoulders fill the picture. The face is large and looks straight at the camera. Both eyes are visible.',
-    'Not a wide view of the room. The person is not small in the distance. Not seen from behind. Not the back of the head.',
     input.again
-      ? 'The previous picture was wrong: the person was small or turned away. Paint the close-up again.'
+      ? 'The previous edit was wrong: the person moved, the bench disappeared, or a hand went to the face or the ear.'
       : '',
-    'If a character sheet is attached, that face wins: same age, same beard or the same clean chin, same hair, same skin. Do not make the person younger. Do not thin the beard.',
-    'The crop of the wide picture only gives the clothes, the light and the place. Do not copy the age, the beard, the distance or the back view from the crop.',
-    'Do not invent a new outfit or a new place. Do not show a second person.',
-    face,
-    input.placeLabel?.trim() ? `Place: ${input.placeLabel.trim()}.` : '',
-    'Whole picture, no text, no speech bubbles.',
+    'Keep everything exactly as in this image: pose, seat, bench, background, clothes, the neighbour at the edge.',
+    `Only change the face expression to ${expression}`,
+    hands,
+    'No text, no speech bubbles.',
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+/** true, wenn Sitz, Bank und die Hand weg vom Gesicht geblieben sind. */
+export function mimicEditHolds(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false
+  const row = raw as { sitzt?: unknown; bank?: unknown; handWeg?: unknown }
+  return row.sitzt === true && row.bank === true && row.handWeg === true
 }
 
 /** true, wenn die Prüfung ein grosses Gesicht zur Kamera gesehen hat. */
@@ -255,6 +272,58 @@ export function mimicFaceIsClose(raw: unknown): boolean {
 
 function clamp01(n: number): number {
   return Math.min(1, Math.max(0, n))
+}
+
+function boxSpan(part: FractionBox | undefined, fallback: FractionBox): { left: number; right: number } {
+  const box = part ?? fallback
+  return { left: box.x, right: box.x + box.w }
+}
+
+/**
+ * Ausschnitt zum Bearbeiten: Kopf bis Hüfte, sitzend, ein Stück Bank,
+ * und am Rand die Schulter oder der Arm des Nachbarn. Anteile von 0 bis 1.
+ */
+export function mimicSeatCrop(
+  person: { head: FractionBox; body?: FractionBox },
+  neighbours: Array<{ head: FractionBox; body?: FractionBox }> = [],
+): FractionBox {
+  const head = person.head
+  const body = person.body
+  const top = clamp01(head.y - head.h * 0.2)
+  const hip = body ? body.y + body.h * 0.72 : head.y + head.h * 3.2
+  const bottom = clamp01(Math.max(hip + head.h * 0.35, top + 0.2))
+  const torso = boxSpan(body, head)
+  const headSpan = boxSpan(head, head)
+  const personLeft = Math.min(torso.left, headSpan.left)
+  const personRight = Math.max(torso.right, headSpan.right)
+  let left = personLeft - head.w * 0.45
+  let right = personRight + head.w * 0.45
+  const personCx = head.x + head.w / 2
+  let nearest: { ocx: number; left: number; right: number; dist: number } | null = null
+  for (const other of neighbours) {
+    const ocx = other.head.x + other.head.w / 2
+    if (Math.abs(ocx - personCx) < head.w * 0.4) continue
+    const span = boxSpan(other.body, other.head)
+    const otherLeft = Math.min(span.left, other.head.x)
+    const otherRight = Math.max(span.right, other.head.x + other.head.w)
+    const dist = Math.abs(ocx - personCx)
+    if (!nearest || dist < nearest.dist) nearest = { ocx, left: otherLeft, right: otherRight, dist }
+  }
+  if (nearest) {
+    const slice = Math.max(head.w * 0.55, (nearest.right - nearest.left) * 0.22)
+    if (nearest.ocx > personCx) right = Math.max(right, nearest.left + slice)
+    else left = Math.min(left, nearest.right - slice)
+  }
+  const x = clamp01(left)
+  const far = clamp01(Math.max(x + 0.08, right))
+  const y = top
+  const low = Math.max(bottom, y + 0.08)
+  return {
+    x: Math.round(x * 10000) / 10000,
+    y: Math.round(y * 10000) / 10000,
+    w: Math.round(Math.max(0.08, far - x) * 10000) / 10000,
+    h: Math.round(Math.max(0.08, Math.min(1, low) - y) * 10000) / 10000,
+  }
 }
 
 /** Ausschnitt um Kopf und Schultern, mit etwas Hintergrund. Anteile von 0 bis 1. */
@@ -306,7 +375,14 @@ export function writeMimicShot(
 
 export function writeMimicLiving(
   shots: StageMimicShot[] | undefined,
-  input: { name: string; mood: MimicMood; blinkUrl?: string; gazeUrl?: string; gestureUrl?: string },
+  input: {
+    name: string
+    mood: MimicMood
+    blinkUrl?: string
+    gazeUrl?: string
+    gestureUrl?: string
+    mouthUrl?: string
+  },
   sameName: (a: string, b: string) => boolean,
 ): StageMimicShot[] {
   const name = input.name.trim()
@@ -317,6 +393,30 @@ export function writeMimicLiving(
       ...(input.blinkUrl?.trim() ? { blinkUrl: input.blinkUrl.trim() } : {}),
       ...(input.gazeUrl?.trim() ? { gazeUrl: input.gazeUrl.trim() } : {}),
       ...(input.gestureUrl?.trim() ? { gestureUrl: input.gestureUrl.trim() } : {}),
+      ...(input.mouthUrl?.trim() ? { mouthUrl: input.mouthUrl.trim() } : {}),
     }
   })
+}
+
+/** Welches Bild gerade sichtbar ist. Ohne Ton-Messung: Mund aus den Wortzeiten, sonst Augen, Blick, Hand. */
+export function livingPictureSrc(input: {
+  alive: boolean
+  url: string
+  pose: 'base' | 'blink' | 'gaze' | 'gesture'
+  blinkUrl?: string
+  gazeUrl?: string
+  gestureUrl?: string
+  /** Mund offen, zum Beispiel beide halbnah. */
+  mouthUrl?: string
+  /** Mund zu, vom Mimik-Bild «spricht». */
+  mouthClosedUrl?: string
+  mouthOpen: boolean
+}): string {
+  if (!input.alive) return input.url
+  if (input.pose === 'blink' && input.blinkUrl) return input.blinkUrl
+  if (input.pose === 'gaze' && input.gazeUrl) return input.gazeUrl
+  if (input.pose === 'gesture' && input.gestureUrl) return input.gestureUrl
+  if (input.mouthOpen && input.mouthUrl) return input.mouthUrl
+  if (!input.mouthOpen && input.mouthClosedUrl) return input.mouthClosedUrl
+  return input.url
 }

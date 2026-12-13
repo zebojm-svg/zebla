@@ -37,6 +37,7 @@ import { runAudioEnsurePass } from '../story/runAudioEnsurePass'
 import { actionHoldMs, foleyForPicture, moodForScene, type FoleyKind } from '../../shared/film-scene-foley'
 import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
 import { sameFigureName } from '../../shared/film-figure-sheet'
+import { livingPictureSrc } from '../../shared/film-mimic'
 import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { loadLibraryClip, loadLibraryClips } from '../story/libraryAudio'
@@ -182,6 +183,7 @@ function SceneZoom({
   gestureUrl,
   gestureLineId,
   mouthUrl,
+  mouthClosedUrl,
   mouthOpen,
 }: {
   url: string
@@ -194,6 +196,7 @@ function SceneZoom({
   gestureUrl?: string
   gestureLineId?: string
   mouthUrl?: string
+  mouthClosedUrl?: string
   mouthOpen?: boolean
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
@@ -228,9 +231,11 @@ function SceneZoom({
     let waitTimer = 0
     let holdTimer = 0
     let stopped = false
+    let first = true
     const arm = () => {
       if (stopped) return
-      const wait = 3000 + Math.random() * 3000
+      const wait = first ? 800 : 3000 + Math.random() * 3000
+      first = false
       waitTimer = window.setTimeout(() => {
         setPose('blink')
         holdTimer = window.setTimeout(() => {
@@ -308,16 +313,17 @@ function SceneZoom({
     const timer = window.setTimeout(() => setGhost(null), 300)
     return () => window.clearTimeout(timer)
   }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
-  const src =
-    alive && mouthUrl && mouthOpen
-      ? mouthUrl
-      : alive && pose === 'blink' && blinkUrl
-        ? blinkUrl
-        : alive && pose === 'gaze' && gazeUrl
-          ? gazeUrl
-          : alive && pose === 'gesture' && gestureUrl
-            ? gestureUrl
-            : url
+  const src = livingPictureSrc({
+    alive: Boolean(alive),
+    url,
+    pose,
+    blinkUrl,
+    gazeUrl,
+    gestureUrl,
+    mouthUrl,
+    mouthClosedUrl,
+    mouthOpen: Boolean(mouthOpen),
+  })
   const [layer, setLayer] = useState(url)
   const [under, setUnder] = useState<string | null>(null)
   const layerRef = useRef(url)
@@ -374,6 +380,7 @@ function SceneZoom({
         className={`slideshow-watch-picture${under ? ' slideshow-living-in' : step === 'fade' ? ' slideshow-watch-fade-in' : ''}`}
         src={layer}
         alt={alt}
+        data-living-picture={src}
         style={{
           left: `${box.left}%`,
           top: `${box.top}%`,
@@ -1275,6 +1282,11 @@ export function SlideshowPage() {
                     : undefined
                 }
                 mouthOpen={mouthOpen}
+                mouthClosedUrl={
+                  shownPicture.frame.kind === 'mimik' && shownPicture.frame.mood === 'spricht'
+                    ? mimicFace?.mouthUrl
+                    : undefined
+                }
                 mouthUrl={
                   shownPicture.frame.kind === 'halbnah' && spokenLine
                     ? (picture && board

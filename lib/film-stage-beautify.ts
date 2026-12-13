@@ -21,7 +21,6 @@ import {
   omitAbsentPeople,
   placeOrderLine,
   planBeautifyRefs,
-  characterFacePreface,
   planShoulderRefs,
   shoulderHeadsSideBySide,
   shoulderParts,
@@ -41,14 +40,16 @@ import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import { watchBase } from '../shared/film-stage-scene.js'
 import {
   isLivingStory,
+  livingClosedPrompt,
   livingMouthPrompt,
   livingPrompt,
   livingSameExcept,
   writeBenchMouth,
   type LivingPart,
-  mimicCropFractions,
-  mimicFaceIsClose,
+  mimicEditHolds,
+  mimicFacePreface,
   mimicPrompt,
+  mimicSeatCrop,
   writeMimicLiving,
   writeMimicShot,
   type MimicMood,
@@ -733,19 +734,42 @@ export async function paintShoulderShot(
   return { ...saved, previewUrl }
 }
 
-/** true, wenn Kopf und Schultern gross sind und das Gesicht zur Kamera schaut. Bei einem Fehler bleibt das Bild. */
-async function mimicLooksClose(painted: Buffer): Promise<boolean> {
+/** Kleine Ausschnitte hochrechnen, damit die Bearbeitung nicht aus Pixeln rät. */
+async function upscaleCrop(buffer: Buffer): Promise<Buffer> {
+  const meta = await sharp(buffer).metadata()
+  const width = meta.width ?? 0
+  const height = meta.height ?? 0
+  const long = Math.max(width, height)
+  if (long >= 1280 || long < 8) return buffer
+  const scale = Math.min(3, 1280 / long)
+  return sharp(buffer)
+    .resize({
+      width: Math.max(2, Math.round(width * scale)),
+      height: Math.max(2, Math.round(height * scale)),
+      kernel: sharp.kernel.lanczos3,
+    })
+    .png()
+    .toBuffer()
+}
+
+/** true, wenn die Person noch sitzt, die Bank da ist und die Hand nicht am Gesicht. Bei einem Fehler gilt es als nicht bestanden. */
+async function mimicKeepsSeat(crop: Buffer, painted: Buffer): Promise<boolean> {
   try {
-    const small = await sharp(painted).resize({ width: 768, withoutEnlargement: true }).jpeg({ quality: 70 }).toBuffer()
-    const answer = await chatJsonWithImages<{ nah?: unknown }>(
-      'Du schaust ein Bild an. Nur JSON, kein neues Bild.',
-      'Ist das eine Nahaufnahme? Kopf und Schultern füllen das Bild, das Gesicht ist gross und schaut in die Kamera. Antworte {"nah":true} oder {"nah":false}. false, wenn die Person klein im Raum steht oder man sie von hinten sieht.',
-      [{ mimeType: 'image/jpeg', data: small.toString('base64') }],
-      { temperature: 0, timeoutMs: 40_000, timeoutMessage: 'Die Nahaufnahme liess sich nicht prüfen.' },
+    const small = async (buf: Buffer) =>
+      sharp(buf).resize({ width: 512, withoutEnlargement: true }).jpeg({ quality: 60 }).toBuffer()
+    const [left, right] = await Promise.all([small(crop), small(painted)])
+    const answer = await chatJsonWithImages<{ sitzt?: unknown; bank?: unknown; handWeg?: unknown }>(
+      'Du vergleichst zwei Bilder. Das erste ist der Ausschnitt aus dem Grundbild, das zweite die Bearbeitung. Nur JSON, kein neues Bild.',
+      'Sitzt die Person noch an derselben Stelle? Ist die Bank noch da? Ist keine Hand am Gesicht oder am Ohr? Antworte {"sitzt":true,"bank":true,"handWeg":true}. Setze false, wo es nicht stimmt.',
+      [
+        { mimeType: 'image/jpeg', data: left.toString('base64') },
+        { mimeType: 'image/jpeg', data: right.toString('base64') },
+      ],
+      { temperature: 0, timeoutMs: 40_000, timeoutMessage: 'Die Mimik liess sich nicht prüfen.' },
     )
-    return mimicFaceIsClose(answer)
+    return mimicEditHolds(answer)
   } catch {
-    return true
+    return false
   }
 }
 
@@ -774,7 +798,8 @@ export async function paintMimicShot(
   if (!box) throw new Error(`${name} wurde im Grundbild nicht gefunden.`)
   const got = await fetchImageBuffer(baseUrl, 15_000)
   if (!got) throw new Error('Das Grundbild lässt sich nicht lesen.')
-  const crop = mimicCropFractions(box)
+  const neighbours = (master.stagePeopleBoxes ?? []).filter((item) => !sameFigureName(item.name, name))
+  const crop = mimicSeatCrop(box, neighbours)
   const meta = await sharp(got.buffer).metadata()
   const width = meta.width ?? 0
   const height = meta.height ?? 0
@@ -783,55 +808,47 @@ export async function paintMimicShot(
   const top = Math.min(height - 2, Math.max(0, Math.round(crop.y * height)))
   const cutW = Math.min(width - left, Math.max(2, Math.round(crop.w * width)))
   const cutH = Math.min(height - top, Math.max(2, Math.round(crop.h * height)))
-  const cropped = await sharp(got.buffer).extract({ left, top, width: cutW, height: cutH }).png().toBuffer()
+  const cropped = await upscaleCrop(
+    await sharp(got.buffer).extract({ left, top, width: cutW, height: cutH }).png().toBuffer(),
+  )
+  const images: Array<{ preface: string; mimeType: string; data: string }> = [
+    {
+      preface: 'This is the picture to edit. Keep this pose, this seat, this bench, these clothes and the neighbour at the edge.',
+      mimeType: 'image/png',
+      data: cropped.toString('base64'),
+    },
+  ]
   const sheet = peopleOnThisStage(master, dialog).people.find((person) => sameFigureName(person.name, name))
-  const images: Array<{ preface: string; mimeType: string; data: string }> = []
   if (sheet?.url) {
     const face = await fetchImageBuffer(sheet.url, 15_000)
     if (face) {
       images.push({
-        preface: characterFacePreface(name, sheet.colorName),
+        preface: mimicFacePreface(name),
         mimeType: face.mimeType || 'image/png',
         data: face.buffer.toString('base64'),
       })
     }
   }
-  images.push({
-    preface:
-      'Clothes, light and place from this crop of the wide picture. Do not copy the age, the beard, the face, the distance or a back view from this crop.',
-    mimeType: 'image/png',
-    data: cropped.toString('base64'),
-  })
-  const place = placeOf(dialog, board, master)
-  const parts = shoulderParts({
-    prompt: mimicPrompt({
-      name,
-      mood,
-      placeLabel: placeOrderLine(place.label, master.stageThings),
-    }),
-    images,
-  })
-  let painted: Buffer
-  try {
-    painted = await paintGeminiParts(parts, '4K')
-  } catch (err) {
-    throw new Error(stillEditImageErrorDe(err))
-  }
-  if (!(await mimicLooksClose(painted))) {
-    const again = shoulderParts({
-      prompt: mimicPrompt({
-        name,
-        mood,
-        placeLabel: placeOrderLine(place.label, master.stageThings),
-        again: true,
-      }),
+  const paintOnce = async (again: boolean) => {
+    const parts = shoulderParts({
+      prompt: mimicPrompt({ name, mood, again }),
       images,
     })
-    try {
-      painted = await paintGeminiParts(again, '4K')
-    } catch {
-      /* Das erste Bild bleibt, wenn das zweite Malen fehlschlägt. */
+    return paintGeminiParts(parts, '4K')
+  }
+  let painted = cropped
+  try {
+    painted = await paintOnce(false)
+    if (!(await mimicKeepsSeat(cropped, painted))) {
+      try {
+        painted = await paintOnce(true)
+      } catch {
+        painted = cropped
+      }
+      if (painted !== cropped && !(await mimicKeepsSeat(cropped, painted))) painted = cropped
     }
+  } catch (err) {
+    throw new Error(stillEditImageErrorDe(err))
   }
   const previewUrl = await uploadPng(painted, `film-stills/${dialogId}/mimik-${randomUUID()}.png`)
   const saved = await savePanelPatch(dialogId, userId, master.id, profile, (fresh) => ({
@@ -890,10 +907,68 @@ export async function paintLivingEdit(
     throw new Error('Die Hand gibt es nur, wenn die Person spricht.')
   }
   if (part === 'mouth') {
-    const found = watchBase(dialog, board, panelId)
-    if (!found?.url) throw new Error('Zuerst das Grundbild.')
+    let savedDialog = dialog
+    let savedBoard = board
+    let closedUrl = ''
+    const masterForMouth = sceneMasterOf(dialog, board, panelId)
+    const speaks = (masterForMouth?.stageMimicShots ?? []).find(
+      (item) => item.mood === 'spricht' && sameFigureName(item.name, name) && item.url?.trim(),
+    )
+    if (speaks?.url && masterForMouth) {
+      const source = await fetchImageBuffer(speaks.url, 15_000)
+      if (source) {
+        const paintClosed = async () => {
+          const parts = shoulderParts({
+            prompt: livingClosedPrompt(name),
+            images: [
+              {
+                preface: 'This is the mimic picture to edit. Close only the mouth. Keep the seat, the bench and the neighbour.',
+                mimeType: source.mimeType || 'image/png',
+                data: source.buffer.toString('base64'),
+              },
+            ],
+          })
+          return paintGeminiParts(parts, '4K')
+        }
+        try {
+          let closed = await paintClosed()
+          if (!(await livingOnlyThePart(source.buffer, closed, 'mouth'))) {
+            try {
+              closed = await paintClosed()
+            } catch {
+              closed = Buffer.alloc(0)
+            }
+            if (closed.length && !(await livingOnlyThePart(source.buffer, closed, 'mouth'))) {
+              closed = Buffer.alloc(0)
+            }
+          }
+          if (closed.length) {
+            closedUrl = await uploadPng(closed, `film-stills/${dialogId}/lebendig-mund-zu-${randomUUID()}.png`)
+            const savedClosed = await savePanelPatch(dialogId, userId, masterForMouth.id, profile, (fresh) => ({
+              stageMimicShots: writeMimicLiving(
+                fresh.stageMimicShots,
+                { name, mood: 'spricht', mouthUrl: closedUrl },
+                sameFigureName,
+              ),
+            }))
+            savedDialog = savedClosed.dialog
+            savedBoard = savedClosed.board
+          }
+        } catch (err) {
+          if (!closedUrl) throw new Error(stillEditImageErrorDe(err))
+        }
+      }
+    }
+    const found = watchBase(savedDialog, savedBoard, panelId)
+    if (!found?.url) {
+      if (closedUrl) return { dialog: savedDialog, board: savedBoard, previewUrl: closedUrl }
+      throw new Error('Zuerst das Grundbild.')
+    }
     const got = await fetchImageBuffer(found.url, 15_000)
-    if (!got) throw new Error('Das Grundbild lässt sich nicht lesen.')
+    if (!got) {
+      if (closedUrl) return { dialog: savedDialog, board: savedBoard, previewUrl: closedUrl }
+      throw new Error('Das Grundbild lässt sich nicht lesen.')
+    }
     const others = (found.holder.stagePeopleBoxes ?? []).map((box) => box.name).filter((item) => item.trim())
     const paintOnce = async () => {
       const parts = shoulderParts({
@@ -912,16 +987,17 @@ export async function paintLivingEdit(
     try {
       painted = await paintOnce()
     } catch (err) {
+      if (closedUrl) return { dialog: savedDialog, board: savedBoard, previewUrl: closedUrl }
       throw new Error(stillEditImageErrorDe(err))
     }
     if (!(await livingOnlyThePart(got.buffer, painted, 'mouth'))) {
       try {
         painted = await paintOnce()
       } catch {
-        return { dialog, board, previewUrl: '' }
+        return { dialog: savedDialog, board: savedBoard, previewUrl: closedUrl }
       }
       if (!(await livingOnlyThePart(got.buffer, painted, 'mouth'))) {
-        return { dialog, board, previewUrl: '' }
+        return { dialog: savedDialog, board: savedBoard, previewUrl: closedUrl }
       }
     }
     const previewUrl = await uploadPng(painted, `film-stills/${dialogId}/lebendig-mund-${randomUUID()}.png`)
@@ -944,7 +1020,7 @@ export async function paintLivingEdit(
       prompt: livingPrompt(name, part),
       images: [
         {
-          preface: 'This is the close-up to edit. Keep every pixel except the one change named below.',
+          preface: 'This is the mimic picture to edit. Keep every pixel except the one change named below.',
           mimeType: got.mimeType || 'image/png',
           data: got.buffer.toString('base64'),
         },
