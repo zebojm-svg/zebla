@@ -1,4 +1,5 @@
 import type { StoryLibraryAsset } from '../../shared/story-types'
+import { SmallImg } from './SmallImg'
 
 type CharacterCardItem = {
   key: string
@@ -27,7 +28,7 @@ export function StoryCharacterCard({
 }: Props) {
   return (
     <article className="story-character-card">
-      <img src={item.imageUrl} alt={`Figur ${item.name}`} />
+      <SmallImg src={item.imageUrl} alt={`Figur ${item.name}`} />
       <p>{item.name}</p>
       {item.subtitle && <p className="story-card-subtitle muted">{item.subtitle}</p>}
       {item.tags && item.tags.length > 0 && (
@@ -82,7 +83,7 @@ export function StoryEnvironmentCard({
 }) {
   return (
     <article className={`story-character-card${isActive ? ' is-active' : ''}`}>
-      <img src={item.imageUrl} alt={`Umfeld ${item.name}`} />
+      <SmallImg src={item.imageUrl} alt={`Umfeld ${item.name}`} />
       <p>{item.name}</p>
       {isActive && <p className="story-card-subtitle">✓ Aktiver Hintergrund</p>}
       {item.tags && item.tags.length > 0 && (

@@ -8,6 +8,7 @@ import { isLibraryShelf, LIBRARY_SHELVES, type LibraryShelfId } from '../../shar
 import { isCutoutFromStill } from '../../shared/library-identities'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 import { ReferenceCatalog } from './ReferenceCatalog'
+import { SmallImg } from './SmallImg'
 const SHELF_ICON: Record<LibraryShelfId, StoryPictogramName> = {
   character: 'person',
   environment: 'room',
@@ -50,7 +51,7 @@ function LibraryCard({
   const confirm = confirmId === asset.id
   return (
     <article className={`story-character-card${isCutoutFromStill(asset) ? ' is-harvest' : ''}`}>
-      <img src={asset.imageUrl} alt={asset.name} />
+      <SmallImg src={asset.imageUrl} alt={asset.name} />
       <p>{asset.name}</p>
       <p className="story-card-subtitle muted">
         {badge ? `${badge} · ` : ''}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { SmallImg } from '../story/SmallImg'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
 import { LanguageFlag } from '../components/LanguageFlag'
 import { inferDialogLineKind, LANGUAGES, languageLabel, languageName, needsRomanization } from '../types'
@@ -1120,7 +1121,7 @@ export function DialogEditorPage() {
           </div>
 
           {section.imageUrl && (
-            <img src={section.imageUrl} alt={section.title} className="section-image" />
+            <SmallImg src={section.imageUrl} alt={section.title} className="section-image" />
           )}
 
           <div className="dialog-lines">
@@ -1200,11 +1201,10 @@ export function DialogEditorPage() {
                   </div>
                 </div>
                 {line.imageUrl && (
-                  <img
+                  <SmallImg
                     src={line.imageUrl}
                     alt=""
                     className="line-thumb"
-                    title="Szenen-Bild"
                   />
                 )}
               </div>

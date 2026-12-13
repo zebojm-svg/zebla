@@ -33,7 +33,9 @@ import { scenePlanRows, type ScenePlanRow } from '../../shared/film-stage-plan'
 import { FilmScenePlan } from './FilmScenePlan'
 import { moodForScene } from '../../shared/film-scene-foley'
 import { musicMoodLabel } from '../../shared/sound-library'
+import { FilmDetails } from './FilmDetails'
 import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
+import { SmallImg } from './SmallImg'
 import { FilmSceneBase, FilmScenePeopleButton } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
 import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stageSceneOf, watchPicture } from '../../shared/film-stage-scene'
@@ -70,7 +72,6 @@ import { stageCastNames, stageLineInput } from '../../shared/film-stage-suggest'
 import { foleyForPicture } from '../../shared/film-scene-foley'
 import { inferDialogLineKind } from '../../shared/types'
 import { shownFoleyName } from './FoleyChip'
-import { FilmDetails } from './FilmDetails'
 
 function settingLabel(
   dialog: Dialog,
@@ -245,8 +246,7 @@ function PanelCard({
         }
         underPicture={
           <>
-          <details className="film-more">
-            <summary>{t('board.more')}</summary>
+          <FilmDetails className="film-more" summary={t('board.more')}>
             <p className="muted">{t('board.moreHint')}</p>
             {sceneBaseUrl(dialog, board, panel.id) && (!sceneMaster || sceneMaster.id === panel.id) ? (
               <FilmScenePeopleButton
@@ -279,7 +279,7 @@ function PanelCard({
               onCorrect={onCorrect}
               onSaveMark={onSaveStillMark}
             />
-          </details>
+          </FilmDetails>
           </>
         }
         lines={lines}
@@ -627,7 +627,7 @@ export function FilmStoryboardPage() {
       {board ? (
         <>
           <div id="film-scenes" className="film-scene-list">
-            {scenes.map((scene) => {
+            {scenes.map((scene, sceneIndex) => {
               const panels = panelsForDialogScene(board, dialog, scene.id)
               const masterPanel = panels[0]
               const group = masterPanel ? stageSceneOf(stageSceneGroups(dialog, board), masterPanel.id) : undefined
@@ -639,7 +639,12 @@ export function FilmStoryboardPage() {
                   <h2>{scene.title}</h2>
                   <p className="muted">{t('slideshow.musicHint')}: {musicMoodLabel(moodForScene(scene))}</p>
                   {hero ? (
-                    <img className="film-scene-hero" src={hero} alt={t('board.heroAlt', { title: scene.title })} />
+                    <SmallImg
+                      className="film-scene-hero"
+                      src={hero}
+                      alt={t('board.heroAlt', { title: scene.title })}
+                      eager={sceneIndex === 0}
+                    />
                   ) : (
                     <p className="film-scene-hero film-scene-hero-empty">{t('board.noHero')}</p>
                   )}
@@ -672,7 +677,7 @@ export function FilmStoryboardPage() {
                           >
                             {shot.url ? (
                               <span className="film-shot-window">
-                                <img
+                                <SmallImg
                                   src={shot.url}
                                   alt=""
                                   style={{
@@ -740,7 +745,7 @@ export function FilmStoryboardPage() {
                 const url = sheet?.sheetUrl?.trim()
                 return (
                   <figure key={name}>
-                    {url ? <img src={url} alt="" /> : <span className="film-strip-empty">{t('board.empty')}</span>}
+                    {url ? <SmallImg src={url} alt="" /> : <span className="film-strip-empty">{t('board.empty')}</span>}
                     <figcaption>{name}</figcaption>
                     {url ? (
                       <StripRedo
@@ -765,7 +770,7 @@ export function FilmStoryboardPage() {
                   const url = roomPlateFor(dialog.stageRooms, place.key)?.imageUrl
                   return (
                     <figure key={place.key}>
-                      {url ? <img src={url} alt="" /> : <span className="film-strip-empty">{t('board.empty')}</span>}
+                      {url ? <SmallImg src={url} alt="" /> : <span className="film-strip-empty">{t('board.empty')}</span>}
                       <figcaption>{place.label}</figcaption>
                       {url ? (
                         <StripRedo
@@ -781,8 +786,7 @@ export function FilmStoryboardPage() {
             </div>
           </section>
 
-          <details className="film-more-settings">
-            <summary>{t('board.moreSettings')}</summary>
+          <FilmDetails className="film-more-settings" summary={t('board.moreSettings')}>
             <FilmStyleTabs value={activeStyle} disabled={locked} onChange={(next) => chooseStyle(next)} />
             <div className="film-more-actions">
               <Link className="btn btn-ghost" to={`/dialog/${dialog.id}/board/druck`} title="Alle Bilder mit Regie zum Ausdruck">
@@ -1023,8 +1027,7 @@ export function FilmStoryboardPage() {
               </section>
             )
           })}
-          <details className="film-experimental">
-            <summary>{t('board.experimental')}</summary>
+          <FilmDetails className="film-experimental" summary={t('board.experimental')}>
             <p className="muted">
               Regie, Konfig und 3D. Nicht der normale Weg. Die Bühne oben ist das Bild.
             </p>
@@ -1049,8 +1052,8 @@ export function FilmStoryboardPage() {
               disabled={locked}
               onApplied={apply}
             />
-          </details>
-          </details>
+          </FilmDetails>
+          </FilmDetails>
         </>
       ) : (
         <div className="empty-state">

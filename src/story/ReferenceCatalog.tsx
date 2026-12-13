@@ -12,6 +12,7 @@ import {
 import type { StoryLibraryAsset } from '../../shared/story-types'
 import { StoryStylePicker, loadStoryArtStyle } from './StoryStylePicker'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
+import { SmallImg } from './SmallImg'
 import { type StoryArtStyleId } from '../../shared/story-art-styles'
 import { emptyCatalogCast, type CatalogCast } from '../../shared/catalog-cast'
 
@@ -281,7 +282,7 @@ export function ReferenceCatalog({
                   onClick={() => setOpenKey(open && openKey === key ? null : key)}
                 >
                   {stack.cover.imageUrl ? (
-                    <img src={stack.cover.imageUrl} alt={stack.displayName} />
+                    <SmallImg src={stack.cover.imageUrl} alt={stack.displayName} />
                   ) : (
                     <div className="catalog-sound-mark">
                       <StoryPictogram name="person" />
@@ -316,7 +317,7 @@ export function ReferenceCatalog({
                     ) : null}
                     {stack.hidden.map((asset) => (
                       <article key={asset.id} className="story-character-card">
-                        {asset.imageUrl ? <img src={asset.imageUrl} alt={asset.name} /> : null}
+                        {asset.imageUrl ? <SmallImg src={asset.imageUrl} alt={asset.name} /> : null}
                         <p>{asset.name}</p>
                         <div className="story-character-card-actions">
                           <button
@@ -463,7 +464,7 @@ export function ReferenceCatalog({
                     {place.rooms.map((asset) => (
                       <article key={asset.id} className="story-character-card catalog-card is-room">
                         {asset.imageUrl ? (
-                          <img src={asset.imageUrl} alt={asset.name} />
+                          <SmallImg src={asset.imageUrl} alt={asset.name} />
                         ) : (
                           <div className="catalog-sound-mark">
                             <StoryPictogram name="room" />

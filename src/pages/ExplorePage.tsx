@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { SmallImg } from '../story/SmallImg'
 import { LanguagePairFlags } from '../components/LanguagePairFlags'
 import { LanguageFlag } from '../components/LanguageFlag'
 import { useAuth } from '../context/AuthContext'
@@ -60,15 +61,15 @@ export function ExplorePage() {
     setLoading(true)
     setError('')
     void reload()
-      .then(async (res) => {
-        if (!folderId && res.folders.length === 0 && res.items.length === 0) {
-          const legacyRes = await fetch('/api/public-shared')
-          if (legacyRes.ok) {
-            const data = (await legacyRes.json()) as { items: LegacyItem[] }
-            setLegacy(data.items ?? [])
-          }
-        } else {
+      .then(async () => {
+        if (folderId) {
           setLegacy([])
+          return
+        }
+        const liveRes = await fetch('/api/public-shared')
+        if (liveRes.ok) {
+          const data = (await liveRes.json()) as { items: LegacyItem[] }
+          setLegacy(data.items ?? [])
         }
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Fehler beim Laden'))
@@ -434,7 +435,7 @@ export function ExplorePage() {
                   <article key={item.id} className="explore-item-card">
                     <Link to={`/explore/watch/${item.id}`} className="explore-item-card__thumb-link">
                       {item.thumbnailUrl ? (
-                        <img src={item.thumbnailUrl} alt="" className="explore-item-card__thumb" />
+                        <SmallImg src={item.thumbnailUrl} alt="" className="explore-item-card__thumb" />
                       ) : (
                         <div className="explore-item-card__thumb explore-item-card__thumb--placeholder">
                           ▶
@@ -503,11 +504,9 @@ export function ExplorePage() {
               </div>
             )}
 
-            {catalogEmpty && legacy.length > 0 && (
+            {!folderId && legacy.length > 0 && (
               <>
-                <p className="muted">
-                  Noch keine kuratierten Ordner — hier die bisher freigegebenen Dialoge:
-                </p>
+                <p className="muted">Veröffentlichte Filme.</p>
                 <ul className="dialog-list">
                   {legacy.map((item) => (
                     <li key={item.id} className="dialog-card dialog-card--public">

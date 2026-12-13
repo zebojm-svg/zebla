@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SmallImg } from './SmallImg'
 import { api } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
 import { uniqueNames } from '../../shared/film-stage-beautify'
@@ -434,7 +435,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
           />
         </label>
         {dialog.stageStyleImageUrl ? (
-          <img src={dialog.stageStyleImageUrl} alt="Beispiel für den Stil" />
+          <SmallImg src={dialog.stageStyleImageUrl} alt="Beispiel für den Stil" />
         ) : null}
       </div>
       {error ? <p className="alert alert-error">{error}</p> : null}
@@ -589,7 +590,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
           const drawing = busy === place.key
           return (
             <div key={place.key} id={eveningAnchor('ort', place.key)} className="film-stage-room">
-              {plateUrl ? <img src={plateUrl} alt="" /> : <div className="film-stage-room-empty">Noch leer</div>}
+              {plateUrl ? <SmallImg src={plateUrl} alt="" /> : <div className="film-stage-room-empty">Noch leer</div>}
               {stammUrl ? (
                 <div>
                   <button
@@ -598,7 +599,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     title={`${place.label}, Stammbild gross ansehen`}
                     onClick={() => setZoom({ url: stammUrl, title: `${place.label}, Stammbild` })}
                   >
-                    <img src={stammUrl} alt={`${place.label}, Stammbild`} />
+                    <SmallImg src={stammUrl} alt={`${place.label}, Stammbild`} />
                   </button>
                   <p className="muted">Stammbild</p>
                   <button
@@ -661,7 +662,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                   title={`${name}, ganzes Blatt gross ansehen`}
                   onClick={() => setZoom({ url: sheet.sheetUrl, title: `${name}, ganzes Blatt` })}
                 >
-                  <img src={sheet.sheetUrl} alt="" />
+                  <SmallImg src={sheet.sheetUrl} alt="" />
                 </button>
               ) : (
                 <div className="film-stage-room-empty">Noch kein Bogen</div>
@@ -693,7 +694,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                         title={`${pose.text || pose.label} gross ansehen`}
                         onClick={() => setZoom({ url: pose.imageUrl, title: `${name}, ${pose.text || pose.label}` })}
                       >
-                        <img src={pose.imageUrl} alt={pose.text || pose.label} />
+                        <SmallImg src={pose.imageUrl} alt={pose.text || pose.label} />
                       </button>
                     ))}
                   </div>

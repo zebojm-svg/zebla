@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CompositeCanvas, type LayerImage, type LayerAnimation } from './CompositeCanvas'
+import { SmallImg } from './SmallImg'
 import { api } from '../api/client'
 import type { StoryLibraryAsset } from '../../shared/story-types'
 import type { ScenePreset } from '../../shared/scene-presets'
@@ -1706,7 +1707,7 @@ export function StoryPlayerPage() {
             {genError && <p className="alert alert-error">{genError}</p>}
             {generatedImage && (
               <div className="story-generated-preview">
-                <img src={generatedImage} alt="Generierte Szene" />
+                <SmallImg src={generatedImage} alt="Generierte Szene" />
                 {generatedSceneStyleId && (
                   <p className="muted story-card-subtitle">
                     Stil: {storyStyleLabel(generatedSceneStyleId)}
