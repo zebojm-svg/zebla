@@ -375,6 +375,7 @@ const de = {
   'board.drawing': 'Zeichne …',
   'board.mimic': 'Mimik malen ({n} KI-Bilder)',
   'board.living': 'Lebendig machen ({n} KI-Bilder)',
+  'board.mimicLay': 'Mimik auf alle Dialogbilder dieser Szene legen',
   'board.base': 'Grundbild dieser Szene',
   'board.baseDone': 'Grundbild dieser Szene.',
   'board.baseHint': 'Ein Bild für die ganze Szene. Nah und halbnah sind Ausschnitte daraus.',

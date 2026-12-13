@@ -155,7 +155,13 @@ import {
   paintShoulderShot,
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
-import { assertScenePeopleReady, findStageScenePeople, saveStageFrame, saveStageSceneLayout } from '../lib/film-stage-scene.js'
+import {
+  applyMimicPlan,
+  assertScenePeopleReady,
+  findStageScenePeople,
+  saveStageFrame,
+  saveStageSceneLayout,
+} from '../lib/film-stage-scene.js'
 import { watchPictureForLine } from '../shared/film-stage-scene.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
@@ -3077,6 +3083,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       await gateAi(user.uid)
       const result = await paintMimicShot(dialogId.trim(), user.uid, panelId.trim(), name.trim(), mood, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-mimic-plan' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId } = req.body as { dialogId?: string; panelId?: string }
+      if (!dialogId?.trim() || !panelId?.trim()) {
+        res.status(400).json({ error: 'dialogId und panelId fehlen.' })
+        return
+      }
+      const result = await applyMimicPlan(dialogId.trim(), user.uid, panelId.trim(), profile)
       res.json(result)
       return
     }

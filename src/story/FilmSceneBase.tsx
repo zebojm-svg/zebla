@@ -26,7 +26,7 @@ import {
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
-import { acceptedMimicUrl, isLivingTry, livingEditCount, MIMIC_MOODS } from '../../shared/film-mimic'
+import { acceptedMimicUrl, livingShotNames, MIMIC_MOODS } from '../../shared/film-mimic'
 import { RedoFix } from './RedoFix'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -206,6 +206,7 @@ export function FilmSceneBase({
       y: next.y,
       w: next.w,
       h: next.h,
+      hand: true,
     }
     setLive(fresh)
     saveFrame(fresh)
@@ -243,21 +244,23 @@ export function FilmSceneBase({
   }
 
   const paintMimic = async () => {
-    if (!cast.mimic || cast.humans.length < 2) return
-    const boxes = boxesForShoulder(master?.stagePeopleBoxes ?? [], cast.humans)
-    if (boxes.length < cast.humans.length) {
+    if (!cast.speakers.length) return
+    const boxes = boxesForShoulder(master?.stagePeopleBoxes ?? [], cast.speakers)
+    if (boxes.length < cast.speakers.length) {
       setError('Zuerst unter Mehr die Personen im Grundbild finden.')
       return
     }
     setBusy(true)
     setError('')
     try {
-      for (const name of cast.humans) {
+      for (const name of cast.speakers) {
         for (const mood of MIMIC_MOODS) {
           const result = await api.ai.filmStageMimic(dialog.id, panel.id, name, mood)
           onUpdated(result.dialog, result.board)
         }
       }
+      const laid = await api.ai.filmStageMimicPlan(dialog.id, panel.id)
+      onUpdated(laid.dialog, laid.board)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Die Mimik ist fehlgeschlagen.')
     } finally {
@@ -265,15 +268,22 @@ export function FilmSceneBase({
     }
   }
 
-  const livingN = livingEditCount(dialog.id, master?.stageMimicShots)
+  const layMimic = () => {
+    void run(() => api.ai.filmStageMimicPlan(dialog.id, panel.id))
+  }
+
+  const livingNames = livingShotNames(master?.stageMimicShots).filter((name) => !isAnimalFigure(dialog, name))
+  const livingN = livingNames.length * 2
   const paintLiving = async () => {
-    if (!isLivingTry(dialog.id, 'Ramo') || livingN < 2) return
+    if (livingN < 2) return
     setBusy(true)
     setError('')
     try {
-      for (const part of ['mouth', 'eyes'] as const) {
-        const result = await api.ai.filmStageLiving(dialog.id, panel.id, 'Ramo', part)
-        onUpdated(result.dialog, result.board)
+      for (const name of livingNames) {
+        for (const part of ['mouth', 'eyes'] as const) {
+          const result = await api.ai.filmStageLiving(dialog.id, panel.id, name, part)
+          onUpdated(result.dialog, result.board)
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Die lebendige Nahaufnahme ist fehlgeschlagen.')
@@ -281,6 +291,7 @@ export function FilmSceneBase({
       setBusy(false)
     }
   }
+  const mimicReady = (master?.stageMimicShots ?? []).some((shot) => shot.url?.trim())
   const livingButton = livingN > 0 ? (
     <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintLiving()}>
       {busy ? t('board.drawing') : t('board.living', { n: livingN })}
@@ -340,7 +351,12 @@ export function FilmSceneBase({
         )}
         {accepted && !pending && cast.mimic ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintMimic()}>
-            {busy ? t('board.drawing') : t('board.mimic', { n: cast.humans.length * 3 })}
+            {busy ? t('board.drawing') : t('board.mimic', { n: cast.speakers.length * 3 })}
+          </button>
+        ) : null}
+        {accepted && !pending && mimicReady ? (
+          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={layMimic}>
+            {t('board.mimicLay')}
           </button>
         ) : null}
         {accepted && !pending ? livingButton : null}
@@ -377,7 +393,7 @@ export function FilmSceneBase({
           ))}
           <option value="halbnah">{planPeople.length > 1 ? t('board.shotBoth') : t('board.shotMedium')}</option>
           {cast.mimic
-            ? cast.humans.flatMap((name) =>
+            ? cast.speakers.flatMap((name) =>
                 MIMIC_MOODS.map((mood) => (
                   <option key={`mimik:${name}:${mood}`} value={`mimik:${name}:${mood}`}>
                     {t('board.shotFaceOf', {
@@ -530,7 +546,12 @@ export function FilmSceneBase({
           ) : null}
           {accepted && !pending && cast.mimic ? (
             <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void paintMimic()}>
-              {busy ? t('board.drawing') : t('board.mimic', { n: cast.humans.length * 3 })}
+              {busy ? t('board.drawing') : t('board.mimic', { n: cast.speakers.length * 3 })}
+            </button>
+          ) : null}
+          {accepted && !pending && mimicReady ? (
+            <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={layMimic}>
+              {t('board.mimicLay')}
             </button>
           ) : null}
           {accepted && !pending ? livingButton : null}

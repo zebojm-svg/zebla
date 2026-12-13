@@ -20,7 +20,7 @@ import {
   omitAbsentPeople,
   placeOrderLine,
   planBeautifyRefs,
-  characterSheetPreface,
+  characterFacePreface,
   planShoulderRefs,
   shoulderHeadsSideBySide,
   shoulderParts,
@@ -38,7 +38,6 @@ import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TIN
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import {
-  isLivingTry,
   livingEyesPrompt,
   livingMouthPrompt,
   mimicCropFractions,
@@ -746,12 +745,12 @@ export async function paintMimicShot(
   const baseUrl = master.stageSceneBaseUrl?.trim() || ''
   if (!baseUrl) throw new Error('Zuerst das Grundbild übernehmen.')
   const cast = sceneCastMode(dialog, board, master.id)
-  if (!cast.mimic) throw new Error('Mimik gibt es, wenn zwei Personen nebeneinander auf einer Bank sitzen.')
-  if (!cast.humans.some((person) => sameFigureName(person, name))) {
-    throw new Error('Diese Person sitzt nicht auf der Bank.')
+  if (!cast.mimic) throw new Error('Mimik gibt es, wenn jemand in der Szene spricht.')
+  if (!cast.speakers.some((person) => sameFigureName(person, name))) {
+    throw new Error('Diese Person spricht in der Szene nicht.')
   }
   if (mood !== 'spricht' && mood !== 'hoert' && mood !== 'denkt') throw new Error('Diese Mimik gibt es nicht.')
-  const box = boxesForShoulder(master.stagePeopleBoxes ?? [], cast.humans).find((item) =>
+  const box = boxesForShoulder(master.stagePeopleBoxes ?? [], cast.speakers).find((item) =>
     sameFigureName(item.name, name),
   )
   if (!box) throw new Error('Zuerst unter Mehr die Personen im Grundbild finden.')
@@ -768,23 +767,23 @@ export async function paintMimicShot(
   const cutH = Math.min(height - top, Math.max(2, Math.round(crop.h * height)))
   const cropped = await sharp(got.buffer).extract({ left, top, width: cutW, height: cutH }).png().toBuffer()
   const sheet = peopleOnThisStage(master, dialog).people.find((person) => sameFigureName(person.name, name))
-  const images: Array<{ preface: string; mimeType: string; data: string }> = [
-    {
-      preface: 'This crop is the same person from the wide picture: same clothes, same light, same background.',
-      mimeType: 'image/png',
-      data: cropped.toString('base64'),
-    },
-  ]
+  const images: Array<{ preface: string; mimeType: string; data: string }> = []
   if (sheet?.url) {
     const face = await fetchImageBuffer(sheet.url, 15_000)
     if (face) {
       images.push({
-        preface: characterSheetPreface(name, sheet.colorName),
+        preface: characterFacePreface(name, sheet.colorName),
         mimeType: face.mimeType || 'image/png',
         data: face.buffer.toString('base64'),
       })
     }
   }
+  images.push({
+    preface:
+      'Clothes, light and place from this crop of the wide picture. Do not copy the age, the beard or the face from this crop.',
+    mimeType: 'image/png',
+    data: cropped.toString('base64'),
+  })
   const place = placeOf(dialog, board, master)
   const parts = shoulderParts({
     prompt: mimicPrompt({
@@ -812,7 +811,7 @@ export async function paintMimicShot(
   return { ...saved, previewUrl }
 }
 
-/** Ein kleines Edit der Nahaufnahme «spricht»: Mund zu oder Augen zu. Nur Ramo in der Park-Geschichte. */
+/** Ein kleines Edit der Nahaufnahme «spricht»: Mund zu oder Augen zu. Nur Menschen. */
 export async function paintLivingEdit(
   dialogId: string,
   userId: string,
@@ -821,17 +820,17 @@ export async function paintLivingEdit(
   part: 'mouth' | 'eyes',
   profile?: UserProfile | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
-  if (!isLivingTry(dialogId, name)) {
-    throw new Error('Zuerst nur Ramo in der Park-Geschichte.')
-  }
   const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  if (isAnimalFigure(dialog, name)) {
+    throw new Error('Tiere bekommen keine Mund-Animation.')
+  }
   const master = sceneMasterOf(dialog, board, panelId)
   if (!master) throw new Error('Dieses Bild gibt es nicht.')
   const shot = (master.stageMimicShots ?? []).find(
     (item) => item.mood === 'spricht' && sameFigureName(item.name, name) && item.url?.trim(),
   )
   const source = shot?.url?.trim() || ''
-  if (!source) throw new Error('Zuerst «Mimik malen» für Ramo, Stimmung spricht.')
+  if (!source) throw new Error('Zuerst «Mimik malen», Stimmung spricht.')
   const got = await fetchImageBuffer(source, 15_000)
   if (!got) throw new Error('Die Nahaufnahme lässt sich nicht lesen.')
   const parts = shoulderParts({
