@@ -313,7 +313,8 @@ export function FilmSceneBase({
           .map((name) => ({ name, mood: 'spricht' as const, part: 'mouth' as const })),
       ]
     : []
-  const livingN = livingJobsHere.length
+  const livingN =
+    livingJobsHere.length + livingJobsHere.filter((job) => job.part === 'mouth').length
   const paintLiving = async () => {
     if (livingN < 1) return
     setBusy(true)
