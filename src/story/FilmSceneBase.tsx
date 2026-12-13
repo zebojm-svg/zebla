@@ -28,7 +28,7 @@ import {
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
-import { acceptedMimicUrl, livingShotNames, MIMIC_MOODS } from '../../shared/film-mimic'
+import { acceptedMimicUrl, isLivingStory, livingJobs, MIMIC_MOODS } from '../../shared/film-mimic'
 import { RedoFix } from './RedoFix'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -301,20 +301,21 @@ export function FilmSceneBase({
     void run(() => api.ai.filmStageMimicPlan(dialog.id, panel.id))
   }
 
-  const livingNames = livingShotNames(master?.stageMimicShots).filter(
-    (name) => !isAnimalFigure(dialog, name) && cast.speakers.some((speaker) => sameFigureName(speaker, name)),
-  )
-  const livingN = livingNames.length * 2
+  const livingJobsHere = isLivingStory(dialog.id)
+    ? livingJobs(
+        master?.stageMimicShots,
+        (name) => !isAnimalFigure(dialog, name),
+      )
+    : []
+  const livingN = livingJobsHere.length
   const paintLiving = async () => {
-    if (livingN < 2) return
+    if (livingN < 1) return
     setBusy(true)
     setError('')
     try {
-      for (const name of livingNames) {
-        for (const part of ['mouth', 'eyes'] as const) {
-          const result = await api.ai.filmStageLiving(dialog.id, panel.id, name, part)
-          onUpdated(result.dialog, result.board)
-        }
+      for (const job of livingJobsHere) {
+        const result = await api.ai.filmStageLiving(dialog.id, panel.id, job.name, job.mood, job.part)
+        onUpdated(result.dialog, result.board)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Die lebendige Nahaufnahme ist fehlgeschlagen.')

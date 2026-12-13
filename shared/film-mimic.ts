@@ -12,19 +12,30 @@ export type StageMimicShot = {
   mood: MimicMood
   url?: string
   pendingUrl?: string
-  /** Mund zu. Nur der Mund unterscheidet sich vom Bild «spricht». */
+  /** Mund zu. Ältere Fassung, nur noch als Ersatz fürs Blinzeln. */
   mouthUrl?: string
-  /** Augen zu. Nur die Augen unterscheiden sich vom Bild «spricht». */
+  /** Augen zu. Ältere Fassung, nur noch als Ersatz fürs Blinzeln. */
   eyesUrl?: string
+  /** Augen zu, kurzes Blinzeln. Sonst dieselbe Vorlage. */
+  blinkUrl?: string
+  /** Blick leicht zur Seite oder nach oben. Sonst dieselbe Vorlage. */
+  gazeUrl?: string
+  /** Kleine Handgeste. Nur bei «spricht». */
+  gestureUrl?: string
 }
 
-/** Erster Versuch: nur Ramo in der Park-Geschichte. */
+/** Zuerst nur diese Park-Geschichte. */
 export const LIVING_DIALOG_ID = 'wCV13vbBCiQLjaEHTeki'
-export const LIVING_PERSON = 'Ramo'
 
-export function isLivingTry(dialogId?: string, name?: string): boolean {
-  const person = (name || '').trim().toLowerCase().split(/\s+/)[0] ?? ''
-  return (dialogId || '') === LIVING_DIALOG_ID && person === LIVING_PERSON.toLowerCase()
+export function isLivingStory(dialogId?: string): boolean {
+  return (dialogId || '') === LIVING_DIALOG_ID
+}
+
+export type LivingPart = 'blink' | 'gaze' | 'gesture'
+
+/** Höchstens drei Fassungen. Die Hand nur, wenn die Person spricht. */
+export function livingParts(mood: MimicMood): LivingPart[] {
+  return mood === 'spricht' ? ['blink', 'gaze', 'gesture'] : ['blink', 'gaze']
 }
 
 /** Personen mit einem fertigen Bild «spricht». Zwei KI-Bilder je Person: Mund zu und Augen zu. */
@@ -39,19 +50,51 @@ export function livingShotNames(shots: StageMimicShot[] | undefined): string[] {
   return names
 }
 
+export type LivingJob = { name: string; mood: MimicMood; part: LivingPart }
+
+/** Eine Fassung pro Mimik-Nahaufnahme und Teil. Tiere lässt der Aufrufer weg. */
+export function livingJobs(
+  shots: StageMimicShot[] | undefined,
+  allow: (name: string) => boolean = () => true,
+): LivingJob[] {
+  const out: LivingJob[] = []
+  for (const shot of shots ?? []) {
+    const name = shot.name.trim()
+    if (!shot.url?.trim() || !name || !allow(name)) continue
+    for (const part of livingParts(shot.mood)) out.push({ name, mood: shot.mood, part })
+  }
+  return out
+}
+
 export function livingEditCount(
   shots: StageMimicShot[] | undefined,
   allow: (name: string) => boolean = () => true,
 ): number {
-  return livingShotNames(shots).filter((name) => allow(name)).length * 2
+  return livingJobs(shots, allow).length
 }
 
-export function livingMouthPrompt(name: string): string {
-  return `Edit this close-up of ${name}. Close the mouth: lips together, no teeth. Change only the mouth. Every other pixel stays the same: eyes, face, hair, clothes, light, background, crop.`
+export function livingBlinkPrompt(name: string): string {
+  return `Edit this close-up of ${name}. Close both eyes fully, a short blink. Change only the eyes. Every other pixel stays the same: mouth, face, hair, hands, clothes, light, background, crop.`
 }
 
-export function livingEyesPrompt(name: string): string {
-  return `Edit this close-up of ${name}. Close both eyes fully, a short blink. Change only the eyes. Every other pixel stays the same: mouth, face, hair, clothes, light, background, crop.`
+export function livingGazePrompt(name: string): string {
+  return `Edit this close-up of ${name}. Move only the gaze a little to the side or slightly upward. The head does not turn. Change only the direction of the eyes. Every other pixel stays the same: mouth, face, hair, hands, clothes, light, background, crop.`
+}
+
+export function livingGesturePrompt(name: string): string {
+  return `Edit this close-up of ${name}. One hand makes a small gesture, as if saying a single word. Change only that hand. Every other pixel stays the same: eyes, mouth, face, hair, clothes, light, background, crop.`
+}
+
+export function livingPrompt(name: string, part: LivingPart): string {
+  if (part === 'gaze') return livingGazePrompt(name)
+  if (part === 'gesture') return livingGesturePrompt(name)
+  return livingBlinkPrompt(name)
+}
+
+/** true, wenn die Prüfung sagt: ausser Augen oder Hand ist alles gleich. */
+export function livingSameExcept(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false
+  return (raw as { gleich?: unknown }).gleich === true
 }
 
 export type FractionBox = { x: number; y: number; w: number; h: number }
@@ -243,16 +286,17 @@ export function writeMimicShot(
 
 export function writeMimicLiving(
   shots: StageMimicShot[] | undefined,
-  input: { name: string; mouthUrl?: string; eyesUrl?: string },
+  input: { name: string; mood: MimicMood; blinkUrl?: string; gazeUrl?: string; gestureUrl?: string },
   sameName: (a: string, b: string) => boolean,
 ): StageMimicShot[] {
   const name = input.name.trim()
   return (shots ?? []).map((shot) => {
-    if (shot.mood !== 'spricht' || !sameName(shot.name, name)) return shot
+    if (shot.mood !== input.mood || !sameName(shot.name, name)) return shot
     return {
       ...shot,
-      ...(input.mouthUrl?.trim() ? { mouthUrl: input.mouthUrl.trim() } : {}),
-      ...(input.eyesUrl?.trim() ? { eyesUrl: input.eyesUrl.trim() } : {}),
+      ...(input.blinkUrl?.trim() ? { blinkUrl: input.blinkUrl.trim() } : {}),
+      ...(input.gazeUrl?.trim() ? { gazeUrl: input.gazeUrl.trim() } : {}),
+      ...(input.gestureUrl?.trim() ? { gestureUrl: input.gestureUrl.trim() } : {}),
     }
   })
 }

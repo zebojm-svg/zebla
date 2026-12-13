@@ -2494,6 +2494,20 @@ html[dir='rtl'] .slideshow-topbar {
   pointer-events: none;
 }
 
+@keyframes living-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.slideshow-living-in {
+  animation: living-in 80ms linear;
+}
+
+.slideshow-living-out {
+  animation: watch-fade-out 80ms linear forwards;
+  pointer-events: none;
+}
+
 .slideshow-body .slideshow-preview,
 .slideshow-body .slideshow-preview.pinch-zoom-viewport {
   flex: 0 0 auto;
