@@ -1,4 +1,5 @@
-/** Geräusch zu einem Bild. Synthetisch im Browser, ohne KI und ohne fremde Dateien. */
+/** Geräusch zu einem Bild. Der Name wird erkannt. Der Ton kommt aus der Bibliothek, nicht aus dem Browser. */
+import type { LibraryMood } from './sound-library.js'
 export type FoleyKind =
   | 'fill'
   | 'whistle'
@@ -168,22 +169,69 @@ export function roomKindFromPlace(place?: string): 'park' | 'kitchen' | 'street'
   return 'room'
 }
 
-export type MusicMood = 'fröhlich' | 'spannend' | 'ruhig' | 'traurig'
+export type MusicMood = LibraryMood
 
-/** Stimmung aus Ort und Handlung. */
+/** Stimmung aus Ort und Handlung. Eine von zwölf, für die gemeinsame Bibliothek. */
 export function musicMoodFromText(text?: string): MusicMood {
   const t = (text || '').toLowerCase()
-  if (/weint|traurig|abschied|allein|vermisst|dunkel/.test(t)) return 'traurig'
+  if (/abschied|verabschied/.test(t)) return 'abschied'
   if (/rennt|gefahr|angst|schreit|verfolgt|eilig|polizei/.test(t)) return 'spannend'
-  if (/lacht|freude|fest|spielt|tanzt|geburtstag|fröhlich|frohlich/.test(t)) return 'fröhlich'
+  if (/weint|traurig|allein|vermisst/.test(t)) return 'traurig'
+  if (/geburtstag|feier|tanzt|\bfest\b/.test(t)) return 'fest'
+  if (/lacht|freude|fröhlich|frohlich|spielt/.test(t)) return 'froehlich'
+  if (/schulhof|pausenhof|schule|lehrer/.test(t)) return 'schule'
+  if (/abend|nacht|dunkel|laterne/.test(t)) return 'abend'
+  if (/see|teich|wald|wiese|garten|park|natur|vögel|voegel/.test(t)) return 'natur'
+  if (/küche|kueche|zuhause|wohnzimmer|wohnung/.test(t)) return 'kueche'
+  if (/stadt|strasse|straße|verkehr/.test(t)) return 'stadt'
+  if (/denkt|nachdenk|warum|still/.test(t)) return 'nachdenklich'
   return 'ruhig'
 }
 
+/** Dieselbe Wahl wie beim Abspielen, aus Titel, Notiz und Ort. */
+export function sceneMusicMood(...parts: Array<string | undefined>): MusicMood {
+  return musicMoodFromText(parts.filter((part) => part?.trim()).join(' '))
+}
+
+const MOOD_IDS = new Set<string>([
+  'ruhig',
+  'froehlich',
+  'nachdenklich',
+  'traurig',
+  'spannend',
+  'abend',
+  'natur',
+  'stadt',
+  'kueche',
+  'fest',
+  'schule',
+  'abschied',
+])
+
+/** Eine Stimmung pro Szene. Gespeicherte Wahl, sonst Titel und Notiz. */
+export function moodForScene(scene?: {
+  title?: string
+  noteDe?: string
+  musicLine?: string
+  musicMood?: string
+}): MusicMood {
+  if (scene?.musicMood && MOOD_IDS.has(scene.musicMood)) return scene.musicMood as MusicMood
+  return sceneMusicMood(scene?.title, scene?.noteDe, scene?.musicLine)
+}
+
 const MOOD_WORD: Record<MusicMood, string> = {
-  fröhlich: 'Fröhliche',
-  spannend: 'Spannende',
   ruhig: 'Ruhige',
+  froehlich: 'Fröhliche',
+  nachdenklich: 'Nachdenkliche',
   traurig: 'Traurige',
+  spannend: 'Spannende',
+  abend: 'Abendliche',
+  natur: 'Natur-',
+  stadt: 'Städtische',
+  kueche: 'Häusliche',
+  fest: 'Festliche',
+  schule: 'Schul-',
+  abschied: 'Abschieds-',
 }
 
 const MUSIC_STYLE: Record<string, string> = {

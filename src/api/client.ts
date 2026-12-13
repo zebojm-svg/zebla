@@ -1716,4 +1716,23 @@ export const api = {
       ),
     pdfUrl: (itemId: string) => `/api/public-catalog/pdf?item=${encodeURIComponent(itemId)}`,
   },
+  soundLibrary: {
+    status: () =>
+      request<{
+        elevenLabs: boolean
+        music: Record<string, boolean>
+        foley: Record<string, boolean>
+        room: Record<string, boolean>
+      }>('/sound-library'),
+    audio: (slot: string, id: string) =>
+      requestBlob(
+        `/sound-library-file?slot=${encodeURIComponent(slot)}&id=${encodeURIComponent(id)}`,
+      ),
+    make: (slot: string, id: string) =>
+      request<{ slot: string; id: string }>(
+        '/sound-library',
+        { method: 'POST', body: JSON.stringify({ slot, id }) },
+        FILM_PLAN_TIMEOUT_MS,
+      ),
+  },
 }

@@ -32,7 +32,7 @@ import {
 } from './types.js'
 import { deriveFilmInventory, deriveRefNeeds, mergeLinePropIds } from './film-inventory.js'
 import { spokenSpeakerName } from './speakers.js'
-import { foleyEventsFromText, inferSoundCueDe, type FoleyKind } from './film-scene-foley.js'
+import { foleyEventsFromText, inferSoundCueDe, sceneMusicMood, type FoleyKind, type MusicMood } from './film-scene-foley.js'
 import { inferFilmPlaceKey, inferSettingHintDe } from './film-place.js'
 import type { StoryLibraryAsset } from './story-types.js'
 import {
@@ -196,6 +196,8 @@ export interface FilmScene {
   sceneReview?: FilmSceneReview
   /** Ein Satz für die Musik dieser Szene. Leer = Vorschlag aus Ort und Handlung. */
   musicLine?: string
+  /** Stimmung aus der Bibliothek. Der Plan setzt sie aus Titel, Notiz und Ort. */
+  musicMood?: MusicMood
 }
 
 export interface FilmStoryboard {
@@ -1099,6 +1101,7 @@ export function scenesFromPanels(
       title: old?.title || section?.title || `Szene ${i + 1}`,
       noteDe: old?.noteDe ?? '',
       musicLine: old?.musicLine,
+      musicMood: sceneMusicMood(old?.title || section?.title, old?.noteDe, old?.musicLine),
     }
   })
 }
@@ -1187,7 +1190,8 @@ export function insertSceneAfter(
 ): FilmStoryboard {
   const next = normalizeFilmStoryboard(board)
   const id = `scene-${Date.now().toString(36)}`
-  const scene: FilmScene = { id, title: title.trim() || `Szene ${next.scenes.length + 1}`, noteDe: '' }
+  const sceneTitle = title.trim() || `Szene ${next.scenes.length + 1}`
+  const scene: FilmScene = { id, title: sceneTitle, noteDe: '', musicMood: sceneMusicMood(sceneTitle) }
   const idx = afterSceneId ? next.scenes.findIndex((s) => s.id === afterSceneId) : next.scenes.length - 1
   const scenes = [...next.scenes]
   scenes.splice(idx + 1, 0, scene)
@@ -1629,6 +1633,7 @@ export function filmScenesFromDialog(
       title: old?.title || section.title || `Szene ${i + 1}`,
       noteDe: old?.noteDe ?? '',
       musicLine: old?.musicLine,
+      musicMood: sceneMusicMood(old?.title || section.title, old?.noteDe, old?.musicLine),
     }
   })
 }

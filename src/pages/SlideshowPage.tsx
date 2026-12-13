@@ -34,17 +34,13 @@ import {
   storySpeaksGerman,
 } from '../../shared/line-speech'
 import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
-import {
-  actionHoldMs,
-  foleyForPicture,
-  musicMoodFromText,
-  musicSentence,
-  type FoleyKind,
-} from '../../shared/film-scene-foley'
+import { actionHoldMs, foleyForPicture, moodForScene, type FoleyKind } from '../../shared/film-scene-foley'
+import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
 import { lineNeedsWordPhonetic } from '../../shared/word-glow'
 import { sameFigureName } from '../../shared/film-figure-sheet'
 import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
+import { loadLibraryClip, loadLibraryClips } from '../story/libraryAudio'
 import { FoleyChip } from '../story/FoleyChip'
 import { useI18n } from '../i18n/I18nContext'
 import { shownError } from '../i18n/shownError'
@@ -343,7 +339,6 @@ export function SlideshowPage() {
   const [showRomanization, setShowRomanizationState] = useState(true)
   const [showTranslation, setShowTranslationState] = useState(true)
   const [musicOn, setMusicOn] = useState(true)
-  const [musicDraft, setMusicDraft] = useState('')
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
 
   const { speakFrom, stop, speaking, activeLineId, highlightIndex, mouthOpen, cloudTtsReady, ttsError } =
@@ -555,15 +550,12 @@ export function SlideshowPage() {
     try {
       const bed = getBed()
       await bed.prepare()
-      if (musicOn) {
-        bed.setMusic(true)
-        await bed.start()
-      } else {
-        bed.setMusic(false)
-      }
+      bed.setMusic(musicOn)
       const allLines = dialog.sections.flatMap((section) => section.lines)
       let reached = from <= 0
       let lastPicture = -1
+      let lastScene = ''
+      let lastRoom = ''
       for (const line of allLines) {
         if (playRun.current !== run) return
         const pictureAt = pictureIndexForLine(pictures, line.id, board, dialog)
@@ -578,7 +570,17 @@ export function SlideshowPage() {
         const heard = panel ? pictureHeard(dialog, panel, sceneTitle) : ''
         if (pictureAt !== lastPicture) {
           lastPicture = pictureAt
-          bed.playRoom(8000, heard)
+          const scene = panel ? board.scenes.find((item) => item.id === panel.sceneId) : undefined
+          const sceneId = scene?.id ?? ''
+          if (sceneId !== lastScene) {
+            lastScene = sceneId
+            bed.playMusic(await loadLibraryClip(bed, 'music', moodForScene(scene)))
+          }
+          const roomId = placeBedFromText(heard)
+          if (roomId !== lastRoom) {
+            lastRoom = roomId
+            bed.playRoom(await loadLibraryClip(bed, 'room', roomId))
+          }
         }
         const lineKind = inferDialogLineKind(line)
         const events = soundsForPicture(
@@ -590,11 +592,11 @@ export function SlideshowPage() {
           panel?.caption,
           sceneTitle,
         )
-        if (lineKind === 'narrator' && events.length) bed.playFoley(events)
+        const clips = events.length ? await loadLibraryClips(bed, 'foley', events) : []
+        if (lineKind === 'narrator' && clips.length) bed.playFoley(clips)
         if (lineKind === 'action') {
             const hold = events.length ? actionHoldMs(events) : actionHoldMs([])
-            if (events.length) bed.playFoley(events)
-            else bed.playRoom(hold, heard)
+            if (clips.length) bed.playFoley(clips)
             const stopped = await waitMs(hold, () => playRun.current !== run)
             if (stopped) return
             continue
@@ -835,16 +837,6 @@ export function SlideshowPage() {
     setMusicOn(getPlayMusic())
   }, [])
 
-  useEffect(() => {
-    if (!dialog || !picture || !board) return
-    const scene = board.scenes.find((item) => item.id === picture.sceneId)
-    const heard = pictureHeard(dialog, picture, scene?.title)
-    setMusicDraft(
-      scene?.musicLine?.trim() ||
-        musicSentence(musicMoodFromText(`${scene?.title || ''} ${heard}`), dialog.targetLanguage),
-    )
-  }, [dialog, picture, board])
-
   if (loading) {
     return (
       <div className="slideshow-page page-center">
@@ -936,22 +928,11 @@ export function SlideshowPage() {
           />
           <span>{t('slideshow.music')}</span>
         </label>
-        {!isPublic && picture ? (
-          <label className="slideshow-setting">
-            <span>{t('slideshow.musicHint')}</span>
-            <input
-              className="input"
-              value={musicDraft}
-              onChange={(e) => setMusicDraft(e.target.value)}
-              onBlur={() => {
-                const sceneId = picture.sceneId
-                if (!dialog || !sceneId) return
-                void api.ai.filmSceneMusicLine(dialog.id, sceneId, musicDraft).then(({ dialog: next }) => {
-                  setDialog(next)
-                })
-              }}
-            />
-          </label>
+        {!isPublic && picture && board ? (
+          <p className="slideshow-setting muted">
+            {t('slideshow.musicHint')}:{' '}
+            {musicMoodLabel(moodForScene(board.scenes.find((item) => item.id === picture.sceneId)))}
+          </p>
         ) : null}
         <fieldset className="slideshow-script-toggles">
           <legend>{t('slideshow.displayScripts')}</legend>

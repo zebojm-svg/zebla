@@ -31,6 +31,8 @@ import { FilmScenePreviewPlayer } from './FilmScenePreview'
 import { stageCatalog } from '../../shared/film-stage-places'
 import { scenePlanRows, type ScenePlanRow } from '../../shared/film-stage-plan'
 import { FilmScenePlan } from './FilmScenePlan'
+import { moodForScene } from '../../shared/film-scene-foley'
+import { musicMoodLabel } from '../../shared/sound-library'
 import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
 import { FilmSceneBase, FilmScenePeopleButton } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
@@ -635,6 +637,7 @@ export function FilmStoryboardPage() {
               return (
                 <section key={scene.id} className="film-scene-card">
                   <h2>{scene.title}</h2>
+                  <p className="muted">{t('slideshow.musicHint')}: {musicMoodLabel(moodForScene(scene))}</p>
                   {hero ? (
                     <img className="film-scene-hero" src={hero} alt={t('board.heroAlt', { title: scene.title })} />
                   ) : (

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import type { User } from '../types'
+import { SoundLibraryAdmin } from '../story/SoundLibraryAdmin'
 
 export function ProPage() {
   const { user, firebaseReady } = useAuth()
@@ -157,6 +158,7 @@ export function ProPage() {
           </p>
         )}
       </section>
+      {statusUser?.role === 'master' ? <SoundLibraryAdmin /> : null}
     </div>
   )
 }

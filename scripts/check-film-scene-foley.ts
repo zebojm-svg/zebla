@@ -11,6 +11,7 @@ import {
   foleyForPicture,
   foleyFlagsFromNote,
   inferSoundCueDe,
+  moodForScene,
   musicMoodFromText,
   musicSentence,
   orderTeaBeats,
@@ -20,6 +21,7 @@ import {
   SCENE_PAD_GAIN,
   SCENE_VOICE_GAIN,
 } from '../shared/film-scene-foley.ts'
+import { placeBedFromText } from '../shared/sound-library.ts'
 
 function fail(msg: string): never {
   console.error(`FAIL: ${msg}`)
@@ -60,6 +62,9 @@ if (musicSentence(musicMoodFromText('Sie lacht im Park'), 'fr').includes('Fröhl
   fail('fröhliche Stimmung')
 }
 if (!musicSentence('ruhig', 'es').includes('spanische')) fail('Musikstil folgt der Zielsprache')
+if (musicMoodFromText('Abschied am Bahnhof') !== 'abschied') fail('Abschied ist eine eigene Stimmung')
+if (musicMoodFromText('In der Küche') !== 'kueche') fail('Küche ist eine Stimmung')
+if (moodForScene({ title: 'Garten', musicMood: 'natur' }) !== 'natur') fail('gespeicherte Stimmung bleibt')
 
 if (!foleyEventsFromText('Ramo füllt Wasser in einen Teekessel').includes('fill')) {
   fail('Auffüllen des Kessels')
@@ -119,27 +124,19 @@ if (!previewSrc.includes('lineAudio')) {
 }
 
 const bedSrc = readFileSync(new URL('../src/story/sceneBedMusic.ts', import.meta.url), 'utf8')
-if (!bedSrc.includes('foleyBus')) fail('Knistern braucht einen eigenen Bus, nicht das leise Pad')
+if (!bedSrc.includes('foleyBus')) fail('Geräusche brauchen einen eigenen Bus')
 if (!bedSrc.includes('SCENE_FOLEY_GAIN')) fail('Foley-Lautstärke aus der gemeinsamen Konstante')
 if (!bedSrc.includes('SCENE_VOICE_GAIN')) fail('Dialog-Lautstärke aus der gemeinsamen Konstante')
-if (!bedSrc.includes('PHRASE')) fail('Persische Figur bleibt der Fallback, nicht nur eine Drohne')
-if (!bedSrc.includes('loadBed')) fail('KI-Musik-Schleife laden')
-if (!bedSrc.includes('loop')) fail('KI-Musik muss loopen, nicht einmalig piepsen')
-if (bedSrc.includes('130.81')) fail('Alte C-Dur-Drohne darf nicht die Musik sein')
-if (!previewSrc.includes('filmSceneMusic')) fail('Szene abspielen holt die KI-Musik')
-if (!previewSrc.includes('loadBed')) fail('Szene abspielen legt die KI-Musik auf den Bus')
+if (bedSrc.includes('createOscillator') || bedSrc.includes('PHRASE')) fail('keine Synthese im Browser')
+if (!bedSrc.includes('loop')) fail('Bibliotheksmusik muss loopen')
+if (!previewSrc.includes('loadLibraryClip')) fail('Szene abspielen holt die Bibliothek')
 if (!previewSrc.includes('playFoley')) fail('Zwischenbilder spielen Geräusche, nicht nur Pause')
 if (previewSrc.includes('Zwischenbilder still')) fail('Zwischenbilder sind nicht mehr still')
 if (!previewSrc.includes('Erzähler spricht')) fail('Spieler sagt: Erzähler spricht')
 if (!bedSrc.includes('playFoley')) fail('Musik-Bus spielt Foley auf Zuruf')
-if (!bedSrc.includes("'whistle'")) fail('Kessel-Pfeifen im Audio')
-if (!bedSrc.includes("'pour'")) fail('Plätschern im Audio')
-if (!bedSrc.includes("'fill'")) fail('Auffüllen im Audio')
-if (!bedSrc.includes("'knock'")) fail('Klopfen im Audio')
-if (!bedSrc.includes('playRoom')) fail('Ohne passendes Geräusch eine leise Raum-Atmo')
-if (!bedSrc.includes("'steps'")) fail('Schritte im Audio')
-if (!bedSrc.includes('roomKindFromPlace')) fail('Teppich hängt am Ort')
+if (!bedSrc.includes('playRoom')) fail('Orts-Teppich aus der Bibliothek')
 if (!bedSrc.includes('duck')) fail('Musik wird unter der Sprache leiser')
+if (!bedSrc.includes('MUSIC_DUCK')) fail('beim Sprechen deutlich leiser')
 
 const playSrc = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
 if (!playSrc.includes('slideshow.music')) fail('Abspielen hat den Schalter Musik')
@@ -158,6 +155,8 @@ if (!chipSrc.includes('foleyLabel(next')) fail('Gespeichert bleibt der deutsche 
 if (!playSrc.includes('play-action')) fail('Handlungssatz klein und kursiv')
 if (!playSrc.includes('foleyForPicture')) fail('Abspielen nimmt die Handlungs-Geräusche')
 if (!playSrc.includes('playRoom')) fail('Abspielen spielt die Raum-Atmo')
+if (!playSrc.includes('moodForScene')) fail('Abspielen nimmt die Stimmung der Szene')
+if (playSrc.includes('createOscillator')) fail('Abspielen erfindet keinen Ton')
 const actionBranch = playSrc.slice(playSrc.indexOf("=== 'action'"))
 if (!actionBranch.startsWith("=== 'action'") || actionBranch.indexOf('play-action') > actionBranch.indexOf('<PlayWords')) {
   fail('Handlung zeigt den kleinen Satz, nicht die Wortspalten')
@@ -167,5 +166,15 @@ const lyriaSrc = readFileSync(new URL('../lib/scene-bed.ts', import.meta.url), '
 if (!lyriaSrc.includes('lyria-3-clip-preview')) fail('Szenenmusik kommt von Lyria, nicht vom Oszillator')
 if (!lyriaSrc.includes('No vocals')) fail('Szenenmusik ohne Gesang')
 if (!lyriaSrc.includes('Not 8-bit')) fail('Szenenmusik darf nicht nach Game Boy klingen')
+const librarySrc = readFileSync(new URL('../lib/sound-library.ts', import.meta.url), 'utf8')
+if (!librarySrc.includes('ELEVENLABS_API_KEY')) fail('Geräusche kommen von ElevenLabs')
+if (!librarySrc.includes('Der Schlüssel für die Geräusche fehlt.')) fail('ohne Schlüssel bleibt es still und wird gesagt')
+const apiSrc = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
+const postAt = apiSrc.indexOf("route === 'sound-library' && req.method === 'POST'")
+const post = apiSrc.slice(postAt, postAt + 700)
+if (!post.includes("requireRole(user.uid, ['master'])")) fail('nur der Master erzeugt die Bibliothek')
+if (post.includes('gateAi')) fail('die Bibliothek kostet keine KI-Punkte pro Film')
+if (placeBedFromText('am See mit Enten') !== 'see') fail('See hat einen eigenen Teppich')
+if (placeBedFromText('auf dem Schulhof') !== 'schulhof') fail('Schulhof hat einen eigenen Teppich')
 
 console.log('OK: Szenen-Geräusche aus der Ton-Notiz')
