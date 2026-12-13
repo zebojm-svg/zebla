@@ -118,13 +118,18 @@ export function lineNeedsWordPhonetic(
   return phonetics.length !== list.length || phonetics.some((item) => !item)
 }
 
-/** Gewicht aus der Lautschrift dieses einen Wortes. Kein ganzer Satz. */
-export function wordWeight(word: Pick<BirkenbihlWord, 'romanization'>): number {
+/** Gewicht aus der Lautschrift dieses einen Wortes. Satzzeichen halten kurz an. */
+export function wordWeight(word: { romanization?: string; text?: string }): number {
   const phonetic = word.romanization?.trim() ?? ''
-  if (!phonetic) return 1
-  const vowels = phonetic.match(/[aeiouyäöüáéíóúàèìòùâêîôûœ]+/gi)
-  if (vowels?.length) return vowels.length
-  return Math.max(1, [...phonetic.replace(/\s/g, '')].length)
+  let syllables = 1
+  if (phonetic) {
+    const vowels = phonetic.match(/[aeiouyäöüáéíóúàèìòùâêîôûœ]+/gi)
+    syllables = vowels?.length || Math.max(1, [...phonetic.replace(/\s/g, '')].length)
+  }
+  const mark = word.text?.trim() ?? ''
+  if (/[.!?…]$/.test(mark)) return syllables + 2
+  if (/[,;:]$/.test(mark)) return syllables + 1
+  return syllables
 }
 
 export function wordWeights(words: Array<Pick<BirkenbihlWord, 'romanization'>>): number[] {
@@ -149,17 +154,47 @@ export function toneStillPlaying(state: {
   return !state.ended && !state.paused
 }
 
-/** Welches Wort gerade gesprochen wird. Die Zeiten teilen die Datei nach dem Gewicht. */
+/** Welches Wort gerade gesprochen wird. Stille am Anfang und Ende zählt nicht mit. */
 export function glowIndexAt(weights: number[], timeSec: number, durationSec: number): number {
   if (!weights.length) return 0
   if (!Number.isFinite(durationSec) || durationSec <= 0) return 0
+  const edge = Math.min(0.15, durationSec * 0.08)
+  const span = Math.max(0.3, durationSec - edge * 2)
   const total = weights.reduce((sum, n) => sum + Math.max(1, n), 0)
-  const time = Math.min(Math.max(timeSec, 0), durationSec - 0.0001)
+  const time = Math.min(Math.max(timeSec - edge, 0), span - 0.0001)
   let cursor = 0
   for (let i = 0; i < weights.length; i++) {
-    const slice = (Math.max(1, weights[i]!) / total) * durationSec
+    const slice = (Math.max(1, weights[i]!) / total) * span
     if (time < cursor + slice || i === weights.length - 1) return i
     cursor += slice
   }
   return weights.length - 1
+}
+
+/** Wort aus gespeicherten Startzeiten (Sekunden). */
+export function glowIndexFromTimes(starts: number[], timeSec: number): number {
+  if (!starts.length) return 0
+  let index = 0
+  for (let i = 0; i < starts.length; i++) {
+    if (timeSec + 0.02 >= (starts[i] ?? 0)) index = i
+  }
+  return index
+}
+
+/** Startzeit je Wort aus den Zeichenzeiten von ElevenLabs. */
+export function wordStartsFromAlignment(text: string, characters: string[], starts: number[]): number[] {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  const joined = characters.join('')
+  const times: number[] = []
+  let cursor = 0
+  for (const word of words) {
+    const at = joined.indexOf(word, cursor)
+    if (at < 0) {
+      times.push(times.length ? times[times.length - 1]! : 0)
+      continue
+    }
+    times.push(starts[at] ?? 0)
+    cursor = at + word.length
+  }
+  return times
 }

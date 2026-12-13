@@ -13,9 +13,11 @@ import {
   phoneticListFromRow,
   playWords,
   toneStillPlaying,
+  wordStartsFromAlignment,
   wordWeight,
   wordWeights,
 } from '../shared/word-glow.ts'
+import { lineSpeechDirection } from '../shared/line-direction.ts'
 
 const words = playWords([
   { text: 'یک', romanization: 'yak', translation: 'ein' },
@@ -38,6 +40,14 @@ assert.equal(glowIndexAt(weights, 1.1, duration), 1)
 assert.equal(glowIndexAt(weights, 3.9, duration), 1)
 assert.equal(glowIndexAt(weights, 4.2, duration), 2)
 assert.equal(glowIndexAt([], 1, 4), 0)
+assert.equal(wordWeight({ romanization: 'yak', text: 'yak,' }), 2, 'Komma hält kurz an')
+assert.equal(wordWeight({ romanization: 'yak', text: 'yak.' }), 3, 'Punkt hält an')
+assert.deepEqual(wordStartsFromAlignment('ya kh', ['y', 'a', ' ', 'k', 'h'], [0, 0.1, 0.2, 0.4, 0.5]), [0, 0.4])
+assert.equal(lineSpeechDirection({ text: 'Wirklich?', nativeText: 'Wirklich?' }), 'fragend')
+assert.equal(lineSpeechDirection({ cueSpeech: 'erstaunt, leise lachend' }), 'erstaunt, leise lachend')
+const ttsSrc = readFileSync(new URL('../lib/tts.ts', import.meta.url), 'utf8')
+assert.match(ttsSrc, /gemini-2.5-pro-tts/)
+assert.doesNotMatch(ttsSrc, /gemini-2.5-flash-tts/)
 const feo = wordWeights([
   { romanization: 'Feō' },
   { romanization: 'dāram' },

@@ -39,7 +39,7 @@ export interface TtsHealth {
   hint?: string
 }
 
-const GEMINI_TTS_MODEL = process.env.GEMINI_TTS_MODEL ?? 'gemini-2.5-flash-tts'
+const GEMINI_TTS_MODEL = process.env.GEMINI_TTS_MODEL ?? 'gemini-2.5-pro-tts'
 
 /** Cloud TTS liefert MP3 mit 32 kbit/s. */
 const MP3_BYTES_PER_SECOND = 4000
@@ -156,7 +156,7 @@ async function callGeminiSynthesize(
   const basePrompt =
     "Speak like a real person in a children's picture story, not a newsreader. " +
     'Lively, natural intonation: questions go up, jokes and surprise have energy, ' +
-    'short lines feel spoken not recited. Clear enough for language learners.'
+    'short lines feel spoken not recited. Natural speaking pace, like everyday talk, not slow and not rushed. Clear enough for language learners.'
   const prompt = styleHint ? `${basePrompt} Voice character: ${styleHint}.` : basePrompt
 
   const body = {
