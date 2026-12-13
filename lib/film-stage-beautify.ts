@@ -49,6 +49,7 @@ import {
   mimicEditHolds,
   mimicFacePreface,
   mimicPrompt,
+  cropToOutputFrame,
   mimicSeatCrop,
   writeMimicLiving,
   writeMimicShot,
@@ -758,9 +759,15 @@ async function mimicKeepsSeat(crop: Buffer, painted: Buffer): Promise<boolean> {
     const small = async (buf: Buffer) =>
       sharp(buf).resize({ width: 512, withoutEnlargement: true }).jpeg({ quality: 60 }).toBuffer()
     const [left, right] = await Promise.all([small(crop), small(painted)])
-    const answer = await chatJsonWithImages<{ sitzt?: unknown; bank?: unknown; handWeg?: unknown }>(
+    const answer = await chatJsonWithImages<{
+      sitzt?: unknown
+      bank?: unknown
+      handWeg?: unknown
+      doppelt?: unknown
+      felder?: unknown
+    }>(
       'Du vergleichst zwei Bilder. Das erste ist der Ausschnitt aus dem Grundbild, das zweite die Bearbeitung. Nur JSON, kein neues Bild.',
-      'Sitzt die Person noch an derselben Stelle? Ist die Bank noch da? Ist keine Hand am Gesicht oder am Ohr? Antworte {"sitzt":true,"bank":true,"handWeg":true}. Setze false, wo es nicht stimmt.',
+      'Sitzt die Person noch an derselben Stelle? Ist die Bank noch da? Ist keine Hand am Gesicht oder am Ohr? Kommt eine Person doppelt vor? Ist es ein Bild aus mehreren Feldern? Antworte {"sitzt":true,"bank":true,"handWeg":true,"doppelt":false,"felder":false}. Setze false, wo es nicht stimmt. doppelt ist true, wenn dieselbe Person zweimal im Bild ist. felder ist true, wenn das Bild aus mehreren Feldern besteht.',
       [
         { mimeType: 'image/jpeg', data: left.toString('base64') },
         { mimeType: 'image/jpeg', data: right.toString('base64') },
@@ -799,11 +806,11 @@ export async function paintMimicShot(
   const got = await fetchImageBuffer(baseUrl, 15_000)
   if (!got) throw new Error('Das Grundbild lässt sich nicht lesen.')
   const neighbours = (master.stagePeopleBoxes ?? []).filter((item) => !sameFigureName(item.name, name))
-  const crop = mimicSeatCrop(box, neighbours)
   const meta = await sharp(got.buffer).metadata()
   const width = meta.width ?? 0
   const height = meta.height ?? 0
   if (width < 8 || height < 8) throw new Error('Das Grundbild lässt sich nicht lesen.')
+  const crop = cropToOutputFrame(mimicSeatCrop(box, neighbours), width, height)
   const left = Math.min(width - 2, Math.max(0, Math.round(crop.x * width)))
   const top = Math.min(height - 2, Math.max(0, Math.round(crop.y * height)))
   const cutW = Math.min(width - left, Math.max(2, Math.round(crop.w * width)))

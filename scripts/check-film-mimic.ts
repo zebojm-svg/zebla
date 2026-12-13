@@ -10,6 +10,7 @@ import {
   listenerMimic,
   livingPictureSrc,
   mimicCropFractions,
+  cropToOutputFrame,
   mimicEditHolds,
   mimicFaceIsClose,
   mimicFacePreface,
@@ -342,6 +343,8 @@ const crop = mimicCropFractions({
 })
 assert.ok(crop.x >= 0 && crop.y >= 0 && crop.x + crop.w <= 1.001 && crop.y + crop.h <= 1.001)
 const spricht = mimicPrompt({ name: 'Schöme', mood: 'spricht', placeLabel: 'Im Park, Holzbank' })
+assert.match(spricht, /The frame is 16:9/)
+assert.match(spricht, /a single image of one scene, not a collage, not two panels, the person appears only once/)
 assert.match(spricht, /Keep everything exactly as in this image/)
 assert.match(spricht, /chest height/)
 assert.match(spricht, /never near the face or ear/)
@@ -355,9 +358,12 @@ assert.match(mimicPrompt({ name: 'Mia', mood: 'hoert', again: true }), /previous
 assert.equal(mimicFaceIsClose({ nah: true }), true)
 assert.equal(mimicFaceIsClose({ nah: false }), false)
 assert.match(mimicPrompt({ name: 'Ramo', mood: 'denkt' }), /slightly upward/)
-assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: true }), true)
-assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: false }), false)
-assert.equal(mimicEditHolds({ sitzt: false, bank: true, handWeg: true }), false)
+assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: true, doppelt: false, felder: false }), true)
+assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: true }), false)
+assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: true, doppelt: true, felder: false }), false)
+assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: true, doppelt: false, felder: true }), false)
+assert.equal(mimicEditHolds({ sitzt: true, bank: true, handWeg: false, doppelt: false, felder: false }), false)
+assert.equal(mimicEditHolds({ sitzt: false, bank: true, handWeg: true, doppelt: false, felder: false }), false)
 const seat = mimicSeatCrop(
   {
     head: { x: 0.18, y: 0.22, w: 0.12, h: 0.14 },
@@ -376,6 +382,12 @@ assert.ok(seat.x + seat.w > 0.55)
 assert.ok(seat.x + seat.w < 0.55 + 0.22)
 assert.ok(seat.x < 0.18)
 assert.ok(seat.x >= 0 && seat.y >= 0 && seat.x + seat.w <= 1.001 && seat.y + seat.h <= 1.001)
+const wide = cropToOutputFrame({ x: 0.42, y: 0.08, w: 0.12, h: 0.72 }, 1600, 900)
+const pixelRatio = (wide.w * 1600) / (wide.h * 900)
+assert.ok(Math.abs(pixelRatio - 16 / 9) < 0.03)
+assert.ok(wide.x <= 0.42 && wide.x + wide.w >= 0.54)
+assert.ok(wide.y <= 0.08 && wide.y + wide.h + 0.001 >= 0.8)
+assert.ok(wide.w > 0.12)
 assert.equal(
   livingPictureSrc({
     alive: true,
@@ -419,6 +431,8 @@ assert.equal(
 )
 const paintFile = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
 assert.match(paintFile, /mimicSeatCrop/)
+assert.match(paintFile, /cropToOutputFrame/)
+assert.match(paintFile, /Kommt eine Person doppelt vor/)
 assert.match(paintFile, /Sitzt die Person noch/)
 assert.match(paintFile, /mimicFacePreface\(name\)/)
 assert.match(paintFile, /livingClosedPrompt/)
