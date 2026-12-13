@@ -9,7 +9,8 @@ import {
   drawPortraitKenBurns,
   KEN_BURNS_EXPORT_FRAMES,
 } from '../lib/kenBurns'
-import { watchPictureForLine } from '../../shared/film-stage-scene'
+import { benchMouthUrlForLine, isAnimalFigure, watchPictureForLine } from '../../shared/film-stage-scene'
+import { mouthOpenAt } from '../../shared/word-glow'
 import { BOOKEND_END_SEC, BOOKEND_INTRO_SEC } from '../../shared/film-bookend'
 
 const FPS = 30
@@ -46,6 +47,7 @@ export interface ExportSlide {
   line: DialogLine
   imageUrl: string | null
   frame?: { x: number; y: number; w: number; h: number }
+  mouthUrl?: string
   sectionTitle: string
   durationSec: number
 }
@@ -88,12 +90,14 @@ export function buildExportSlides(dialog: Dialog): ExportSlide[] {
     for (const line of section.lines) {
       if (!lineSpeechText(line)) continue
       const shot = watchPictureForLine(dialog, line.id)
+      const mouthUrl = benchMouthUrlForLine(dialog, line.id, line.speaker)
       slides.push({
         lineId: line.id,
         speaker: line.speaker,
         line,
         imageUrl: shot?.url || line.imageUrl || sectionImage,
         ...(shot ? { frame: shot.frame } : {}),
+        ...(mouthUrl && !isAnimalFigure(dialog, line.speaker) ? { mouthUrl } : {}),
         sectionTitle: section.title,
         durationSec: 0,
       })
@@ -442,9 +446,20 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
   const slides = buildExportSlides(dialog)
   options.onProgress?.('Lade Bilder …')
   const bitmaps: (ImageBitmap | null)[] = []
+  const mouthBitmaps: (ImageBitmap | null)[] = []
   for (let i = 0; i < slides.length; i++) {
     options.onProgress?.(`Bild ${i + 1}/${slides.length} …`)
     bitmaps.push(await loadSlideBitmap(dialog.id, slides[i]))
+    if (!slides[i].mouthUrl) {
+      mouthBitmaps.push(null)
+      continue
+    }
+    try {
+      const blob = await api.tts.lineImage(dialog.id, slides[i].lineId, 'mouth')
+      mouthBitmaps.push(await createImageBitmap(blob))
+    } catch {
+      mouthBitmaps.push(null)
+    }
   }
 
   options.onProgress?.('Bereite Audio vor …')
@@ -564,11 +579,19 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
     const bmp = bitmaps[i]
     options.onProgress?.(`Video: Szene ${i + 1}/${totalSlides} …`)
 
-    const frameCount = Math.max(2, KEN_BURNS_EXPORT_FRAMES)
+    const mouthBmp = mouthBitmaps[i]
+    const speed = Math.min(1.3, Math.max(0.4, options.rate))
+    const frameCount = mouthBmp
+      ? Math.max(2, Math.round(slide.durationSec * 10))
+      : Math.max(2, KEN_BURNS_EXPORT_FRAMES)
     const frameDur = slide.durationSec / frameCount
     for (let f = 0; f < frameCount; f++) {
       const progress = frameCount > 1 ? f / (frameCount - 1) : 0
-      drawSlide(ctx, slide, bmp, options, vidW, vidH, progress)
+      const at = (f + 0.5) * frameDur
+      const open =
+        mouthBmp &&
+        mouthOpenAt(at * speed, slide.durationSec * speed, slide.line.birkenbihl, slide.line.wordTimes)
+      drawSlide(ctx, slide, open ? mouthBmp : bmp, options, vidW, vidH, progress)
       pushFrame(frameDur, f === 0)
     }
 
@@ -598,5 +621,6 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
   )
 
   bitmaps.forEach((b) => b?.close())
+  mouthBitmaps.forEach((b) => b?.close())
   logo?.close()
 }

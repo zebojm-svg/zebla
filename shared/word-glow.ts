@@ -171,6 +171,59 @@ export function glowIndexAt(weights: number[], timeSec: number, durationSec: num
   return weights.length - 1
 }
 
+/**
+ * Mund auf während eines Wortes, kurz zu zwischen den Wörtern und bei einem Satzzeichen.
+ * Gespeicherte Wortzeiten, sonst dieselbe Silben-Schätzung wie das Mitleuchten.
+ */
+export function mouthOpenAt(
+  timeSec: number,
+  durationSec: number,
+  words: Array<Pick<BirkenbihlWord, 'text' | 'romanization'> & { translation?: string }> | undefined,
+  wordTimes?: number[],
+): boolean {
+  const list = playWords(words?.map((word) => ({ ...word, translation: word.translation ?? '' })))
+  if (!list.length || !Number.isFinite(timeSec) || !Number.isFinite(durationSec) || durationSec <= 0) {
+    return false
+  }
+  const phonetics = columnPhonetics(list)
+  const weighted = list.map((word, index) => ({
+    text: word.text,
+    romanization: phonetics[index] || word.romanization,
+  }))
+  const spans =
+    wordTimes && wordTimes.length === list.length
+      ? wordTimes.map((start, index) => ({
+          start: start ?? 0,
+          end: wordTimes[index + 1] ?? durationSec,
+        }))
+      : syllableSpans(wordWeights(weighted), durationSec)
+  for (let i = 0; i < spans.length; i++) {
+    const start = spans[i]!.start
+    const end = Math.max(start, spans[i]!.end)
+    if (timeSec < start || timeSec >= end) continue
+    const text = weighted[i]?.text?.trim() ?? ''
+    const mark = /[.!?…,;:]$/.test(text)
+    const room = end - start
+    const tail = Math.min(mark ? 0.22 : 0.08, room * 0.35)
+    if (tail > 0 && timeSec >= end - tail) return false
+    return true
+  }
+  return false
+}
+
+function syllableSpans(weights: number[], durationSec: number): Array<{ start: number; end: number }> {
+  const edge = Math.min(0.15, durationSec * 0.08)
+  const span = Math.max(0.3, durationSec - edge * 2)
+  const total = weights.reduce((sum, n) => sum + Math.max(1, n), 0) || 1
+  let cursor = edge
+  return weights.map((weight) => {
+    const slice = (Math.max(1, weight) / total) * span
+    const start = cursor
+    cursor += slice
+    return { start, end: cursor }
+  })
+}
+
 /** Wort aus gespeicherten Startzeiten (Sekunden). */
 export function glowIndexFromTimes(starts: number[], timeSec: number): number {
   if (!starts.length) return 0

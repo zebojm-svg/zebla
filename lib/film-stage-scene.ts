@@ -19,6 +19,7 @@ import {
   absentMimicFrames,
   thingFramesInsteadOfMimic,
   plannedMimicFrames,
+  conversationBenchFrames,
   sceneBaseUrl,
   stageSceneOf,
   stageSceneGroups,
@@ -178,7 +179,12 @@ export async function applyAbsentMimic(
       return panel?.stageFrame?.kind !== 'halbnah'
     })
   })
-  const writes = [...thingFramesInsteadOfMimic(dialog, board), ...absentMimicFrames(dialog, board), ...bench]
+  const writes = [
+    ...conversationBenchFrames(dialog, board),
+    ...thingFramesInsteadOfMimic(dialog, board),
+    ...absentMimicFrames(dialog, board),
+    ...bench,
+  ]
   if (!writes.length) return { dialog, board }
   const next: FilmStoryboard = {
     ...board,

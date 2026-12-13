@@ -48,6 +48,11 @@ export type StageFrame = {
   plan?: boolean
 }
 
+/** Der Besitzer hat die Einstellung im Menü gewählt oder am Bild gezogen. */
+export function frameSetByOwner(frame: StageFrame | undefined): boolean {
+  return Boolean(frame?.hand || frame?.moved)
+}
+
 /** Eine gespeicherte Einstellung bleibt, ausser der Plan hat sie selbst geschrieben. */
 export function frameSetByHand(frame: StageFrame | undefined): boolean {
   if (!frame?.kind) return false
@@ -1323,6 +1328,60 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
   )
 }
 
+/**
+ * Bestehende Gesprächsszene: nach zwei Nahaufnahmen wieder beide halbnah.
+ * Ein von Hand gesetztes Bild bleibt. Läuft beim Öffnen durch den Besitzer.
+ */
+export function conversationBenchFrames(
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+): Array<{ id: string; frame: StageFrame }> {
+  const out: Array<{ id: string; frame: StageFrame }> = []
+  for (const group of stageSceneGroups(dialog, board)) {
+    const cast: string[] = []
+    for (const id of group.panelIds) {
+      const panel = board.panels.find((item) => item.id === id)
+      if (!panel) continue
+      const line = lineForPanel(dialog, board, panel)
+      if (!line || inferDialogLineKind(line) !== 'speech') continue
+      const name = (line.speaker || '').trim()
+      if (!name || isNarratorName(name) || isStageSpeaker(name)) continue
+      if (!cast.some((have) => sameFigureName(have, name))) cast.push(name)
+    }
+    if (cast.length < 2) continue
+    let closeStreak = 0
+    for (const id of group.panelIds) {
+      const panel = board.panels.find((item) => item.id === id)
+      if (!panel) continue
+      const line = lineForPanel(dialog, board, panel)
+      const lineKind = line ? inferDialogLineKind(line) : 'action'
+      const planned = planPeopleOf(dialog, board, id)
+      const onStage = panel.placements.map((person) => person.name)
+      const people = planned.length >= 2 ? planned : onStage.length ? onStage : cast
+      const frame = panel.stageFrame as StageFrame | undefined
+      const owned = frameSetByOwner(frame)
+      const hint = frame?.kind
+        ? { kind: frame.kind, ...(frame.name ? { name: frame.name } : {}) }
+        : undefined
+      const close = Boolean(hint && personCloseup(hint, people))
+      const talking = lineKind === 'speech'
+      if (talking && close && !owned && closeStreak >= 2 && frame?.kind !== 'halbnah') {
+        let rect: Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> = { x: 0, y: 0, w: 1, h: 1 }
+        try {
+          rect = rectForPanel(dialog, board, panel, 'halbnah')
+        } catch {
+          rect = { x: 0, y: 0, w: 1, h: 1 }
+        }
+        out.push({ id, frame: { kind: 'halbnah', ...rect, plan: true } })
+        closeStreak = 0
+        continue
+      }
+      closeStreak = close ? closeStreak + 1 : 0
+    }
+  }
+  return out
+}
+
 /** Dialogbilder der Szene, die nicht von Hand gesetzt sind, auf die Mimik legen. */
 export function plannedMimicFrames(
   dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
@@ -1874,6 +1933,25 @@ export function frameForAbsentSpeaker(input: {
   const listener = people.find((name) => !sameFigureName(name, speaker))
   if (!listener) return { kind: 'totale' }
   return { kind: 'nah', name: listener }
+}
+
+/** Offener Mund auf «Beide halbnah», nur für diese Person. */
+export function benchMouthUrlForLine(
+  dialog: SceneDialog & { filmStoryboard?: FilmStoryboard | null },
+  lineId: string,
+  speaker: string,
+): string | undefined {
+  if (!isFilmStoryboard(dialog.filmStoryboard)) return undefined
+  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const panel = panelForDialogLine(board, lineId, dialog)
+  if (!panel) return undefined
+  const shot = watchPicture(dialog, board, panel)
+  if (shot.frame.kind !== 'halbnah') return undefined
+  const base = watchBase(dialog, board, panel.id)
+  const found = (base?.holder.stageBenchMouths ?? []).find(
+    (item) => Boolean(item.url?.trim()) && sameFigureName(item.name, speaker),
+  )
+  return found?.url?.trim() || undefined
 }
 
 /** Dieselbe Bildwahl für eine Dialogzeile. Export und Abspielen. */

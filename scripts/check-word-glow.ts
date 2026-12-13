@@ -13,6 +13,7 @@ import {
   phoneticListFromRow,
   playWords,
   toneStillPlaying,
+  mouthOpenAt,
   wordStartsFromAlignment,
   wordWeight,
   wordWeights,
@@ -128,6 +129,20 @@ assert.doesNotMatch(page, /LineLanguageLayers/)
 assert.match(page, /slideshow-body/)
 assert.match(page, /slideshow-rail/)
 assert.match(messages, /'slideshow\.words': 'Wörter mitleuchten'/)
+const hello = [
+  { text: 'Hallo,', romanization: 'ha lo' },
+  { text: 'ja.', romanization: 'ja' },
+]
+assert.equal(mouthOpenAt(0.4, 2, hello, [0, 1]), true)
+assert.equal(mouthOpenAt(0.95, 2, hello, [0, 1]), false)
+assert.equal(mouthOpenAt(1.2, 2, hello, [0, 1]), true)
+assert.equal(mouthOpenAt(1.9, 2, hello, [0, 1]), false)
+assert.equal(mouthOpenAt(0.05, 2, hello, [0.4, 1.2]), false)
+assert.equal(mouthOpenAt(2, 4, [{ text: 'Hallo', romanization: 'ha lo' }]), true)
+assert.equal(mouthOpenAt(3.95, 4, [{ text: 'Hallo', romanization: 'ha lo' }]), false)
+assert.match(hook, /mouthOpenAt/)
+assert.doesNotMatch(hook, /createMediaElementSource/)
+assert.match(readFileSync('src/utils/exportDialogMedia.ts', 'utf8'), /mouthOpenAt/)
 assert.match(hook, /glowIndexAt/)
 assert.match(hook, /audio\.currentTime/)
 assert.match(hook, /requestAnimationFrame/)
