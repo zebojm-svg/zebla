@@ -1125,7 +1125,7 @@ export const api = {
       panelId: string,
       name: string,
       mood: 'spricht' | 'hoert' | 'denkt',
-      part: 'blink' | 'gaze' | 'gesture',
+      part: 'blink' | 'gaze' | 'gesture' | 'mouth',
     ) =>
       request<{
         dialog: import('../types').Dialog

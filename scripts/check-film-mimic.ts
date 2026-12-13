@@ -67,6 +67,22 @@ assert.equal(hints.get('4')?.kind, 'totale')
 assert.notEqual(`${hints.get('5')?.name}:${hints.get('5')?.mood}`, `${hints.get('6')?.name}:${hints.get('6')?.mood}`)
 assert.equal(hints.get('2')?.kind === 'schulter', false)
 
+const bothNear = suggestFramesForScene({
+  panels: [
+    { id: 'a', isFirst: true, lineKind: 'narrator', people, lineText: 'Sie sitzen auf der Bank.' },
+    { id: 'b', isFirst: false, lineKind: 'speech', speaker: 'Ramo', people, lineText: 'Hallo.' },
+    { id: 'c', isFirst: false, lineKind: 'speech', speaker: 'Schöme', people, lineText: 'Ja.' },
+    { id: 'd', isFirst: false, lineKind: 'speech', speaker: 'Ramo', people, lineText: 'Wirklich?' },
+    { id: 'e', isFirst: false, lineKind: 'speech', speaker: 'Schöme', people, lineText: 'Klar.' },
+  ],
+  shoulderFaces: [],
+  mimicPeople: people,
+})
+assert.equal(bothNear.get('b')?.kind, 'mimik')
+assert.equal(bothNear.get('c')?.kind, 'mimik')
+assert.equal(bothNear.get('d')?.kind, 'halbnah')
+assert.equal(bothNear.get('e')?.kind, 'mimik')
+
 const solo = suggestFramesForScene({
   panels: [
     { id: '1', isFirst: true, lineKind: 'narrator', speaker: 'Erzähler', people: ['Ramo'], lineText: 'Ramo sitzt.' },

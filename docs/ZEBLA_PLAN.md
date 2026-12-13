@@ -30,7 +30,9 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Öffentlich.** Live. Nur Filme mit filmPublish live. Ein Teilen-Link bleibt privat und erscheint dort nicht.
 
-**Abspielen aufräumen.** Das Geräusch wählt man auf der Bilder-Seite, unter jedem Bild. Lebendig ist beim Abspielen an. Der Knopf «Lautschrift pro Wort nachholen» ist weg. Die Lautschrift entsteht mit der Zielsprache, bei alten Geschichten einmal still beim Öffnen durch den Besitzer. Ein fehlendes Wort bleibt leer. Neue Geschichten bekommen einen Titel mit 2 bis 5 Wörtern. Alte Titel, die der abgeschnittene Auftrag sind, holt das Öffnen einmal nach. Der Besitzer kann den Titel ändern.
+**Abspielen aufräumen.** Live. Das Geräusch wählt man auf der Bilder-Seite, unter jedem Bild. Lebendig ist beim Abspielen an. Der Knopf «Lautschrift pro Wort nachholen» ist weg. Die Lautschrift entsteht mit der Zielsprache, bei alten Geschichten einmal still beim Öffnen durch den Besitzer. Ein fehlendes Wort bleibt leer. Neue Geschichten bekommen einen Titel mit 2 bis 5 Wörtern. Alte Titel, die der abgeschnittene Auftrag sind, holt das Öffnen einmal nach. Der Besitzer kann den Titel ändern.
+
+**Beide halbnah.** In einem Gespräch kommen nach höchstens zwei Nahaufnahmen wieder beide Personen ins Bild, halbnah, auch auf der Bank. Beim Öffnen legt sich das auf die Bilder, die nicht von Hand gewählt sind. Lebendig gilt dort auch: Atmen, und der Mund nur bei der Person, die gerade spricht. Der Knopf «Lebendig machen» malt diesen Mund mit, zuerst nur in der Park-Geschichte.
 
 **Lebendig 2.** Live. Nur die Park-Geschichte. Für jede Mimik-Nahaufnahme höchstens drei zusätzliche Fassungen derselben Vorlage: Augen zu, Blick leicht zur Seite oder nach oben, und bei «spricht» eine kleine Hand. Nach dem Malen vergleicht eine Text-KI beide Bilder. Weicht ausser Augen oder Hand etwas ab, einmal neu malen, sonst die Fassung weglassen. Abspielen: Blinzeln alle 3 bis 6 Sekunden für etwa 150 ms, Blick ab und zu 1 bis 2 Sekunden, Geste einmal pro längerer Zeile. Übergang 80 ms. Knopf «Lebendig machen» nennt die Zahl der KI-Bilder. Kein Video.
 

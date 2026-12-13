@@ -156,6 +156,8 @@ export interface FilmStoryboardPanel {
   stageShoulderShots?: StageShoulderShot[]
   /** Drei Nahaufnahmen pro Person: spricht, hört zu, denkt nach. Liegt auf dem ersten Bild der Szene. */
   stageMimicShots?: StageMimicShot[]
+  /** Beide halbnah: der Mund nur dieser Person, dasselbe Grundbild. */
+  stageBenchMouths?: Array<{ name: string; url?: string }>
   /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
   stageBeautifyOwn?: boolean
   stillStyleId?: string
@@ -964,6 +966,7 @@ export function buildBoardFromDrafts(
       stageThingBoxes: prev?.stageThingBoxes,
       stageShoulderShots: prev?.stageShoulderShots,
       stageMimicShots: prev?.stageMimicShots,
+      stageBenchMouths: prev?.stageBenchMouths,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,

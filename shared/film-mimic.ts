@@ -31,7 +31,7 @@ export function isLivingStory(dialogId?: string): boolean {
   return (dialogId || '') === LIVING_DIALOG_ID
 }
 
-export type LivingPart = 'blink' | 'gaze' | 'gesture'
+export type LivingPart = 'blink' | 'gaze' | 'gesture' | 'mouth'
 
 /** Höchstens drei Fassungen. Die Hand nur, wenn die Person spricht. */
 export function livingParts(mood: MimicMood): LivingPart[] {
@@ -85,9 +85,29 @@ export function livingGesturePrompt(name: string): string {
   return `Edit this close-up of ${name}. One hand makes a small gesture, as if saying a single word. Change only that hand. Every other pixel stays the same: eyes, mouth, face, hair, clothes, light, background, crop.`
 }
 
+export function livingMouthPrompt(name: string, others: string[]): string {
+  const rest = others.map((item) => item.trim()).filter((item) => item && item.toLowerCase() !== name.trim().toLowerCase())
+  const still = rest.length
+    ? `${rest.join(' and ')} keep a closed mouth and do not move.`
+    : 'Nobody else moves.'
+  return `Edit this wide picture. Open only ${name.trim()}'s mouth a little, as if saying one word. ${still} Change only that mouth. Every other pixel stays the same: the other faces, eyes, hands, clothes, the bench, the place, the crop.`
+}
+
+export function writeBenchMouth(
+  shots: Array<{ name: string; url?: string }> | undefined,
+  patch: { name: string; url: string },
+  sameName: (a: string, b: string) => boolean,
+): Array<{ name: string; url?: string }> {
+  const list = shots ?? []
+  const index = list.findIndex((item) => sameName(item.name, patch.name))
+  if (index < 0) return [...list, { name: patch.name, url: patch.url }]
+  return list.map((item, at) => (at === index ? { ...item, url: patch.url } : item))
+}
+
 export function livingPrompt(name: string, part: LivingPart): string {
   if (part === 'gaze') return livingGazePrompt(name)
   if (part === 'gesture') return livingGesturePrompt(name)
+  if (part === 'mouth') return livingMouthPrompt(name, [])
   return livingBlinkPrompt(name)
 }
 

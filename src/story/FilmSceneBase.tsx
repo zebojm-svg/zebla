@@ -303,10 +303,15 @@ export function FilmSceneBase({
   }
 
   const livingJobsHere = isLivingStory(dialog.id)
-    ? livingJobs(
-        master?.stageMimicShots,
-        (name) => !isAnimalFigure(dialog, name),
-      )
+    ? [
+        ...livingJobs(
+          master?.stageMimicShots,
+          (name) => !isAnimalFigure(dialog, name),
+        ),
+        ...cast.speakers
+          .filter((name) => !isAnimalFigure(dialog, name))
+          .map((name) => ({ name, mood: 'spricht' as const, part: 'mouth' as const })),
+      ]
     : []
   const livingN = livingJobsHere.length
   const paintLiving = async () => {
