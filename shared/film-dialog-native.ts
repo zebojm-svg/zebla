@@ -470,6 +470,34 @@ export function dialogNeedsNativeFill(
   )
 }
 
+/**
+ * Alte Geschichte: die Zielsprache steht, der Satz in der Ursprungssprache fehlt.
+ * Handlung zählt nicht. Steht die Ursprungssprache noch in text, ist das «Zielsprache machen».
+ */
+export function lineMissingSourceText(
+  line: Pick<DialogLine, 'text' | 'nativeText' | 'birkenbihl' | 'kind' | 'speaker' | 'cueImage'>,
+  targetLanguage?: string,
+  sourceLanguage?: string,
+): boolean {
+  if (inferDialogLineKind(line) === 'action') return false
+  if ((line.nativeText || '').trim()) return false
+  if (!(line.text || '').trim()) return false
+  if (lineNeedsTargetTranslation(line, targetLanguage, sourceLanguage)) return false
+  return true
+}
+
+export function countMissingSourceText(
+  dialog: Pick<Dialog, 'sections'> & { targetLanguage?: string; sourceLanguage?: string },
+): number {
+  let n = 0
+  for (const section of dialog.sections) {
+    for (const line of section.lines) {
+      if (lineMissingSourceText(line, dialog.targetLanguage, dialog.sourceLanguage)) n += 1
+    }
+  }
+  return n
+}
+
 /** Gesprochene Zeile in die Muttersprache legen, Zielsprache leeren. Handlung bleibt Deutsch. */
 export function applyNativeFirstDraftLine(line: DialogLine): DialogLine {
   const kind = inferDialogLineKind(line)

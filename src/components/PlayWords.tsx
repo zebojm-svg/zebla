@@ -39,7 +39,11 @@ export function PlayWords({
               <span className="play-word-phonetic" lang={latinScript ? targetLanguage : 'de'} dir="ltr">
                 {latinScript ? word.text?.trim() || '·' : phonetics[index] || '·'}
               </span>
-              <span className="play-word-de" lang={sourceLanguage || 'de'} dir="ltr">
+              <span
+                className="play-word-de"
+                lang={sourceLanguage || 'de'}
+                dir={sourceLanguage && isRtlLanguage(sourceLanguage) ? 'rtl' : 'ltr'}
+              >
                 {word.translation?.trim() || '·'}
               </span>
             </span>
@@ -54,7 +58,11 @@ export function PlayWords({
         </p>
       ) : null}
       {showGerman && german ? (
-        <p className="play-script-small" lang={sourceLanguage || 'de'}>
+        <p
+          className="play-script-small"
+          lang={sourceLanguage || 'de'}
+          dir={sourceLanguage && isRtlLanguage(sourceLanguage) ? 'rtl' : undefined}
+        >
           {german}
         </p>
       ) : null}

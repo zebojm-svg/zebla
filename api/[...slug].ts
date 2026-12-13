@@ -66,6 +66,7 @@ import {
   handleGenerateChat,
   handleTranslate,
   handleBirkenbihl,
+  handleFillSource,
   handleWordPhonetic,
   handleRewriteLine,
   handleSplit,
@@ -1724,6 +1725,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       req.method === 'POST'
     ) {
       return handleBirkenbihl(req, res)
+    }
+    if ((route === 'fill-source' || route === 'ai/fill-source') && req.method === 'POST') {
+      return handleFillSource(req, res)
     }
     if ((route === 'word-phonetic' || route === 'ai/word-phonetic') && req.method === 'POST') {
       return handleWordPhonetic(req, res)

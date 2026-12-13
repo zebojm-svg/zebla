@@ -11,6 +11,7 @@ import {
   rewriteLineFromNative,
   translateNativeDialogToTarget,
   applyBirkenbihlDialog,
+  fillMissingSourceLanguage,
   fillWordPhonetics,
   remapLinesToSections,
   spreadPhoneticsOntoLine,
@@ -37,6 +38,7 @@ import { inferDialogLineKind, languageName } from '../shared/types.js'
 import { lineNeedsWordPhonetic } from '../shared/word-glow.js'
 import {
   countFilledTargetSpeech,
+  countMissingSourceText,
   countRemainingTargetWork,
   dialogNeedsTargetTranslation,
   lineNeedsTargetBirkenbihl,
@@ -435,6 +437,48 @@ export async function handleBirkenbihl(req: VercelRequest, res: VercelResponse) 
       profile,
     )
     res.json({ dialog: updated })
+  } catch (err) {
+    sendError(res, err)
+  }
+}
+
+export async function handleFillSource(req: VercelRequest, res: VercelResponse) {
+  try {
+    const user = await requireAuth(req)
+    const profile = await requireProfile(user.uid)
+    await assertCanUseAi(profile)
+    const body = req.body as { dialogId?: string }
+    const dialogId = dialogIdFromRequest(req, body)
+    if (!dialogId) {
+      res.status(400).json({ error: 'dialogId fehlt.' })
+      return
+    }
+    const dialog = await getDialog(dialogId, user.uid, profile)
+    if (!dialog) {
+      res.status(404).json({ error: 'Dialog nicht gefunden.' })
+      return
+    }
+    const sourceLanguage = dialog.sourceLanguage || 'de'
+    const missing = countMissingSourceText(dialog)
+    if (missing === 0) {
+      res.json({ dialog, filledCount: 0 })
+      return
+    }
+    await consumeQuota(profile, 'aiCalls')
+    const allLines = dialog.sections.flatMap((section) => section.lines)
+    const processed = await fillMissingSourceLanguage(
+      allLines,
+      sourceLanguage,
+      dialog.targetLanguage,
+    )
+    const sections = remapLinesToSections(dialog.sections, processed)
+    const updated = await updateDialog(dialog.id, user.uid, { sections }, profile)
+    const filledCount = missing - countMissingSourceText(updated)
+    if (filledCount === 0) {
+      res.status(500).json({ error: 'Die Ursprungssprache ist leer geblieben.' })
+      return
+    }
+    res.json({ dialog: updated, filledCount })
   } catch (err) {
     sendError(res, err)
   }

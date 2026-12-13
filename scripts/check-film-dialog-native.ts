@@ -527,11 +527,11 @@ if (
   fail('eine Zeile mit Zielsprache reicht: Play spricht nur die Zielsprache')
 }
 const slideshowPage = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
-if (!slideshowPage.includes('Noch keine Zielsprache – Play spricht Deutsch.')) {
-  fail('Abspielen zeigt den Hinweis, wenn die Zielsprache fehlt')
+if (!slideshowPage.includes('slideshow.speaksSource') || !slideshowPage.includes('playbackText')) {
+  fail('Abspielen zeigt den Hinweis, wenn die Zielsprache fehlt, und spricht den Satz der Ursprungssprache')
 }
-if (!slideshowPage.includes('Zielsprache machen') || !slideshowPage.includes('playbackText')) {
-  fail('Abspielen verlinkt Zielsprache machen und spricht den deutschen Satz')
+if (!slideshowPage.includes('editor.makeTarget') && !slideshowPage.includes('Zielsprache machen')) {
+  fail('Abspielen verlinkt Zielsprache machen')
 }
 if (!slideshowPage.includes('linePlaybackSpeech')) {
   fail('mit Zielsprache spricht Abspielen weiter nur die Zielsprache')

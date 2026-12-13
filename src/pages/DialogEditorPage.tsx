@@ -15,6 +15,7 @@ import {
   estimateAllSceneImages,
   estimateAllSectionImages,
   estimateBirkenbihl,
+  estimateFillSource,
   estimateSceneImages,
   estimateSectionImage,
   estimateVisualTest,
@@ -38,6 +39,7 @@ import {
   repeatedDialogSectionTitles,
 } from '../../shared/film-storyboard'
 import {
+  countMissingSourceText,
   countRemainingTargetWork,
   lineGermanText,
   lineTargetText,
@@ -57,7 +59,6 @@ export function DialogEditorPage() {
   const [targetFeedback, setTargetFeedback] = useState('Noch kein Klick.')
   const [remainingLines, setRemainingLines] = useState<number | null>(null)
   const [translateLang, setTranslateLang] = useState('en')
-  const [birkenbihlLang, setBirkenbihlLang] = useState('de')
   const [includeRomanization, setIncludeRomanizationState] = useState(true)
   const [shareBusy, setShareBusy] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
@@ -89,7 +90,6 @@ export function DialogEditorPage() {
     const { dialog: d } = await api.dialogs.get(id)
     setDialog(d)
     setTranslateLang(d.targetLanguage)
-    setBirkenbihlLang(d.sourceLanguage)
     setIncludeRomanizationState(getIncludeRomanization())
     setImageDirectionDraft(d.imageDirection ?? '')
     setSoundDirectionDraft(d.soundDirection ?? '')
@@ -475,7 +475,6 @@ export function DialogEditorPage() {
                 void runAction('source-lang', async () => {
                   const { dialog: d } = await api.dialogs.update(dialog.id, { sourceLanguage })
                   setDialog(d)
-                  setBirkenbihlLang(sourceLanguage)
                 })
               }}
             >
@@ -681,6 +680,26 @@ export function DialogEditorPage() {
                   : t('editor.targetRunning')
                 : t('editor.makeTarget')}
             </button>
+            {countMissingSourceText(dialog) > 0 ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={!!busy}
+                onClick={async () => {
+                  const missing = countMissingSourceText(dialog)
+                  if (!(await confirmCost(estimateFillSource(missing)))) return
+                  await runAction('fill-source', async () => {
+                    const { dialog: d } = await api.ai.fillSource(dialog.id)
+                    setDialog(d)
+                    setStatus(t('editor.fillSourceDone'))
+                  })
+                }}
+              >
+                {busy === 'fill-source'
+                  ? t('slideshow.wait')
+                  : t('editor.fillSource', { n: countMissingSourceText(dialog) })}
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -862,14 +881,8 @@ export function DialogEditorPage() {
             <p className="tool-hint muted">{t('editor.underHint')}</p>
             <div className="tool-controls">
               <span className="lang-select-row">
-                <LanguageFlag code={birkenbihlLang} size="sm" />
-                <select value={birkenbihlLang} onChange={(e) => setBirkenbihlLang(e.target.value)}>
-                  {LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {languageLabel(l.code)}
-                    </option>
-                  ))}
-                </select>
+                <LanguageFlag code={dialog.sourceLanguage || lang} size="sm" />
+                <span>{languageLabel(dialog.sourceLanguage || lang)}</span>
               </span>
               <button
                 type="button"
@@ -881,7 +894,7 @@ export function DialogEditorPage() {
                     setIncludeRomanization(includeRomanization)
                     const { dialog: d } = await api.ai.birkenbihl(
                       dialog.id,
-                      birkenbihlLang,
+                      dialog.sourceLanguage || lang,
                       includeRomanization,
                     )
                     setDialog(d)

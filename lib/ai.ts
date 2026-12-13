@@ -44,6 +44,7 @@ import {
   applyTargetTranslationToLine,
   countFilledTargetSpeech,
   lineHasTargetSpeech,
+  lineMissingSourceText,
   lineNeedsNativeFill,
   lineNeedsTargetTranslation,
   mergeTranslatedTargetLines,
@@ -979,8 +980,10 @@ function jsonLineRows<T>(result: { lines?: T[] } | T[] | null | undefined): T[] 
 export async function translateDialog(
   lines: DialogLine[],
   targetLanguage: string,
+  sourceLanguage = 'de',
 ): Promise<DialogLine[]> {
   const targetName = languageName(targetLanguage)
+  const sourceName = languageName(sourceLanguage)
   const out: DialogLine[] = []
   for (let i = 0; i < lines.length; i += TRANSLATE_CHUNK) {
     const chunk = lines.slice(i, i + TRANSLATE_CHUNK)
@@ -989,9 +992,9 @@ export async function translateDialog(
       text: (l.nativeText || l.text || '').trim(),
     }))
     const result = await chatJson<{ lines?: { speaker: string; text: string }[] }>(
-      `Du übersetzt gesprochene Dialogzeilen von der Muttersprache (meist Deutsch) ins ${targetName} (Code: ${targetLanguage}).
-Feld "text" jedes Eintrags ist die Muttersprache — noch NICHT die Zielsprache.
-Schreibe in "text" NUR die Übersetzung auf ${targetName}. Nicht auf Deutsch lassen. Hallo, Ja und Auslassungspunkte werden mitübersetzt, die drei Punkte dürfen bleiben. Kein Birkenbihl, keine Lautschrift, keine Umschrift.
+      `Du übersetzt gesprochene Dialogzeilen von der Ursprungssprache ${sourceName} (${sourceLanguage}) ins ${targetName} (Code: ${targetLanguage}).
+Feld "text" jedes Eintrags ist die Ursprungssprache — noch NICHT die Zielsprache.
+Schreibe in "text" NUR die Übersetzung auf ${targetName}. Nicht in ${sourceName} stehen lassen. Hallo, Ja und Auslassungspunkte werden mitübersetzt, die drei Punkte dürfen bleiben. Kein Birkenbihl, keine Lautschrift, keine Umschrift.
 Sprecher-Namen bleiben in lateinischer Schrift (Ramo, Khan, Ubai, Schöme).
 Gleiche Anzahl Zeilen. JSON: { "lines": [{ "speaker": "...", "text": "Satz auf ${targetName}" }] }`,
       JSON.stringify(payload),
@@ -1034,6 +1037,7 @@ export async function rewriteLineFromNative(
   const translated = await translateDialog(
     [{ ...line, nativeText: trimmed, text: trimmed }],
     targetLanguage,
+    nativeLanguage,
   )
   const withText = applyTargetTranslationToLine(
     { ...line, nativeText: trimmed },
@@ -1072,7 +1076,7 @@ export async function translateNativeDialogToTarget(
     )
   }
   const filledBefore = countFilledTargetSpeech(prepared, targetLanguage, nativeLanguage)
-  let translated = await translateDialog(toTranslate, targetLanguage)
+  let translated = await translateDialog(toTranslate, targetLanguage, nativeLanguage)
   const stillSource = () =>
     translated
       .map((row, index) =>
@@ -1081,7 +1085,7 @@ export async function translateNativeDialogToTarget(
       .filter((index) => index >= 0)
   for (const index of stillSource()) {
     try {
-      const again = await translateDialog([toTranslate[index]!], targetLanguage)
+      const again = await translateDialog([toTranslate[index]!], targetLanguage, nativeLanguage)
       const text = again[0]?.text?.trim() || ''
       if (text && !spokenLooksLikeSourceLanguage(text, nativeLanguage, targetLanguage)) {
         translated = translated.map((row, i) => (i === index ? { ...row, text } : row))
@@ -1119,6 +1123,40 @@ export async function translateNativeDialogToTarget(
   }
 }
 
+/**
+ * Ein Text-Aufruf: nur Zeilen ohne Satz in der Ursprungssprache.
+ * text, Birkenbihl, Bilder und Regie bleiben.
+ */
+export async function fillMissingSourceLanguage(
+  lines: DialogLine[],
+  sourceLanguage: string,
+  targetLanguage: string,
+): Promise<DialogLine[]> {
+  const missing = lines.filter((line) =>
+    lineMissingSourceText(line, targetLanguage, sourceLanguage),
+  )
+  if (missing.length === 0) return lines
+  const sourceName = languageName(sourceLanguage)
+  const targetName = languageName(targetLanguage)
+  const result = await chatJson<{ lines?: { nativeText?: string }[] }>(
+    `Du übersetzt gesprochene Zeilen von ${targetName} in die Ursprungssprache ${sourceName} (Code: ${sourceLanguage}).
+Ein Aufruf, nur diese Zeilen. nativeText ist ein normaler Satz in ${sourceName}, so wie man spricht. Kein Wort-für-Wort, kein Birkenbihl.
+Personennamen in lateinischer Schrift, genau wie der Sprechername.
+Dieselbe Reihenfolge, dieselbe Anzahl.
+JSON: { "lines": [{ "nativeText": "Satz auf ${sourceName}" }] }`,
+    JSON.stringify(missing.map((line) => ({ speaker: line.speaker, text: line.text }))),
+    { temperature: 0.2 },
+  )
+  const rows = jsonLineRows(result)
+  let index = 0
+  return lines.map((line) => {
+    if (!lineMissingSourceText(line, targetLanguage, sourceLanguage)) return line
+    const nativeText = rows[index++]?.nativeText?.trim() || ''
+    if (!nativeText) return line
+    return { ...line, nativeText }
+  })
+}
+
 export async function applyBirkenbihl(
   lines: DialogLine[],
   nativeLanguage: string,
@@ -1142,7 +1180,7 @@ export async function applyBirkenbihl(
     ? `nativeText ist schon ${nativeName} — nicht ändern, nicht neu schreiben.`
     : `1) nativeText: eine NORMALE Übersetzung in ${nativeName} (Code: ${nativeLanguage}) —
 natürliche Wortstellung, so wie man spricht. Kein Wort-für-Wort, keine Birkenbihl-Reihenfolge.
-Personennamen immer in lateinischer Schrift / deutscher Lesart, genau wie der Sprechername
+Personennamen immer in lateinischer Schrift, genau wie der Sprechername
 (z. B. Ramo, Khan, Ubai, Schöme), niemals in einer anderen Schrift.`
   const wordsPart = lockNative
     ? `words: Birkenbihl zur Zielsprache (Feld text), wörtlich je Wort in ${nativeName}.`

@@ -7,7 +7,7 @@ import {
   type StoryArtStyleId,
 } from '../../shared/story-art-styles'
 import type { Dialog } from '../types'
-import { inferDialogLineKind, isStageSpeaker } from '../types'
+import { inferDialogLineKind, isStageSpeaker, languageLabel } from '../types'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
 import type { FilmScene, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import {
@@ -465,6 +465,7 @@ export function FilmNativeEditor({
   busy?: boolean
   onConfirm?: (lineId: string, nativeText: string) => void
 }) {
+  const { t } = useI18n()
   const line = lines[0]
   const [text, setText] = useState(line?.nativeDe ?? '')
   useEffect(() => {
@@ -489,7 +490,9 @@ export function FilmNativeEditor({
         value={text}
         disabled={busy}
         lang={sourceLanguage || 'de'}
-        placeholder="Deutscher Dialog (nicht Wort für Wort). Namen wie Ramo, Ubai, Schöme."
+        placeholder={t('editor.nativePlaceholder', {
+          lang: languageLabel(sourceLanguage || 'de'),
+        })}
         onChange={(e) => setText(e.target.value)}
       />
       <button
