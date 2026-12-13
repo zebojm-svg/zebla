@@ -1,4 +1,4 @@
-import { FOLEY_KINDS, FOLEY_NONE, foleyEventsFromText, foleyLabel, type FoleyKind } from '../../shared/film-scene-foley'
+import { FOLEY_KINDS, FOLEY_NONE, foleyForPicture, foleyLabel, type FoleyKind } from '../../shared/film-scene-foley'
 import { useI18n } from '../i18n/I18nContext'
 import type { MessageKey } from '../i18n/messages'
 
@@ -34,10 +34,10 @@ export function shownFoleyName(kind: FoleyKind, t: (key: MessageKey) => string):
 export function foleyChoice(soundCue: string | undefined, heard: string): FoleyKind | 'off' | 'auto' {
   const cue = (soundCue || '').trim()
   if (cue === FOLEY_NONE) return 'off'
-  const fromCue = foleyEventsFromText(cue)
-  if (fromCue.length === 1 && foleyLabel(fromCue[0]!) === cue) return fromCue[0]!
-  if (!cue) return foleyEventsFromText(heard)[0] ?? 'auto'
-  return fromCue[0] ?? foleyEventsFromText(heard)[0] ?? 'auto'
+  const events = foleyForPicture(cue, heard)
+  if (!events.length) return 'auto'
+  if (events.length === 1 && foleyLabel(events[0]!) === cue) return events[0]!
+  return events[0] ?? 'auto'
 }
 
 export function FoleyChip({

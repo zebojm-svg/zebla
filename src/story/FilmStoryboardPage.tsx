@@ -65,7 +65,8 @@ import {
 } from '../../shared/story-art-styles'
 import { estimatePrintPagesDe } from '../../shared/film-print'
 import { stageCastNames, stageLineInput } from '../../shared/film-stage-suggest'
-import { foleyEventsFromText } from '../../shared/film-scene-foley'
+import { foleyForPicture } from '../../shared/film-scene-foley'
+import { inferDialogLineKind } from '../../shared/types'
 import { shownFoleyName } from './FoleyChip'
 import { FilmDetails } from './FilmDetails'
 
@@ -390,6 +391,18 @@ export function FilmStoryboardPage() {
       .finally(() => setLoading(false))
   }, [id])
 
+  const mimicFixed = useRef('')
+  useEffect(() => {
+    if (!id || !board || mimicFixed.current === id) return
+    mimicFixed.current = id
+    void api.ai
+      .filmStageMimicPresent(id)
+      .then((result) => apply(result.dialog, result.board))
+      .catch(() => {
+        /* Die Anzeige stellt Abwesende schon um. Speichern kann beim nächsten Mal noch. */
+      })
+  }, [id, board])
+
   const redoQueue = useRef(createRedoQueue())
   const enqueueRedo = (
     run: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>,
@@ -673,10 +686,19 @@ export function FilmStoryboardPage() {
                             <span>{settingLabel(dialog, board, panel, people, t)}</span>
                             <span>
                               {(() => {
-                                const heard = [panel.soundCue, panel.caption, panel.stagePlaceKey]
+                                const told = dialog.sections
+                                  .flatMap((section) => section.lines)
+                                  .filter((line) => (panel.lineIds ?? []).includes(line.id))
+                                  .filter((line) => {
+                                    const kind = inferDialogLineKind(line)
+                                    return kind === 'action' || kind === 'narrator'
+                                  })
+                                  .map((line) => `${line.nativeText || ''} ${line.text || ''}`)
+                                  .join(' ')
+                                const story = [panel.caption, panel.stagePlaceKey, scene.title, told]
                                   .filter(Boolean)
                                   .join(' ')
-                                const kind = foleyEventsFromText(heard)[0]
+                                const kind = foleyForPicture(panel.soundCue, story)[0]
                                 return kind ? shownFoleyName(kind, t) : ''
                               })()}
                             </span>

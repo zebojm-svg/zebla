@@ -84,6 +84,10 @@ export function FilmSceneBase({
     []
   const views = humans.length === 2 ? shoulderViews(shoulderBoxes) : []
   const cast = sceneCastMode(dialog, board, panel.id)
+  const mimicNames =
+    planPeople.length > 0
+      ? cast.speakers.filter((name) => planPeople.some((person) => sameFigureName(person, name)))
+      : cast.speakers
   const shotUrl =
     frame.kind === 'schulter' && frame.name ? acceptedShoulderUrl(master?.stageShoulderShots, frame.name) : ''
   const mimicUrl =
@@ -272,7 +276,9 @@ export function FilmSceneBase({
     void run(() => api.ai.filmStageMimicPlan(dialog.id, panel.id))
   }
 
-  const livingNames = livingShotNames(master?.stageMimicShots).filter((name) => !isAnimalFigure(dialog, name))
+  const livingNames = livingShotNames(master?.stageMimicShots).filter(
+    (name) => !isAnimalFigure(dialog, name) && cast.speakers.some((speaker) => sameFigureName(speaker, name)),
+  )
   const livingN = livingNames.length * 2
   const paintLiving = async () => {
     if (livingN < 2) return
@@ -393,7 +399,7 @@ export function FilmSceneBase({
           ))}
           <option value="halbnah">{planPeople.length > 1 ? t('board.shotBoth') : t('board.shotMedium')}</option>
           {cast.mimic
-            ? cast.speakers.flatMap((name) =>
+            ? mimicNames.flatMap((name) =>
                 MIMIC_MOODS.map((mood) => (
                   <option key={`mimik:${name}:${mood}`} value={`mimik:${name}:${mood}`}>
                     {t('board.shotFaceOf', {

@@ -1130,6 +1130,14 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, panelId, name, part }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmStageMimicPresent: (dialogId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-mimic-present', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId }),
+      }),
     filmStageMimicPlan: (dialogId: string, panelId: string) =>
       request<{
         dialog: import('../types').Dialog

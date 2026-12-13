@@ -36,9 +36,7 @@ import {
 import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
 import {
   actionHoldMs,
-  FOLEY_NONE,
-  foleyEventsFromText,
-  foleyLabel,
+  foleyForPicture,
   musicMoodFromText,
   musicSentence,
   type FoleyKind,
@@ -78,17 +76,25 @@ function pictureHeard(
   return [sceneTitle, panel.stagePlaceKey, panel.caption, panel.soundCue, ...bits].filter(Boolean).join(' ')
 }
 
-function soundsForPicture(
-  cue: string | undefined,
-  ...parts: Array<string | undefined>
-): FoleyKind[] {
-  const text = (cue || '').trim()
-  if (text.toLowerCase() === FOLEY_NONE.toLowerCase()) return []
-  if (text) {
-    const picked = foleyEventsFromText(text)
-    if (picked.length === 1 && foleyLabel(picked[0]!) === text) return picked
-  }
-  return foleyEventsFromText(...parts)
+/** Ort, Satz und Bildzeile, ohne den gespeicherten Ton. Der Ton gilt nur, wenn der Satz ihn trägt. */
+function pictureStory(
+  dialog: Dialog,
+  panel: { lineIds?: string[]; stagePlaceKey?: string; caption?: string },
+  sceneTitle?: string,
+): string {
+  const ids = new Set(panel.lineIds ?? [])
+  const lines = dialog.sections.flatMap((section) => section.lines).filter((line) => ids.has(line.id))
+  const bits = lines
+    .filter((line) => {
+      const kind = inferDialogLineKind(line)
+      return kind === 'action' || kind === 'narrator'
+    })
+    .map((line) => `${line.nativeText || ''} ${line.text || ''} ${line.cueSound || ''}`)
+  return [sceneTitle, panel.stagePlaceKey, panel.caption, ...bits].filter(Boolean).join(' ')
+}
+
+function soundsForPicture(cue: string | undefined, ...parts: Array<string | undefined>): FoleyKind[] {
+  return foleyForPicture(cue, parts.filter(Boolean).join(' '))
 }
 
 function PlayBeat({
@@ -379,6 +385,18 @@ export function SlideshowPage() {
       .then(({ dialog: d }) => setDialog(d))
       .finally(() => setLoading(false))
   }, [id, shareToken])
+
+  const mimicFixed = useRef('')
+  useEffect(() => {
+    if (isPublic || !id || !dialog || mimicFixed.current === id) return
+    mimicFixed.current = id
+    void api.ai
+      .filmStageMimicPresent(id)
+      .then(({ dialog: next }) => setDialog(next))
+      .catch(() => {
+        /* Die Anzeige stellt Abwesende schon um. */
+      })
+  }, [isPublic, id, dialog])
 
   useEffect(() => {
     return () => stop()
@@ -1314,7 +1332,7 @@ export function SlideshowPage() {
         {picture && (!isPublic || (!playingPictures && !speaking)) ? (
           <FoleyChip
             soundCue={picture.soundCue}
-            heard={pictureHeard(
+            heard={pictureStory(
               dialog,
               picture,
               board?.scenes.find((scene) => scene.id === picture.sceneId)?.title,

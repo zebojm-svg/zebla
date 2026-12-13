@@ -5,6 +5,7 @@
 
 import { randomUUID } from 'crypto'
 import sharp from 'sharp'
+import { chatJsonWithImages } from './ai.js'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
@@ -41,6 +42,7 @@ import {
   livingEyesPrompt,
   livingMouthPrompt,
   mimicCropFractions,
+  mimicFaceIsClose,
   mimicPrompt,
   writeMimicLiving,
   writeMimicShot,
@@ -731,6 +733,22 @@ export async function paintShoulderShot(
   return { ...saved, previewUrl }
 }
 
+/** true, wenn Kopf und Schultern gross sind und das Gesicht zur Kamera schaut. Bei einem Fehler bleibt das Bild. */
+async function mimicLooksClose(painted: Buffer): Promise<boolean> {
+  try {
+    const small = await sharp(painted).resize({ width: 768, withoutEnlargement: true }).jpeg({ quality: 70 }).toBuffer()
+    const answer = await chatJsonWithImages<{ nah?: unknown }>(
+      'Du schaust ein Bild an. Nur JSON, kein neues Bild.',
+      'Ist das eine Nahaufnahme? Kopf und Schultern füllen das Bild, das Gesicht ist gross und schaut in die Kamera. Antworte {"nah":true} oder {"nah":false}. false, wenn die Person klein im Raum steht oder man sie von hinten sieht.',
+      [{ mimeType: 'image/jpeg', data: small.toString('base64') }],
+      { temperature: 0, timeoutMs: 40_000, timeoutMessage: 'Die Nahaufnahme liess sich nicht prüfen.' },
+    )
+    return mimicFaceIsClose(answer)
+  } catch {
+    return true
+  }
+}
+
 export async function paintMimicShot(
   dialogId: string,
   userId: string,
@@ -780,7 +798,7 @@ export async function paintMimicShot(
   }
   images.push({
     preface:
-      'Clothes, light and place from this crop of the wide picture. Do not copy the age, the beard or the face from this crop.',
+      'Clothes, light and place from this crop of the wide picture. Do not copy the age, the beard, the face, the distance or a back view from this crop.',
     mimeType: 'image/png',
     data: cropped.toString('base64'),
   })
@@ -798,6 +816,22 @@ export async function paintMimicShot(
     painted = await paintGeminiParts(parts, '4K')
   } catch (err) {
     throw new Error(stillEditImageErrorDe(err))
+  }
+  if (!(await mimicLooksClose(painted))) {
+    const again = shoulderParts({
+      prompt: mimicPrompt({
+        name,
+        mood,
+        placeLabel: placeOrderLine(place.label, master.stageThings),
+        again: true,
+      }),
+      images,
+    })
+    try {
+      painted = await paintGeminiParts(again, '4K')
+    } catch {
+      /* Das erste Bild bleibt, wenn das zweite Malen fehlschlägt. */
+    }
   }
   const previewUrl = await uploadPng(painted, `film-stills/${dialogId}/mimik-${randomUUID()}.png`)
   const saved = await savePanelPatch(dialogId, userId, master.id, profile, (fresh) => ({

@@ -8,6 +8,7 @@ import {
   actionHoldMs,
   foleyDurationMs,
   foleyEventsFromText,
+  foleyForPicture,
   foleyFlagsFromNote,
   inferSoundCueDe,
   musicMoodFromText,
@@ -68,6 +69,16 @@ if (!foleyEventsFromText('Der Teekessel beginnt leise zu pfeifen, Dampf steigt a
 }
 if (!foleyEventsFromText('Ramo gießt den Tee in eine Kanne').includes('pour')) {
   fail('Plätschern beim Eingießen')
+}
+if (foleyEventsFromText('Wasser plätschert am See').includes('pour')) {
+  fail('Plätschern am See ist kein Tee')
+}
+if (!foleyEventsFromText('Wasser plätschert am See').includes('water')) fail('See bleibt Wasser')
+const lakeCue = foleyForPicture('Tee plätschert in die Kanne', 'Mia und Opa sitzen am See. Enten schwimmen.')
+if (lakeCue.includes('pour')) fail('gesetzter Tee-Ton am See wird nicht gespielt')
+if (!lakeCue.includes('water') && !lakeCue.includes('ducks')) fail('am See Wasser oder Enten')
+if (!foleyForPicture('Tee plätschert in die Kanne', 'Opa gießt den Tee in die Kanne.').includes('pour')) {
+  fail('echtes Eingießen bleibt Tee')
 }
 if (!foleyEventsFromText('Da klopft es an der Tür').includes('knock')) {
   fail('Klopfen an der Tür')
@@ -145,7 +156,7 @@ const chipSrc = readFileSync(new URL('../src/story/FoleyChip.tsx', import.meta.u
 if (!chipSrc.includes('shownFoleyName')) fail('Geräuschnamen folgen der Oberflächen-Sprache')
 if (!chipSrc.includes('foleyLabel(next')) fail('Gespeichert bleibt der deutsche Satz')
 if (!playSrc.includes('play-action')) fail('Handlungssatz klein und kursiv')
-if (!playSrc.includes('foleyEventsFromText')) fail('Abspielen nimmt die Handlungs-Geräusche')
+if (!playSrc.includes('foleyForPicture')) fail('Abspielen nimmt die Handlungs-Geräusche')
 if (!playSrc.includes('playRoom')) fail('Abspielen spielt die Raum-Atmo')
 const actionBranch = playSrc.slice(playSrc.indexOf("=== 'action'"))
 if (!actionBranch.startsWith("=== 'action'") || actionBranch.indexOf('play-action') > actionBranch.indexOf('<PlayWords')) {
