@@ -95,6 +95,10 @@ export interface DialogLine {
   audioPace?: 'ok' | 'slow'
   /** Startzeit je Wort in der Sprachdatei, in Sekunden. */
   wordTimes?: number[]
+  /** Dieser Lauf hat die Zeile schon neu gesprochen. Dieselbe Kennung spricht sie nicht noch einmal. */
+  audioRegenPass?: string
+  /** Zeitpunkt der letzten Neu-Aufnahme, in Millisekunden. */
+  audioRegenAt?: number
   /** Regie Bild (Pose, Ort, wo die Figur steht). */
   cueImage?: string
   /** Regie Ton (Geräusch, Musik, Stille). */

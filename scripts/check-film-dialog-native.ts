@@ -39,7 +39,16 @@ import {
   slideHoldMs,
   storySpeaksGerman,
 } from '../shared/line-speech.ts'
-import { audioBatchLimit, linesPendingAudio, TTS_ENSURE_BATCH } from '../shared/tts-batch.ts'
+import {
+  audioBatchLimit,
+  audioEnsureCallCap,
+  audioStopMessage,
+  cleanAudioPassId,
+  lineFreshThisPass,
+  linesPendingAudio,
+  nextAudioBatch,
+  TTS_ENSURE_BATCH,
+} from '../shared/tts-batch.ts'
 import type { Dialog, DialogLine, DialogSection } from '../shared/types.ts'
 import { quietMusicLabel } from '../shared/types.ts'
 
@@ -558,6 +567,56 @@ if (!slideshowCss.includes('.slideshow-preview-line.is-active')) {
 if (TTS_ENSURE_BATCH !== 3 || audioBatchLimit(9) !== 3 || audioBatchLimit(0) !== 3) {
   fail('Audio vorbereiten holt höchstens 3 Zeilen')
 }
+if (audioEnsureCallCap(14) !== 7 || audioEnsureCallCap(3) !== 3 || audioEnsureCallCap(1) !== 3 || audioEnsureCallCap(0) !== 0) {
+  fail('Audio-Lauf stoppt nach Zeilen/3 plus zwei')
+}
+if (!audioStopMessage(1).includes('1 Zeile') || !audioStopMessage(8).includes('Abgebrochen')) {
+  fail('der Abbruch nennt die übrigen Zeilen')
+}
+const fourteen = Array.from({ length: 14 }, (_, i) => `z${i}`)
+const done = new Set(fourteen.slice(0, 3))
+const again = nextAudioBatch(fourteen, done)
+if (again.join() !== 'z3,z4,z5') fail('erledigte Zeilen kommen in diesem Lauf nicht wieder dran')
+if (lineFreshThisPass({ audioRegenPass: 'lauf-1' }, { passId: 'lauf-1' }) !== true) {
+  fail('dieselbe Lauf-Kennung spricht die Zeile nicht noch einmal')
+}
+if (lineFreshThisPass({ audioRegenPass: 'lauf-1', audioRegenAt: 1_000 }, { passId: 'lauf-2', now: 1_500 }) !== false) {
+  fail('ein neuer Lauf darf dieselbe Zeile neu sprechen')
+}
+if (lineFreshThisPass({ audioRegenAt: 10_000 }, { now: 20_000 }) !== true) {
+  fail('ohne Lauf-Kennung bleibt eine gerade gemachte Zeile liegen')
+}
+if (lineFreshThisPass({ audioRegenAt: 10_000 }, { now: 200_000 }) !== false) {
+  fail('ohne Lauf-Kennung wird eine alte Zeile wieder gesprochen')
+}
+if (cleanAudioPassId('kurz') || cleanAudioPassId('lauf-1234') !== 'lauf-1234') {
+  fail('die Lauf-Kennung ist ein kurzer sicherer Text')
+}
+{
+  const rows = fourteen.map((id) => ({ id, audioRegenAt: undefined as number | undefined }))
+  const failedOnce = new Set<string>()
+  let calls = 0
+  let spoken = 0
+  const now = 50_000
+  for (let round = 0; round < 40 && calls < 40; round++) {
+    const queue = rows.filter((line) => !failedOnce.has(line.id))
+    if (queue.length === 0) break
+    calls++
+    const batch = queue.slice(0, 3)
+    const fresh: string[] = []
+    for (const line of batch) {
+      if (lineFreshThisPass(line, { now })) fresh.push(line.id)
+      else {
+        line.audioRegenAt = now
+        spoken++
+      }
+    }
+    for (const id of fresh) failedOnce.add(id)
+  }
+  if (spoken !== 14 || calls > 12) {
+    fail(`alte Abspielen-Schleife spricht 14 Zeilen nur einmal, nicht ${spoken} mal in ${calls} Aufrufen`)
+  }
+}
 const audioLines = Array.from({ length: 11 }, (_, i) => ({
   id: `z${i}`,
   speaker: 'Ramo',
@@ -578,12 +637,15 @@ const oneBad = linesPendingAudio(audioLines, {
 if (oneBad.batch.length !== 3 || oneBad.batch.some((line) => line.id === 'z6')) {
   fail('auch eine Liste wird auf 3 Zeilen gekürzt')
 }
+const audioPass = readFileSync(new URL('../src/story/runAudioEnsurePass.ts', import.meta.url), 'utf8')
 if (
   !slideshowPage.includes('Sprachzeilen gespeichert') ||
   (!slideshowPage.includes('Alles bereit') && !slideshowPage.includes('slideshow.ready')) ||
-  !slideshowPage.includes('TTS_ENSURE_BATCH')
+  !slideshowPage.includes('runAudioEnsurePass') ||
+  !audioPass.includes('audioEnsureCallCap') ||
+  !audioPass.includes('passId')
 ) {
-  fail('Abspielen zählt Sprachzeilen und holt sie in Paketen')
+  fail('Abspielen zählt Sprachzeilen und holt sie in Paketen, jede Zeile nur einmal')
 }
 if (!slideshowCss.includes('height: 100dvh') || !slideshowCss.includes('object-fit: fill')) {
   fail('das Bild füllt den Bereich, der Text steht darunter')
@@ -593,8 +655,17 @@ if (!audioRoute.includes('followUp') || !audioRoute.includes('failedIds') && !re
   fail('ein Fehler in einer Zeile stoppt die anderen nicht')
 }
 const audioLib = readFileSync(new URL('../lib/dialog-audio.ts', import.meta.url), 'utf8')
-if (!audioLib.includes('failedIds') || !audioLib.includes('linesPendingAudio')) {
-  fail('Audio speichert Zeile für Zeile und merkt sich Fehler')
+if (!audioLib.includes('failedIds') || !audioLib.includes('linesPendingAudio') || !audioLib.includes('lineFreshThisPass') || !audioLib.includes('callIndex')) {
+  fail('Audio speichert Zeile für Zeile und spricht eine Zeile pro Lauf nur einmal')
+}
+if (!audioRoute.includes('passId') || !audioRoute.includes('callIndex')) {
+  fail('der Server bekommt die Lauf-Kennung und die Nummer des Aufrufs')
+}
+const align = readFileSync(new URL('../src/story/VoiceAlignButton.tsx', import.meta.url), 'utf8')
+const voicePanel = readFileSync(new URL('../src/components/SlideshowVoicePanel.tsx', import.meta.url), 'utf8')
+const castVoices = readFileSync(new URL('../src/story/FilmCastVoices.tsx', import.meta.url), 'utf8')
+if (!align.includes('runAudioEnsurePass') || !voicePanel.includes('runAudioEnsurePass') || !castVoices.includes('runAudioEnsurePass')) {
+  fail('Stimmen angleichen und Stimme neu haben dieselbe Obergrenze')
 }
 if (
   linePlaybackSpeech(

@@ -408,13 +408,21 @@ export const api = {
     ensureAll: (
       dialogId: string,
       rate?: number,
-      options?: { force?: boolean; lineIds?: string[]; followUp?: boolean },
+      options?: {
+        force?: boolean
+        lineIds?: string[]
+        followUp?: boolean
+        passId?: string
+        callIndex?: number
+      },
     ) =>
       request<{
         dialog: import('../types').Dialog
         generated: number
         skipped: number
         failedIds: string[]
+        freshIds?: string[]
+        capped?: boolean
       }>(
         '/dialog-ensure-audio',
         {
@@ -425,6 +433,8 @@ export const api = {
             force: options?.force === true,
             lineIds: options?.lineIds?.slice(0, 3),
             followUp: options?.followUp === true,
+            passId: options?.passId,
+            callIndex: options?.callIndex,
           }),
         },
         50_000,

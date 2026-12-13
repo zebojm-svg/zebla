@@ -1711,12 +1711,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (route === 'dialog-ensure-audio' && req.method === 'POST') {
       const user = await requireAuth(req)
-      const { dialogId, rate, force, lineIds, followUp } = req.body as {
+      const { dialogId, rate, force, lineIds, followUp, passId, callIndex } = req.body as {
         dialogId?: string
         rate?: number
         force?: boolean
         lineIds?: string[]
         followUp?: boolean
+        passId?: string
+        callIndex?: number
       }
       if (!dialogId) {
         res.status(400).json({ error: 'dialogId fehlt.' })
@@ -1733,12 +1735,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const ids = Array.isArray(lineIds)
           ? lineIds.map((id) => String(id)).filter(Boolean).slice(0, 3)
           : undefined
+        const runId = typeof passId === 'string' ? passId : undefined
+        const index = Number.isFinite(callIndex) ? Math.floor(Number(callIndex)) : undefined
         const result = await ensureDialogAudio(dialogId, user.uid, rate ?? 0.85, {
           force: force === true,
           lineIds: ids,
           limit: 3,
+          passId: runId,
+          callIndex: index,
         })
-        res.json(result)
+        const freshIds = result.freshIds ?? []
+        const failedIds = runId
+          ? result.failedIds
+          : [...new Set([...result.failedIds, ...freshIds])]
+        res.json({ ...result, failedIds, freshIds })
       } catch (err) {
         sendError(res, err)
       }

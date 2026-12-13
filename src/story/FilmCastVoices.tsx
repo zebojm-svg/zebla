@@ -8,6 +8,8 @@ import {
   uniqueSpeakersInDialog,
 } from '../../shared/speakers'
 import { voiceChoicesForLanguage } from '../../shared/voice-options'
+import { speechLineIds } from '../../shared/tts-batch'
+import { runAudioEnsurePass } from './runAudioEnsurePass'
 import {
   decideVoiceProbe,
   isTtsQuotaError,
@@ -173,9 +175,18 @@ export function FilmCastVoices({ dialog, disabled, onDialogUpdated }: Props) {
         characterBible,
         speakerVoices,
       })
-      const { dialog: spoken } = await api.tts.regenerateSpeaker(dialog.id, speaker)
-      onDialogUpdated(spoken ?? next)
-      setStatus(`Stimme für ${speaker} gespeichert und neu gesprochen.`)
+      const spoken = await runAudioEnsurePass({
+        dialog: next,
+        force: true,
+        lineIds: speechLineIds(next, speaker),
+        onDialog: onDialogUpdated,
+      })
+      onDialogUpdated(spoken.dialog)
+      setStatus(
+        spoken.capped
+          ? spoken.message
+          : `Stimme für ${speaker} gespeichert und neu gesprochen.`,
+      )
     } catch (err) {
       const raw = err instanceof Error ? err.message : 'Stimme konnte nicht gespeichert werden.'
       setStatus(ttsUserError(raw))
