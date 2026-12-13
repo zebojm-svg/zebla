@@ -194,6 +194,8 @@ export interface FilmScene {
   noteDe: string
   /** Letzte Gesamtschau dieser Szene. */
   sceneReview?: FilmSceneReview
+  /** Ein Satz für die Musik dieser Szene. Leer = Vorschlag aus Ort und Handlung. */
+  musicLine?: string
 }
 
 export interface FilmStoryboard {
@@ -1096,6 +1098,7 @@ export function scenesFromPanels(
       id,
       title: old?.title || section?.title || `Szene ${i + 1}`,
       noteDe: old?.noteDe ?? '',
+      musicLine: old?.musicLine,
     }
   })
 }
@@ -1155,6 +1158,15 @@ export function applyPanelCues(
         speechCue: cues.speechCue !== undefined ? cues.speechCue.trim() : p.speechCue,
       }
     }),
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+export function applySceneMusic(board: FilmStoryboard, sceneId: string, musicLine: string): FilmStoryboard {
+  const next = normalizeFilmStoryboard(board)
+  return {
+    ...next,
+    scenes: next.scenes.map((s) => (s.id === sceneId ? { ...s, musicLine: musicLine.trim() } : s)),
     updatedAt: new Date().toISOString(),
   }
 }
@@ -1616,6 +1628,7 @@ export function filmScenesFromDialog(
       id: section.id,
       title: old?.title || section.title || `Szene ${i + 1}`,
       noteDe: old?.noteDe ?? '',
+      musicLine: old?.musicLine,
     }
   })
 }

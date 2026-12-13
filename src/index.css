@@ -1525,6 +1525,7 @@ html[dir='rtl'] .slideshow-topbar {
 }
 
 .slideshow-image-wrap {
+  position: relative;
   flex: 0 1 58vh;
   width: min(100%, 960px);
   min-height: 45vh;
@@ -1535,6 +1536,28 @@ html[dir='rtl'] .slideshow-topbar {
   padding: 0.15rem 0 0.05rem;
   background: #020617;
   overflow: hidden;
+}
+
+.foley-chip {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 3;
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  max-width: calc(100% - 1rem);
+  background: var(--bg);
+  border-radius: var(--radius);
+  padding: 0.15rem 0.45rem;
+  font-size: 0.85rem;
+}
+
+.foley-chip select {
+  font: inherit;
+  max-width: 12rem;
+  background: transparent;
+  border: 0;
 }
 
 .slideshow-watch-picture {

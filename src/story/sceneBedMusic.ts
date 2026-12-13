@@ -5,6 +5,7 @@ import {
   SCENE_PAD_GAIN,
   SCENE_VOICE_GAIN,
   foleyDurationMs,
+  roomKindFromPlace,
   type FoleyKind,
 } from '../../shared/film-scene-foley'
 
@@ -25,7 +26,9 @@ export type SceneBedMusic = {
   loadBed: (data: ArrayBuffer) => Promise<boolean>
   start: (opts?: { crackle?: boolean; city?: boolean }) => Promise<void>
   playFoley: (kinds: FoleyKind[]) => number
-  playRoom: (ms: number) => number
+  playRoom: (ms: number, place?: string) => number
+  setMusic: (on: boolean) => void
+  duck: (under: boolean) => void
   decodeVoice: (data: ArrayBuffer) => Promise<AudioBuffer>
   playVoice: (buffer: AudioBuffer, rate?: number) => Promise<void>
   stopVoice: () => void
@@ -39,6 +42,7 @@ export function createSceneBedMusic(): SceneBedMusic {
   let ctx: AudioContext | null = null
   let master: GainNode | null = null
   let foleyBus: GainNode | null = null
+  let musicOn = true
   let padOn = false
   let audible = false
   const padNodes: OscillatorNode[] = []
@@ -322,8 +326,10 @@ export function createSceneBedMusic(): SceneBedMusic {
     lowpass?: number
     bandpass?: number
     q?: number
+    into?: AudioNode
   }) {
-    if (!ctx || !foleyBus) return
+    const dest = opts.into ?? foleyBus
+    if (!ctx || !dest) return
     const buf = noiseBuffer(opts.duration)
     if (!buf) return
     const src = ctx.createBufferSource()
@@ -351,7 +357,7 @@ export function createSceneBedMusic(): SceneBedMusic {
       trackFoley(bp)
     }
     node.connect(g)
-    g.connect(foleyBus)
+    g.connect(dest)
     src.start(opts.when)
     src.stop(opts.when + opts.duration + 0.02)
     trackFoley(src, g)
@@ -412,8 +418,102 @@ export function createSceneBedMusic(): SceneBedMusic {
       playNoiseBurst({ duration: 1.6, when: when + 0.12, peak: 0.18, lowpass: 2400 })
       return 2
     }
-    playCrackle()
-    return 0.4
+    if (kind === 'steps') {
+      for (let i = 0; i < 4; i++) {
+        playNoiseBurst({ duration: 0.08, when: when + i * 0.32, peak: 0.55, lowpass: 220 })
+      }
+      return 1.4
+    }
+    if (kind === 'doorOpen') {
+      playNoiseBurst({ duration: 0.55, when, peak: 0.35, bandpass: 400, q: 0.6 })
+      return 0.7
+    }
+    if (kind === 'doorClose') {
+      playNoiseBurst({ duration: 0.12, when: when + 0.35, peak: 0.8, lowpass: 180 })
+      return 0.6
+    }
+    if (kind === 'birds' || kind === 'children') {
+      for (let i = 0; i < 4; i++) {
+        const osc = ctx.createOscillator()
+        osc.type = 'sine'
+        osc.frequency.value = kind === 'birds' ? 2200 + i * 280 : 640 + i * 90
+        const g = ctx.createGain()
+        const t = when + i * 0.28
+        g.gain.setValueAtTime(0.0001, t)
+        g.gain.linearRampToValueAtTime(kind === 'children' ? 0.08 : 0.12, t + 0.04)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22)
+        osc.connect(g)
+        g.connect(foleyBus)
+        osc.start(t)
+        osc.stop(t + 0.24)
+        trackFoley(osc, g)
+      }
+      return 1.4
+    }
+    if (kind === 'wind' || kind === 'rain' || kind === 'water') {
+      playNoiseBurst({
+        duration: 1.8,
+        when,
+        peak: 0.22,
+        lowpass: kind === 'wind' ? 500 : 2400,
+        bandpass: kind === 'water' ? 700 : undefined,
+        q: 0.6,
+      })
+      return 1.8
+    }
+    if (kind === 'ducks' || kind === 'dog' || kind === 'cat' || kind === 'laugh') {
+      const osc = ctx.createOscillator()
+      osc.type = kind === 'laugh' ? 'triangle' : 'sine'
+      const startHz = kind === 'dog' ? 180 : kind === 'cat' ? 700 : kind === 'ducks' ? 420 : 260
+      osc.frequency.setValueAtTime(startHz, when)
+      osc.frequency.linearRampToValueAtTime(startHz * (kind === 'cat' ? 1.8 : 0.7), when + 0.25)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.0001, when)
+      g.gain.linearRampToValueAtTime(0.2, when + 0.04)
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.35)
+      osc.connect(g)
+      g.connect(foleyBus)
+      osc.start(when)
+      osc.stop(when + 0.4)
+      trackFoley(osc, g)
+      return 0.5
+    }
+    if (kind === 'phone' || kind === 'shopBell') {
+      const osc = ctx.createOscillator()
+      osc.type = 'sine'
+      osc.frequency.value = kind === 'phone' ? 440 : 880
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.0001, when)
+      g.gain.linearRampToValueAtTime(0.2, when + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, when + (kind === 'phone' ? 1.2 : 0.8))
+      osc.connect(g)
+      g.connect(foleyBus)
+      osc.start(when)
+      osc.stop(when + 1.3)
+      trackFoley(osc, g)
+      return kind === 'phone' ? 1.3 : 0.9
+    }
+    if (kind === 'keys' || kind === 'dishes') {
+      for (let i = 0; i < 5; i++) {
+        playNoiseBurst({
+          duration: 0.04,
+          when: when + i * 0.09,
+          peak: 0.4,
+          bandpass: kind === 'keys' ? 3200 : 1800,
+          q: 3,
+        })
+      }
+      return 0.6
+    }
+    if (kind === 'car') {
+      playNoiseBurst({ duration: 1.6, when, peak: 0.3, lowpass: 240 })
+      return 1.6
+    }
+    if (kind === 'crackle') {
+      playCrackle()
+      return 0.4
+    }
+    return 0
   }
 
   function playFoley(kinds: FoleyKind[]): number {
@@ -429,17 +529,50 @@ export function createSceneBedMusic(): SceneBedMusic {
     return foleyDurationMs(kinds)
   }
 
-  /** Leises Rauschen, wenn die Handlung kein eigenes Geräusch hat. */
-  function playRoom(ms: number): number {
-    if (!ensure() || !ctx || !foleyBus) return ms
+  /** Leiser Teppich zum Ort: Park Vögel, Küche Brummen, Strasse Verkehr. */
+  function playRoom(ms: number, place?: string): number {
+    if (!ensure() || !ctx || !master) return ms
     audible = true
-    fadeGain(foleyBus, 0.05, 0.15)
-    playNoiseBurst({
-      duration: Math.max(0.4, ms / 1000),
-      when: ctx.currentTime + 0.02,
-      peak: 0.12,
-      lowpass: 280,
-    })
+    const room = roomKindFromPlace(place)
+    const when = ctx.currentTime + 0.02
+    const duration = Math.max(0.8, ms / 1000)
+    const carpet = ctx.createGain()
+    carpet.gain.value = 0.22
+    carpet.connect(master)
+    trackFoley(carpet)
+    if (room === 'park') {
+      const chirps = Math.min(8, Math.max(2, Math.floor(duration / 0.7)))
+      for (let i = 0; i < chirps; i++) {
+        const osc = ctx.createOscillator()
+        osc.type = 'sine'
+        osc.frequency.value = 1800 + (i % 4) * 220
+        const g = ctx.createGain()
+        const t = when + i * 0.7
+        g.gain.setValueAtTime(0.0001, t)
+        g.gain.linearRampToValueAtTime(0.04, t + 0.03)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
+        osc.connect(g)
+        g.connect(carpet)
+        osc.start(t)
+        osc.stop(t + 0.2)
+        trackFoley(osc, g)
+      }
+    } else if (room === 'kitchen') {
+      const osc = ctx.createOscillator()
+      osc.type = 'sine'
+      osc.frequency.value = 60
+      const g = ctx.createGain()
+      g.gain.value = 0.04
+      osc.connect(g)
+      g.connect(carpet)
+      osc.start(when)
+      osc.stop(when + duration)
+      trackFoley(osc, g)
+    } else if (room === 'street') {
+      playNoiseBurst({ duration, when, peak: 0.12, lowpass: 200, into: carpet })
+    } else {
+      playNoiseBurst({ duration, when, peak: 0.08, lowpass: 280, into: carpet })
+    }
     return ms
   }
 
@@ -501,7 +634,9 @@ export function createSceneBedMusic(): SceneBedMusic {
       src.connect(g)
       g.connect(ctx.destination)
       voiceSrc = src
+      if (musicOn && master) fadeGain(master, SCENE_PAD_GAIN * 0.28, 0.08)
       src.onended = () => {
+        if (musicOn && master) fadeGain(master, SCENE_PAD_GAIN, 0.2)
         if (voiceSrc === src) voiceSrc = null
         resolve()
       }
@@ -570,10 +705,23 @@ export function createSceneBedMusic(): SceneBedMusic {
     foleyBus = null
   }
 
+  function setMusic(on: boolean) {
+    musicOn = on
+    if (!master) return
+    fadeGain(master, on ? SCENE_PAD_GAIN : 0, 0.2)
+  }
+
+  function duck(under: boolean) {
+    if (!master || !musicOn) return
+    fadeGain(master, under ? SCENE_PAD_GAIN * 0.28 : SCENE_PAD_GAIN, 0.08)
+  }
+
   return {
     prepare,
     loadBed,
     start,
+    setMusic,
+    duck,
     playFoley,
     playRoom,
     decodeVoice,

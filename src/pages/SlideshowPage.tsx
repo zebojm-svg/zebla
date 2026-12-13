@@ -18,6 +18,8 @@ import {
   setShowTargetText,
   setShowTranslation,
   setUseCloudTts,
+  getPlayMusic,
+  setPlayMusic,
 } from '../lib/preferences'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
@@ -32,11 +34,20 @@ import {
   storySpeaksGerman,
 } from '../../shared/line-speech'
 import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
-import { actionHoldMs, foleyEventsFromText } from '../../shared/film-scene-foley'
+import {
+  actionHoldMs,
+  FOLEY_NONE,
+  foleyEventsFromText,
+  foleyLabel,
+  musicMoodFromText,
+  musicSentence,
+  type FoleyKind,
+} from '../../shared/film-scene-foley'
 import { lineNeedsWordPhonetic } from '../../shared/word-glow'
 import { sameFigureName } from '../../shared/film-figure-sheet'
 import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
+import { FoleyChip } from '../story/FoleyChip'
 import { useI18n } from '../i18n/I18nContext'
 import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
@@ -47,6 +58,35 @@ import type { DialogLine } from '../../shared/types'
 
 function actionSentence(line: DialogLine): string {
   return (line.nativeText || line.text || '').trim()
+}
+
+function pictureHeard(
+  dialog: Dialog,
+  panel: { lineIds?: string[]; soundCue?: string; stagePlaceKey?: string; caption?: string },
+  sceneTitle?: string,
+): string {
+  const ids = new Set(panel.lineIds ?? [])
+  const lines = dialog.sections.flatMap((section) => section.lines).filter((line) => ids.has(line.id))
+  const bits = lines
+    .filter((line) => {
+      const kind = inferDialogLineKind(line)
+      return kind === 'action' || kind === 'narrator'
+    })
+    .map((line) => `${line.nativeText || ''} ${line.text || ''} ${line.cueSound || ''}`)
+  return [sceneTitle, panel.stagePlaceKey, panel.caption, panel.soundCue, ...bits].filter(Boolean).join(' ')
+}
+
+function soundsForPicture(
+  cue: string | undefined,
+  ...parts: Array<string | undefined>
+): FoleyKind[] {
+  const text = (cue || '').trim()
+  if (text.toLowerCase() === FOLEY_NONE.toLowerCase()) return []
+  if (text) {
+    const picked = foleyEventsFromText(text)
+    if (picked.length === 1 && foleyLabel(picked[0]!) === text) return picked
+  }
+  return foleyEventsFromText(...parts)
 }
 
 function PlayBeat({
@@ -292,6 +332,8 @@ export function SlideshowPage() {
   const [showTargetText, setShowTargetTextState] = useState(true)
   const [showRomanization, setShowRomanizationState] = useState(true)
   const [showTranslation, setShowTranslationState] = useState(true)
+  const [musicOn, setMusicOn] = useState(true)
+  const [musicDraft, setMusicDraft] = useState('')
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
 
   const { speakFrom, stop, speaking, activeLineId, highlightIndex, mouthOpen, cloudTtsReady, ttsError } =
@@ -489,8 +531,17 @@ export function SlideshowPage() {
     )
     const speakerMap = buildSpeakerIndexMap(dialog.sections.flatMap((section) => section.lines))
     try {
+      const bed = getBed()
+      await bed.prepare()
+      if (musicOn) {
+        bed.setMusic(true)
+        await bed.start()
+      } else {
+        bed.setMusic(false)
+      }
       const allLines = dialog.sections.flatMap((section) => section.lines)
       let reached = from <= 0
+      let lastPicture = -1
       for (const line of allLines) {
         if (playRun.current !== run) return
         const pictureAt = pictureIndexForLine(pictures, line.id, board, dialog)
@@ -500,15 +551,29 @@ export function SlideshowPage() {
         }
         if (pictureAt >= 0) setPictureIndex(pictureAt)
         setSpokenLineId(line.id)
-        if (inferDialogLineKind(line) === 'action') {
-            const events = foleyEventsFromText(line.nativeText, line.text, line.cueSound)
-            const bed = getBed()
-            await bed.prepare()
+        const panel = pictures[pictureAt]
+        const sceneTitle = panel ? board.scenes.find((scene) => scene.id === panel.sceneId)?.title : ''
+        const heard = panel ? pictureHeard(dialog, panel, sceneTitle) : ''
+        if (pictureAt !== lastPicture) {
+          lastPicture = pictureAt
+          bed.playRoom(8000, heard)
+        }
+        const lineKind = inferDialogLineKind(line)
+        const events = soundsForPicture(
+          panel?.soundCue,
+          line.nativeText,
+          line.text,
+          line.cueSound,
+          panel?.stagePlaceKey,
+          panel?.caption,
+          sceneTitle,
+        )
+        if (lineKind === 'narrator' && events.length) bed.playFoley(events)
+        if (lineKind === 'action') {
             const hold = events.length ? actionHoldMs(events) : actionHoldMs([])
             if (events.length) bed.playFoley(events)
-            else bed.playRoom(hold)
+            else bed.playRoom(hold, heard)
             const stopped = await waitMs(hold, () => playRun.current !== run)
-            bed.pause()
             if (stopped) return
             continue
           }
@@ -526,6 +591,7 @@ export function SlideshowPage() {
             if (stopped) return
             continue
           }
+          bed.duck(true)
           const stopped = await speakFrom(
             [
               {
@@ -543,9 +609,11 @@ export function SlideshowPage() {
             rate,
             highlightWords,
           )
+          bed.duck(false)
           if (stopped || playRun.current !== run) return
       }
     } finally {
+      getBed().pause()
       if (playRun.current === run) {
         setPlayingPictures(false)
         setSpokenLineId(null)
@@ -741,6 +809,20 @@ export function SlideshowPage() {
     await runEnsureAudio(true)
   }
 
+  useEffect(() => {
+    setMusicOn(getPlayMusic())
+  }, [])
+
+  useEffect(() => {
+    if (!dialog || !picture || !board) return
+    const scene = board.scenes.find((item) => item.id === picture.sceneId)
+    const heard = pictureHeard(dialog, picture, scene?.title)
+    setMusicDraft(
+      scene?.musicLine?.trim() ||
+        musicSentence(musicMoodFromText(`${scene?.title || ''} ${heard}`), dialog.targetLanguage),
+    )
+  }, [dialog, picture, board])
+
   if (loading) {
     return (
       <div className="slideshow-page page-center">
@@ -819,6 +901,36 @@ export function SlideshowPage() {
           </span>
         </label>
         )}
+        <label className="checkbox-label slideshow-setting">
+          <input
+            type="checkbox"
+            checked={musicOn}
+            onChange={(e) => {
+              const on = e.target.checked
+              setMusicOn(on)
+              setPlayMusic(on)
+              getBed().setMusic(on)
+            }}
+          />
+          <span>{t('slideshow.music')}</span>
+        </label>
+        {!isPublic && picture ? (
+          <label className="slideshow-setting">
+            <span>{t('slideshow.musicHint')}</span>
+            <input
+              className="input"
+              value={musicDraft}
+              onChange={(e) => setMusicDraft(e.target.value)}
+              onBlur={() => {
+                const sceneId = picture.sceneId
+                if (!dialog || !sceneId) return
+                void api.ai.filmSceneMusicLine(dialog.id, sceneId, musicDraft).then(({ dialog: next }) => {
+                  setDialog(next)
+                })
+              }}
+            />
+          </label>
+        ) : null}
         <fieldset className="slideshow-script-toggles">
           <legend>{t('slideshow.displayScripts')}</legend>
           <label className="checkbox-label slideshow-setting">
@@ -1090,6 +1202,22 @@ export function SlideshowPage() {
               </div>
             )}
           </PinchZoomSurface>
+          {picture ? (
+            <FoleyChip
+              soundCue={picture.soundCue}
+              heard={pictureHeard(
+                dialog,
+                picture,
+                board?.scenes.find((scene) => scene.id === picture.sceneId)?.title,
+              )}
+              disabled={isPublic}
+              onChange={(soundCue) => {
+                void api.ai.filmStoryboardCues(dialog.id, picture.id, { soundCue }).then(({ dialog: next }) => {
+                  setDialog(next)
+                })
+              }}
+            />
+          ) : null}
         </div>
 
         <PinchZoomSurface className="slideshow-preview">

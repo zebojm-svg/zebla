@@ -1,5 +1,29 @@
-/** Geräusch zu einem Bild: Wasser, Pfeifen, Klopfen — nicht nur Nuss und Stadt. */
-export type FoleyKind = 'fill' | 'whistle' | 'pour' | 'knock' | 'crackle'
+/** Geräusch zu einem Bild. Synthetisch im Browser, ohne KI und ohne fremde Dateien. */
+export type FoleyKind =
+  | 'fill'
+  | 'whistle'
+  | 'pour'
+  | 'knock'
+  | 'crackle'
+  | 'steps'
+  | 'doorOpen'
+  | 'doorClose'
+  | 'birds'
+  | 'wind'
+  | 'rain'
+  | 'water'
+  | 'ducks'
+  | 'dog'
+  | 'cat'
+  | 'phone'
+  | 'keys'
+  | 'shopBell'
+  | 'car'
+  | 'dishes'
+  | 'laugh'
+  | 'children'
+
+export const FOLEY_NONE = 'kein Geräusch'
 
 const FOLEY_LABEL_DE: Record<FoleyKind, string> = {
   fill: 'Wasser läuft in den Teekessel',
@@ -7,7 +31,30 @@ const FOLEY_LABEL_DE: Record<FoleyKind, string> = {
   pour: 'Tee plätschert in die Kanne',
   knock: 'Klopfen an der Tür',
   crackle: 'Nuss knackt',
+  steps: 'Schritte',
+  doorOpen: 'Tür auf',
+  doorClose: 'Tür zu',
+  birds: 'Vögel',
+  wind: 'Wind',
+  rain: 'Regen',
+  water: 'Wasser',
+  ducks: 'Enten',
+  dog: 'Hund',
+  cat: 'Katze',
+  phone: 'Telefon',
+  keys: 'Schlüssel',
+  shopBell: 'Ladenglocke',
+  car: 'Auto',
+  dishes: 'Geschirr',
+  laugh: 'Lachen',
+  children: 'Kinder',
 }
+
+export function foleyLabel(kind: FoleyKind): string {
+  return FOLEY_LABEL_DE[kind]
+}
+
+export const FOLEY_KINDS = Object.keys(FOLEY_LABEL_DE) as FoleyKind[]
 
 /** Welche Geräusche zur Ton-Notiz der Szene gehören. */
 
@@ -26,12 +73,16 @@ export function foleyFlagsFromNote(note?: string): { crackle: boolean; city: boo
 
 export function foleyEventsFromText(...parts: Array<string | undefined>): FoleyKind[] {
   const t = parts.filter(Boolean).join(' ').toLowerCase()
-  if (!t.trim()) return []
+  if (!t.trim() || t.trim() === FOLEY_NONE) return []
   const out: FoleyKind[] = []
   const add = (kind: FoleyKind) => {
     if (!out.includes(kind)) out.push(kind)
   }
-  if (/klopf|knock|klingel/.test(t)) add('knock')
+  if (/telefon|handy/.test(t)) add('phone')
+  if (/ladenglocke|türglocke|klingel/.test(t) && !/telefon|handy/.test(t)) add('shopBell')
+  if (/tür zu|tuer zu|schliesst die tür|schließt die tür|macht die tür zu/.test(t)) add('doorClose')
+  if (/tür auf|tuer auf|tür geht auf|tuer geht auf|öffnet die tür|offnet die tür|geht die tür/.test(t)) add('doorOpen')
+  if (/klopf|knock/.test(t)) add('knock')
   if (/pfeif|whistle|dampf steigt|kessel beginnt|kessel pfeift/.test(t)) add('whistle')
   if (
     /plätscher|eingieß|eingiess|gießt den tee|giesst den tee|gießt tee|giesst tee|in die kanne|in die gläser|schenkt/.test(
@@ -48,7 +99,71 @@ export function foleyEventsFromText(...parts: Array<string | undefined>): FoleyK
     add('fill')
   }
   if (/knister|knack|nuss|nüsse/.test(t)) add('crackle')
+  if (/schritt|geht zum|läuft zum|laeuft zum|spazier/.test(t)) add('steps')
+  if (/vögel|vogel|vogelsang|zwitscher/.test(t)) add('birds')
+  if (/wind|brise|sturm/.test(t)) add('wind')
+  if (/regen|niesel/.test(t)) add('rain')
+  if (/see|teich|bach|welle/.test(t)) add('water')
+  if (/ente|enten|quak/.test(t)) add('ducks')
+  if (/hund|bellt|kläff|klaeff/.test(t)) add('dog')
+  if (/katze|miaut|miau/.test(t)) add('cat')
+  if (/schlüssel|schluessel|klimper/.test(t)) add('keys')
+  if (/auto|wagen fährt|wagen faehrt|motor/.test(t)) add('car')
+  if (/geschirr|teller|tasse klirr/.test(t)) add('dishes')
+  if (/lacht|lachen|kichert/.test(t)) add('laugh')
+  if (/kinder|kinderstimmen|spielplatz/.test(t)) add('children')
+  if (roomKindFromPlace(t) === 'park') add('birds')
+  if (roomKindFromPlace(t) === 'street') add('car')
   return out
+}
+
+/** Ort bestimmt den leisen Teppich: Park, Küche, Strasse. */
+export function roomKindFromPlace(place?: string): 'park' | 'kitchen' | 'street' | 'room' {
+  const t = (place || '').toLowerCase()
+  if (/park|garten|wald|wiese|see|teich/.test(t)) return 'park'
+  if (/küche|kueche|herd|spüle|spuele/.test(t)) return 'kitchen'
+  if (/strasse|straße|verkehr|gehweg|auto/.test(t)) return 'street'
+  return 'room'
+}
+
+export type MusicMood = 'fröhlich' | 'spannend' | 'ruhig' | 'traurig'
+
+/** Stimmung aus Ort und Handlung. */
+export function musicMoodFromText(text?: string): MusicMood {
+  const t = (text || '').toLowerCase()
+  if (/weint|traurig|abschied|allein|vermisst|dunkel/.test(t)) return 'traurig'
+  if (/rennt|gefahr|angst|schreit|verfolgt|eilig|polizei/.test(t)) return 'spannend'
+  if (/lacht|freude|fest|spielt|tanzt|geburtstag|fröhlich|frohlich/.test(t)) return 'fröhlich'
+  return 'ruhig'
+}
+
+const MOOD_WORD: Record<MusicMood, string> = {
+  fröhlich: 'Fröhliche',
+  spannend: 'Spannende',
+  ruhig: 'Ruhige',
+  traurig: 'Traurige',
+}
+
+const MUSIC_STYLE: Record<string, string> = {
+  de: 'deutsche',
+  en: 'englische',
+  fr: 'französische',
+  es: 'spanische',
+  it: 'italienische',
+  pt: 'portugiesische',
+  tr: 'türkische',
+  ar: 'arabische',
+  fa: 'persische',
+  uk: 'ukrainische',
+  ti: 'tigrinische',
+  so: 'somalische',
+  ru: 'russische',
+}
+
+/** Ein Satz für die Musik. Die Zielsprache bestimmt den Stil. */
+export function musicSentence(mood: MusicMood, targetLanguage?: string): string {
+  const style = MUSIC_STYLE[(targetLanguage || '').slice(0, 2).toLowerCase()] || 'leise'
+  return `${MOOD_WORD[mood]} ${style} Instrumentalmusik, warm und unter der Sprache.`
 }
 
 export function inferSoundCueDe(text: string, cueSound?: string): string {
@@ -124,9 +239,10 @@ export function foleyDurationMs(events: FoleyKind[]): number {
   let ms = 0
   for (const e of events) {
     if (e === 'whistle') ms += 2000
-    else if (e === 'pour' || e === 'fill') ms += 2100
-    else if (e === 'knock') ms += 1200
-    else ms += 500
+    else if (e === 'pour' || e === 'fill' || e === 'water' || e === 'rain' || e === 'wind') ms += 2100
+    else if (e === 'knock' || e === 'phone' || e === 'steps') ms += 1200
+    else if (e === 'birds' || e === 'children' || e === 'car') ms += 1800
+    else ms += 700
   }
   return Math.max(SCENE_ESTABLISHING_MS, Math.min(ms, 5200))
 }

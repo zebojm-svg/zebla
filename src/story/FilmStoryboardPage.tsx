@@ -61,6 +61,7 @@ import {
 } from '../../shared/story-art-styles'
 import { estimatePrintPagesDe } from '../../shared/film-print'
 import { stageCastNames, stageLineInput } from '../../shared/film-stage-suggest'
+import { foleyEventsFromText, foleyLabel } from '../../shared/film-scene-foley'
 import { FilmDetails } from './FilmDetails'
 
 function settingLabel(
@@ -638,6 +639,15 @@ export function FilmStoryboardPage() {
                               <span className="film-shot-empty">{index + 1}</span>
                             )}
                             <span>{settingLabel(dialog, board, panel, people, t)}</span>
+                            <span>
+                              {(() => {
+                                const heard = [panel.soundCue, panel.caption, panel.stagePlaceKey]
+                                  .filter(Boolean)
+                                  .join(' ')
+                                const kind = foleyEventsFromText(heard)[0]
+                                return kind ? foleyLabel(kind) : ''
+                              })()}
+                            </span>
                           </button>
                         )
                       })}

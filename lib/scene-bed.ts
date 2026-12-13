@@ -5,19 +5,22 @@ import {
   uploadSceneBed,
 } from './audio-storage.js'
 import { getDialog } from './firestore.js'
+import { musicMoodFromText, musicSentence } from '../shared/film-scene-foley.js'
 
 const LYRIA_MODEL = process.env.LYRIA_MODEL ?? 'lyria-3-clip-preview'
 const LYRIA_TIMEOUT_MS = 110_000
 const CLIP_SECONDS = 30
 
-const DEFAULT_BED_PROMPT = [
-  'Create a 30-second seamless looping instrumental music bed.',
-  'Quiet traditional Persian living-room ensemble: santur, setar, soft tombak.',
-  'Warm, gentle, intimate. Mode close to D Shur. Background for a children\'s picture story.',
+const LYRIA_GUARD = [
   'No vocals, no lyrics, no choir, no singing, no speech.',
   'Not 8-bit, not chiptune, not Game Boy, not synth lead, not EDM, not cartoon sting.',
-  'Soft dynamics so spoken dialogue stays clearly above the music.',
+  '30-second seamless loop. Soft dynamics so spoken dialogue stays clearly above the music.',
 ].join(' ')
+
+export function lyriaPrompt(sentence: string): string {
+  const line = sentence.trim() || musicSentence('ruhig', 'fa')
+  return `${line} ${LYRIA_GUARD}`
+}
 
 function apiKey(): string {
   const key = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY
@@ -27,10 +30,15 @@ function apiKey(): string {
   return key
 }
 
-function bedPromptFromNote(note?: string): string {
-  const extra = (note || '').trim()
-  if (!extra) return DEFAULT_BED_PROMPT
-  return `${DEFAULT_BED_PROMPT} Mood/instruments from the director note (ignore city noise, ignore dialogue): ${extra.slice(0, 280)}`
+export function bedPromptForDialog(dialog: {
+  targetLanguage?: string
+  soundDirection?: string
+  musicLine?: string
+}): string {
+  const written = dialog.musicLine?.trim()
+  if (written) return lyriaPrompt(written)
+  const mood = musicMoodFromText(dialog.soundDirection)
+  return lyriaPrompt(musicSentence(mood, dialog.targetLanguage))
 }
 
 export async function generateLyriaClip(prompt: string): Promise<{ base64: string; mimeType: string }> {
@@ -90,7 +98,18 @@ export async function getOrCreateSceneBed(
   const dialog = await getDialog(dialogId, userId)
   if (!dialog) throw new Error('Dialog nicht gefunden.')
   try {
-    const clip = await generateLyriaClip(bedPromptFromNote(dialog.soundDirection))
+    const board = dialog.filmStoryboard
+    const musicLine =
+      board && 'scenes' in board
+        ? board.scenes.find((scene) => scene.musicLine?.trim())?.musicLine
+        : undefined
+    const clip = await generateLyriaClip(
+      bedPromptForDialog({
+        targetLanguage: dialog.targetLanguage,
+        soundDirection: dialog.soundDirection,
+        musicLine,
+      }),
+    )
     await uploadSceneBed(clip.base64, dialogId)
     return { cached: false, fallback: false }
   } catch (err) {

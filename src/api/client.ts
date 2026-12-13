@@ -562,6 +562,14 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, panelId, ...cues }),
       }),
+    filmSceneMusicLine: (dialogId: string, sceneId: string, musicLine: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-scene-music-line', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, sceneId, musicLine }),
+      }),
     filmSceneNote: (dialogId: string, sceneId: string, noteDe: string) =>
       request<{
         dialog: import('../types').Dialog

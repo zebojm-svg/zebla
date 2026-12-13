@@ -4,6 +4,7 @@ const KEY_SHOW_TRANSLATION = 'zebla.showTranslation'
 const KEY_CLOUD_TTS = 'zebla.useCloudTts'
 const KEY_ASK_VISUAL = 'zebla.askVisualQuestions'
 const KEY_UI_LANGUAGE = 'zebla.uiLanguage'
+const KEY_PLAY_MUSIC = 'zebla.playMusic'
 
 export function getAskVisualQuestions(): boolean {
   const v = localStorage.getItem(KEY_ASK_VISUAL)
@@ -13,6 +14,14 @@ export function getAskVisualQuestions(): boolean {
 
 export function setAskVisualQuestions(value: boolean): void {
   localStorage.setItem(KEY_ASK_VISUAL, value ? '1' : '0')
+}
+
+export function getPlayMusic(): boolean {
+  return localStorage.getItem(KEY_PLAY_MUSIC) !== '0'
+}
+
+export function setPlayMusic(value: boolean): void {
+  localStorage.setItem(KEY_PLAY_MUSIC, value ? '1' : '0')
 }
 
 export type UiLanguage = 'de' | 'en' | 'fr' | 'fa' | 'tr' | 'ar' | 'uk' | 'ti' | 'so' | 'es'
