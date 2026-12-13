@@ -88,7 +88,16 @@ export interface DialogLine {
   /** Gespeicherte Cloud-TTS-Audiodatei (wird nur einmal generiert). */
   audioUrl?: string
   /** Stimme, mit der audioUrl gemacht wurde. Fehlt sie, ist es die alte Stimme. */
-  audioVoice?: { voiceName: string; promptHash: string }
+  audioVoice?: {
+    voiceName: string
+    promptHash: string
+    /** google oder elevenlabs. */
+    engine?: 'google' | 'elevenlabs'
+    /** Modellname, zum Beispiel eleven_v3 oder gemini-2.5-pro-tts. */
+    model?: string
+    /** Name der Stimme, so wie man ihn liest. */
+    voiceLabel?: string
+  }
   /** Länge der gespeicherten Sprachdatei in Sekunden. */
   audioDurationSec?: number
   /** ok = normales Tempo. slow = die Zeile klingt zu lang, auch nach einem zweiten Versuch. */
@@ -292,6 +301,8 @@ export interface Dialog {
   speechDirection?: string
   /** Vorspann und Abspann. Fehlt das Feld, sind sie an. */
   filmBookends?: boolean
+  /** Wer die Zielsprache spricht. Fehlt das Feld, ist es ElevenLabs, sonst Google. */
+  speechEngine?: 'google' | 'elevenlabs'
   /** Billiges Film-Storyboard: Bibliothek zuerst, fehlende Posen merken. */
   filmStoryboard?: FilmStoryboard | null
   /** Film-Schritt: Stil pro Szene, Zielsprache, Timeline-Notizen. */
@@ -474,7 +485,8 @@ export const LANGUAGES = [
   { code: 'ja', name: 'Japanisch' },
   { code: 'zh', name: 'Chinesisch' },
   { code: 'ar', name: 'Arabisch' },
-  { code: 'fa', name: 'Persisch/Dari' },
+  { code: 'fa', name: 'Persisch (Iran)' },
+  { code: 'fa-AF', name: 'Dari (Afghanistan)' },
   { code: 'ru', name: 'Russisch' },
   { code: 'sv', name: 'Schwedisch' },
   { code: 'da', name: 'Dänisch' },
@@ -491,7 +503,8 @@ export const LANGUAGES = [
 export const RTL_LANGUAGES = new Set(['ar', 'fa'])
 
 export function isRtlLanguage(code: string): boolean {
-  return RTL_LANGUAGES.has(code)
+  const key = code.slice(0, 2).toLowerCase()
+  return RTL_LANGUAGES.has(key) || RTL_LANGUAGES.has(code)
 }
 
 /** Zielsprachen, für die Birkenbihl eine lateinische Aussprache-Hilfe liefert. */
@@ -547,6 +560,7 @@ const LANGUAGE_ENDOYNYM: Record<string, string> = {
 }
 
 export function languageLabel(code: string): string {
+  if (code.toLowerCase() === 'fa-af') return 'دری'
   const key = code.slice(0, 2).toLowerCase()
   return LANGUAGE_ENDOYNYM[key] ?? languageName(code)
 }
@@ -565,6 +579,7 @@ const QUIET_MUSIC: Record<string, string> = {
   zh: 'chinesische',
   ar: 'arabische',
   fa: 'persische',
+  'fa-af': 'dari',
   ru: 'russische',
   sv: 'schwedische',
   da: 'dänische',
@@ -580,7 +595,8 @@ const QUIET_MUSIC: Record<string, string> = {
 
 /** Knopf für die leise Musik, benannt nach der Zielsprache. */
 export function quietMusicLabel(code: string | undefined): string {
-  const word = QUIET_MUSIC[(code || '').slice(0, 2).toLowerCase()]
+  const full = (code || '').toLowerCase()
+  const word = QUIET_MUSIC[full] ?? QUIET_MUSIC[full.slice(0, 2)]
   return word ? `Leise ${word} Musik` : 'Leise Musik'
 }
 
@@ -623,6 +639,7 @@ const LANGUAGE_COUNTRY_CODES: Record<string, string> = {
 
 /** Ländercode für Flaggen-CDN (z. B. flagcdn.com/w40/{code}.png). */
 export function languageCountryCode(code: string): string {
+  if (code.toLowerCase() === 'fa-af') return 'af'
   const key = code.slice(0, 2).toLowerCase()
   return LANGUAGE_COUNTRY_CODES[key] ?? 'un'
 }

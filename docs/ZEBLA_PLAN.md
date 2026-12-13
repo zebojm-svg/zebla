@@ -38,7 +38,9 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Vorspann und Abspann.** Live. Wie Bookbox, etwa 5 Sekunden: Logo, Filmtitel mit Ziel- und Ursprungssprache, der Satz in der Sprache der Seite und darunter auf Englisch. Leise fröhliche Musik aus der Bibliothek. Abspann kurz: «Mehr auf zebotools.ch». Auch im MP4. Pro Film abschaltbar, der Schalter heisst «Vorspann».
 
-**Stimmen und Gleichlauf.** Live. Die Zielsprache spricht Gemini Pro, mit einer kurzen Regie pro Zeile (Gefühl aus dem Satz) und natürlichem Tempo. Ist der Schlüssel für ElevenLabs da, spricht die Zielsprache damit, mit festen Stimmen pro Person und gespeicherten Wortzeiten. Sonst schätzt das Mitleuchten nach Silben, mit Pause bei Satzzeichen, und lässt die Stille am Anfang und Ende der Aufnahme weg.
+**Stimmen und Gleichlauf.** Live. Die Zielsprache spricht Gemini Pro, mit einer kurzen Regie pro Zeile (Gefühl aus dem Satz) und natürlichem Tempo. Ist der Schlüssel für ElevenLabs da und die Geschichte nicht auf Google gestellt, spricht die Zielsprache damit: muttersprachliche Stimmen aus der Bibliothek, zwei Frauen und zwei Männer je Sprache, mit Sprach-Code. Persisch und Dari nur mit dem neuen Modell. Fällt das aus, spricht Google, nie das ältere Modell. Pro Zeile stehen Modell und Stimme. Sonst schätzt das Mitleuchten nach Silben, mit Pause bei Satzzeichen, und lässt die Stille am Anfang und Ende der Aufnahme weg.
+
+**Persisch und Dari.** Live. Zielsprache «Persisch (Iran)» und «Dari (Afghanistan)». Dari-Text mit afghanischem Wortschatz, Lautschrift nach Kabul. Es gibt keine geprüfte Dari-Stimme, also spricht eine persische Stimme aus Iran. Pro Geschichte «Google» oder «ElevenLabs». «Eine Zeile mit beiden hören» speichert die Geschichte nicht.
 
 **Audio nicht endlos.** Live. «Audio neu erstellen», «Stimmen angleichen» und «Stimme neu» sprechen jede Zeile in einem Lauf nur einmal. Der Server merkt sich den Lauf. Höchstens so viele Aufrufe wie Zeilen geteilt durch 3, plus zwei. Danach Abbruch: «Abgebrochen. Zu viele Versuche.»
 

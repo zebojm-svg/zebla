@@ -393,6 +393,15 @@ function SceneZoom({
   )
 }
 
+function playSpoken(audioBase64: string): Promise<void> {
+  const audio = new Audio(`data:audio/mpeg;base64,${audioBase64}`)
+  return new Promise((resolve, reject) => {
+    audio.onended = () => resolve()
+    audio.onerror = () => reject(new Error('Die Vergleichszeile hat nicht gespielt.'))
+    void audio.play().catch(reject)
+  })
+}
+
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
   const isPublic = Boolean(shareToken)
@@ -416,6 +425,7 @@ export function SlideshowPage() {
   const [loading, setLoading] = useState(true)
   const [ttsHint, setTtsHint] = useState('')
   const [audioBusy, setAudioBusy] = useState(false)
+  const [hearBusy, setHearBusy] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
   const [audioStatus, setAudioStatus] = useState('')
@@ -493,7 +503,7 @@ export function SlideshowPage() {
   }, [dialog?.id, dialog?.targetLanguage])
 
   useEffect(() => {
-    if (!dialog || useCloudTts || !['fa', 'ar'].includes(dialog.targetLanguage)) {
+    if (!dialog || useCloudTts || !['fa', 'ar'].some((code) => dialog.targetLanguage.startsWith(code))) {
       setTtsHint('')
       return
     }
@@ -546,6 +556,29 @@ export function SlideshowPage() {
   const displayLine = dialogFinished && lastLineOfDialog
     ? lastLineOfDialog
     : (section?.lines.find((l) => l.id === activeLineId) ?? section?.lines[lineIndex])
+
+  async function hearBoth() {
+    if (!dialog || !displayLine || hearBusy) return
+    stop()
+    setHearBusy(true)
+    setAudioStatus('')
+    try {
+      const heard = await api.tts.hearBoth(dialog.id, displayLine.id)
+      await playSpoken(heard.google.audioBase64)
+      if ('audioBase64' in heard.eleven) {
+        await playSpoken(heard.eleven.audioBase64)
+        setAudioStatus(
+          `${t('slideshow.voiceGoogle')}: ${heard.google.voiceLabel}. ${t('slideshow.voiceEleven')}: ${heard.eleven.voiceLabel}.`,
+        )
+      } else {
+        setAudioStatus(heard.eleven.error)
+      }
+    } catch (err) {
+      setAudioStatus(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setHearBusy(false)
+    }
+  }
   const board = dialog && isFilmStoryboard(dialog.filmStoryboard) ? normalizeFilmStoryboard(dialog.filmStoryboard) : null
   const pictures =
     dialog && board
@@ -984,6 +1017,53 @@ export function SlideshowPage() {
           </span>
         </label>
         )}
+        {!isPublic && (
+          <fieldset className="slideshow-script-toggles">
+            <legend>{t('slideshow.voiceGoogle')} / {t('slideshow.voiceEleven')}</legend>
+            <label className="checkbox-label slideshow-setting">
+              <input
+                type="radio"
+                name="speech-engine"
+                checked={(dialog.speechEngine ?? 'elevenlabs') === 'google'}
+                onChange={() => {
+                  void api.dialogs.update(dialog.id, { speechEngine: 'google' }).then(({ dialog: next }) => setDialog(next))
+                }}
+              />
+              <span>{t('slideshow.voiceGoogle')}</span>
+            </label>
+            <label className="checkbox-label slideshow-setting">
+              <input
+                type="radio"
+                name="speech-engine"
+                checked={(dialog.speechEngine ?? 'elevenlabs') !== 'google'}
+                onChange={() => {
+                  void api.dialogs.update(dialog.id, { speechEngine: 'elevenlabs' }).then(({ dialog: next }) => setDialog(next))
+                }}
+              />
+              <span>{t('slideshow.voiceEleven')}</span>
+            </label>
+            <p className="muted slideshow-setting">
+              {displayLine?.audioVoice?.model && displayLine.audioVoice.voiceLabel
+                ? t('slideshow.voiceHeard', {
+                    engine: displayLine.audioVoice.engine === 'elevenlabs' ? t('slideshow.voiceEleven') : t('slideshow.voiceGoogle'),
+                    model: displayLine.audioVoice.model,
+                    voice: displayLine.audioVoice.voiceLabel,
+                  })
+                : t('slideshow.voiceUnknown')}
+            </p>
+            {dialog.targetLanguage.toLowerCase() === 'fa-af' ? (
+              <p className="muted slideshow-setting">{t('slideshow.dariVoice')}</p>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={audioBusy || speaking || exportBusy || hearBusy || !displayLine}
+              onClick={() => void hearBoth()}
+            >
+              {hearBusy ? t('slideshow.wait') : t('slideshow.hearBoth')}
+            </button>
+          </fieldset>
+        )}
         <label className="checkbox-label slideshow-setting">
           <input
             type="checkbox"
@@ -1089,7 +1169,11 @@ export function SlideshowPage() {
       {useCloudTts && cloudTtsReady && !ttsError && !isPublic && (
         <div className="slideshow-cloud-tts">
           {t('slideshow.cloudTts')}
-          {dialog.targetLanguage.startsWith('fa') ? ' (Gemini)' : ' (Google)'}
+          {(dialog.speechEngine ?? 'elevenlabs') === 'google'
+            ? dialog.targetLanguage.startsWith('fa')
+              ? ' (Gemini)'
+              : ' (Google)'
+            : ' (ElevenLabs)'}
           {audioLine && <span className="slideshow-audio-count"> {audioLine}</span>}
         </div>
       )}

@@ -60,6 +60,7 @@ interface DialogDoc {
   soundDirection?: string
   speechDirection?: string
   filmBookends?: boolean
+  speechEngine?: Dialog['speechEngine']
   filmStoryboard?: Dialog['filmStoryboard']
   referenceImageUrl?: string
   referenceImagePrompt?: string
@@ -128,6 +129,7 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     soundDirection: data.soundDirection,
     speechDirection: data.speechDirection,
     filmBookends: data.filmBookends,
+    speechEngine: data.speechEngine,
     filmStoryboard: data.filmStoryboard ?? null,
     referenceImageUrl: data.referenceImageUrl,
     referenceImagePrompt: data.referenceImagePrompt,
@@ -460,6 +462,8 @@ export async function updateDialog(
     filmPlan: Dialog['filmPlan']
     soundDirection: string
     speechDirection: string
+    filmBookends: boolean
+    speechEngine: Dialog['speechEngine']
     filmStoryboard: Dialog['filmStoryboard']
     /** null = Feld löschen (z. B. bei Bild-Neuaufbau). */
     referenceImageUrl: string | null
@@ -547,6 +551,10 @@ export async function updateDialog(
     speechDirection:
       data.speechDirection !== undefined ? data.speechDirection : existing.speechDirection,
     filmBookends: data.filmBookends !== undefined ? data.filmBookends : existing.filmBookends,
+    speechEngine:
+      data.speechEngine === 'google' || data.speechEngine === 'elevenlabs'
+        ? data.speechEngine
+        : existing.speechEngine,
     filmStoryboard: pick(data.filmStoryboard, existing.filmStoryboard ?? undefined),
     referenceImageUrl: pick(data.referenceImageUrl, existing.referenceImageUrl),
     referenceImagePrompt: pick(data.referenceImagePrompt, existing.referenceImagePrompt),
@@ -710,6 +718,7 @@ export async function cloneDialog(
     soundDirection: source.soundDirection,
     speechDirection: source.speechDirection,
     filmBookends: source.filmBookends,
+    speechEngine: source.speechEngine,
     filmStoryboard: source.filmStoryboard
       ? JSON.parse(JSON.stringify(source.filmStoryboard))
       : undefined,

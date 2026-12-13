@@ -292,6 +292,12 @@ const de = {
   'editor.natural': 'Dialog natürlicher machen',
   'editor.naturalHint': 'Gesprochene Sätze klingen danach wie im Alltag. Geänderte Zeilen bekommen eine neue Zielsprache und eine neue Stimme.',
   'slideshow.living': 'Lebendig',
+  'slideshow.voiceGoogle': 'Google',
+  'slideshow.voiceEleven': 'ElevenLabs',
+  'slideshow.voiceHeard': 'Gesprochen mit {engine}, {model}, {voice}',
+  'slideshow.voiceUnknown': 'Gesprochen, Modell noch nicht gespeichert.',
+  'slideshow.hearBoth': 'Eine Zeile mit beiden hören',
+  'slideshow.dariVoice': 'Dari-Akzent ist nicht bestätigt. Es spricht eine persische Stimme aus Iran.',
   'slideshow.bookends': 'Vorspann',
   'slideshow.bookendLine':
     'Du lernst gerne Sprachen, einfach und mit Spass? Schau Filme auf zebotools.ch und finde viel Material, um jede Sprache zu lernen.',

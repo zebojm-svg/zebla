@@ -17,6 +17,8 @@ export function usesGeminiTts(languageCode: string): boolean {
 
 /** Locale-Codes für Gemini-TTS (kleingeschrieben). */
 export function geminiTtsLocale(languageCode: string): string {
+  const full = languageCode.toLowerCase()
+  if (full === 'fa-af') return 'fa-ir'
   const key = langKey(languageCode)
   const map: Record<string, string> = {
     fa: 'fa-ir',
