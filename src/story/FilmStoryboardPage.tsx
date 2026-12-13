@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { CostConfirmDialog } from '../components/CostConfirmDialog'
+import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
+import { shownError } from '../i18n/shownError'
+import { estimateBirkenbihl, estimateFillSource } from '../lib/costEstimates'
+import { countMissingSourceText } from '../../shared/film-dialog-native'
 import type { MessageKey } from '../i18n/messages'
 import { FilmProjectNav } from './FilmProjectNav'
 import {
@@ -42,7 +47,6 @@ import type { Dialog } from '../types'
 import type { FilmPlan, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import {
   dialogNeedsNativeFill,
-  dialogNeedsNativeTranslation,
   dialogNeedsTargetTranslation,
   expectedSceneShotCount,
   boardFollowsDialog,
@@ -348,6 +352,7 @@ function PanelCard({
 
 export function FilmStoryboardPage() {
   const { t } = useI18n()
+  const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   const { id } = useParams<{ id: string }>()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [board, setBoard] = useState<FilmStoryboard | null>(null)
@@ -427,7 +432,6 @@ export function FilmStoryboardPage() {
     () => (dialog && board ? scenePlanRows(dialog, board).rows : []),
     [dialog, board],
   )
-  const needsGerman = dialog ? dialogNeedsNativeTranslation(dialog) : false
   const needsNativeFill = dialog ? dialogNeedsNativeFill(dialog) : false
   const needsTarget = dialog ? dialogNeedsTargetTranslation(dialog) : false
 
@@ -448,13 +452,22 @@ export function FilmStoryboardPage() {
 
   const fetchGerman = async () => {
     if (!id || !dialog) return
+    const missing = countMissingSourceText(dialog)
+    if (missing > 0) {
+      if (!(await confirmCost(estimateFillSource(missing, t)))) return
+    } else if (!(await confirmCost(estimateBirkenbihl(dialog.sections.reduce((n, s) => n + s.lines.length, 0), t)))) {
+      return
+    }
     setNativeBusy(true)
     setError('')
     try {
-      const { dialog: next } = await api.ai.birkenbihl(id, dialog.sourceLanguage || 'de')
+      const { dialog: next } =
+        missing > 0
+          ? await api.ai.fillSource(id)
+          : await api.ai.birkenbihl(id, dialog.sourceLanguage || 'de')
       setDialog(next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Übersetzung fehlgeschlagen.')
+      setError(shownError(err instanceof Error ? err.message : t('error.translate'), t))
     } finally {
       setNativeBusy(false)
     }
@@ -555,16 +568,34 @@ export function FilmStoryboardPage() {
 
       {error ? (
         <p className="alert alert-error" aria-live="polite">
-          {error}
+          {shownError(error, t)}
         </p>
       ) : null}
       {dialog && needsTarget ? (
         <p className="alert alert-warn">{t('board.targetOnText')}</p>
       ) : null}
       {dialog && needsNativeFill ? (
-        <p className="alert alert-warn">
-          {needsGerman ? t('board.needGerman') : t('board.needBirkenbihl')}
-        </p>
+        <div className="alert alert-warn">
+          <p>
+            {countMissingSourceText(dialog) > 0
+              ? t('board.needGerman', {
+                  button: t('editor.fillSource', { n: countMissingSourceText(dialog) }),
+                })
+              : t('board.needBirkenbihl', { button: t('editor.germanUnder') })}
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={locked}
+            onClick={() => void fetchGerman()}
+          >
+            {nativeBusy
+              ? '…'
+              : countMissingSourceText(dialog) > 0
+                ? t('editor.fillSource', { n: countMissingSourceText(dialog) })
+                : t('editor.germanUnder')}
+          </button>
+        </div>
       ) : null}
       {repeatedTitles.length > 0 ? (
         <p className="alert alert-warn">
@@ -740,17 +771,6 @@ export function FilmStoryboardPage() {
               >
                 {busy ? '…' : t('board.planPictures')}
               </button>
-              {needsNativeFill ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={locked}
-                  onClick={() => void fetchGerman()}
-                  title={t('editor.underHint')}
-                >
-                  {nativeBusy ? '…' : t('editor.germanUnder')}
-                </button>
-              ) : null}
             </div>
           <FilmStageSetup
             dialog={dialog}
@@ -1019,6 +1039,13 @@ export function FilmStoryboardPage() {
             {busy ? t('board.planning') : t('board.planPictures')}
           </button>
         </div>
+      )}
+      {costPending && (
+        <CostConfirmDialog
+          estimate={costPending.estimate}
+          onConfirm={() => closeCost(true)}
+          onCancel={() => closeCost(false)}
+        />
       )}
     </div>
   )

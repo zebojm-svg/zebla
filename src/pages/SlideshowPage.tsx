@@ -49,6 +49,7 @@ import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { FoleyChip } from '../story/FoleyChip'
 import { useI18n } from '../i18n/I18nContext'
+import { shownError } from '../i18n/shownError'
 import { shownSpeaker } from '../i18n/shownSpeaker'
 import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
@@ -800,7 +801,7 @@ export function SlideshowPage() {
       setAudioStatus(audioLine || t('slideshow.ready'))
       return
     }
-    if (!(await confirmCost(estimateMissingTts(dialog)))) return
+    if (!(await confirmCost(estimateMissingTts(dialog, t)))) return
     await runEnsureAudio(false)
   }
 
@@ -808,7 +809,7 @@ export function SlideshowPage() {
     if (!dialog || !cloudTtsReady) return
     const withSpeech = allLines.filter((l) => lineSpeechText(l)).length
     if (withSpeech === 0) return
-    if (!(await confirmCost(estimateRegenerateTts(dialog)))) return
+    if (!(await confirmCost(estimateRegenerateTts(dialog, t)))) return
     await runEnsureAudio(true)
   }
 
@@ -988,7 +989,7 @@ export function SlideshowPage() {
 
       {useCloudTts && ttsError && !isPublic && (
         <div className="alert alert-error slideshow-tts-hint">
-          {ttsError}
+          {shownError(ttsError, t)}
           {(ttsError.includes('Vertex AI User') || ttsError.includes('Service-Account')) && (
             <p style={{ marginTop: '0.5rem', marginBottom: 0 }}>
               <a
@@ -1293,7 +1294,7 @@ export function SlideshowPage() {
             disabled={audioBusy}
             onClick={() => {
               void (async () => {
-                if (!(await confirmCost(estimateWordPhonetic()))) return
+                if (!(await confirmCost(estimateWordPhonetic(t)))) return
                 setAudioBusy(true)
                 setPhoneticNote('')
                 try {
