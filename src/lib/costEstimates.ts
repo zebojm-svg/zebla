@@ -75,6 +75,15 @@ export function estimateBirkenbihl(lineCount: number): CostEstimate {
   }
 }
 
+export function estimateFillSource(lineCount: number): CostEstimate {
+  return {
+    title: 'Ursprungssprache nachholen',
+    description: `Ein Text-Aufruf für ${lineCount} Zeile${lineCount === 1 ? '' : 'n'} ohne Ursprungssprache. Bilder und Birkenbihl bleiben.`,
+    items: [{ label: 'Geschätzte Kosten', amount: 'ca. 2 KI-Punkte' }],
+    totalHint: 'ca. 2 KI-Punkte',
+  }
+}
+
 export function estimateWordPhonetic(): CostEstimate {
   return {
     title: 'Lautschrift pro Wort nachholen',

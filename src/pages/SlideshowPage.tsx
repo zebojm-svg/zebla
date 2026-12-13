@@ -8,7 +8,7 @@ import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { buildSpeakerIndexMap, useSpeechReader } from '../hooks/useSpeechReader'
 import { api } from '../api/client'
 import type { Dialog, DialogSection } from '../types'
-import { languageName, needsRomanization } from '../types'
+import { languageLabel, languageName, needsRomanization } from '../types'
 import {
   getIncludeRomanization,
   getShowTargetText,
@@ -1095,10 +1095,12 @@ export function SlideshowPage() {
         <PinchZoomSurface className="slideshow-preview">
           {speaksGerman ? (
             <p className="slideshow-german-fallback">
-              Noch keine Zielsprache – Play spricht Deutsch.{' '}
+              {t('slideshow.speaksSource', {
+                lang: languageLabel(dialog.sourceLanguage || 'de'),
+              })}{' '}
               {!isPublic ? (
                 <Link to={`/dialog/${dialog.id}`} className="btn btn-primary">
-                  Zielsprache machen
+                  {t('editor.makeTarget')}
                 </Link>
               ) : null}
             </p>

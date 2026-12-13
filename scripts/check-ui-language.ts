@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { isRtlUi, translate } from '../src/i18n/messages.ts'
+import { countMissingSourceText, lineMissingSourceText } from '../shared/film-dialog-native.ts'
 import { UI_LANGUAGE_OPTIONS, type UiLanguage } from '../src/lib/preferences.ts'
 import { LANGUAGES, languageLabel } from '../shared/types.ts'
 
@@ -50,5 +51,42 @@ assert.doesNotMatch(create, /sourceLanguage: 'de'/)
 
 const play = readFileSync(new URL('../src/components/PlayWords.tsx', import.meta.url), 'utf8')
 assert.match(play, /dir="ltr"/)
+
+const frenchOld = {
+  id: '1',
+  speaker: 'Ramo',
+  kind: 'speech' as const,
+  text: 'Bonjour Khan.',
+  nativeText: '',
+}
+assert.equal(lineMissingSourceText(frenchOld, 'fr', 'de'), true)
+assert.equal(lineMissingSourceText({ ...frenchOld, nativeText: 'Guten Tag, Khan.' }, 'fr', 'de'), false)
+assert.equal(
+  lineMissingSourceText({ ...frenchOld, text: 'Ramo hat Freunde eingeladen.' }, 'fr', 'de'),
+  false,
+)
+assert.equal(lineMissingSourceText({ ...frenchOld, kind: 'action' }, 'fr', 'de'), false)
+assert.equal(
+  countMissingSourceText({
+    targetLanguage: 'fr',
+    sourceLanguage: 'de',
+    sections: [{ id: 's', title: 'Szene', lines: [frenchOld, { ...frenchOld, id: '2', nativeText: 'Da.' }] }],
+  }),
+  1,
+)
+
+const aiSrc = readFileSync(new URL('../lib/ai.ts', import.meta.url), 'utf8')
+const fillStart = aiSrc.indexOf('export async function fillMissingSourceLanguage')
+const fillEnd = aiSrc.indexOf('export async function applyBirkenbihl')
+const fillBody = aiSrc.slice(fillStart, fillEnd)
+assert.equal(fillBody.split('chatJson').length - 1, 1)
+assert.doesNotMatch(fillBody, /for \(/)
+assert.match(editor, /editor\.fillSource/)
+assert.match(editor, /api\.ai\.fillSource/)
+assert.doesNotMatch(editor, /birkenbihlLang/)
+assert.match(editor, /dialog\.sourceLanguage \|\| lang/)
+
+const playPage = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
+assert.match(playPage, /slideshow\.speaksSource/)
 
 console.log('Oberflächen-Sprache: zehn Sprachen, Arabisch und Persisch von rechts nach links, Ursprungssprache neben der Zielsprache.')

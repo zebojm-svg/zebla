@@ -1343,6 +1343,15 @@ export const api = {
         },
         TEXT_AI_TIMEOUT_MS,
       ),
+    fillSource: (dialogId: string) =>
+      request<{ dialog: import('../types').Dialog; filledCount?: number }>(
+        '/fill-source',
+        {
+          method: 'POST',
+          body: JSON.stringify({ dialogId }),
+        },
+        TEXT_AI_TIMEOUT_MS,
+      ),
     birkenbihl: (
       dialogId: string,
       nativeLanguage: string,

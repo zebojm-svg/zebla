@@ -62,6 +62,7 @@ export function isImageGenPath(path: string): boolean {
 const TEXT_AI_PATHS = new Set([
   '/translate',
   '/birkenbihl',
+  '/fill-source',
   '/word-phonetic',
   '/split',
   '/film-stage-poses',

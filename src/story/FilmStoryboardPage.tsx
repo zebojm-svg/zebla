@@ -736,7 +736,7 @@ export function FilmStoryboardPage() {
                   className="btn btn-secondary"
                   disabled={locked}
                   onClick={() => void fetchGerman()}
-                  title="Deutsches und Birkenbihl aus der Zielsprache schreiben — Bilder bleiben"
+                  title={t('editor.underHint')}
                 >
                   {nativeBusy ? '…' : t('editor.germanUnder')}
                 </button>
