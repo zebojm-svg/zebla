@@ -32,7 +32,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Ausschnitt füllt.** Live. Ein breiter Ausschnitt im hohen Fenster zeigt etwas mehr vom Grundbild oben und unten, damit kein schwarzer Rand bleibt. Ist das Grundbild schon ganz zu sehen, sitzt es in der Mitte.
 
-**Rest der Oberfläche.** Leiste, Übersicht, Kasten «Diese Geschichte», Geschlecht, Erzähler, und die Knöpfe auf der Bilder-Seite folgen der Oberflächen-Sprache. Der gespeicherte Name «Erzähler» bleibt, damit die Geschichte ihn noch erkennt. Auf Text, Bilder, Abspielen und Übersicht steht keine feste deutsche Beschriftung mehr im Seitenbau.
+**Rest der Oberfläche.** Live. Leiste, Übersicht, Kasten «Diese Geschichte», Geschlecht, Erzähler, und die Knöpfe auf der Bilder-Seite folgen der Oberflächen-Sprache. Der gespeicherte Name «Erzähler» bleibt, damit die Geschichte ihn noch erkennt. Auf Text, Bilder, Abspielen und Übersicht steht keine feste deutsche Beschriftung mehr im Seitenbau.
 
 **Sprache der Seite.** Live. Übersicht, Ordner, Text, Bilder, Szenenplan, Abspielen und die Meldungen folgen der Oberflächen-Sprache. Dazu Deutsch, Englisch, Französisch, Persisch, Türkisch, Arabisch, Ukrainisch, Tigrinisch, Somali und Spanisch. Persisch und Arabisch von rechts nach links. Oben auf der Text-Seite steht die Ursprungssprache neben der Zielsprache. Eine neue Geschichte nimmt als Ursprungssprache die Sprache der Oberfläche.
 
