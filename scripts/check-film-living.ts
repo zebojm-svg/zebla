@@ -1,13 +1,18 @@
 /**
- * Lebendige Nahaufnahme für jede Person mit Bild «spricht». Tiere nicht.
+ * Lebendig 2: Augen, Blick, Hand. Zuerst nur die Park-Geschichte. Tiere nicht.
  * Aufruf: npx tsx scripts/check-film-living.ts
  */
 import { readFileSync } from 'node:fs'
 import {
+  isLivingStory,
+  LIVING_DIALOG_ID,
+  livingBlinkPrompt,
   livingEditCount,
-  livingEyesPrompt,
-  livingMouthPrompt,
-  livingShotNames,
+  livingGazePrompt,
+  livingGesturePrompt,
+  livingJobs,
+  livingParts,
+  livingSameExcept,
   writeMimicLiving,
   type StageMimicShot,
 } from '../shared/film-mimic.ts'
@@ -17,42 +22,63 @@ function fail(msg: string): never {
   process.exit(1)
 }
 
+if (!isLivingStory(LIVING_DIALOG_ID)) fail('die Park-Geschichte ist der Versuch')
+if (isLivingStory('andere')) fail('andere Geschichten bleiben aussen vor')
+if (livingParts('spricht').join(',') !== 'blink,gaze,gesture') fail('sprechen hat höchstens drei Fassungen')
+if (livingParts('hoert').includes('gesture')) fail('die Hand nur beim Sprechen')
+if (livingParts('denkt').length !== 2) fail('Zuhören und Nachdenken ohne Hand')
+
 const shots: StageMimicShot[] = [
   { name: 'Ramo', mood: 'spricht', url: 'https://example/spricht.png' },
   { name: 'Ramo', mood: 'hoert', url: 'https://example/hoert.png' },
   { name: 'Schöme', mood: 'spricht', url: 'https://example/schoeme.png' },
   { name: 'Minka', mood: 'spricht', url: 'https://example/katze.png' },
 ]
-if (livingShotNames(shots).length !== 3) fail('jede Person mit spricht zählt')
-if (livingEditCount(shots) !== 6) fail('zwei KI-Bilder pro Person')
-if (livingEditCount(shots, (name) => name !== 'Minka') !== 4) fail('eine Katze bekommt keine Mund-Animation')
+if (livingJobs(shots).length !== 11) fail('jede Mimik-Nahaufnahme, Hand nur bei spricht')
+if (livingEditCount(shots, (name) => name !== 'Minka') !== 8) fail('eine Katze bekommt keine Fassungen')
+if (!livingJobs(shots).some((job) => job.name === 'Ramo' && job.mood === 'hoert' && job.part === 'blink')) {
+  fail('auch Zuhören bekommt Augen zu')
+}
 
-const mouth = livingMouthPrompt('Ramo').toLowerCase()
-const eyes = livingEyesPrompt('Ramo').toLowerCase()
-if (!mouth.includes('only the mouth')) fail('Mund-Edit ändert nur den Mund')
-if (!eyes.includes('only the eyes')) fail('Augen-Edit ändert nur die Augen')
+const blink = livingBlinkPrompt('Ramo').toLowerCase()
+const gaze = livingGazePrompt('Ramo').toLowerCase()
+const hand = livingGesturePrompt('Ramo').toLowerCase()
+if (!blink.includes('only the eyes')) fail('Blinzeln ändert nur die Augen')
+if (!gaze.includes('only the direction of the eyes')) fail('Blick ändert nur die Augen')
+if (!hand.includes('only that hand')) fail('Geste ändert nur die Hand')
+if (!livingSameExcept({ gleich: true })) fail('gleiche Fassung bleibt')
+if (livingSameExcept({ gleich: false })) fail('abweichende Fassung fällt weg')
 
-const saved = writeMimicLiving(shots, { name: 'Schöme', mouthUrl: 'https://example/zu.png' }, (a, b) => a === b)
+const saved = writeMimicLiving(
+  shots,
+  { name: 'Schöme', mood: 'spricht', blinkUrl: 'https://example/zu.png' },
+  (a, b) => a === b,
+)
 const schoeme = saved.find((shot) => shot.name === 'Schöme' && shot.mood === 'spricht')
-if (schoeme?.mouthUrl !== 'https://example/zu.png') fail('Mund-zu hängt an spricht')
+if (schoeme?.blinkUrl !== 'https://example/zu.png') fail('Blinzeln hängt an dieser Mimik')
 if (schoeme?.url !== 'https://example/schoeme.png') fail('die Vorlage bleibt')
-if (saved.find((shot) => shot.name === 'Ramo')?.mouthUrl) fail('eine andere Person bekommt das Edit nicht')
+if (saved.find((shot) => shot.name === 'Ramo' && shot.mood === 'spricht')?.blinkUrl) {
+  fail('eine andere Person bekommt die Fassung nicht')
+}
+if (saved.find((shot) => shot.name === 'Schöme' && shot.mood === 'hoert')) fail('Zuhören von Schöme gibt es nicht')
 
 const page = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
-const hook = readFileSync(new URL('../src/hooks/useSpeechReader.ts', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
 const ui = readFileSync(new URL('../src/story/FilmSceneBase.tsx', import.meta.url), 'utf8')
 const api = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
-if (!page.includes('Lebendig') && !page.includes('slideshow.living')) fail('Schalter Lebendig im Abspielen')
-if (!page.includes('isAnimalFigure')) fail('Tiere bekommen im Abspielen keine Mund-Animation')
-if (!page.includes('120')) fail('Blinzeln dauert 120 ms')
-if (!hook.includes('AnalyserNode')) fail('Mund folgt der Lautstärke')
-if (!hook.includes('100')) fail('Mund wechselt etwa zehnmal pro Sekunde')
+if (!page.includes('slideshow.living')) fail('Schalter Lebendig im Abspielen')
+if (!page.includes('isAnimalFigure')) fail('Tiere bekommen im Abspielen keine Animation')
+if (!page.includes('150')) fail('Blinzeln dauert etwa 150 ms')
+if (!page.includes('gestureLineId')) fail('Geste einmal pro längerer Zeile')
+if (!page.includes('gazeUrl')) fail('Blick ab und zu')
+if (!css.includes('80ms')) fail('Überblendung 80 ms')
 if (!css.includes('scale(1.006)')) fail('leichtes Atmen')
-if (!css.includes('4s')) fail('Atemzug vier Sekunden')
 if (!ui.includes('board.living') || !ui.includes('livingN')) fail('Knopf nennt die Zahl der KI-Bilder')
-if (!ui.includes('livingNames')) fail('ein Knopf für alle Personen der Szene')
+if (!ui.includes('isLivingStory')) fail('der Knopf gilt zuerst nur für die Park-Geschichte')
+if (!ui.includes('livingJobs')) fail('ein Knopf für alle Mimik-Nahaufnahmen der Szene')
 if (!api.includes('Tiere bekommen keine Mund-Animation.')) fail('der Server malt keine Tier-Münder')
-if (!api.includes('livingMouthPrompt') || !api.includes('livingEyesPrompt')) fail('Edits nutzen die enge Vorlage')
+if (!api.includes('livingOnlyThePart')) fail('nach dem Malen wird mit der Vorlage verglichen')
+if (!api.includes('Ist ausser')) fail('die Frage heisst: ist ausser Augen oder Hand alles gleich')
+if (!api.includes('isLivingStory')) fail('der Server malt Lebendig zuerst nur für die Park-Geschichte')
 
-console.log('OK: Lebendig für jede sprechende Person, nicht für Tiere')
+console.log('OK: Lebendig 2 für die Park-Geschichte, nicht für Tiere')

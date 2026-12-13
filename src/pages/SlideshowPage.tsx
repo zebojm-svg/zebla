@@ -188,18 +188,20 @@ function SceneZoom({
   alt,
   playing,
   alive,
-  mouthUrl,
-  eyesUrl,
-  mouthOpen,
+  blinkUrl,
+  gazeUrl,
+  gestureUrl,
+  gestureLineId,
 }: {
   url: string
   frame: { x: number; y: number; w: number; h: number; kind?: string; name?: string; mood?: string }
   alt: string
   playing: boolean
   alive?: boolean
-  mouthUrl?: string
-  eyesUrl?: string
-  mouthOpen?: boolean
+  blinkUrl?: string
+  gazeUrl?: string
+  gestureUrl?: string
+  gestureLineId?: string
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [viewAspect, setViewAspect] = useState(16 / 9)
@@ -222,9 +224,14 @@ function SceneZoom({
   const prevShot = useRef<{ url: string; frame: typeof frame } | null>(null)
   const [step, setStep] = useState<'ride' | 'fade' | 'still' | 'cut'>('cut')
   const [ghost, setGhost] = useState<{ url: string; frame: typeof frame } | null>(null)
-  const [blink, setBlink] = useState(false)
+  const hold = useRef<'base' | 'gaze' | 'gesture'>('base')
+  const [pose, setPose] = useState<'base' | 'blink' | 'gaze' | 'gesture'>('base')
   useEffect(() => {
-    if (!alive || !eyesUrl) return
+    hold.current = 'base'
+    setPose('base')
+  }, [url])
+  useEffect(() => {
+    if (!alive || !blinkUrl) return
     let waitTimer = 0
     let holdTimer = 0
     let stopped = false
@@ -232,11 +239,11 @@ function SceneZoom({
       if (stopped) return
       const wait = 3000 + Math.random() * 3000
       waitTimer = window.setTimeout(() => {
-        setBlink(true)
+        setPose('blink')
         holdTimer = window.setTimeout(() => {
-          setBlink(false)
+          setPose(hold.current)
           arm()
-        }, 120)
+        }, 150)
       }, wait)
     }
     arm()
@@ -244,9 +251,50 @@ function SceneZoom({
       stopped = true
       window.clearTimeout(waitTimer)
       window.clearTimeout(holdTimer)
-      setBlink(false)
+      setPose(hold.current)
     }
-  }, [alive, eyesUrl])
+  }, [alive, blinkUrl])
+  useEffect(() => {
+    if (!alive || !gazeUrl) return
+    let waitTimer = 0
+    let holdTimer = 0
+    let stopped = false
+    const arm = () => {
+      if (stopped) return
+      const wait = 8000 + Math.random() * 6000
+      waitTimer = window.setTimeout(() => {
+        hold.current = 'gaze'
+        setPose((now) => (now === 'blink' ? now : 'gaze'))
+        const stay = 1000 + Math.random() * 1000
+        holdTimer = window.setTimeout(() => {
+          if (hold.current === 'gaze') hold.current = 'base'
+          setPose((now) => (now === 'gaze' ? 'base' : now))
+          arm()
+        }, stay)
+      }, wait)
+    }
+    arm()
+    return () => {
+      stopped = true
+      window.clearTimeout(waitTimer)
+      window.clearTimeout(holdTimer)
+      if (hold.current === 'gaze') hold.current = 'base'
+    }
+  }, [alive, gazeUrl])
+  useEffect(() => {
+    if (!alive || !gestureUrl || !gestureLineId) return
+    hold.current = 'gesture'
+    setPose((now) => (now === 'blink' ? now : 'gesture'))
+    const timer = window.setTimeout(() => {
+      if (hold.current === 'gesture') hold.current = 'base'
+      setPose((now) => (now === 'gesture' ? 'base' : now))
+    }, 1200)
+    return () => {
+      window.clearTimeout(timer)
+      if (hold.current === 'gesture') hold.current = 'base'
+      setPose((now) => (now === 'gesture' ? 'base' : now))
+    }
+  }, [alive, gestureUrl, gestureLineId])
   useLayoutEffect(() => {
     const prev = prevShot.current
     const sameAsPrev =
@@ -268,11 +316,33 @@ function SceneZoom({
     return () => window.clearTimeout(timer)
   }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
   const src =
-    alive && blink && eyesUrl
-      ? eyesUrl
-      : alive && mouthUrl && mouthOpen === false
-        ? mouthUrl
-        : url
+    alive && pose === 'blink' && blinkUrl
+      ? blinkUrl
+      : alive && pose === 'gaze' && gazeUrl
+        ? gazeUrl
+        : alive && pose === 'gesture' && gestureUrl
+          ? gestureUrl
+          : url
+  const [layer, setLayer] = useState(url)
+  const [under, setUnder] = useState<string | null>(null)
+  const layerRef = useRef(url)
+  const baseRef = useRef(url)
+  useEffect(() => {
+    const prev = layerRef.current
+    const shotChanged = baseRef.current !== url
+    baseRef.current = url
+    if (prev === src) return
+    layerRef.current = src
+    if (shotChanged) {
+      setUnder(null)
+      setLayer(src)
+      return
+    }
+    setUnder(prev)
+    setLayer(src)
+    const timer = window.setTimeout(() => setUnder(null), 80)
+    return () => window.clearTimeout(timer)
+  }, [src, url])
   const ghostBox = ghost ? frameViewBox(ghost.frame, viewAspect) : null
   return (
     <div ref={frameRef} className={`slideshow-frame${alive ? ' living-breath' : ''}`}>
@@ -290,17 +360,31 @@ function SceneZoom({
           }}
         />
       ) : null}
+      {under ? (
+        <img
+          className="slideshow-watch-picture slideshow-living-out"
+          src={under}
+          alt=""
+          style={{
+            left: `${box.left}%`,
+            top: `${box.top}%`,
+            width: `${box.width}%`,
+            height: `${box.height}%`,
+            transition: 'none',
+          }}
+        />
+      ) : null}
       <img
-        key={url}
-        className={`slideshow-watch-picture${step === 'fade' ? ' slideshow-watch-fade-in' : ''}`}
-        src={src}
+        key={under ? layer : url}
+        className={`slideshow-watch-picture${under ? ' slideshow-living-in' : step === 'fade' ? ' slideshow-watch-fade-in' : ''}`}
+        src={layer}
         alt={alt}
         style={{
           left: `${box.left}%`,
           top: `${box.top}%`,
           width: `${box.width}%`,
           height: `${box.height}%`,
-          ...(step === 'ride' ? {} : { transition: 'none' }),
+          ...(step === 'ride' || under ? {} : { transition: 'none' }),
         }}
       />
     </div>
@@ -341,7 +425,7 @@ export function SlideshowPage() {
   const [musicOn, setMusicOn] = useState(true)
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
 
-  const { speakFrom, stop, speaking, activeLineId, highlightIndex, mouthOpen, cloudTtsReady, ttsError } =
+  const { speakFrom, stop, speaking, activeLineId, highlightIndex, cloudTtsReady, ttsError } =
     useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog,     {
       useCloudTts,
       sourceLanguage: dialog?.sourceLanguage,
@@ -1173,12 +1257,17 @@ export function SlideshowPage() {
                 alive={
                   living &&
                   shownPicture.frame.kind === 'mimik' &&
-                  shownPicture.frame.mood === 'spricht' &&
                   !isAnimalFigure(dialog, shownPicture.frame.name || '')
                 }
-                mouthUrl={mimicFace?.mouthUrl}
-                eyesUrl={mimicFace?.eyesUrl}
-                mouthOpen={mouthOpen}
+                blinkUrl={mimicFace?.blinkUrl || mimicFace?.eyesUrl}
+                gazeUrl={mimicFace?.gazeUrl}
+                gestureUrl={shownPicture.frame.mood === 'spricht' ? mimicFace?.gestureUrl : undefined}
+                gestureLineId={
+                  spokenLine &&
+                  (spokenLine.nativeText || spokenLine.text || '').trim().split(/\s+/).filter(Boolean).length >= 6
+                    ? spokenLine.id
+                    : undefined
+                }
               />
             ) : pictures.length && picture ? (
               <FilmStillPicture
