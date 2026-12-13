@@ -107,6 +107,24 @@ function sameShot(
   return sameName(hint.name, previous.name) && hint.mood === previous.mood
 }
 
+/**
+ * Jemand spricht, der nicht auf dem Bild ist. Dann die Mimik des Zuhörers, der da ist.
+ * Nicht «spricht»: das würde so tun, als sage der Zuhörer den Satz.
+ */
+export function listenerMimic(input: {
+  people: string[]
+  previous?: { name?: string; mood?: MimicMood }
+  sameName: (a: string, b: string) => boolean
+}): MimicHint {
+  const people = input.people.filter((name) => name.trim())
+  const previousName = input.previous?.name
+  const other =
+    previousName && input.previous?.mood === 'hoert'
+      ? people.find((person) => !input.sameName(person, previousName))
+      : undefined
+  return { kind: 'mimik', name: other ?? people[0]!, mood: 'hoert' }
+}
+
 /** Sprecher spricht oder denkt. Sonst ein Zuhörer. Nie dasselbe Bild wie die Zeile davor. */
 export function nextMimic(input: {
   people: string[]
@@ -135,7 +153,13 @@ export function nextMimic(input: {
   return { kind: 'mimik', name: other(desired.name), mood: 'spricht' }
 }
 
-export function mimicPrompt(input: { name: string; mood: MimicMood; placeLabel?: string }): string {
+export function mimicPrompt(input: {
+  name: string
+  mood: MimicMood
+  placeLabel?: string
+  /** Das vorige Bild zeigte kein grosses Gesicht. Einmal neu, strenger. */
+  again?: boolean
+}): string {
   const face =
     input.mood === 'spricht'
       ? 'The mouth is clearly open, as if speaking one word. One hand is raised in a small gesture.'
@@ -144,8 +168,13 @@ export function mimicPrompt(input: { name: string; mood: MimicMood; placeLabel?:
         : 'The gaze goes slightly upward, thinking. The mouth stays closed. No big hand gesture.'
   return [
     `Close-up of ${input.name.trim()}.`,
+    'Head and shoulders fill the picture. The face is large and looks straight at the camera. Both eyes are visible.',
+    'Not a wide view of the room. The person is not small in the distance. Not seen from behind. Not the back of the head.',
+    input.again
+      ? 'The previous picture was wrong: the person was small or turned away. Paint the close-up again.'
+      : '',
     'If a character sheet is attached, that face wins: same age, same beard or the same clean chin, same hair, same skin. Do not make the person younger. Do not thin the beard.',
-    'The crop of the wide picture only gives the clothes, the light and the place. Do not copy the age or the beard from the crop.',
+    'The crop of the wide picture only gives the clothes, the light and the place. Do not copy the age, the beard, the distance or the back view from the crop.',
     'Do not invent a new outfit or a new place. Do not show a second person.',
     face,
     input.placeLabel?.trim() ? `Place: ${input.placeLabel.trim()}.` : '',
@@ -153,6 +182,12 @@ export function mimicPrompt(input: { name: string; mood: MimicMood; placeLabel?:
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+/** true, wenn die Prüfung ein grosses Gesicht zur Kamera gesehen hat. */
+export function mimicFaceIsClose(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false
+  return (raw as { nah?: unknown }).nah === true
 }
 
 function clamp01(n: number): number {

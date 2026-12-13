@@ -7,13 +7,15 @@ import { readFileSync } from 'node:fs'
 import { sameFigureName } from '../shared/film-figure-sheet.ts'
 import {
   lineIsReflection,
+  listenerMimic,
   mimicCropFractions,
+  mimicFaceIsClose,
   mimicPrompt,
   nextMimic,
   peopleFaceEachOther,
   sceneWantsMimic,
 } from '../shared/film-mimic.ts'
-import { frameSetByHand, sceneCastMode, suggestFramesForScene } from '../shared/film-stage-scene.ts'
+import { absentMimicFrames, frameSetByHand, sceneCastMode, suggestFramesForScene } from '../shared/film-stage-scene.ts'
 import type { FilmStoryboard } from '../shared/film-storyboard.ts'
 
 const bench = 'Im Park, Holzbank. Ramo und Schöme sitzen nebeneinander.'
@@ -140,17 +142,94 @@ assert.deepEqual(cast.speakers, ['Sami'])
 assert.equal(cast.mimic, true)
 assert.equal(cast.humans.includes('Minka'), false)
 
+const phoneDialog = {
+  id: 'treppe',
+  sections: [
+    {
+      id: 'treppe',
+      title: 'Im Treppenhaus',
+      lines: [
+        { id: 'n', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Sami telefoniert im Treppenhaus mit Frau Keller.' },
+        { id: 'k', speaker: 'Frau Keller', kind: 'speech' as const, text: 'Ich bin schon unterwegs.' },
+        { id: 's', speaker: 'Sami', kind: 'speech' as const, text: 'Ich warte hier.' },
+      ],
+    },
+  ],
+}
+const phoneFrame = { kind: 'mimik' as const, name: 'Frau Keller', mood: 'spricht' as const, x: 0, y: 0, w: 1, h: 1, plan: true }
+const phoneBoard = {
+  panels: [
+    {
+      id: 'p1',
+      sectionId: 'treppe',
+      lineIds: ['n'],
+      placements: [
+        { name: 'Sami', x: 0.3, y: 0.5, scale: 1 },
+        { name: 'Frau Keller', x: 0.7, y: 0.5, scale: 1 },
+      ],
+      stageFrame: phoneFrame,
+    },
+    {
+      id: 'p2',
+      sectionId: 'treppe',
+      lineIds: ['k'],
+      placements: [
+        { name: 'Sami', x: 0.3, y: 0.5, scale: 1 },
+        { name: 'Frau Keller', x: 0.7, y: 0.5, scale: 1 },
+      ],
+      stageFrame: { ...phoneFrame, mood: 'hoert' as const },
+    },
+    {
+      id: 'p3',
+      sectionId: 'treppe',
+      lineIds: ['s'],
+      placements: [
+        { name: 'Sami', x: 0.3, y: 0.5, scale: 1 },
+        { name: 'Frau Keller', x: 0.7, y: 0.5, scale: 1 },
+      ],
+      stageFrame: { ...phoneFrame, hand: true, plan: false },
+    },
+  ],
+} as FilmStoryboard
+const phoneCast = sceneCastMode(phoneDialog, phoneBoard, 'p1')
+assert.equal(phoneCast.speakers.includes('Frau Keller'), false)
+assert.equal(phoneCast.speakers.includes('Sami'), true)
+const phoneHints = suggestFramesForScene({
+  panels: [
+    { id: 'p1', isFirst: true, lineKind: 'narrator', people: ['Sami'], lineText: 'Sami telefoniert.' },
+    { id: 'p2', isFirst: false, lineKind: 'speech', speaker: 'Frau Keller', people: ['Sami'], lineText: 'Ich bin unterwegs.' },
+  ],
+  shoulderFaces: [],
+  mimicPeople: ['Sami', 'Frau Keller'],
+})
+assert.equal(phoneHints.get('p2')?.kind, 'mimik')
+assert.equal(phoneHints.get('p2')?.name, 'Sami')
+assert.equal(phoneHints.get('p2')?.mood, 'hoert')
+const listener = listenerMimic({ people: ['Sami'], sameName: (a, b) => a === b })
+assert.equal(listener.name, 'Sami')
+assert.equal(listener.mood, 'hoert')
+const moved = absentMimicFrames(phoneDialog, phoneBoard)
+assert.equal(moved.find((item) => item.id === 'p1')?.frame.name, 'Sami')
+assert.equal(moved.find((item) => item.id === 'p1')?.frame.mood, 'hoert')
+assert.equal(moved.find((item) => item.id === 'p2')?.frame.name, 'Sami')
+assert.equal(moved.some((item) => item.id === 'p3'), false)
+
 const crop = mimicCropFractions({
   head: { x: 0.2, y: 0.2, w: 0.12, h: 0.14 },
   body: { x: 0.15, y: 0.3, w: 0.22, h: 0.5 },
 })
 assert.ok(crop.x >= 0 && crop.y >= 0 && crop.x + crop.w <= 1.001 && crop.y + crop.h <= 1.001)
 assert.match(mimicPrompt({ name: 'Schöme', mood: 'spricht', placeLabel: 'Im Park, Holzbank' }), /mouth is clearly open/)
+assert.match(mimicPrompt({ name: 'Mia', mood: 'hoert' }), /face is large/)
+assert.match(mimicPrompt({ name: 'Mia', mood: 'hoert', again: true }), /previous picture was wrong/)
+assert.equal(mimicFaceIsClose({ nah: true }), true)
+assert.equal(mimicFaceIsClose({ nah: false }), false)
 assert.match(mimicPrompt({ name: 'Ramo', mood: 'denkt' }), /slightly upward/)
 
 const ui = readFileSync('src/story/FilmSceneBase.tsx', 'utf8')
 assert.match(ui, /board\.mimic/)
 assert.match(ui, /cast\.speakers\.length \* 3/)
+assert.match(ui, /mimicNames\.flatMap/)
 assert.match(ui, /board\.mimicLay/)
 assert.match(ui, /cast\.facing && humans\.length === 2/)
 const api = readFileSync('api/[...slug].ts', 'utf8')
@@ -158,5 +237,7 @@ assert.match(api, /film-stage-mimic/)
 const painter = readFileSync('lib/film-stage-beautify.ts', 'utf8')
 assert.match(painter, /mimicCropFractions/)
 assert.match(painter, /characterFacePreface/)
+assert.match(painter, /mimicLooksClose/)
+assert.match(painter, /again: true/)
 
 console.log('check-film-mimic ok')

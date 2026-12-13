@@ -84,13 +84,7 @@ export function foleyEventsFromText(...parts: Array<string | undefined>): FoleyK
   if (/tür auf|tuer auf|tür geht auf|tuer geht auf|öffnet die tür|offnet die tür|geht die tür/.test(t)) add('doorOpen')
   if (/klopf|knock/.test(t)) add('knock')
   if (/pfeif|whistle|dampf steigt|kessel beginnt|kessel pfeift/.test(t)) add('whistle')
-  if (
-    /plätscher|eingieß|eingiess|gießt den tee|giesst den tee|gießt tee|giesst tee|in die kanne|in die gläser|schenkt/.test(
-      t,
-    )
-  ) {
-    add('pour')
-  }
+  if (storyPoursTea(t)) add('pour')
   if (
     /auffüll|füllt wasser|wasser in den|wasser in ein|füllt.*kessel|kessel.*füll|wasser läuft|läuft.*wasser|bereitet tee|tee vorbereit/.test(
       t,
@@ -115,6 +109,54 @@ export function foleyEventsFromText(...parts: Array<string | undefined>): FoleyK
   if (roomKindFromPlace(t) === 'park') add('birds')
   if (roomKindFromPlace(t) === 'street') add('car')
   return out
+}
+
+/** Handlung oder Erzähler giesst wirklich Tee ein. Plätschern am See zählt nicht. */
+export function storyPoursTea(text: string): boolean {
+  return /eingieß|eingiess|gießt den tee|giesst den tee|gießt tee|giesst tee|tee in die kanne|in die teekanne|schenkt tee|schenkt den tee|plätschert in die kanne|tee plätschert/.test(
+    text.toLowerCase(),
+  )
+}
+
+function storyFillsKettle(text: string): boolean {
+  return /auffüll|füllt wasser|wasser in den|wasser in ein|füllt.*kessel|kessel.*füll|bereitet tee|tee vorbereit|wasser läuft/.test(
+    text.toLowerCase(),
+  )
+}
+
+function storyKettleWhistles(text: string): boolean {
+  return /pfeif|whistle|dampf steigt|kessel beginnt|kessel pfeift/.test(text.toLowerCase())
+}
+
+const TEA_FITS: Partial<Record<FoleyKind, (story: string) => boolean>> = {
+  pour: storyPoursTea,
+  fill: storyFillsKettle,
+  whistle: storyKettleWhistles,
+}
+
+/**
+ * Gespeicherter Tee-Ton gilt nur, wenn Handlung oder Erzähler den Tee wirklich machen.
+ * Sonst das Geräusch aus Ort und Satz, zum Beispiel Wasser oder Enten am See.
+ */
+export function foleyForPicture(cue: string | undefined, story: string): FoleyKind[] {
+  const text = (cue || '').trim()
+  if (text.toLowerCase() === FOLEY_NONE.toLowerCase()) return []
+  const fromCue = text ? foleyEventsFromText(text) : []
+  const exact = fromCue.length === 1 && foleyLabel(fromCue[0]!) === text
+  if (exact) {
+    const kind = fromCue[0]!
+    const fits = TEA_FITS[kind]
+    if (fits && !fits(story)) return foleyEventsFromText(story)
+    return [kind]
+  }
+  if (text) {
+    const picked = foleyEventsFromText(text).filter((kind) => {
+      const fits = TEA_FITS[kind]
+      return !fits || fits(story) || fits(text)
+    })
+    if (picked.length) return picked
+  }
+  return foleyEventsFromText(story)
 }
 
 /** Ort bestimmt den leisen Teppich: Park, Küche, Strasse. */
@@ -179,7 +221,7 @@ export function teaBeatStep(text?: string, cueImage?: string, cueSound?: string)
   const t = [text, cueImage, cueSound].filter(Boolean).join(' ').toLowerCase()
   if (!t.trim()) return undefined
   if (/pfeif|whistle|dampf steigt/.test(t)) return 3
-  if (/plätscher|eingieß|eingiess|schenkt|gießt|giesst/.test(t)) return 4
+  if (storyPoursTea(t)) return 4
   if (/auf den herd|auf den ofen|stellt den kessel|setzt den kessel|kessel auf den/.test(t)) {
     return 2
   }

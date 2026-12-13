@@ -16,6 +16,7 @@ import {
   parseThingBoxes,
   personAnswerNote,
   sceneAskedThings,
+  absentMimicFrames,
   plannedMimicFrames,
   sceneBaseUrl,
   stageSceneOf,
@@ -148,6 +149,26 @@ export async function applyMimicPlan(
   const { dialog, board } = await loadBoard(dialogId, userId, profile)
   if (!board.panels.some((panel) => panel.id === panelId)) throw new Error('Dieses Bild gibt es nicht.')
   const writes = plannedMimicFrames(dialog, board, panelId)
+  if (!writes.length) return { dialog, board }
+  const next: FilmStoryboard = {
+    ...board,
+    updatedAt: new Date().toISOString(),
+    panels: board.panels.map((panel) => {
+      const hit = writes.find((item) => item.id === panel.id)
+      return hit ? { ...panel, stageFrame: hit.frame } : panel
+    }),
+  }
+  return saveBoard(dialogId, userId, next, profile)
+}
+
+/** Beim Laden: Mimik von Abwesenden auf den Zuhörer stellen, der auf dem Bild ist. */
+export async function applyAbsentMimic(
+  dialogId: string,
+  userId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadBoard(dialogId, userId, profile)
+  const writes = absentMimicFrames(dialog, board)
   if (!writes.length) return { dialog, board }
   const next: FilmStoryboard = {
     ...board,

@@ -156,6 +156,7 @@ import {
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
 import {
+  applyAbsentMimic,
   applyMimicPlan,
   assertScenePeopleReady,
   findStageScenePeople,
@@ -3096,6 +3097,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await applyMimicPlan(dialogId.trim(), user.uid, panelId.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-mimic-present' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await applyAbsentMimic(dialogId.trim(), user.uid, profile)
       res.json(result)
       return
     }
