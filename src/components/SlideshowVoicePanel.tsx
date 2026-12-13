@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import type { Dialog } from '../types'
 import { uniqueSpeakersInDialog, speakerGender } from '../../shared/speakers'
+import { speechLineIds } from '../../shared/tts-batch'
+import { runAudioEnsurePass } from '../story/runAudioEnsurePass'
 import {
   voiceChoicesForLanguage,
   usesGeminiVoicePicker,
@@ -51,13 +53,19 @@ export function SlideshowVoicePanel({ dialog, setDialog, disabled, onStatus }: P
     setBusySpeaker(speaker)
     onStatus('')
     try {
-      const { dialog: d, generated } = await api.tts.regenerateSpeaker(dialog.id, speaker)
-      setDialog(d)
-      onStatus(
-        generated > 0
-          ? `${generated} Zeile${generated !== 1 ? 'n' : ''} für „${speaker}“ neu gesprochen.`
-          : `Keine Zeilen für „${speaker}“.`,
-      )
+      const lineIds = speechLineIds(dialog, speaker)
+      const result = await runAudioEnsurePass({
+        dialog,
+        force: true,
+        lineIds,
+        onDialog: setDialog,
+      })
+      if (result.message) onStatus(result.message)
+      else if (result.done > 0) {
+        onStatus(
+          `${result.done} Zeile${result.done !== 1 ? 'n' : ''} für „${speaker}“ neu gesprochen.`,
+        )
+      } else onStatus(`Keine Zeilen für „${speaker}“.`)
     } catch (err) {
       onStatus(err instanceof Error ? err.message : 'Stimme konnte nicht erzeugt werden.')
     } finally {

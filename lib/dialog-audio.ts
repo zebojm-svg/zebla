@@ -7,7 +7,14 @@ import {
   uniqueSpeakersInDialog,
 } from '../shared/speakers.js'
 import { linePlaybackSpeech, lineSpeechText } from '../shared/line-speech.js'
-import { linesPendingAudio, TTS_ENSURE_BATCH } from '../shared/tts-batch.js'
+import {
+  audioEnsureCallCap,
+  cleanAudioPassId,
+  lineFreshThisPass,
+  linesPendingAudio,
+  speechLineIds,
+  TTS_ENSURE_BATCH,
+} from '../shared/tts-batch.js'
 import { getDialog, updateDialog } from './firestore.js'
 import { uploadLineAudio } from './audio-storage.js'
 import { synthesizeSpeech } from './tts.js'
@@ -56,6 +63,7 @@ function lineWithVoice(
   voice: SpeakerVoiceProfile,
   pace?: { seconds: number; pace: 'ok' | 'slow' },
   wordTimes?: number[],
+  passId?: string,
 ): DialogLine {
   return {
     ...line,
@@ -71,6 +79,8 @@ function lineWithVoice(
       voiceName: voice.voiceName,
       promptHash: voicePromptHash(voice.voicePrompt || ''),
     },
+    audioRegenAt: Date.now(),
+    ...(passId ? { audioRegenPass: passId } : {}),
   }
 }
 
@@ -243,20 +253,46 @@ export async function ensureDialogAudio(
   dialogId: string,
   userId: string,
   rate: number,
-  options?: { force?: boolean; lineIds?: string[]; limit?: number },
-): Promise<{ dialog: Dialog; generated: number; skipped: number; failedIds: string[] }> {
+  options?: { force?: boolean; lineIds?: string[]; limit?: number; passId?: string; callIndex?: number },
+): Promise<{
+  dialog: Dialog
+  generated: number
+  skipped: number
+  failedIds: string[]
+  freshIds: string[]
+  capped: boolean
+}> {
   const force = options?.force === true
+  const passId = cleanAudioPassId(options?.passId)
   let dialog = await getDialog(dialogId, userId)
   if (!dialog) throw new Error('Dialog nicht gefunden.')
+
+  const speechCount = speechLineIds(dialog).length
+  const allowed = audioEnsureCallCap(speechCount)
+  const callIndex = options?.callIndex
+  if (callIndex != null && allowed > 0 && callIndex > allowed) {
+    return { dialog, generated: 0, skipped: 0, failedIds: [], freshIds: [], capped: true }
+  }
 
   dialog = await ensureSpeakerVoicesOnDialog(dialogId, userId, dialog)
 
   const all = dialog.sections.flatMap((section) => section.lines)
-  const picked = linesPendingAudio(all, {
+  const scope = options?.lineIds?.filter(Boolean)
+  const scopeSet = scope?.length ? new Set(scope) : null
+  const now = Date.now()
+  const freshIds: string[] = []
+  const pool = all.filter((line) => {
+    if (scopeSet && !scopeSet.has(line.id)) return false
+    if (lineFreshThisPass(line, passId ? { passId } : { now })) {
+      freshIds.push(line.id)
+      return false
+    }
+    return true
+  })
+  const picked = linesPendingAudio(pool, {
     targetLanguage: dialog.targetLanguage,
     sourceLanguage: dialog.sourceLanguage,
     force,
-    lineIds: options?.lineIds,
     limit: options?.limit ?? TTS_ENSURE_BATCH,
   })
   let generated = 0
@@ -277,7 +313,9 @@ export async function ensureDialogAudio(
       generated++
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes) : l)),
+        lines: sec.lines.map((l) =>
+          l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes, passId) : l,
+        ),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
@@ -286,7 +324,8 @@ export async function ensureDialogAudio(
     }
   }
 
-  return { dialog, generated, skipped: picked.skipped, failedIds }
+  const reportedFailed = passId ? failedIds : [...new Set([...failedIds, ...freshIds])]
+  return { dialog, generated, skipped: picked.skipped, failedIds: reportedFailed, freshIds, capped: false }
 }
 
 /** Ersetzt Audio nur für einen Sprecher (z. B. nach Stimm-/Geschlechtsänderung). */
@@ -303,12 +342,14 @@ export async function regenerateSpeakerAudio(
   const voice = getSpeakerVoice(dialog, speaker)
 
   let generated = 0
+  const now = Date.now()
   for (const section of dialog.sections) {
     for (const line of section.lines) {
       if (!lineBelongsToSpeaker(line, speaker)) continue
       if (inferDialogLineKind(line) === 'action') continue
       const speechText = linePlaybackSpeech(line, dialog.targetLanguage, dialog.sourceLanguage)
       if (!speechText) continue
+      if (lineFreshThisPass(line, { now })) continue
 
       const tts = await speakLine(dialog, line.id, speechText, voice, speakerIdx)
       const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, line.id)

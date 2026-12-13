@@ -148,6 +148,8 @@ assert.match(reader.slice(hintAt, speakAt), /return/)
 
 const button = readFileSync(new URL('../src/story/VoiceAlignButton.tsx', import.meta.url), 'utf8')
 assert.match(button, /Stimmen angleichen/)
+assert.match(button, /runAudioEnsurePass/)
+assert.doesNotMatch(button, /step < 40/)
 const voices = readFileSync(new URL('../src/story/FilmCastVoices.tsx', import.meta.url), 'utf8')
 assert.match(voices, /Probe hören/)
 const tts = readFileSync(new URL('../lib/tts.ts', import.meta.url), 'utf8')

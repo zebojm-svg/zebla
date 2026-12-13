@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { api } from '../api/client'
 import type { Dialog } from '../types'
 import { slowPaceHints } from '../../shared/tts-pace'
 import { staleVoiceLineIds } from '../../shared/voice-stamp'
+import { runAudioEnsurePass } from './runAudioEnsurePass'
 
 type Props = {
   dialog: Dialog
@@ -21,31 +21,16 @@ export function VoiceAlignButton({ dialog, disabled, onDialog }: Props) {
   const align = async () => {
     setBusy(true)
     setNote('')
-    let current = dialog
-    let followUp = false
-    let previous = ''
     try {
-      for (let step = 0; step < 40; step++) {
-        const ids = staleVoiceLineIds(current)
-        if (ids.length === 0) break
-        const key = ids.join('|')
-        if (key === previous) break
-        previous = key
-        const result = await api.tts.ensureAll(current.id, undefined, {
-          force: true,
-          lineIds: ids.slice(0, 3),
-          followUp,
-        })
-        followUp = true
-        current = result.dialog
-        onDialog(current)
-        if (result.generated === 0) {
-          setNote('Diese Zeilen liessen sich nicht neu sprechen.')
-          break
-        }
-      }
-      const hints = slowPaceHints(current)
-      if (hints.length) setNote(hints.join(' '))
+      const result = await runAudioEnsurePass({
+        dialog,
+        force: true,
+        lineIds: staleVoiceLineIds(dialog),
+        onDialog,
+      })
+      const hints = slowPaceHints(result.dialog)
+      if (result.message) setNote(result.message)
+      else if (hints.length) setNote(hints.join(' '))
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'Stimmen liessen sich nicht angleichen.')
     } finally {

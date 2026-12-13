@@ -33,7 +33,7 @@ import {
   speechTextDiffersFromLineText,
   storySpeaksGerman,
 } from '../../shared/line-speech'
-import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
+import { runAudioEnsurePass } from '../story/runAudioEnsurePass'
 import { actionHoldMs, foleyForPicture, moodForScene, type FoleyKind } from '../../shared/film-scene-foley'
 import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
 import { sameFigureName } from '../../shared/film-figure-sheet'
@@ -831,76 +831,42 @@ export function SlideshowPage() {
     showTranslation,
   }
 
+  const savedLine = (item: Dialog) => {
+    const lines = item.sections.flatMap((section) => section.lines)
+    const speech = lines.filter(
+      (line) => inferDialogLineKind(line) !== 'action' && Boolean(lineSpeechText(line).trim()),
+    )
+    const saved = speech.filter(
+      (line) => line.audioUrl && lineSpeechText(line) && !speechTextDiffersFromLineText(line),
+    ).length
+    const sounds = lines.length - speech.length
+    const extra = sounds > 0 ? ` (${sounds} Geräuschzeilen ohne Stimme)` : ''
+    return `${saved}/${speech.length} Sprachzeilen gespeichert${extra}`
+  }
+
   const runEnsureAudio = async (force: boolean) => {
     if (!dialog || !cloudTtsReady) return
     setAudioBusy(true)
     setAudioStatus('')
-    let current = dialog
-    const failedOnce = new Set<string>()
-    let followUp = false
-    const savedLine = (item: Dialog) => {
-      const lines = item.sections.flatMap((section) => section.lines)
-      const speech = lines.filter(
-        (line) => inferDialogLineKind(line) !== 'action' && Boolean(lineSpeechText(line).trim()),
-      )
-      const saved = speech.filter(
-        (line) => line.audioUrl && lineSpeechText(line) && !speechTextDiffersFromLineText(line),
-      ).length
-      const sounds = lines.length - speech.length
-      const extra = sounds > 0 ? ` (${sounds} Geräuschzeilen ohne Stimme)` : ''
-      return `${saved}/${speech.length} Sprachzeilen gespeichert${extra}`
-    }
-    const showSaved = (item: Dialog) => {
-      setAudioStatus(savedLine(item))
-    }
+    const lineIds = dialog.sections.flatMap((section) => section.lines).flatMap((line) => {
+      if (inferDialogLineKind(line) === 'action') return []
+      if (!lineSpeechText(line, dialog.targetLanguage, dialog.sourceLanguage).trim()) return []
+      if (!force && line.audioUrl && !speechTextDiffersFromLineText(line)) return []
+      return [line.id]
+    })
     try {
-      for (let round = 0; round < 40; round++) {
-        const queue = current.sections.flatMap((section) => section.lines).filter((line) => {
-          if (failedOnce.has(line.id)) return false
-          if (inferDialogLineKind(line) === 'action') return false
-          if (!lineSpeechText(line, current.targetLanguage, current.sourceLanguage).trim()) return false
-          if (!force && line.audioUrl && !speechTextDiffersFromLineText(line)) return false
-          return true
-        })
-        if (queue.length === 0) break
-        const lineIds = queue.slice(0, TTS_ENSURE_BATCH).map((line) => line.id)
-        const before = new Map(lineIds.map((id) => [id, queue.find((line) => line.id === id)?.audioUrl]))
-        const billed = followUp
-        followUp = true
-        try {
-          const result = await api.tts.ensureAll(current.id, rate, {
-            force,
-            lineIds,
-            followUp: billed,
-          })
-          current = result.dialog
-          setDialog(current)
-          showSaved(current)
-          for (const id of result.failedIds ?? []) failedOnce.add(id)
-        } catch {
-          let fresh = current
-          try {
-            fresh = (await api.dialogs.get(current.id)).dialog
-          } catch {
-            fresh = current
-          }
-          current = fresh
-          setDialog(current)
-          showSaved(current)
-          const progressed = lineIds.some((id) => {
-            const next = fresh.sections.flatMap((section) => section.lines).find((line) => line.id === id)
-            return Boolean(next?.audioUrl) && next?.audioUrl !== before.get(id)
-          })
-          if (!progressed) {
-            for (const id of lineIds) failedOnce.add(id)
-          }
-        }
-      }
-      const missed = failedOnce.size
-      const ready = savedLine(current)
-      setAudioStatus(
-        missed > 0 ? `${ready}. ${missed} Zeile${missed === 1 ? '' : 'n'} nicht geschafft.` : ready,
-      )
+      const result = await runAudioEnsurePass({
+        dialog,
+        rate,
+        force,
+        lineIds,
+        onDialog: (next) => {
+          setDialog(next)
+          setAudioStatus(savedLine(next))
+        },
+      })
+      const ready = savedLine(result.dialog)
+      setAudioStatus(result.message ? `${ready}. ${result.message}` : ready)
     } catch (err) {
       setAudioStatus(err instanceof Error ? err.message : t('slideshow.audioFail'))
     } finally {
