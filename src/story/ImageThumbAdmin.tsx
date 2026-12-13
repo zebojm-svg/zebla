@@ -38,7 +38,7 @@ export function ImageThumbAdmin() {
       <h2>Kleine Vorschaubilder</h2>
       <p className="muted">
         Einmal für alle alten Bilder. Danach laden Übersicht, Bilder-Seite, Figuren und Orte die kleine Fassung.
-        Abspielen bleibt gross.
+        Abspielen nimmt die mittlere Fassung, nicht das grosse Bild. Die Park-Geschichte kommt zuerst.
       </p>
       {error ? <p className="alert alert-error">{error}</p> : null}
       {note ? <p className="muted">{note}</p> : null}

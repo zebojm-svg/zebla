@@ -38,6 +38,8 @@ import { actionHoldMs, foleyForPicture, moodForScene, type FoleyKind } from '../
 import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
 import { sameFigureName } from '../../shared/film-figure-sheet'
 import { livingPictureSrc } from '../../shared/film-mimic'
+import { playUrlFrom } from '../../shared/image-play'
+import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { loadLibraryClip, loadLibraryClips } from '../story/libraryAudio'
@@ -49,7 +51,7 @@ import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
-import { frameViewBox, isAnimalFigure, watchBase, watchMove, watchPicture } from '../../shared/film-stage-scene'
+import { frameViewBox, isAnimalFigure, scenePictureUrls, watchBase, watchMove, watchPicture } from '../../shared/film-stage-scene'
 import {
   BOOKEND_EN,
   BOOKEND_END_SEC,
@@ -222,12 +224,37 @@ function SceneZoom({
   const [ghost, setGhost] = useState<{ url: string; frame: typeof frame } | null>(null)
   const hold = useRef<'base' | 'gaze' | 'gesture'>('base')
   const [pose, setPose] = useState<'base' | 'blink' | 'gaze' | 'gesture'>('base')
+  const [decodedKey, setDecodedKey] = useState('')
   useEffect(() => {
     hold.current = 'base'
     setPose('base')
   }, [url])
+  const src = livingPictureSrc({
+    alive: Boolean(alive),
+    url,
+    pose,
+    blinkUrl,
+    gazeUrl,
+    gestureUrl,
+    mouthUrl,
+    mouthClosedUrl,
+    mouthOpen: Boolean(mouthOpen),
+  })
+  const faces = [url, blinkUrl, gazeUrl, gestureUrl, mouthUrl, mouthClosedUrl].filter(
+    (item): item is string => Boolean(item),
+  )
+  const playFaces: string[] = []
+  for (const face of faces) {
+    const play = playUrlFrom(face)
+    if (!playFaces.includes(play)) playFaces.push(play)
+  }
+  const active = playUrlFrom(src)
+  const faceKey = playFaces.join('|')
+  const facesRef = useRef(playFaces)
+  facesRef.current = playFaces
+  const decoded = decodedKey === faceKey && faceKey.length > 0
   useEffect(() => {
-    if (!alive || !blinkUrl) return
+    if (!alive || !blinkUrl || !decoded) return
     let waitTimer = 0
     let holdTimer = 0
     let stopped = false
@@ -251,9 +278,9 @@ function SceneZoom({
       window.clearTimeout(holdTimer)
       setPose(hold.current)
     }
-  }, [alive, blinkUrl])
+  }, [alive, blinkUrl, decoded])
   useEffect(() => {
-    if (!alive || !gazeUrl) return
+    if (!alive || !gazeUrl || !decoded) return
     let waitTimer = 0
     let holdTimer = 0
     let stopped = false
@@ -278,9 +305,9 @@ function SceneZoom({
       window.clearTimeout(holdTimer)
       if (hold.current === 'gaze') hold.current = 'base'
     }
-  }, [alive, gazeUrl])
+  }, [alive, gazeUrl, decoded])
   useEffect(() => {
-    if (!alive || !gestureUrl || !gestureLineId) return
+    if (!alive || !gestureUrl || !gestureLineId || !decoded) return
     hold.current = 'gesture'
     setPose((now) => (now === 'blink' ? now : 'gesture'))
     const timer = window.setTimeout(() => {
@@ -292,7 +319,7 @@ function SceneZoom({
       if (hold.current === 'gesture') hold.current = 'base'
       setPose((now) => (now === 'gesture' ? 'base' : now))
     }
-  }, [alive, gestureUrl, gestureLineId])
+  }, [alive, gestureUrl, gestureLineId, decoded])
   useLayoutEffect(() => {
     const prev = prevShot.current
     const sameAsPrev =
@@ -313,44 +340,57 @@ function SceneZoom({
     const timer = window.setTimeout(() => setGhost(null), 300)
     return () => window.clearTimeout(timer)
   }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
-  const src = livingPictureSrc({
-    alive: Boolean(alive),
-    url,
-    pose,
-    blinkUrl,
-    gazeUrl,
-    gestureUrl,
-    mouthUrl,
-    mouthClosedUrl,
-    mouthOpen: Boolean(mouthOpen),
-  })
-  const [layer, setLayer] = useState(url)
-  const [under, setUnder] = useState<string | null>(null)
-  const layerRef = useRef(url)
-  const baseRef = useRef(url)
+  const mouthFlips = useRef(0)
+  const blinks = useRef(0)
   useEffect(() => {
-    const prev = layerRef.current
-    const shotChanged = baseRef.current !== url
-    baseRef.current = url
-    if (prev === src) return
-    layerRef.current = src
-    if (shotChanged) {
-      setUnder(null)
-      setLayer(src)
-      return
+    mouthFlips.current = 0
+    blinks.current = 0
+    frameRef.current?.setAttribute('data-mouth-flips', '0')
+    frameRef.current?.setAttribute('data-blinks', '0')
+  }, [url])
+  useEffect(() => {
+    if (!faceKey) return
+    let cancel = false
+    const faces = facesRef.current
+    void Promise.all(faces.map((face) => decodePlayImage(face))).then(() => {
+      if (!cancel) setDecodedKey(faceKey)
+    })
+    return () => {
+      cancel = true
     }
-    setUnder(prev)
-    setLayer(src)
-    const timer = window.setTimeout(() => setUnder(null), 80)
-    return () => window.clearTimeout(timer)
-  }, [src, url])
+  }, [faceKey])
+  useEffect(() => {
+    if (!decoded || !mouthUrl || !mouthClosedUrl) return
+    const open = playUrlFrom(mouthUrl)
+    const closed = playUrlFrom(mouthClosedUrl)
+    if (active !== open && active !== closed) return
+    mouthFlips.current += 1
+    frameRef.current?.setAttribute('data-mouth-flips', String(mouthFlips.current))
+  }, [active, decoded, mouthUrl, mouthClosedUrl])
+  useEffect(() => {
+    if (!decoded || pose !== 'blink') return
+    blinks.current += 1
+    frameRef.current?.setAttribute('data-blinks', String(blinks.current))
+  }, [pose, decoded])
   const ghostBox = ghost ? frameViewBox(ghost.frame, viewAspect) : null
+  const pictureStyle = {
+    left: `${box.left}%`,
+    top: `${box.top}%`,
+    width: `${box.width}%`,
+    height: `${box.height}%`,
+    transition: step === 'ride' ? undefined : 'opacity 80ms linear',
+  }
   return (
-    <div ref={frameRef} className={`slideshow-frame${alive ? ' living-breath' : ''}`}>
+    <div
+      ref={frameRef}
+      className={`slideshow-frame${alive ? ' living-breath' : ''}`}
+      data-living-picture={active}
+      data-decoded={decoded ? '1' : '0'}
+    >
       {ghost && ghostBox ? (
         <img
           className="slideshow-watch-picture slideshow-watch-fade-out"
-          src={ghost.url}
+          src={playUrlFrom(ghost.url)}
           alt=""
           style={{
             left: `${ghostBox.left}%`,
@@ -361,34 +401,20 @@ function SceneZoom({
           }}
         />
       ) : null}
-      {under ? (
+      {playFaces.map((face) => (
         <img
-          className="slideshow-watch-picture slideshow-living-out"
-          src={under}
-          alt=""
+          key={face}
+          className={`slideshow-watch-picture slideshow-play-layer${face === active && step === 'fade' ? ' slideshow-watch-fade-in' : ''}`}
+          src={face}
+          alt={face === active ? alt : ''}
+          decoding="async"
+          aria-hidden={face === active ? undefined : true}
           style={{
-            left: `${box.left}%`,
-            top: `${box.top}%`,
-            width: `${box.width}%`,
-            height: `${box.height}%`,
-            transition: 'none',
+            ...pictureStyle,
+            opacity: face === active ? 1 : 0,
           }}
         />
-      ) : null}
-      <img
-        key={under ? layer : url}
-        className={`slideshow-watch-picture${under ? ' slideshow-living-in' : step === 'fade' ? ' slideshow-watch-fade-in' : ''}`}
-        src={layer}
-        alt={alt}
-        data-living-picture={src}
-        style={{
-          left: `${box.left}%`,
-          top: `${box.top}%`,
-          width: `${box.width}%`,
-          height: `${box.height}%`,
-          ...(step === 'ride' || under ? {} : { transition: 'none' }),
-        }}
-      />
+      ))}
     </div>
   )
 }
@@ -429,6 +455,8 @@ export function SlideshowPage() {
   const [exportBusy, setExportBusy] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
   const [audioStatus, setAudioStatus] = useState('')
+  const [playNote, setPlayNote] = useState('')
+  const playPrepared = useRef(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [useCloudTts, setUseCloudTtsState] = useState(true)
   const [showTargetText, setShowTargetTextState] = useState(true)
@@ -437,6 +465,39 @@ export function SlideshowPage() {
   const [musicOn, setMusicOn] = useState(true)
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   useQuietStoryOpen(dialog, setDialog, !isPublic)
+
+  useEffect(() => {
+    if (!dialog) return
+    let stop = false
+    playPrepared.current = false
+    const token = shareToken
+    const dialogId = token ? '' : dialog.id
+    void (async () => {
+      await Promise.resolve()
+      if (stop) return
+      setPlayNote(t('slideshow.playImages'))
+      let cursor: string | undefined
+      try {
+        for (let step = 0; step < 80 && !stop; step++) {
+          const result = await api.imagePlay.ensure(dialogId, cursor, token)
+          if (stop) return
+          if (result.done || !result.cursor) break
+          if (result.cursor === cursor && result.made === 0) break
+          cursor = result.cursor
+        }
+      } catch {
+        /* Die Fassung kommt beim nächsten Öffnen. */
+      } finally {
+        if (!stop) {
+          playPrepared.current = true
+          setPlayNote('')
+        }
+      }
+    })()
+    return () => {
+      stop = true
+    }
+  }, [dialog?.id, shareToken, t])
 
   const { speakFrom, stop, speaking, activeLineId, highlightIndex, mouthOpen, cloudTtsReady, ttsError } =
     useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog,     {
@@ -668,6 +729,12 @@ export function SlideshowPage() {
     )
     const speakerMap = buildSpeakerIndexMap(dialog.sections.flatMap((section) => section.lines))
     try {
+      const started = Date.now()
+      while (!playPrepared.current && Date.now() - started < 120_000) {
+        if (playRun.current !== run) return
+        const waiting = await waitMs(300, () => playRun.current !== run)
+        if (waiting || playRun.current !== run) return
+      }
       const bed = getBed()
       await bed.prepare()
       bed.setMusic(musicOn)
@@ -704,6 +771,7 @@ export function SlideshowPage() {
           const sceneId = scene?.id ?? ''
           if (sceneId !== lastScene) {
             lastScene = sceneId
+            if (sceneId) await warmPlayImages(scenePictureUrls(dialog, board, sceneId))
             bed.playMusic(await loadLibraryClip(bed, 'music', moodForScene(scene)))
           }
           const roomId = placeBedFromText(heard)
@@ -993,6 +1061,7 @@ export function SlideshowPage() {
       </div>
 
       {ttsHint && <div className="alert alert-warn slideshow-tts-hint">{ttsHint}</div>}
+      {playNote ? <p className="muted slideshow-setting">{playNote}</p> : null}
 
       {toolsOpen ? (
       <div className="slideshow-tools panel">

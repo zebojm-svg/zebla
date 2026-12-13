@@ -1873,6 +1873,31 @@ export function watchPicture(
   return { url: '', frame: { ...FULL_FRAME } }
 }
 
+/** Alle Bilder einer Szene, die Abspielen wechseln kann. Volle Adressen, ohne die kleine Vorschau. */
+export function scenePictureUrls(dialog: SceneDialog, board: FilmStoryboard, sceneId: string): string[] {
+  const found = new Set<string>()
+  const add = (value?: string | null) => {
+    const url = value?.trim()
+    if (url) found.add(url.split('?')[0])
+  }
+  if (!sceneId) return []
+  for (const panel of board.panels) {
+    if (panel.sceneId !== sceneId) continue
+    add(watchPicture(dialog, board, panel).url)
+    const holder = watchBase(dialog, board, panel.id)?.holder ?? panel
+    for (const shot of holder.stageMimicShots ?? []) {
+      add(shot.url)
+      add(shot.blinkUrl)
+      add(shot.gazeUrl)
+      add(shot.gestureUrl)
+      add(shot.mouthUrl)
+      add(shot.eyesUrl)
+    }
+    for (const mouth of holder.stageBenchMouths ?? []) add(mouth.url)
+  }
+  return [...found]
+}
+
 type WatchBox = { x: number; y: number; w: number; h: number }
 
 function boxesClose(a: WatchBox, b: WatchBox): boolean {

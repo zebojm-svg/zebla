@@ -1702,7 +1702,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           res.status(404).json({ error: 'Kein Bild für diese Zeile.' })
           return
         }
-        const { buffer, contentType } = await downloadImageByUrl(imageUrl)
+        const { playUrlFrom } = await import('../shared/image-play.js')
+        const { ensurePlayForUrl } = await import('../lib/image-play.js')
+        const playUrl = playUrlFrom(imageUrl)
+        await ensurePlayForUrl(imageUrl)
+        const { buffer, contentType } = await downloadImageByUrl(playUrl)
         res.setHeader('Content-Type', contentType)
         res.setHeader('Cache-Control', 'private, max-age=3600')
         res.send(buffer)
@@ -2233,6 +2237,46 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.setHeader('Content-Type', file.mime)
       res.setHeader('Cache-Control', 'public, max-age=86400')
       res.send(file.buffer)
+      return
+    }
+
+    if (route === 'dialog-play-images' && req.method === 'POST') {
+      const { dialogId, cursor, shareToken } = (req.body ?? {}) as {
+        dialogId?: string
+        cursor?: string
+        shareToken?: string
+      }
+      const start = Number(cursor)
+      const index = Number.isFinite(start) && start > 0 ? start : 0
+      let dialog = null
+      if (shareToken?.trim()) {
+        dialog = await getDialogByShareToken(shareToken.trim())
+      } else {
+        const user = await requireAuth(req)
+        const profile = await requireProfile(user.uid)
+        if (!dialogId?.trim()) {
+          res.status(400).json({ error: 'dialogId fehlt.' })
+          return
+        }
+        dialog = await getDialog(dialogId.trim(), user.uid, profile)
+      }
+      if (!dialog) {
+        res.status(404).json({ error: 'Dialog nicht gefunden.' })
+        return
+      }
+      try {
+        const { ensureDialogPlayImages } = await import('../lib/image-play.js')
+        const result = await ensureDialogPlayImages(dialog, index)
+        res.json({
+          made: result.made,
+          already: result.already,
+          missing: result.missing,
+          cursor: result.done ? null : String(result.index),
+          done: result.done,
+        })
+      } catch (err) {
+        sendError(res, err)
+      }
       return
     }
 

@@ -1,4 +1,5 @@
 import { adminStorage } from './firebase-admin.js'
+import { writeImagePlay } from './image-play.js'
 import { writeImageThumb } from './image-thumb.js'
 
 /** Volles Bild öffentlich speichern und daneben die kleine WebP-Vorschau. */
@@ -14,7 +15,10 @@ export async function savePublicImage(
     metadata: { contentType, cacheControl },
   })
   await file.makePublic()
-  if (contentType.startsWith('image/')) await writeImageThumb(buffer, path, cacheControl)
+  if (contentType.startsWith('image/')) {
+    await writeImageThumb(buffer, path, cacheControl)
+    await writeImagePlay(buffer, path, cacheControl)
+  }
   return `https://storage.googleapis.com/${bucket.name}/${path}`
 }
 

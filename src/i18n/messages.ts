@@ -292,6 +292,7 @@ const de = {
   'editor.natural': 'Dialog natürlicher machen',
   'editor.naturalHint': 'Gesprochene Sätze klingen danach wie im Alltag. Geänderte Zeilen bekommen eine neue Zielsprache und eine neue Stimme.',
   'slideshow.living': 'Lebendig',
+  'slideshow.playImages': 'Die Abspiel-Bilder werden vorbereitet.',
   'slideshow.voiceGoogle': 'Google',
   'slideshow.voiceEleven': 'ElevenLabs',
   'slideshow.voiceHeard': 'Gesprochen mit {engine}, {model}, {voice}',
