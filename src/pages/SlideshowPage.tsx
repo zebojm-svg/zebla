@@ -182,6 +182,7 @@ function SceneZoom({
   gestureUrl,
   gestureLineId,
   mouthUrl,
+  mouthOpen,
 }: {
   url: string
   frame: { x: number; y: number; w: number; h: number; kind?: string; name?: string; mood?: string }
@@ -193,6 +194,7 @@ function SceneZoom({
   gestureUrl?: string
   gestureLineId?: string
   mouthUrl?: string
+  mouthOpen?: boolean
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [viewAspect, setViewAspect] = useState(16 / 9)
@@ -307,7 +309,7 @@ function SceneZoom({
     return () => window.clearTimeout(timer)
   }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
   const src =
-    alive && mouthUrl
+    alive && mouthUrl && mouthOpen
       ? mouthUrl
       : alive && pose === 'blink' && blinkUrl
         ? blinkUrl
@@ -419,7 +421,7 @@ export function SlideshowPage() {
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   useQuietStoryOpen(dialog, setDialog, !isPublic)
 
-  const { speakFrom, stop, speaking, activeLineId, highlightIndex, cloudTtsReady, ttsError } =
+  const { speakFrom, stop, speaking, activeLineId, highlightIndex, mouthOpen, cloudTtsReady, ttsError } =
     useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog,     {
       useCloudTts,
       sourceLanguage: dialog?.sourceLanguage,
@@ -1272,6 +1274,7 @@ export function SlideshowPage() {
                     ? mimicFace?.gestureUrl
                     : undefined
                 }
+                mouthOpen={mouthOpen}
                 mouthUrl={
                   shownPicture.frame.kind === 'halbnah' && spokenLine
                     ? (picture && board

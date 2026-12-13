@@ -165,7 +165,7 @@ import {
   saveStageFrame,
   saveStageSceneLayout,
 } from '../lib/film-stage-scene.js'
-import { watchPictureForLine } from '../shared/film-stage-scene.js'
+import { benchMouthUrlForLine, watchPictureForLine } from '../shared/film-stage-scene.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
 import {
@@ -1693,8 +1693,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return
         }
         const watched = watchPictureForLine(dialog, lineId)
-        const imageUrl =
-          watched?.url || found.line.imageUrl || found.section.imageUrl || null
+        const mouth = req.query.part === 'mouth'
+        const imageUrl = mouth
+          ? benchMouthUrlForLine(dialog, lineId, found.line.speaker) || null
+          : watched?.url || found.line.imageUrl || found.section.imageUrl || null
         if (!imageUrl) {
           res.status(404).json({ error: 'Kein Bild für diese Zeile.' })
           return

@@ -17,6 +17,7 @@ import {
 } from '../shared/film-mimic.ts'
 import {
   absentMimicFrames,
+  conversationBenchFrames,
   frameSetByHand,
   sceneCastMode,
   suggestFramesForScene,
@@ -342,6 +343,52 @@ assert.match(mimicPrompt({ name: 'Mia', mood: 'hoert', again: true }), /previous
 assert.equal(mimicFaceIsClose({ nah: true }), true)
 assert.equal(mimicFaceIsClose({ nah: false }), false)
 assert.match(mimicPrompt({ name: 'Ramo', mood: 'denkt' }), /slightly upward/)
+
+const parkLines = [
+  { id: 'l0', speaker: 'Erzähler', kind: 'narrator' as const, text: 'Sie sitzen auf der Bank.' },
+  ...Array.from({ length: 7 }, (_, i) => ({
+    id: `l${i + 1}`,
+    speaker: i % 2 === 0 ? 'Ramo' : 'Schöme',
+    kind: 'speech' as const,
+    text: 'Hallo.',
+  })),
+]
+const parkDialog = { sections: [{ id: 'park', title: 'Park', lines: parkLines }] }
+const parkNah = (name: string, moved = false) => ({
+  kind: 'nah' as const,
+  name,
+  x: 0.2,
+  y: 0.1,
+  w: 0.3,
+  h: 0.4,
+  ...(moved ? { moved: true } : {}),
+})
+const parkBoard = {
+  panels: parkLines.map((line, index) => ({
+    id: `p${index}`,
+    sectionId: 'park',
+    lineIds: [line.id],
+    placements: [
+      { name: 'Ramo', x: 0.3, y: 0.5, scale: 1 },
+      { name: 'Schöme', x: 0.7, y: 0.5, scale: 1 },
+    ],
+    stageFrame:
+      index === 0 ? { kind: 'totale' as const, x: 0, y: 0, w: 1, h: 1 } : parkNah(line.speaker, index === 5),
+  })),
+} as FilmStoryboard
+const parkFix = conversationBenchFrames(parkDialog, parkBoard)
+assert.equal(parkFix.find((item) => item.id === 'p3')?.frame.kind, 'halbnah')
+assert.equal(parkFix.find((item) => item.id === 'p6')?.frame.kind, 'halbnah')
+assert.equal(parkFix.some((item) => item.id === 'p1' || item.id === 'p2' || item.id === 'p5'), false)
+const parked = {
+  ...parkBoard,
+  panels: parkBoard.panels.map((panel) => {
+    const hit = parkFix.find((item) => item.id === panel.id)
+    return hit ? { ...panel, stageFrame: hit.frame } : panel
+  }),
+}
+assert.equal(conversationBenchFrames(parkDialog, parked).length, 0)
+assert.match(readFileSync('lib/film-stage-scene.ts', 'utf8'), /conversationBenchFrames/)
 
 const ui = readFileSync('src/story/FilmSceneBase.tsx', 'utf8')
 assert.match(ui, /board\.mimic/)

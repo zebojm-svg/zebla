@@ -471,9 +471,9 @@ export const api = {
         `/dialog-audio-export?dialogId=${encodeURIComponent(dialogId)}&format=zip`,
         180_000,
       ),
-    lineImage: (dialogId: string, lineId: string) =>
+    lineImage: (dialogId: string, lineId: string, part?: 'mouth') =>
       requestBlob(
-        `/dialog-image?dialogId=${encodeURIComponent(dialogId)}&lineId=${encodeURIComponent(lineId)}`,
+        `/dialog-image?dialogId=${encodeURIComponent(dialogId)}&lineId=${encodeURIComponent(lineId)}${part === 'mouth' ? '&part=mouth' : ''}`,
         60_000,
       ),
   },

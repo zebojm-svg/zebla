@@ -5,6 +5,7 @@ import {
   columnPhonetics,
   glowIndexAt,
   glowIndexFromTimes,
+  mouthOpenAt,
   playWords,
   toneStillPlaying,
   wordWeights,
@@ -348,7 +349,7 @@ export interface SpeechReaderOptions {
   useCloudTts?: boolean
   /** Ausgangssprache, damit Deutsch nicht als Zielsprache gilt. */
   sourceLanguage?: string
-  /** Mund auf/zu aus der Lautstärke der mp3. */
+  /** Mund auf/zu aus den Wortzeiten, die Stimme bleibt am Audio-Element. */
   living?: boolean
 }
 
@@ -379,52 +380,11 @@ export function useSpeechReader(
   const playCleanup = useRef<((ok: boolean) => void) | null>(null)
   const livingRef = useRef(false)
   livingRef.current = Boolean(options?.living)
-  const [mouthOpen, setMouthOpen] = useState(true)
-  const mouthTimer = useRef<number | null>(null)
-  const smoothLevel = useRef(0)
-  const graphRef = useRef<{ ctx: AudioContext; analyser: AnalyserNode } | null>(null)
+  const [mouthOpen, setMouthOpen] = useState(false)
 
   const endMouth = useCallback(() => {
-    if (mouthTimer.current != null) window.clearInterval(mouthTimer.current)
-    mouthTimer.current = null
-    smoothLevel.current = 0
-    setMouthOpen(true)
+    setMouthOpen(false)
   }, [])
-
-  const beginMouth = useCallback(
-    (audio: HTMLAudioElement) => {
-      endMouth()
-      if (!livingRef.current) return
-      try {
-        if (!graphRef.current) {
-          const ctx = new AudioContext()
-          const source = ctx.createMediaElementSource(audio)
-          const analyser = ctx.createAnalyser()
-          analyser.fftSize = 512
-          source.connect(analyser)
-          analyser.connect(ctx.destination)
-          graphRef.current = { ctx, analyser }
-        }
-        void graphRef.current.ctx.resume()
-      } catch {
-        return
-      }
-      const analyser = graphRef.current.analyser
-      const data = new Uint8Array(analyser.fftSize)
-      mouthTimer.current = window.setInterval(() => {
-        analyser.getByteTimeDomainData(data)
-        let sum = 0
-        for (let i = 0; i < data.length; i++) {
-          const sample = ((data[i] ?? 128) - 128) / 128
-          sum += sample * sample
-        }
-        const rms = Math.sqrt(sum / data.length)
-        smoothLevel.current = smoothLevel.current * 0.55 + rms * 0.45
-        setMouthOpen(smoothLevel.current > 0.035)
-      }, 100)
-    },
-    [endMouth],
-  )
 
   useEffect(() => {
     if (!useCloudTts) {
@@ -494,18 +454,26 @@ export function useSpeechReader(
         if (!audio.paused && !audio.ended) sawPlay = true
         const words = playWords(glowWordsRef.current)
         const dur = audio.duration
-        if (glowOnRef.current && words.length && Number.isFinite(dur) && dur > 0) {
+        if (words.length && Number.isFinite(dur) && dur > 0) {
           const phonetics = columnPhonetics(glowWordsRef.current)
           const weighted = words.map((word, index) => ({
             ...word,
             romanization: phonetics[index] || word.romanization,
           }))
           const saved = glowTimesRef.current
-          const index =
-            saved && saved.length === words.length
-              ? glowIndexFromTimes(saved, audio.currentTime)
-              : glowIndexAt(wordWeights(weighted), audio.currentTime, dur)
-          setHighlightIndex((prev) => (prev === index ? prev : index))
+          if (glowOnRef.current) {
+            const index =
+              saved && saved.length === words.length
+                ? glowIndexFromTimes(saved, audio.currentTime)
+                : glowIndexAt(wordWeights(weighted), audio.currentTime, dur)
+            setHighlightIndex((prev) => (prev === index ? prev : index))
+          }
+          if (livingRef.current) {
+            const open = mouthOpenAt(audio.currentTime, dur, weighted, saved)
+            setMouthOpen((prev) => (prev === open ? prev : open))
+          } else {
+            setMouthOpen((prev) => (prev ? false : prev))
+          }
         }
         const still = toneStillPlaying({
           started: sawPlay,
@@ -664,7 +632,6 @@ export function useSpeechReader(
         audio.onerror = () => cleanup(false)
         audio.src = bust
         applyRate()
-        beginMouth(audio)
         followGlow(audio, () => {
           started = true
           finishIfDone(true)
@@ -672,7 +639,7 @@ export function useSpeechReader(
         audio.play().then(applyRate).catch(() => finishIfDone(false))
       })
     },
-    [beginMouth, cancelGlow, endMouth, ensureAudioEl, followGlow],
+    [cancelGlow, endMouth, ensureAudioEl, followGlow],
   )
 
   const playBlob = useCallback(
@@ -699,11 +666,10 @@ export function useSpeechReader(
         audio.onended = () => cleanup(true)
         audio.onerror = () => cleanup(false)
         audio.src = objectUrl
-        beginMouth(audio)
         audio.play().then(() => {}).catch(() => cleanup(false))
       })
     },
-    [beginMouth, endMouth, ensureAudioEl],
+    [endMouth, ensureAudioEl],
   )
 
   const speakCloud = useCallback(
