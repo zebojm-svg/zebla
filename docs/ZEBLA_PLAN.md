@@ -26,7 +26,9 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Sprachtempo.** Live. Nach jedem Gemini-Sprechen wird die Dauer geprüft. Liegt die Zeile unter 0,6 mal dem Median dieser Sprache oder unter 5 Zeichen pro Sekunde, spricht sie sofort noch einmal. Bleibt sie langsam, heisst es «Zeile N klingt zu lang». «Stimmen angleichen» zählt diese Zeilen mit. Die erste Zeile der Park-Geschichte wird dabei neu gesprochen.
 
-**Kleine Vorschaubilder.** Live. Beim Speichern jedes Bildes liegt daneben eine WebP-Vorschau, etwa 320 px, etwa 20 KB. Bilder-Seite, Kacheln, Figuren, Orte und Übersicht nehmen die Vorschau. Volle Grösse nur im Abspielen und beim Vergrössern. Unter Pro holt der Master die Vorschauen der alten Bilder einmal nach. Kleine Bilder laden träge, ausser dem ersten grossen. Zugeklapptes «Mehr einstellen» steht erst beim Aufklappen auf der Seite.
+**Kleine Vorschaubilder.** Live. Beim Speichern jedes Bildes liegt daneben eine WebP-Vorschau, etwa 320 px, etwa 20 KB. Bilder-Seite, Kacheln, Figuren, Orte und Übersicht nehmen die Vorschau. Unter Pro holt der Master die Vorschauen der alten Bilder einmal nach. Kleine Bilder laden träge, ausser dem ersten grossen. Zugeklapptes «Mehr einstellen» steht erst beim Aufklappen auf der Seite.
+
+**Abspiel-Fassung.** Live. Beim Speichern liegt neben dem grossen PNG eine WebP-Fassung, 1920 px breit, etwa 150 bis 300 KB. Abspielen und MP4 nehmen nur diese Fassung. Das PNG bleibt zum Herunterladen. Alte Bilder werden nachgeholt, die Park-Geschichte zuerst, und noch einmal beim Öffnen von Abspielen. Vor einer Szene werden alle ihre Fassungen geladen und entpackt. Sie liegen übereinander und wechseln nur die Sichtbarkeit, auch Mund und Blinzeln.
 
 **Öffentlich.** Live. Nur Filme mit filmPublish live. Ein Teilen-Link bleibt privat und erscheint dort nicht.
 

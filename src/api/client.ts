@@ -1761,6 +1761,27 @@ export const api = {
       ),
     pdfUrl: (itemId: string) => `/api/public-catalog/pdf?item=${encodeURIComponent(itemId)}`,
   },
+  imagePlay: {
+    ensure: (dialogId: string, cursor?: string, shareToken?: string) =>
+      request<{
+        made: number
+        already: number
+        missing: number
+        cursor: string | null
+        done: boolean
+      }>(
+        '/dialog-play-images',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            dialogId,
+            cursor: cursor ?? '',
+            ...(shareToken ? { shareToken } : {}),
+          }),
+        },
+        170_000,
+      ),
+  },
   imageThumbs: {
     backfill: (cursor?: string) =>
       request<{

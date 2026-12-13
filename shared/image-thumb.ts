@@ -34,7 +34,7 @@ export function collectImageUrls(value: unknown): string[] {
       if (!matches) return
       for (const url of matches) {
         const bare = url.split('?')[0]
-        if (!bare.endsWith('.thumb.webp')) found.add(bare)
+        if (!bare.endsWith('.thumb.webp') && !bare.endsWith('.play.webp')) found.add(bare)
       }
       return
     }

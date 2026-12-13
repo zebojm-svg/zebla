@@ -34,7 +34,9 @@ export async function uploadPublicCatalogMedia(
   await file.makePublic()
   if (ct.startsWith('image/')) {
     const { writeImageThumb } = await import('./image-thumb.js')
+    const { writeImagePlay } = await import('./image-play.js')
     await writeImageThumb(buffer, path)
+    await writeImagePlay(buffer, path)
   }
   return publicUrl(bucket.name, path)
 }

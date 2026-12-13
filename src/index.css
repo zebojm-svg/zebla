@@ -1660,6 +1660,10 @@ html[dir='rtl'] .slideshow-topbar {
   margin: 0 auto;
 }
 
+.slideshow-play-layer {
+  pointer-events: none;
+}
+
 .slideshow-frame .slideshow-watch-picture {
   position: absolute;
   display: block;
