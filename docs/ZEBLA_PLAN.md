@@ -28,7 +28,9 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Lebendig, nur Ramo.** Live. Versuch. Für Ramos Nahaufnahme «spricht» in der Park-Geschichte zwei kleine Edits derselben Vorlage: Mund zu und Augen zu. Knopf «Lebendig machen (N KI-Bilder)» in der Szenen-Karte, N ist 2 pro solcher Nahaufnahme. Im Abspielen der Schalter «Lebendig»: der Mund wechselt mit der Lautstärke der mp3, die Augen gehen alle paar Sekunden kurz zu, das Bild atmet ganz leicht. Andere Personen noch nicht.
 
-**Abspielen, eine Zeile.** Live. Im Abspielen eine schmale Zeile: Zurück, Titel, Bildnummer, Zahnrad für die Einstellungen. Reiter und Zoom-Hinweis sind weg. Das Bild sitzt in der Mitte, so gross wie die Höhe erlaubt. Die Kamera fährt nur von der Totale in einen Ausschnitt. Zwischen zwei Ausschnitten eine kurze Überblendung, derselbe Ausschnitt bleibt stehen. Spricht jemand, der nicht im Bild ist, Totale oder Nah auf den Zuhörer, nie Nah auf ein Ding. Bei Französisch, Spanisch, Englisch und Italienisch steht oben das Wort der Zielsprache, darunter Deutsch, ohne Lautschrift und ohne den Knopf dafür.
+**Bildbereich.** Die Abspielen-Seite ist so hoch wie das Fenster, auch ohne die übrige App-Leiste. Der Bildbereich ist der Rest unter der Zeile und über dem Text, mindestens 40 Prozent der Fensterhöhe. Das Bild bleibt darin sichtbar und mittig.
+
+**Abspielen, eine Zeile.** Live. Im Abspielen eine schmale Zeile: Zurück, Titel, Bildnummer, Zahnrad für die Einstellungen. Reiter und Zoom-Hinweis sind weg. Die Kamera fährt nur von der Totale in einen Ausschnitt. Zwischen zwei Ausschnitten eine kurze Überblendung, derselbe Ausschnitt bleibt stehen. Spricht jemand, der nicht im Bild ist, Totale oder Nah auf den Zuhörer, nie Nah auf ein Ding. Bei Französisch, Spanisch, Englisch und Italienisch steht oben das Wort der Zielsprache, darunter Deutsch, ohne Lautschrift und ohne den Knopf dafür.
 
 **Wörter mitleuchten.** Live. Die Leuchte nimmt die Wörter der Zeile, die man sieht, und die Zeit des Tons, der gerade läuft. Sie bleibt nicht auf dem ersten Wort. Das Bild wechselt erst, wenn dieser Ton zu Ende ist. Bild und Zeile sind die, die gerade spricht.
 
