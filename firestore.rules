@@ -3,18 +3,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Lesen des eigenen Kontos. Rolle, Admin, Pro und Kontingent schreibt nur der Server.
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
     }
 
     match /dialogs/{dialogId} {
-      // Eigenes Projekt, oder ein offenes Projekt (nur lesen).
+      // Eigenes Projekt, oder ein offenes Projekt. Schreiben geht nur über den Server.
       allow read: if request.auth != null && (
         resource.data.userId == request.auth.uid
         || resource.data.projectPublish == 'live'
       );
-      // Eine Kopie trägt die Id des Bearbeitenden. Fremdes bleibt unschreibbar.
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
     }
 
     match /folders/{folderId} {

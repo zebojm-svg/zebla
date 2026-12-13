@@ -31,6 +31,66 @@ export function canWriteProject(doc: { userId: string }, uid: string): boolean {
   return Boolean(uid) && doc.userId === uid
 }
 
+/** Felder, die ein Speichern vom Browser nicht setzen darf. */
+export const PRIVILEGED_DIALOG_FIELDS = [
+  'filmPublish',
+  'projectPublish',
+  'forks',
+  'forkedFromId',
+  'forkedFromTitle',
+  'userId',
+  'shareToken',
+  'id',
+  'classId',
+] as const
+
+const CLIENT_DIALOG_FIELDS = [
+  'title',
+  'sourceLanguage',
+  'targetLanguage',
+  'sections',
+  'folderId',
+  'creationMode',
+  'creationPrompt',
+  'creationChat',
+  'imageDirection',
+  'filmPrompt',
+  'filmPlan',
+  'soundDirection',
+  'speechDirection',
+  'filmStoryboard',
+  'referenceImageUrl',
+  'referenceImagePrompt',
+  'speakerProfiles',
+  'characterBible',
+  'speakerVoices',
+  'visualScript',
+  'visualBrief',
+  'storyMeta',
+  'filmInventory',
+  'catalogCast',
+  'paintStyleId',
+  'stageStyleSentence',
+  'stageStyleImageUrl',
+  'stageRooms',
+  'stagePlaces',
+  'stageFigures',
+  'stageFigurePoses',
+  'stageLooks',
+  'stageScenePlan',
+] as const
+
+/** Nur harmlose Felder. Freigabe, Eigentümer und Kopie bleiben, wie der Server sie gesetzt hat. */
+export function clientDialogPatch(body: object | null | undefined): Record<string, unknown> {
+  const src = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+  const out: Record<string, unknown> = {}
+  for (const key of CLIENT_DIALOG_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(src, key)) out[key] = src[key]
+  }
+  for (const key of PRIVILEGED_DIALOG_FIELDS) delete out[key]
+  return out
+}
+
 export function previewUrlFromDialog(dialog: {
   sections?: Array<{ lines?: Array<{ imageUrl?: string | null }> }>
   stageStyleImageUrl?: string | null
