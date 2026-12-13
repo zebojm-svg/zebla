@@ -5,6 +5,7 @@ import { LineLanguageLayers } from '../components/LineLanguageLayers'
 import { LanguageFlag } from '../components/LanguageFlag'
 import { inferDialogLineKind, LANGUAGES, languageLabel, languageName, needsRomanization } from '../types'
 import { useI18n } from '../i18n/I18nContext'
+import { shownError } from '../i18n/shownError'
 import { shownSpeaker } from '../i18n/shownSpeaker'
 import { getIncludeRomanization, setIncludeRomanization, getAskVisualQuestions, setAskVisualQuestions } from '../lib/preferences'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
@@ -176,9 +177,9 @@ export function DialogEditorPage() {
     try {
       await fn()
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Fehler'
+      const msg = shownError(err instanceof Error ? err.message : t('common.error'), t)
       setError(msg)
-      setTargetFeedback(msg || '0 Zeilen')
+      setTargetFeedback(msg || '0')
     } finally {
       setBusy(null)
     }
@@ -511,12 +512,66 @@ export function DialogEditorPage() {
         </div>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error">{shownError(error, t)}</div>}
       {status && <div className="alert alert-warn">{status}</div>}
       {dialogNeedsNativeFill(dialog) ? (
-        <p className="alert alert-warn">
-          {t('editor.missingNative')}
-        </p>
+        <div className="alert alert-warn">
+          <p>
+            {t('editor.missingNative', {
+              button:
+                countMissingSourceText(dialog) > 0
+                  ? t('editor.fillSource', { n: countMissingSourceText(dialog) })
+                  : t('editor.germanUnder'),
+            })}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={!!busy}
+            onClick={async () => {
+              const missing = countMissingSourceText(dialog)
+              if (missing > 0) {
+                if (!(await confirmCost(estimateFillSource(missing, t)))) return
+                await runAction('fill-source', async () => {
+                  const { dialog: d } = await api.ai.fillSource(dialog.id)
+                  setDialog(d)
+                  setStatus(t('editor.fillSourceDone'))
+                })
+                return
+              }
+              if (!(await confirmCost(estimateBirkenbihl(lineCount(dialog), t)))) return
+              await runAction('native-fill', async () => {
+                const { dialog: d } = await api.ai.birkenbihl(
+                  dialog.id,
+                  dialog.sourceLanguage || lang,
+                  includeRomanization,
+                )
+                setDialog(d)
+                setStatus(t('editor.underDone'))
+              })
+            }}
+          >
+            {busy === 'fill-source' || busy === 'native-fill'
+              ? t('slideshow.wait')
+              : countMissingSourceText(dialog) > 0
+                ? t('editor.fillSource', { n: countMissingSourceText(dialog) })
+                : t('editor.germanUnder')}
+          </button>
+          {countMissingSourceText(dialog) === 0 && needsRomanization(dialog.targetLanguage) ? (
+            <label className="checkbox-label tool-checkbox">
+              <input
+                type="checkbox"
+                checked={includeRomanization}
+                onChange={(e) => {
+                  const on = e.target.checked
+                  setIncludeRomanizationState(on)
+                  setIncludeRomanization(on)
+                }}
+              />
+              {t('editor.romanize')}
+            </label>
+          ) : null}
+        </div>
       ) : null}
       {repeatedDialogSectionTitles(dialog).length > 0 ? (
         <p className="alert alert-warn">
@@ -681,45 +736,6 @@ export function DialogEditorPage() {
                   : t('editor.targetRunning')
                 : t('editor.makeTarget')}
             </button>
-            {countMissingSourceText(dialog) > 0 ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!!busy}
-                onClick={async () => {
-                  const missing = countMissingSourceText(dialog)
-                  if (!(await confirmCost(estimateFillSource(missing)))) return
-                  await runAction('fill-source', async () => {
-                    const { dialog: d } = await api.ai.fillSource(dialog.id)
-                    setDialog(d)
-                    setStatus(t('editor.fillSourceDone'))
-                  })
-                }}
-              >
-                {busy === 'fill-source'
-                  ? t('slideshow.wait')
-                  : t('editor.fillSource', { n: countMissingSourceText(dialog) })}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={!!busy || !dialogNeedsNativeFill(dialog)}
-              onClick={async () => {
-                if (!(await confirmCost(estimateBirkenbihl(lineCount(dialog))))) return
-                await runAction('native-fill', async () => {
-                  const { dialog: d } = await api.ai.birkenbihl(
-                    dialog.id,
-                    dialog.sourceLanguage || 'de',
-                    includeRomanization,
-                  )
-                  setDialog(d)
-                  setStatus(t('editor.underDone'))
-                })
-              }}
-            >
-              {busy === 'native-fill' ? t('slideshow.wait') : t('editor.germanUnder')}
-            </button>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -789,7 +805,7 @@ export function DialogEditorPage() {
           }}
           onCommentTest={(comment) => {
             void runAction('visual-test', async () => {
-              if (!(await confirmCost(estimateVisualTest()))) return
+              if (!(await confirmCost(estimateVisualTest(t)))) return
               setStatus('Neues Testbild …')
               const res = await api.ai.visualTest(dialog.id, { comment })
               setDialog(res.dialog)
@@ -873,53 +889,6 @@ export function DialogEditorPage() {
             </div>
           </div>
 
-          <div className="tool-group tool-group--stack">
-            <span className="tool-label">{t('editor.germanUnder')}</span>
-            <p className="tool-hint muted">{t('editor.underHint')}</p>
-            <div className="tool-controls">
-              <span className="lang-select-row">
-                <LanguageFlag code={dialog.sourceLanguage || lang} size="sm" />
-                <span>{languageLabel(dialog.sourceLanguage || lang)}</span>
-              </span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!!busy}
-                onClick={async () => {
-                  if (!(await confirmCost(estimateBirkenbihl(lineCount(dialog))))) return
-                  await runAction('birkenbihl', async () => {
-                    setIncludeRomanization(includeRomanization)
-                    const { dialog: d } = await api.ai.birkenbihl(
-                      dialog.id,
-                      dialog.sourceLanguage || lang,
-                      includeRomanization,
-                    )
-                    setDialog(d)
-                    setStatus(
-                      t('editor.underDone'),
-                    )
-                  })
-                }}
-              >
-                {busy === 'birkenbihl' ? t('slideshow.wait') : t('editor.germanUnder')}
-              </button>
-            </div>
-            {needsRomanization(dialog.targetLanguage) && (
-              <label className="checkbox-label tool-checkbox">
-                <input
-                  type="checkbox"
-                  checked={includeRomanization}
-                  onChange={(e) => {
-                    const on = e.target.checked
-                    setIncludeRomanizationState(on)
-                    setIncludeRomanization(on)
-                  }}
-                />
-                {t('editor.romanize')}
-              </label>
-            )}
-          </div>
-
           <div className="tool-group">
             <span className="tool-label">{t('editor.sections')}</span>
             <div className="tool-controls tool-controls--single">
@@ -977,7 +946,7 @@ export function DialogEditorPage() {
                 onClick={async () => {
                   if (
                     !(await confirmCost(
-                      estimateAllSceneImages(dialog.sections.length),
+                      estimateAllSceneImages(dialog.sections.length, t),
                     ))
                   )
                     return
@@ -1039,7 +1008,7 @@ export function DialogEditorPage() {
                 onClick={async () => {
                   if (
                     !(await confirmCost(
-                      estimateAllSectionImages(dialog.sections.length),
+                      estimateAllSectionImages(dialog.sections.length, t),
                     ))
                   )
                     return
@@ -1124,7 +1093,7 @@ export function DialogEditorPage() {
                 className="btn btn-secondary btn-sm"
                 disabled={!!busy}
                 onClick={async () => {
-                  if (!(await confirmCost(estimateSectionImage()))) return
+                  if (!(await confirmCost(estimateSectionImage(t)))) return
                   await runAction(`img-${section.id}`, async () => {
                     setStatus('Bild wird generiert (ca. 15–30 Sekunden) …')
                     const { dialog: d } = await api.ai.image(dialog.id, section.id)
@@ -1139,7 +1108,7 @@ export function DialogEditorPage() {
                 className="btn btn-secondary btn-sm"
                 disabled={!!busy}
                 onClick={async () => {
-                  if (!(await confirmCost(estimateSceneImages(2)))) return
+                  if (!(await confirmCost(estimateSceneImages(2, t)))) return
                   await runAction(`scenes-${section.id}`, async () => {
                     await runPictureStory(section.id)
                   })

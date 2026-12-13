@@ -1,4 +1,5 @@
 import type { UiLanguage } from '../lib/preferences'
+import { costUi } from './cost-ui'
 import { restUi } from './rest-ui'
 import { moreUi, storyChrome } from './ui-langs'
 
@@ -170,7 +171,7 @@ const de = {
   'editor.tools': 'KI-Werkzeuge',
   'editor.share': 'Teilen',
   'editor.missingNative':
-    'Ursprungssprache oder Birkenbihl fehlt. Oben «Ursprungssprache unter die Zeilen» drücken — die Bilder bleiben.',
+    'Ursprungssprache oder Birkenbihl fehlt. «{button}» drücken — die Bilder bleiben.',
   'editor.sameDialog':
     'Spätere Szenen haben denselben Dialog wie die erste. Oben «Dialog daraus machen» drücken — die Szenen entstehen hier aus dem Text, nicht auf den Bildern.',
   'editor.madeScenes':
@@ -180,7 +181,7 @@ const de = {
   'editor.visionSaved': 'Vorstellung gespeichert.',
   'editor.noClick': 'Noch kein Klick.',
   'editor.hint':
-    'Titel und Text werden laufend gespeichert. «Dialog daraus machen» schreibt die Ursprungssprache. Bilder kannst du schon ohne Zielsprache planen. «Zielsprache machen» bleibt ein eigener Knopf. Fehlt die Ursprungssprache: «Ursprungssprache unter die Zeilen» — die Bilder bleiben.',
+    'Titel und Text werden laufend gespeichert. «Dialog daraus machen» schreibt die Ursprungssprache. Bilder kannst du schon ohne Zielsprache planen. «Zielsprache machen» bleibt ein eigener Knopf. Fehlt die Ursprungssprache oder Birkenbihl, nennt der gelbe Hinweis den Knopf — die Bilder bleiben.',
   'editor.lineKind': 'Zeilenart',
   'editor.what': 'Was geschieht',
   'editor.whatPh': 'Was soll man sehen, hören, sagen? Beliebig viele Figuren …',
@@ -219,9 +220,9 @@ const de = {
   'editor.classNoShare': 'Klassen-Dialoge können nicht öffentlich geteilt werden.',
   'editor.layerTarget': 'Zielsprache',
   'editor.phonetic': 'Lautschrift',
-  'editor.noNative': 'Noch keine Ursprungssprache — «Ursprungssprache unter die Zeilen».',
+  'editor.noNative': 'Noch keine Ursprungssprache — der gelbe Hinweis nennt den Knopf.',
   'editor.noTarget': 'Noch keine Zielsprache — «Zielsprache machen».',
-  'editor.noBirken': 'Noch kein Birkenbihl — «Ursprungssprache unter die Zeilen».',
+  'editor.noBirken': 'Noch kein Birkenbihl — der gelbe Hinweis nennt den Knopf.',
   'editor.birkenWithTarget': 'Birkenbihl kommt mit der Zielsprache.',
   'editor.auto': 'Automatisch',
   'editor.female': 'Weiblich',
@@ -233,9 +234,9 @@ const de = {
   'board.next': 'Nächster Schritt',
   'board.targetOnText': 'Zielsprache machst du unter Text',
   'board.needGerman':
-    'Die Ursprungssprache fehlt noch. «Ursprungssprache unter die Zeilen» schreibt sie und Birkenbihl — die Bilder bleiben.',
+    'Die Ursprungssprache fehlt noch. «{button}» schreibt sie — die Bilder bleiben.',
   'board.needBirkenbihl':
-    'Birkenbihl fehlt noch. «Ursprungssprache unter die Zeilen» füllt es — die Bilder bleiben.',
+    'Birkenbihl fehlt noch. «{button}» füllt es — die Bilder bleiben.',
   'board.repeated':
     '{names}: derselbe Dialog wie eine frühere Szene. Unter Text «Dialog daraus machen» — Szenen entstehen dort.',
   'board.stale': 'Der Dialog ist neu — die alten Bilder passen nicht mehr. Oben «Bilder planen» drücken.',
@@ -393,6 +394,56 @@ const de = {
   'board.beautifyKeep': 'Bühne behalten',
   'board.beautifyMoved': 'Bühne geändert – nochmals verschönern?',
   'slideshow.noLine': 'Zu diesem Bild gibt es noch keinen Text.',
+  'cost.go': 'Fortfahren',
+  'cost.total': 'Gesamt (geschätzt)',
+  'cost.estimated': 'Geschätzte Kosten',
+  'cost.about': 'ca. {n} KI-Punkte',
+  'cost.aboutRange': 'ca. {a}–{b} KI-Punkte',
+  'cost.aboutOnce': 'ca. {n} KI-Punkte (einmalig; danach Wiedergabe gratis)',
+  'cost.line': 'Zeile',
+  'cost.linesWord': 'Zeilen',
+  'cost.dialogLines': 'Dialogzeilen',
+  'cost.pictures': 'Bilder',
+  'cost.sections': 'Abschnitte',
+  'cost.newTts': 'Neue TTS-Zeilen',
+  'cost.portraits': 'Portraits + Szenen',
+  'cost.picturesAbout': 'Bilder gesamt (ca.)',
+  'cost.unlimited': 'KI-Punkte: unbegrenzt',
+  'cost.balance': 'Du hast noch {n} KI-Punkte.',
+  'cost.none': 'Du hast keine KI-Punkte mehr.',
+  'cost.checkFail': 'Die KI-Punkte konnten nicht geprüft werden. Bitte in einer Minute nochmals versuchen.',
+  'cost.fill.title': 'Ursprungssprache nachholen',
+  'cost.fill.body': 'Ein Text-Aufruf für {n} {lines} ohne Ursprungssprache. Bilder und Birkenbihl bleiben.',
+  'cost.under.title': 'Ursprungssprache unter die Zeilen',
+  'cost.under.body': 'Für alte Filme: Ursprungssprache (ganze Sätze) und Birkenbihl dazu. Die Bilder bleiben.',
+  'cost.phonetic.title': 'Lautschrift pro Wort nachholen',
+  'cost.phonetic.body': 'Ein Text-Aufruf für die ganze Geschichte. Die Lautschrift wird zu jedem Wort gespeichert.',
+  'cost.target.title': 'Zielsprache machen',
+  'cost.target.body': 'Die KI schreibt die Zielsprache aus der Ursprungssprache.',
+  'cost.titlePic.title': 'Titelbild erzeugen',
+  'cost.titlePic.body': 'Ein KI-Bild für den Abschnitt (beim ersten Mal mit der Figuren-Planung).',
+  'cost.titlePic.note': 'Beim ersten Mal wird der ganze Dialog für feste Figuren gelesen.',
+  'cost.scenes.title': 'Dialogbilder',
+  'cost.scenes.body': 'Zuerst Figuren, dann {n} Bilder der Szene.',
+  'cost.scenes.note': 'Zuerst ein Testbild. Dann die Szenen.',
+  'cost.test.title': 'Testbild',
+  'cost.test.body': 'Ein Bild zum Prüfen von Stil, Alter und Szene, bevor alle Dialogbilder entstehen.',
+  'cost.test.note': 'So spart man die weiteren Bilder, falls der Stil nicht stimmt.',
+  'cost.allTitles.title': 'Alle Titelbilder',
+  'cost.allTitles.body': '{n} Titelbilder für alle Abschnitte.',
+  'cost.allScenes.title': 'Alle Dialogbilder neu',
+  'cost.allScenes.body': 'Figuren neu, danach alle {scenes} Szenenbilder ({n} Abschnitte).',
+  'cost.allScenes.note': 'Bestehende Szenenbilder werden ersetzt.',
+  'cost.ttsRedo.title': 'Audio neu erstellen',
+  'cost.ttsRedo.body': 'Alle {n} {lines} werden erneut gesprochen. Die bisherigen Aufnahmen werden ersetzt.',
+  'cost.ttsRedo.note': 'Nur nötig nach einer Textänderung oder wenn die falsche Sprache gesprochen wurde.',
+  'cost.ttsMissing.title': 'Sprache erzeugen',
+  'cost.ttsMissing.body': '{n} {lines} ohne gespeicherte Aufnahme.',
+  'cost.ttsMissing.note': 'Schon gespeicherte Zeilen kosten beim Abspielen nichts mehr.',
+  'error.googleCredit': 'Das Guthaben der Google-KI ist aufgebraucht. Bitte in AI Studio aufladen.',
+  'error.failed': 'Anfrage fehlgeschlagen ({status}).',
+  'error.server': 'Server-Fehler ({status}). Bitte später erneut versuchen.',
+  'error.translate': 'Übersetzung fehlgeschlagen.',
 } as const
 
 const en: Partial<Record<MessageKey, string>> = {
@@ -1046,15 +1097,15 @@ const pageBits: Record<Exclude<UiLanguage, 'de'>, Partial<Record<MessageKey, str
 
 const catalogs: Record<UiLanguage, Record<MessageKey, string>> = {
   de,
-  en: complete({ ...en, ...storyChrome.en, ...pageBits.en, ...(restUi.en as Partial<Record<MessageKey, string>>) }),
-  fr: complete({ ...fr, ...storyChrome.fr, ...pageBits.fr, ...(restUi.fr as Partial<Record<MessageKey, string>>) }),
-  fa: complete({ ...fa, ...storyChrome.fa, ...pageBits.fa, ...(restUi.fa as Partial<Record<MessageKey, string>>) }),
-  tr: complete({ ...moreUi.tr, ...storyChrome.tr, ...pageBits.tr, ...(restUi.tr as Partial<Record<MessageKey, string>>) }),
-  ar: complete({ ...moreUi.ar, ...storyChrome.ar, ...pageBits.ar, ...(restUi.ar as Partial<Record<MessageKey, string>>) }),
-  uk: complete({ ...moreUi.uk, ...storyChrome.uk, ...pageBits.uk, ...(restUi.uk as Partial<Record<MessageKey, string>>) }),
-  ti: complete({ ...moreUi.ti, ...storyChrome.ti, ...pageBits.ti, ...(restUi.ti as Partial<Record<MessageKey, string>>) }),
-  so: complete({ ...moreUi.so, ...storyChrome.so, ...pageBits.so, ...(restUi.so as Partial<Record<MessageKey, string>>) }),
-  es: complete({ ...moreUi.es, ...storyChrome.es, ...pageBits.es, ...(restUi.es as Partial<Record<MessageKey, string>>) }),
+  en: complete({ ...en, ...storyChrome.en, ...pageBits.en, ...(restUi.en as Partial<Record<MessageKey, string>>), ...(costUi.en as Partial<Record<MessageKey, string>>) }),
+  fr: complete({ ...fr, ...storyChrome.fr, ...pageBits.fr, ...(restUi.fr as Partial<Record<MessageKey, string>>), ...(costUi.fr as Partial<Record<MessageKey, string>>) }),
+  fa: complete({ ...fa, ...storyChrome.fa, ...pageBits.fa, ...(restUi.fa as Partial<Record<MessageKey, string>>), ...(costUi.fa as Partial<Record<MessageKey, string>>) }),
+  tr: complete({ ...moreUi.tr, ...storyChrome.tr, ...pageBits.tr, ...(restUi.tr as Partial<Record<MessageKey, string>>), ...(costUi.tr as Partial<Record<MessageKey, string>>) }),
+  ar: complete({ ...moreUi.ar, ...storyChrome.ar, ...pageBits.ar, ...(restUi.ar as Partial<Record<MessageKey, string>>), ...(costUi.ar as Partial<Record<MessageKey, string>>) }),
+  uk: complete({ ...moreUi.uk, ...storyChrome.uk, ...pageBits.uk, ...(restUi.uk as Partial<Record<MessageKey, string>>), ...(costUi.uk as Partial<Record<MessageKey, string>>) }),
+  ti: complete({ ...moreUi.ti, ...storyChrome.ti, ...pageBits.ti, ...(restUi.ti as Partial<Record<MessageKey, string>>), ...(costUi.ti as Partial<Record<MessageKey, string>>) }),
+  so: complete({ ...moreUi.so, ...storyChrome.so, ...pageBits.so, ...(restUi.so as Partial<Record<MessageKey, string>>), ...(costUi.so as Partial<Record<MessageKey, string>>) }),
+  es: complete({ ...moreUi.es, ...storyChrome.es, ...pageBits.es, ...(restUi.es as Partial<Record<MessageKey, string>>), ...(costUi.es as Partial<Record<MessageKey, string>>) }),
 }
 
 export function translate(

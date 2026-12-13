@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type AiPoints } from '../api/client'
+import { useI18n } from '../i18n/I18nContext'
+import { shownError } from '../i18n/shownError'
 import type { CostEstimate } from '../lib/costEstimates'
 
 interface CostConfirmDialogProps {
@@ -13,6 +15,7 @@ export function CostConfirmDialog({
   onConfirm,
   onCancel,
 }: CostConfirmDialogProps) {
+  const { t } = useI18n()
   const [points, setPoints] = useState<AiPoints | null>(null)
 
   useEffect(() => {
@@ -49,22 +52,24 @@ export function CostConfirmDialog({
           ))}
         </ul>
         <p className="cost-dialog-total">
-          <span>Gesamt (geschätzt)</span>
+          <span>{t('cost.total')}</span>
           <strong>{estimate.totalHint}</strong>
         </p>
         {points && !blocked && (
           <p className="cost-dialog-note muted">
-            {points.unlimited ? 'KI-Punkte: unbegrenzt' : `Du hast noch ${points.balance ?? 0} KI-Punkte.`}
+            {points.unlimited ? t('cost.unlimited') : t('cost.balance', { n: points.balance ?? 0 })}
           </p>
         )}
-        {blocked && points?.message && <p className="cost-dialog-note">{points.message}</p>}
+        {blocked && points?.message && (
+          <p className="cost-dialog-note">{shownError(points.message, t)}</p>
+        )}
         {estimate.note && <p className="cost-dialog-note muted">{estimate.note}</p>}
         <div className="cost-dialog-actions">
           <button type="button" className="btn btn-ghost" onClick={onCancel}>
-            Abbrechen
+            {t('common.cancel')}
           </button>
           <button type="button" className="btn btn-primary" onClick={onConfirm} disabled={blocked}>
-            Fortfahren
+            {t('cost.go')}
           </button>
         </div>
       </div>
