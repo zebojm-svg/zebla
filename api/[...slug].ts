@@ -3172,8 +3172,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         res.status(400).json({ error: 'Diese Mimik gibt es nicht.' })
         return
       }
-      if (part !== 'blink' && part !== 'gaze' && part !== 'gesture') {
-        res.status(400).json({ error: 'Augen, Blick oder Hand fehlen.' })
+      if (part !== 'blink' && part !== 'gaze' && part !== 'gesture' && part !== 'mouth') {
+        res.status(400).json({ error: 'Augen, Blick, Hand oder Mund fehlen.' })
         return
       }
       await gateAi(user.uid)

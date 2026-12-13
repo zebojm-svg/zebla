@@ -11,8 +11,10 @@ import {
   livingGazePrompt,
   livingGesturePrompt,
   livingJobs,
+  livingMouthPrompt,
   livingParts,
   livingSameExcept,
+  writeBenchMouth,
   writeMimicLiving,
   type StageMimicShot,
 } from '../shared/film-mimic.ts'
@@ -66,6 +68,13 @@ const page = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
 const ui = readFileSync(new URL('../src/story/FilmSceneBase.tsx', import.meta.url), 'utf8')
 const api = readFileSync(new URL('../lib/film-stage-beautify.ts', import.meta.url), 'utf8')
+const mouth = livingMouthPrompt('Ramo', ['Schöme']).toLowerCase()
+if (!mouth.includes('only ramo')) fail('im Weiten öffnet sich nur der Mund des Sprechers')
+if (!mouth.includes('schöme') && !mouth.includes('schoeme')) fail('die andere Person bleibt')
+const mouths = writeBenchMouth(undefined, { name: 'Ramo', url: 'https://example/mund.png' }, (a, b) => a === b)
+if (mouths[0]?.url !== 'https://example/mund.png') fail('der Mund hängt an dieser Person')
+if (!page.includes("kind === 'halbnah'")) fail('Lebendig gilt auch für Beide halbnah')
+if (!page.includes('mouthUrl')) fail('Abspielen nimmt den Mund nur beim Sprecher')
 if (!page.includes('slideshow.living')) fail('Schalter Lebendig im Abspielen')
 if (!page.includes('isAnimalFigure')) fail('Tiere bekommen im Abspielen keine Animation')
 if (!page.includes('150')) fail('Blinzeln dauert etwa 150 ms')

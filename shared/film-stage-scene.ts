@@ -664,6 +664,13 @@ function firstOther(options: FrameHint[], previous: FrameHint | undefined): Fram
   return options.find((item) => !sameHint(item, previous)) ?? options[0]!
 }
 
+/** Gesicht oder Person, nicht ein Ding. Die Bank verschwindet in so einer Aufnahme. */
+function personCloseup(hint: FrameHint, people: string[]): boolean {
+  if ((hint.kind === 'mimik' || hint.kind === 'schulter') && hint.name) return true
+  if (hint.kind !== 'nah' || !hint.name) return false
+  return people.some((person) => sameFigureName(person, hint.name ?? ''))
+}
+
 /**
  * Erste Zeile Totale. Sprechen wechselt Schulter und Nah.
  * Eine Handlung auf ein gefundenes Ding wird Nah auf das Ding, eine Handlung einer Person Nah auf die Person, sonst halbnah.
@@ -696,6 +703,7 @@ export function suggestFramesForScene(input: {
   const out = new Map<string, FrameHint>()
   const spoken = new Map<string, number>()
   let previous: FrameHint | undefined
+  let closeStreak = 0
   for (const panel of input.panels) {
     if (panel.chosen?.kind) {
       const chosen: FrameHint = {
@@ -705,6 +713,7 @@ export function suggestFramesForScene(input: {
       }
       out.set(panel.id, chosen)
       previous = chosen
+      closeStreak = personCloseup(chosen, panel.people) ? closeStreak + 1 : 0
       continue
     }
     const speaker = panel.speaker?.trim() ?? ''
@@ -793,7 +802,14 @@ export function suggestFramesForScene(input: {
         { kind: 'totale' },
       ]
     }
-    const picked = panel.isFirst ? options[0]! : firstOther(options, previous)
+    let picked = panel.isFirst ? options[0]! : firstOther(options, previous)
+    const conversation = panel.people.length >= 2 && (panel.lineKind === 'speech' || !panel.lineKind)
+    if (conversation && personCloseup(picked, panel.people) && closeStreak >= 2) {
+      picked = { kind: 'halbnah' }
+      closeStreak = 0
+    } else {
+      closeStreak = personCloseup(picked, panel.people) ? closeStreak + 1 : 0
+    }
     out.set(panel.id, picked)
     previous = picked
   }
@@ -1375,7 +1391,21 @@ export function plannedMimicFrames(
     if (item.hand) continue
     if (item.lineKind && item.lineKind !== 'speech') continue
     const hint = hints.get(item.id)
-    if (!hint || hint.kind !== 'mimik' || !hint.name || !hint.mood) continue
+    if (!hint) continue
+    if (hint.kind === 'halbnah') {
+      const panel = board.panels.find((candidate) => candidate.id === item.id)
+      let rect: Pick<StageFrame, 'x' | 'y' | 'w' | 'h'> = { x: 0, y: 0, w: 1, h: 1 }
+      if (panel) {
+        try {
+          rect = rectForPanel(dialog, board, panel, 'halbnah')
+        } catch {
+          rect = { x: 0, y: 0, w: 1, h: 1 }
+        }
+      }
+      out.push({ id: item.id, frame: { kind: 'halbnah', ...rect, plan: true } })
+      continue
+    }
+    if (hint.kind !== 'mimik' || !hint.name || !hint.mood) continue
     out.push({
       id: item.id,
       frame: { kind: 'mimik', name: hint.name, mood: hint.mood, x: 0, y: 0, w: 1, h: 1, plan: true },

@@ -38,10 +38,13 @@ import { sameFigureName, shownPlacementAction } from '../shared/film-figure-shee
 import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
+import { watchBase } from '../shared/film-stage-scene.js'
 import {
   isLivingStory,
+  livingMouthPrompt,
   livingPrompt,
   livingSameExcept,
+  writeBenchMouth,
   type LivingPart,
   mimicCropFractions,
   mimicFaceIsClose,
@@ -848,10 +851,14 @@ async function livingOnlyThePart(base: Buffer, painted: Buffer, part: LivingPart
     const small = async (buf: Buffer) =>
       sharp(buf).resize({ width: 512, withoutEnlargement: true }).jpeg({ quality: 60 }).toBuffer()
     const [left, right] = await Promise.all([small(base), small(painted)])
-    const what = part === 'gesture' ? 'der Hand' : 'der Augen'
+    const what = part === 'gesture' ? 'der Hand' : part === 'mouth' ? 'dem Mund dieser einen Person' : 'der Augen'
+    const extra =
+      part === 'mouth'
+        ? 'false, wenn die andere Person, die Bank, die Kleidung, der Hintergrund oder der Ausschnitt sich ändert.'
+        : `false, wenn sich ausser ${what} noch etwas geändert hat: Gesicht, Haare, Mund, Kleidung, Hintergrund oder der Ausschnitt.`
     const answer = await chatJsonWithImages<{ gleich?: unknown }>(
       'Du vergleichst zwei Bilder. Das erste ist die Vorlage, das zweite die Änderung. Nur JSON, kein neues Bild.',
-      `Ist ausser ${what} alles gleich? Antworte {"gleich":true} oder {"gleich":false}. false, wenn sich ausser ${what} noch etwas geändert hat: Gesicht, Haare, Mund, Kleidung, Hintergrund oder der Ausschnitt.`,
+      `Ist ausser ${what} alles gleich? Antworte {"gleich":true} oder {"gleich":false}. ${extra}`,
       [
         { mimeType: 'image/jpeg', data: left.toString('base64') },
         { mimeType: 'image/jpeg', data: right.toString('base64') },
@@ -881,6 +888,47 @@ export async function paintLivingEdit(
   }
   if (part === 'gesture' && mood !== 'spricht') {
     throw new Error('Die Hand gibt es nur, wenn die Person spricht.')
+  }
+  if (part === 'mouth') {
+    const found = watchBase(dialog, board, panelId)
+    if (!found?.url) throw new Error('Zuerst das Grundbild.')
+    const got = await fetchImageBuffer(found.url, 15_000)
+    if (!got) throw new Error('Das Grundbild lässt sich nicht lesen.')
+    const others = (found.holder.stagePeopleBoxes ?? []).map((box) => box.name).filter((item) => item.trim())
+    const paintOnce = async () => {
+      const parts = shoulderParts({
+        prompt: livingMouthPrompt(name, others),
+        images: [
+          {
+            preface: 'This is the wide picture to edit. Keep every pixel except the one mouth named below.',
+            mimeType: got.mimeType || 'image/png',
+            data: got.buffer.toString('base64'),
+          },
+        ],
+      })
+      return paintGeminiParts(parts, '4K')
+    }
+    let painted: Buffer
+    try {
+      painted = await paintOnce()
+    } catch (err) {
+      throw new Error(stillEditImageErrorDe(err))
+    }
+    if (!(await livingOnlyThePart(got.buffer, painted, 'mouth'))) {
+      try {
+        painted = await paintOnce()
+      } catch {
+        return { dialog, board, previewUrl: '' }
+      }
+      if (!(await livingOnlyThePart(got.buffer, painted, 'mouth'))) {
+        return { dialog, board, previewUrl: '' }
+      }
+    }
+    const previewUrl = await uploadPng(painted, `film-stills/${dialogId}/lebendig-mund-${randomUUID()}.png`)
+    const saved = await savePanelPatch(dialogId, userId, found.holder.id, profile, (fresh) => ({
+      stageBenchMouths: writeBenchMouth(fresh.stageBenchMouths, { name, url: previewUrl }, sameFigureName),
+    }))
+    return { ...saved, previewUrl }
   }
   const master = sceneMasterOf(dialog, board, panelId)
   if (!master) throw new Error('Dieses Bild gibt es nicht.')

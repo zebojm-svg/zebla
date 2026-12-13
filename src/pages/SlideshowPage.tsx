@@ -48,7 +48,7 @@ import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
-import { frameViewBox, isAnimalFigure, watchMove, watchPicture } from '../../shared/film-stage-scene'
+import { frameViewBox, isAnimalFigure, watchBase, watchMove, watchPicture } from '../../shared/film-stage-scene'
 import type { DialogLine } from '../../shared/types'
 
 function actionSentence(line: DialogLine): string {
@@ -174,6 +174,7 @@ function SceneZoom({
   gazeUrl,
   gestureUrl,
   gestureLineId,
+  mouthUrl,
 }: {
   url: string
   frame: { x: number; y: number; w: number; h: number; kind?: string; name?: string; mood?: string }
@@ -184,6 +185,7 @@ function SceneZoom({
   gazeUrl?: string
   gestureUrl?: string
   gestureLineId?: string
+  mouthUrl?: string
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [viewAspect, setViewAspect] = useState(16 / 9)
@@ -298,13 +300,15 @@ function SceneZoom({
     return () => window.clearTimeout(timer)
   }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
   const src =
-    alive && pose === 'blink' && blinkUrl
-      ? blinkUrl
-      : alive && pose === 'gaze' && gazeUrl
-        ? gazeUrl
-        : alive && pose === 'gesture' && gestureUrl
-          ? gestureUrl
-          : url
+    alive && mouthUrl
+      ? mouthUrl
+      : alive && pose === 'blink' && blinkUrl
+        ? blinkUrl
+        : alive && pose === 'gaze' && gazeUrl
+          ? gazeUrl
+          : alive && pose === 'gesture' && gestureUrl
+            ? gestureUrl
+            : url
   const [layer, setLayer] = useState(url)
   const [under, setUnder] = useState<string | null>(null)
   const layerRef = useRef(url)
@@ -1238,12 +1242,30 @@ export function SlideshowPage() {
                 playing={playingPictures}
                 alive={
                   living &&
-                  shownPicture.frame.kind === 'mimik' &&
-                  !isAnimalFigure(dialog, shownPicture.frame.name || '')
+                  ((shownPicture.frame.kind === 'mimik' &&
+                    !isAnimalFigure(dialog, shownPicture.frame.name || '')) ||
+                    shownPicture.frame.kind === 'halbnah')
                 }
-                blinkUrl={mimicFace?.blinkUrl || mimicFace?.eyesUrl}
-                gazeUrl={mimicFace?.gazeUrl}
-                gestureUrl={shownPicture.frame.mood === 'spricht' ? mimicFace?.gestureUrl : undefined}
+                blinkUrl={shownPicture.frame.kind === 'mimik' ? mimicFace?.blinkUrl || mimicFace?.eyesUrl : undefined}
+                gazeUrl={shownPicture.frame.kind === 'mimik' ? mimicFace?.gazeUrl : undefined}
+                gestureUrl={
+                  shownPicture.frame.kind === 'mimik' && shownPicture.frame.mood === 'spricht'
+                    ? mimicFace?.gestureUrl
+                    : undefined
+                }
+                mouthUrl={
+                  shownPicture.frame.kind === 'halbnah' && spokenLine
+                    ? (picture && board
+                        ? watchBase(dialog, board, picture.id)?.holder.stageBenchMouths ?? []
+                        : []
+                      ).find(
+                        (shot) =>
+                          Boolean(shot.url) &&
+                          sameFigureName(shot.name, spokenLine.speaker) &&
+                          !isAnimalFigure(dialog, shot.name),
+                      )?.url
+                    : undefined
+                }
                 gestureLineId={
                   spokenLine &&
                   (spokenLine.nativeText || spokenLine.text || '').trim().split(/\s+/).filter(Boolean).length >= 6

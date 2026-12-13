@@ -169,7 +169,16 @@ export async function applyAbsentMimic(
   profile?: UserProfile | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
   const { dialog, board } = await loadBoard(dialogId, userId, profile)
-  const writes = [...thingFramesInsteadOfMimic(dialog, board), ...absentMimicFrames(dialog, board)]
+  const bench = stageSceneGroups(dialog, board).flatMap((group) => {
+    const id = group.panelIds[0]
+    if (!id) return []
+    return plannedMimicFrames(dialog, board, id).filter((item) => {
+      if (item.frame.kind !== 'halbnah') return false
+      const panel = board.panels.find((candidate) => candidate.id === item.id)
+      return panel?.stageFrame?.kind !== 'halbnah'
+    })
+  })
+  const writes = [...thingFramesInsteadOfMimic(dialog, board), ...absentMimicFrames(dialog, board), ...bench]
   if (!writes.length) return { dialog, board }
   const next: FilmStoryboard = {
     ...board,
