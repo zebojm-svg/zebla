@@ -5179,6 +5179,17 @@ html[dir='rtl'] .slideshow-topbar {
   overflow-x: visible;
 }
 
+.film-shot-wrap {
+  flex: 0 0 7.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.film-shot-wrap .film-shot {
+  width: 100%;
+}
+
 .film-shot {
   flex: 0 0 7.25rem;
   margin: 0;
@@ -5343,7 +5354,8 @@ html[dir='rtl'] .slideshow-topbar {
     width: 100%;
   }
 
-  .film-shot {
+  .film-shot,
+  .film-shot-wrap {
     flex-basis: 42%;
   }
 

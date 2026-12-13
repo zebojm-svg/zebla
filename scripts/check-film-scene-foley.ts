@@ -140,14 +140,11 @@ if (!bedSrc.includes('MUSIC_DUCK')) fail('beim Sprechen deutlich leiser')
 
 const playSrc = readFileSync(new URL('../src/pages/SlideshowPage.tsx', import.meta.url), 'utf8')
 if (!playSrc.includes('slideshow.music')) fail('Abspielen hat den Schalter Musik')
-if (!playSrc.includes('FoleyChip')) fail('Pro Bild ein Geräusch-Schild')
-const railAt = playSrc.indexOf('slideshow-rail')
-const chipAt = playSrc.indexOf('<FoleyChip')
-if (railAt < 0 || chipAt < railAt) fail('Geräusch-Schild in der rechten Leiste')
-const imageWrap = playSrc.slice(playSrc.indexOf('slideshow-image-wrap'), railAt)
-if (imageWrap.includes('FoleyChip')) fail('Geräusch-Schild nicht über dem Bild')
-if (!playSrc.includes('!isPublic || (!playingPictures && !speaking)')) {
-  fail('Zuschauer sehen das Schild nur in der Pause')
+if (playSrc.includes('FoleyChip')) fail('Geräusch-Auswahl nicht im Abspielen')
+const boardSrc = readFileSync(new URL('../src/story/FilmStoryboardPage.tsx', import.meta.url), 'utf8')
+if (!boardSrc.includes('<FoleyChip')) fail('Pro Bild ein Geräusch-Schild auf der Bilder-Seite')
+if (boardSrc.indexOf('<FoleyChip') < boardSrc.indexOf('film-shot-wrap')) {
+  fail('Geräusch-Schild sitzt unter dem Bild, nicht im Knopf')
 }
 const chipSrc = readFileSync(new URL('../src/story/FoleyChip.tsx', import.meta.url), 'utf8')
 if (!chipSrc.includes('shownFoleyName')) fail('Geräuschnamen folgen der Oberflächen-Sprache')

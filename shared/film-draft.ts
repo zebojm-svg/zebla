@@ -20,15 +20,41 @@ export const FILM_DRAFT_MODES: Array<{ id: FilmDraftMode; label: string; hint: s
   },
 ]
 
+export function titleWords(title: string): string[] {
+  return title.trim().split(/\s+/).filter(Boolean)
+}
+
+/** 2 bis 5 Wörter. Kein abgeschnittener Satz. */
+export function titleIsShort(title: string): boolean {
+  const count = titleWords(title).length
+  return count >= 2 && count <= 5
+}
+
+export function firstPromptLine(prompt: string): string {
+  return (
+    prompt
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line.length > 0) || ''
+  )
+}
+
 export function resolvedFilmTitle(title: string, prompt: string): string {
   const typed = title.trim()
-  if (typed) return typed
-  const first = prompt
-    .split('\n')
-    .map((line) => line.trim())
-    .find((line) => line.length > 0)
-  if (first) return first.slice(0, 80)
+  if (typed && typed !== EMPTY_FILM_TITLE) return typed
+  const first = firstPromptLine(prompt)
+  if (titleIsShort(first)) return first
   return EMPTY_FILM_TITLE
+}
+
+/** Der gespeicherte Titel ist der abgeschnittene Auftrag, oder er fehlt noch. */
+export function titleNeedsShortening(title: string | undefined, prompt: string | undefined): boolean {
+  const stored = (title || '').trim()
+  const first = firstPromptLine(prompt || '')
+  if (!stored || stored === EMPTY_FILM_TITLE) return Boolean(first)
+  if (titleIsShort(stored)) return false
+  if (!first) return true
+  return first.startsWith(stored) || stored.startsWith(first.slice(0, Math.min(40, first.length)))
 }
 
 export function displayFilmTitle(title: string | undefined | null): string {

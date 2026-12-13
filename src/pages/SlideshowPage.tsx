@@ -23,7 +23,7 @@ import {
 } from '../lib/preferences'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
-import { estimateMissingTts, estimateRegenerateTts, estimateWordPhonetic } from '../lib/costEstimates'
+import { estimateMissingTts, estimateRegenerateTts } from '../lib/costEstimates'
 import { exportDialogJson, exportDialogText } from '../utils/exportDialog'
 import {
   lineGermanPlayback,
@@ -36,12 +36,11 @@ import {
 import { TTS_ENSURE_BATCH } from '../../shared/tts-batch'
 import { actionHoldMs, foleyForPicture, moodForScene, type FoleyKind } from '../../shared/film-scene-foley'
 import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
-import { lineNeedsWordPhonetic } from '../../shared/word-glow'
 import { sameFigureName } from '../../shared/film-figure-sheet'
 import { inferDialogLineKind } from '../../shared/types'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { loadLibraryClip, loadLibraryClips } from '../story/libraryAudio'
-import { FoleyChip } from '../story/FoleyChip'
+import { useQuietStoryOpen } from '../story/quietStoryOpen'
 import { useI18n } from '../i18n/I18nContext'
 import { shownError } from '../i18n/shownError'
 import { shownSpeaker } from '../i18n/shownSpeaker'
@@ -70,23 +69,6 @@ function pictureHeard(
     })
     .map((line) => `${line.nativeText || ''} ${line.text || ''} ${line.cueSound || ''}`)
   return [sceneTitle, panel.stagePlaceKey, panel.caption, panel.soundCue, ...bits].filter(Boolean).join(' ')
-}
-
-/** Ort, Satz und Bildzeile, ohne den gespeicherten Ton. Der Ton gilt nur, wenn der Satz ihn trägt. */
-function pictureStory(
-  dialog: Dialog,
-  panel: { lineIds?: string[]; stagePlaceKey?: string; caption?: string },
-  sceneTitle?: string,
-): string {
-  const ids = new Set(panel.lineIds ?? [])
-  const lines = dialog.sections.flatMap((section) => section.lines).filter((line) => ids.has(line.id))
-  const bits = lines
-    .filter((line) => {
-      const kind = inferDialogLineKind(line)
-      return kind === 'action' || kind === 'narrator'
-    })
-    .map((line) => `${line.nativeText || ''} ${line.text || ''} ${line.cueSound || ''}`)
-  return [sceneTitle, panel.stagePlaceKey, panel.caption, ...bits].filter(Boolean).join(' ')
 }
 
 function soundsForPicture(cue: string | undefined, ...parts: Array<string | undefined>): FoleyKind[] {
@@ -409,14 +391,13 @@ export function SlideshowPage() {
   }
   const [rate, setRate] = useState(0.85)
   const [highlightWords, setHighlightWords] = useState(true)
-  const [living, setLiving] = useState(false)
+  const [living, setLiving] = useState(true)
   const [loading, setLoading] = useState(true)
   const [ttsHint, setTtsHint] = useState('')
   const [audioBusy, setAudioBusy] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
   const [audioStatus, setAudioStatus] = useState('')
-  const [phoneticNote, setPhoneticNote] = useState('')
   const [toolsOpen, setToolsOpen] = useState(false)
   const [useCloudTts, setUseCloudTtsState] = useState(true)
   const [showTargetText, setShowTargetTextState] = useState(true)
@@ -424,6 +405,7 @@ export function SlideshowPage() {
   const [showTranslation, setShowTranslationState] = useState(true)
   const [musicOn, setMusicOn] = useState(true)
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
+  useQuietStoryOpen(dialog, setDialog, !isPublic)
 
   const { speakFrom, stop, speaking, activeLineId, highlightIndex, cloudTtsReady, ttsError } =
     useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog,     {
@@ -1358,63 +1340,9 @@ export function SlideshowPage() {
             ))
           ) : null}
         </PinchZoomSurface>
-        {!isPublic &&
-        needsRomanization(dialog.targetLanguage) &&
-        dialog.sections.some((section) =>
-          section.lines.some(
-            (line) => inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
-          ),
-        ) ? (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm play-phonetic-btn"
-            disabled={audioBusy}
-            onClick={() => {
-              void (async () => {
-                if (!(await confirmCost(estimateWordPhonetic(t)))) return
-                setAudioBusy(true)
-                setPhoneticNote('')
-                try {
-                  const { dialog: next } = await api.ai.wordPhonetic(dialog.id)
-                  setDialog(next)
-                  const still = next.sections.some((section) =>
-                    section.lines.some(
-                      (line) =>
-                        inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
-                    ),
-                  )
-                  setPhoneticNote(still ? t('slideshow.phoneticPartial') : t('slideshow.phoneticDone'))
-                } catch (err) {
-                  setPhoneticNote(err instanceof Error ? err.message : t('common.error'))
-                } finally {
-                  setAudioBusy(false)
-                }
-              })()
-            }}
-          >
-            {audioBusy ? t('slideshow.wait') : t('slideshow.phoneticBtn')}
-          </button>
-        ) : null}
-        {phoneticNote ? <p className="play-phonetic-note">{phoneticNote}</p> : null}
       </div>
 
       <div className="slideshow-controls slideshow-controls--dock slideshow-rail">
-        {picture && (!isPublic || (!playingPictures && !speaking)) ? (
-          <FoleyChip
-            soundCue={picture.soundCue}
-            heard={pictureStory(
-              dialog,
-              picture,
-              board?.scenes.find((scene) => scene.id === picture.sceneId)?.title,
-            )}
-            disabled={isPublic}
-            onChange={(soundCue) => {
-              void api.ai.filmStoryboardCues(dialog.id, picture.id, { soundCue }).then(({ dialog: next }) => {
-                setDialog(next)
-              })
-            }}
-          />
-        ) : null}
         <div className="slideshow-nav-row">
           <button
             type="button"

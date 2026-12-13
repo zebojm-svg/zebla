@@ -13,6 +13,7 @@ import {
   applyBirkenbihlDialog,
   fillMissingSourceLanguage,
   fillWordPhonetics,
+  suggestShortFilmTitle,
   remapLinesToSections,
   spreadPhoneticsOntoLine,
   splitIntoSections,
@@ -36,6 +37,7 @@ import { formatCharacterBibleForPrompt } from './visual-script.js'
 import type { ChatMessage, Dialog, DialogLength, DialogSection } from '../shared/types.js'
 import { inferDialogLineKind, languageName } from '../shared/types.js'
 import { lineNeedsWordPhonetic } from '../shared/word-glow.js'
+import { titleNeedsShortening } from '../shared/film-draft.js'
 import {
   countFilledTargetSpeech,
   countMissingSourceText,
@@ -353,6 +355,14 @@ export async function handleTranslate(req: VercelRequest, res: VercelResponse) {
         }
       }
     }
+    try {
+      const pending = processed.filter(
+        (line) => inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
+      )
+      if (pending.length) processed = await fillWordPhonetics(processed, targetLanguage)
+    } catch {
+      // Zielsprache bleibt. Die Lautschrift kommt beim nächsten Öffnen.
+    }
     const sections = remapLinesToSections(dialog.sections, processed)
     const updated = await updateDialog(
       dialog.id,
@@ -513,6 +523,36 @@ export async function handleWordPhonetic(req: VercelRequest, res: VercelResponse
       : spread
     const sections = remapLinesToSections(dialog.sections, processed)
     const updated = await updateDialog(dialog.id, user.uid, { sections }, profile)
+    res.json({ dialog: updated })
+  } catch (err) {
+    sendError(res, err)
+  }
+}
+
+export async function handleShortTitle(req: VercelRequest, res: VercelResponse) {
+  try {
+    const user = await requireAuth(req)
+    const profile = await requireProfile(user.uid)
+    const body = req.body as { dialogId?: string }
+    const dialogId = dialogIdFromRequest(req, body)
+    if (!dialogId) {
+      res.status(400).json({ error: 'dialogId fehlt.' })
+      return
+    }
+    const dialog = await getDialog(dialogId, user.uid, profile)
+    if (!dialog) {
+      res.status(404).json({ error: 'Dialog nicht gefunden.' })
+      return
+    }
+    const prompt = dialog.filmPrompt || dialog.creationPrompt || ''
+    if (dialog.userId !== user.uid || !titleNeedsShortening(dialog.title, prompt)) {
+      res.json({ dialog })
+      return
+    }
+    await assertCanUseAi(profile)
+    await consumeQuota(profile, 'aiCalls')
+    const title = await suggestShortFilmTitle(prompt || dialog.title)
+    const updated = await updateDialog(dialog.id, user.uid, { title }, profile)
     res.json({ dialog: updated })
   } catch (err) {
     sendError(res, err)
