@@ -360,13 +360,13 @@ function SceneZoom({
     }
   }, [faceKey])
   useEffect(() => {
-    if (!decoded || !mouthUrl || !mouthClosedUrl) return
-    const open = playUrlFrom(mouthUrl)
+    if (!decoded || !mouthClosedUrl) return
+    const open = playUrlFrom(mouthUrl || url)
     const closed = playUrlFrom(mouthClosedUrl)
     if (active !== open && active !== closed) return
     mouthFlips.current += 1
     frameRef.current?.setAttribute('data-mouth-flips', String(mouthFlips.current))
-  }, [active, decoded, mouthUrl, mouthClosedUrl])
+  }, [active, decoded, mouthUrl, mouthClosedUrl, url])
   useEffect(() => {
     if (!decoded || pose !== 'blink') return
     blinks.current += 1

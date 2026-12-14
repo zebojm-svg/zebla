@@ -206,10 +206,15 @@ export function mouthOpenAt(
     const room = end - start
     const tail = Math.min(mark ? 0.22 : 0.08, room * 0.35)
     if (tail > 0 && timeSec >= end - tail) return false
-    return true
+    // Im Wort im Silbentakt auf und zu, sonst bleibt der Mund bei genauen Wortzeiten fast immer offen.
+    const phase = (timeSec - start) % MOUTH_CYCLE_SEC
+    return phase < MOUTH_CYCLE_SEC * 0.6
   }
   return false
 }
+
+/** Etwa vier Mundbewegungen pro Sekunde, wie eine Silbe. */
+const MOUTH_CYCLE_SEC = 0.24
 
 function syllableSpans(weights: number[], durationSec: number): Array<{ start: number; end: number }> {
   const edge = Math.min(0.15, durationSec * 0.08)
