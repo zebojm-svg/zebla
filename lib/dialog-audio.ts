@@ -150,6 +150,7 @@ async function speakLine(
           spoken: { engine: 'elevenlabs', model: spoken.model, voiceLabel: `${native.name}${accent}` },
         }
       } catch (err) {
+        console.error(`ElevenLabs hat nicht gesprochen (${native.name}), Google spricht.`, err)
         if (engine === 'elevenlabs') {
           throw err instanceof Error ? err : new Error('ElevenLabs hat nicht gesprochen.')
         }

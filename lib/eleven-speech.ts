@@ -85,7 +85,58 @@ export async function elevenNativeVoice(
   gender: 'male' | 'female',
   speakerIndex: number,
 ): Promise<ElevenNativeVoice | null> {
-  return voiceFromTable(await elevenVoiceTable(languageCode), gender, speakerIndex)
+  const table = await elevenVoiceTable(languageCode)
+  const voice = voiceFromTable(table, gender, speakerIndex)
+  if (!voice || voice.inAccount) return voice
+  return ensureInAccount(elevenLanguageCode(languageCode), table, voice)
+}
+
+/**
+ * Eine Stimme aus der Bibliothek spricht über die Schnittstelle erst,
+ * wenn sie im eigenen Konto liegt. Einmal holen, dann in der Tabelle merken.
+ */
+async function ensureInAccount(
+  language: string,
+  table: ElevenVoiceTable,
+  voice: ElevenNativeVoice,
+): Promise<ElevenNativeVoice> {
+  const key = process.env.ELEVENLABS_API_KEY?.trim()
+  if (!key) return voice
+  const remember = async (id: string): Promise<ElevenNativeVoice> => {
+    const next: ElevenNativeVoice = { ...voice, id, inAccount: true }
+    const swap = (list: ElevenNativeVoice[]) => list.map((item) => (item.id === voice.id ? next : item))
+    const updated: ElevenVoiceTable = { ...table, male: swap(table.male), female: swap(table.female) }
+    memory.set(language, updated)
+    await writeStoredTable(language, updated)
+    return next
+  }
+  try {
+    const own = await fetch(`https://api.elevenlabs.io/v1/voices/${voice.id}`, { headers: { 'xi-api-key': key } })
+    if (own.ok) return remember(voice.id)
+    let ownerId = voice.ownerId
+    if (!ownerId) {
+      const row = (await searchLibrary(language)).find((item) => item.voice_id === voice.id)
+      ownerId = row?.public_owner_id?.trim()
+    }
+    if (!ownerId) {
+      console.error(`ElevenLabs: Besitzer der Stimme ${voice.name} (${voice.id}) nicht gefunden.`)
+      return voice
+    }
+    const added = await fetch(`https://api.elevenlabs.io/v1/voices/add/${ownerId}/${voice.id}`, {
+      method: 'POST',
+      headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ new_name: `Zebla ${voice.name}`.slice(0, 60) }),
+    })
+    const data = (await added.json().catch(() => ({}))) as { voice_id?: string; detail?: unknown }
+    if (!added.ok || !data.voice_id) {
+      console.error(`ElevenLabs: Stimme ${voice.name} liess sich nicht ins Konto holen (${added.status}).`, data.detail ?? '')
+      return voice
+    }
+    return remember(data.voice_id)
+  } catch (err) {
+    console.error('ElevenLabs: Stimme ins Konto holen fehlgeschlagen.', err)
+    return voice
+  }
 }
 
 /** Zielsprache mit Zeitstempel. Persisch nur mit eleven_v3, nie mit dem älteren Modell. */

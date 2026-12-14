@@ -8,6 +8,10 @@ export type ElevenNativeVoice = {
   name: string
   gender: 'male' | 'female'
   accent: string
+  /** Besitzer in der Stimmen-Bibliothek. Nötig, um die Stimme ins eigene Konto zu holen. */
+  ownerId?: string
+  /** true, sobald die Stimme im eigenen ElevenLabs-Konto liegt. */
+  inAccount?: boolean
 }
 
 export type ElevenVoiceTable = {
@@ -40,6 +44,7 @@ export function elevenModelsFor(languageCode: string): string[] {
 
 export type LibraryVoiceRow = {
   voice_id?: string
+  public_owner_id?: string
   name?: string
   gender?: string
   accent?: string
@@ -73,6 +78,7 @@ export function pickLibraryVoices(rows: LibraryVoiceRow[]): ElevenVoiceTable {
         name: (row.name || id).trim(),
         gender,
         accent: (row.accent || '').trim(),
+        ...(row.public_owner_id?.trim() ? { ownerId: row.public_owner_id.trim() } : {}),
       })
       if (out.length === 2) break
     }
