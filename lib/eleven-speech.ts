@@ -4,8 +4,10 @@ import {
   elevenLanguageCode,
   elevenModelsFor,
   pickLibraryVoices,
-  voiceFromTable,
+  voiceForCast,
   voiceHasDariAccent,
+  VOICE_TABLE_VERSION,
+  type VoiceCast,
   type ElevenNativeVoice,
   type ElevenVoiceTable,
   type LibraryVoiceRow,
@@ -24,10 +26,12 @@ async function readStoredTable(language: string): Promise<ElevenVoiceTable | nul
     if (!snap.exists) return null
     const data = snap.data() as ElevenVoiceTable | undefined
     if (!data?.male?.length && !data?.female?.length) return null
+    if (data.version !== VOICE_TABLE_VERSION) return null
     return {
       male: data.male ?? [],
       female: data.female ?? [],
       dariAccent: Boolean(data.dariAccent),
+      version: VOICE_TABLE_VERSION,
     }
   } catch {
     return null
@@ -61,7 +65,7 @@ async function searchLibrary(language: string): Promise<LibraryVoiceRow[]> {
   return rows
 }
 
-/** Zwei Frauen und zwei Männer dieser Sprache. Einmal gesucht, dann gespeichert. */
+/** Bis zu sechs Frauen und sechs Männer dieser Sprache. Einmal gesucht, dann gespeichert. */
 export async function elevenVoiceTable(languageCode: string): Promise<ElevenVoiceTable> {
   const language = elevenLanguageCode(languageCode)
   const cached = memory.get(language)
@@ -82,10 +86,61 @@ export async function elevenVoiceTable(languageCode: string): Promise<ElevenVoic
 
 export async function elevenNativeVoice(
   languageCode: string,
-  gender: 'male' | 'female',
-  speakerIndex: number,
+  cast: VoiceCast,
 ): Promise<ElevenNativeVoice | null> {
-  return voiceFromTable(await elevenVoiceTable(languageCode), gender, speakerIndex)
+  const table = await elevenVoiceTable(languageCode)
+  const voice = voiceForCast(table, cast)
+  if (!voice || voice.inAccount) return voice
+  return ensureInAccount(elevenLanguageCode(languageCode), table, voice)
+}
+
+/**
+ * Eine Stimme aus der Bibliothek spricht über die Schnittstelle erst,
+ * wenn sie im eigenen Konto liegt. Einmal holen, dann in der Tabelle merken.
+ */
+async function ensureInAccount(
+  language: string,
+  table: ElevenVoiceTable,
+  voice: ElevenNativeVoice,
+): Promise<ElevenNativeVoice> {
+  const key = process.env.ELEVENLABS_API_KEY?.trim()
+  if (!key) return voice
+  const remember = async (id: string): Promise<ElevenNativeVoice> => {
+    const next: ElevenNativeVoice = { ...voice, id, inAccount: true }
+    const swap = (list: ElevenNativeVoice[]) => list.map((item) => (item.id === voice.id ? next : item))
+    const current = memory.get(language) ?? table
+    const updated: ElevenVoiceTable = { ...current, male: swap(current.male), female: swap(current.female) }
+    memory.set(language, updated)
+    await writeStoredTable(language, updated)
+    return next
+  }
+  try {
+    const own = await fetch(`https://api.elevenlabs.io/v1/voices/${voice.id}`, { headers: { 'xi-api-key': key } })
+    if (own.ok) return remember(voice.id)
+    let ownerId = voice.ownerId
+    if (!ownerId) {
+      const row = (await searchLibrary(language)).find((item) => item.voice_id === voice.id)
+      ownerId = row?.public_owner_id?.trim()
+    }
+    if (!ownerId) {
+      console.error(`ElevenLabs: Besitzer der Stimme ${voice.name} (${voice.id}) nicht gefunden.`)
+      return voice
+    }
+    const added = await fetch(`https://api.elevenlabs.io/v1/voices/add/${ownerId}/${voice.id}`, {
+      method: 'POST',
+      headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ new_name: `Zebla ${voice.name}`.slice(0, 60) }),
+    })
+    const data = (await added.json().catch(() => ({}))) as { voice_id?: string; detail?: unknown }
+    if (!added.ok || !data.voice_id) {
+      console.error(`ElevenLabs: Stimme ${voice.name} liess sich nicht ins Konto holen (${added.status}).`, data.detail ?? '')
+      return voice
+    }
+    return remember(data.voice_id)
+  } catch (err) {
+    console.error('ElevenLabs: Stimme ins Konto holen fehlgeschlagen.', err)
+    return voice
+  }
 }
 
 /** Zielsprache mit Zeitstempel. Persisch nur mit eleven_v3, nie mit dem älteren Modell. */

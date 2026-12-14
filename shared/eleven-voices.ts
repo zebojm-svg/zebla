@@ -8,6 +8,14 @@ export type ElevenNativeVoice = {
   name: string
   gender: 'male' | 'female'
   accent: string
+  /** Besitzer in der Stimmen-Bibliothek. Nötig, um die Stimme ins eigene Konto zu holen. */
+  ownerId?: string
+  /** true, sobald die Stimme im eigenen ElevenLabs-Konto liegt. */
+  inAccount?: boolean
+  /** young, middle_aged oder old, wie die Bibliothek es angibt. */
+  age?: string
+  /** true, wenn die Stimme zum Erzählen gedacht ist. */
+  narrator?: boolean
 }
 
 export type ElevenVoiceTable = {
@@ -15,6 +23,19 @@ export type ElevenVoiceTable = {
   female: ElevenNativeVoice[]
   /** true, wenn eine Stimme selbst Dari-Akzent hat. */
   dariAccent: boolean
+  /** Fassung der Tabelle. Ältere Tabellen werden neu gesucht. */
+  version?: number
+}
+
+export const VOICE_TABLE_VERSION = 2
+
+/** Wer spricht: daraus folgt eine feste Stimme pro Person. */
+export type VoiceCast = {
+  gender: 'male' | 'female'
+  /** Stelle unter den Sprechern gleichen Geschlechts (ohne Erzähler). */
+  slot: number
+  narrator: boolean
+  child: boolean
 }
 
 /** Vom älteren Modell gesprochen. Persisch und Dari stehen nicht darin. */
@@ -40,7 +61,12 @@ export function elevenModelsFor(languageCode: string): string[] {
 
 export type LibraryVoiceRow = {
   voice_id?: string
+  public_owner_id?: string
   name?: string
+  age?: string
+  use_case?: string
+  descriptive?: string
+  description?: string
   gender?: string
   accent?: string
   language?: string | null
@@ -55,7 +81,10 @@ export function voiceHasDariAccent(voice: { name?: string; accent?: string; loca
   return DARI_ACCENT.test(`${voice.accent || ''} ${voice.name || ''} ${voice.locale || ''}`)
 }
 
-/** Zwei Frauen und zwei Männer, die am häufigsten genutzt werden. */
+const NARRATOR_HINT = /narrat|storytell|audiobook|erzähl/i
+const CHILD_HINT = /\b(child|kid|boy|girl|teen)\b|kinder/i
+
+/** Bis zu sechs Frauen und sechs Männer, die am häufigsten genutzt werden. */
 export function pickLibraryVoices(rows: LibraryVoiceRow[]): ElevenVoiceTable {
   const usable = rows.filter((row) => row.voice_id?.trim() && row.free_users_allowed !== false)
   const ranked = [...usable].sort(
@@ -73,15 +102,38 @@ export function pickLibraryVoices(rows: LibraryVoiceRow[]): ElevenVoiceTable {
         name: (row.name || id).trim(),
         gender,
         accent: (row.accent || '').trim(),
+        ...(row.public_owner_id?.trim() ? { ownerId: row.public_owner_id.trim() } : {}),
+        age: CHILD_HINT.test(`${row.name || ''} ${row.description || ''} ${row.descriptive || ''}`)
+          ? 'young'
+          : (row.age || '').trim(),
+        narrator: NARRATOR_HINT.test(`${row.use_case || ''} ${row.name || ''} ${row.description || ''}`),
       })
-      if (out.length === 2) break
+      if (out.length === 6) break
     }
     return out
   }
   const male = take('male')
   const female = take('female')
   const dariAccent = [...male, ...female].some((voice) => voiceHasDariAccent(voice))
-  return { male, female, dariAccent }
+  return { male, female, dariAccent, version: VOICE_TABLE_VERSION }
+}
+
+/**
+ * Eine feste Stimme pro Person: Der Erzähler bekommt eine Erzählstimme,
+ * Erwachsene nie eine junge Stimme, und zwei Personen teilen sich keine Stimme,
+ * solange die Tabelle genug Stimmen hat.
+ */
+export function voiceForCast(table: ElevenVoiceTable, cast: VoiceCast): ElevenNativeVoice | null {
+  const list = cast.gender === 'male' ? table.male : table.female
+  if (!list.length) return null
+  const young = (voice: ElevenNativeVoice) => voice.age === 'young'
+  const fitting = list.filter((voice) => (cast.child ? young(voice) : !young(voice)))
+  const pool = fitting.length ? fitting : list
+  const narratorVoice = pool.find((voice) => voice.narrator) ?? pool[pool.length - 1]
+  if (cast.narrator) return narratorVoice ?? null
+  const others = pool.length > 1 ? pool.filter((voice) => voice.id !== narratorVoice?.id) : pool
+  const index = ((cast.slot % others.length) + others.length) % others.length
+  return others[index] ?? null
 }
 
 export function voiceFromTable(
