@@ -28,7 +28,7 @@ import {
 import { voicePromptHash } from '../shared/voice-stamp.js'
 import { lineSpeechDirection } from '../shared/line-direction.js'
 import { elevenNativeVoice, elevenSpeakWithTimes, elevenSpeechReady } from './eleven-speech.js'
-import { isDariLanguage } from '../shared/eleven-voices.js'
+import { isDariLanguage, type VoiceCast } from '../shared/eleven-voices.js'
 import { TTS_STORAGE_SPEAKING_RATE } from './tts-storage.js'
 import { isGeminiTtsVoiceName, usesGeminiTts } from '../shared/tts-routing.js'
 import { mp3DurationSeconds } from '../shared/mp3-duration.js'
@@ -50,6 +50,25 @@ function speakerSlot(dialog: Dialog, speaker: string): number {
   const names = uniqueSpeakersInDialog(dialog)
   const i = names.findIndex((n) => matchSpeakerName(n, speaker))
   return i >= 0 ? i : 0
+}
+
+const NARRATOR_NAME = /^(erzähler|erzählerin|narrator)$/i
+const CHILD_LOOK = /\b(kind|kinder|child|kid|mädchen|boy|girl|schüler|schülerin|baby|teen)\b|jährig/i
+
+/**
+ * Feste Stimme pro Person: Stelle unter den Sprechern gleichen Geschlechts,
+ * Erzähler für sich, Kinder nur, wenn ihr Aussehen ein Kind beschreibt.
+ */
+function voiceCast(dialog: Dialog, speaker: string, gender: 'male' | 'female'): VoiceCast {
+  const narrator = NARRATOR_NAME.test(speaker.trim())
+  const same = uniqueSpeakersInDialog(dialog).filter(
+    (name) => !NARRATOR_NAME.test(name.trim()) && getSpeakerVoice(dialog, name).gender === gender,
+  )
+  const slot = Math.max(0, same.findIndex((name) => matchSpeakerName(name, speaker)))
+  const look = (dialog.stageLooks ?? []).find((item) => matchSpeakerName(item.name, speaker))?.appearance ?? ''
+  const young = look.match(/(\d{1,2})\s*-?\s*(jährig|jahre|years)/i)
+  const child = narrator ? false : CHILD_LOOK.test(look) && (!young || Number(young[1]) < 16)
+  return { gender, slot, narrator, child }
 }
 
 function voiceSpeaker(
@@ -136,7 +155,8 @@ async function speakLine(
   }
   const useEleven = engine ? engine === 'elevenlabs' : wantsEleven(dialog)
   if (useEleven) {
-    const native = await elevenNativeVoice(dialog.targetLanguage, voice.gender, speakerIdx)
+    const who = line ? voiceSpeaker(line) : ''
+    const native = await elevenNativeVoice(dialog.targetLanguage, voiceCast(dialog, who, voice.gender))
     if (native) {
       try {
         const spoken = await elevenSpeakWithTimes(speechText, direction, native.id, dialog.targetLanguage)
@@ -150,10 +170,9 @@ async function speakLine(
           spoken: { engine: 'elevenlabs', model: spoken.model, voiceLabel: `${native.name}${accent}` },
         }
       } catch (err) {
-        console.error(`ElevenLabs hat nicht gesprochen (${native.name}), Google spricht.`, err)
-        if (engine === 'elevenlabs') {
-          throw err instanceof Error ? err : new Error('ElevenLabs hat nicht gesprochen.')
-        }
+        // Nicht still auf Google wechseln: sonst klingt dieselbe Person in jeder Zeile anders.
+        console.error(`ElevenLabs hat nicht gesprochen (${native.name}).`, err)
+        throw err instanceof Error ? err : new Error('ElevenLabs hat nicht gesprochen.')
       }
     }
     if (engine === 'elevenlabs') {

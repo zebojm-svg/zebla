@@ -4,8 +4,10 @@ import {
   elevenLanguageCode,
   elevenModelsFor,
   pickLibraryVoices,
-  voiceFromTable,
+  voiceForCast,
   voiceHasDariAccent,
+  VOICE_TABLE_VERSION,
+  type VoiceCast,
   type ElevenNativeVoice,
   type ElevenVoiceTable,
   type LibraryVoiceRow,
@@ -24,10 +26,12 @@ async function readStoredTable(language: string): Promise<ElevenVoiceTable | nul
     if (!snap.exists) return null
     const data = snap.data() as ElevenVoiceTable | undefined
     if (!data?.male?.length && !data?.female?.length) return null
+    if (data.version !== VOICE_TABLE_VERSION) return null
     return {
       male: data.male ?? [],
       female: data.female ?? [],
       dariAccent: Boolean(data.dariAccent),
+      version: VOICE_TABLE_VERSION,
     }
   } catch {
     return null
@@ -61,7 +65,7 @@ async function searchLibrary(language: string): Promise<LibraryVoiceRow[]> {
   return rows
 }
 
-/** Zwei Frauen und zwei Männer dieser Sprache. Einmal gesucht, dann gespeichert. */
+/** Bis zu sechs Frauen und sechs Männer dieser Sprache. Einmal gesucht, dann gespeichert. */
 export async function elevenVoiceTable(languageCode: string): Promise<ElevenVoiceTable> {
   const language = elevenLanguageCode(languageCode)
   const cached = memory.get(language)
@@ -82,11 +86,10 @@ export async function elevenVoiceTable(languageCode: string): Promise<ElevenVoic
 
 export async function elevenNativeVoice(
   languageCode: string,
-  gender: 'male' | 'female',
-  speakerIndex: number,
+  cast: VoiceCast,
 ): Promise<ElevenNativeVoice | null> {
   const table = await elevenVoiceTable(languageCode)
-  const voice = voiceFromTable(table, gender, speakerIndex)
+  const voice = voiceForCast(table, cast)
   if (!voice || voice.inAccount) return voice
   return ensureInAccount(elevenLanguageCode(languageCode), table, voice)
 }
@@ -105,7 +108,8 @@ async function ensureInAccount(
   const remember = async (id: string): Promise<ElevenNativeVoice> => {
     const next: ElevenNativeVoice = { ...voice, id, inAccount: true }
     const swap = (list: ElevenNativeVoice[]) => list.map((item) => (item.id === voice.id ? next : item))
-    const updated: ElevenVoiceTable = { ...table, male: swap(table.male), female: swap(table.female) }
+    const current = memory.get(language) ?? table
+    const updated: ElevenVoiceTable = { ...current, male: swap(current.male), female: swap(current.female) }
     memory.set(language, updated)
     await writeStoredTable(language, updated)
     return next
