@@ -812,10 +812,50 @@ export function withParkKitchen(
   })
 }
 
-export function scenePlanRows(
-  dialog: Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan'> & { id?: string },
-  board: FilmStoryboard,
-): { source: 'regel' | 'gelesen'; rows: ScenePlanRow[] } {
+type PlanDialog = Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan'> & {
+  id?: string
+}
+type PlanResult = { source: 'regel' | 'gelesen'; rows: ScenePlanRow[] }
+
+/** Was den Plan bestimmt. Ändert sich eins davon, wird neu gerechnet. */
+function planInputs(dialog: PlanDialog, board: FilmStoryboard): unknown[] {
+  return [
+    dialog.id,
+    dialog.sections,
+    dialog.sections.length,
+    dialog.filmInventory,
+    dialog.stageFigures,
+    dialog.stagePlaces,
+    dialog.stageScenePlan,
+    board.panels,
+    board.panels.length,
+    board.scenes,
+  ]
+}
+
+const planMemory = new WeakMap<object, WeakMap<object, { inputs: unknown[]; result: PlanResult }>>()
+
+/**
+ * Der Plan der ganzen Geschichte. Die Bilder-Seite fragt ihn pro Bild viele Male ab.
+ * Ohne Zwischenspeicher dauerte das bei 16 Bildern fast 30 Sekunden.
+ */
+export function scenePlanRows(dialog: PlanDialog, board: FilmStoryboard): PlanResult {
+  const inputs = planInputs(dialog, board)
+  let byBoard = planMemory.get(dialog)
+  const kept = byBoard?.get(board)
+  if (kept && kept.inputs.every((value, index) => value === inputs[index])) {
+    return { source: kept.result.source, rows: [...kept.result.rows] }
+  }
+  const result = scenePlanRowsFresh(dialog, board)
+  if (!byBoard) {
+    byBoard = new WeakMap()
+    planMemory.set(dialog, byBoard)
+  }
+  byBoard.set(board, { inputs, result })
+  return { source: result.source, rows: [...result.rows] }
+}
+
+function scenePlanRowsFresh(dialog: PlanDialog, board: FilmStoryboard): PlanResult {
   const places = stageCatalog(dialog)
   const cast = stageStoryCast(dialog, board)
   const lines = planLinesFromBoard(dialog, board)
