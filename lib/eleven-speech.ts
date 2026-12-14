@@ -132,6 +132,11 @@ async function ensureInAccount(
       body: JSON.stringify({ new_name: `Zebla ${voice.name}`.slice(0, 60) }),
     })
     const data = (await added.json().catch(() => ({}))) as { voice_id?: string; detail?: unknown }
+    if (added.status === 401 || added.status === 403) {
+      // Dem Schlüssel fehlt voices_write. Die Bibliotheksstimme spricht trotzdem direkt; nicht jedes Mal neu fragen.
+      console.warn(`ElevenLabs: Stimme ${voice.name} bleibt in der Bibliothek (${added.status}).`)
+      return remember(voice.id)
+    }
     if (!added.ok || !data.voice_id) {
       console.error(`ElevenLabs: Stimme ${voice.name} liess sich nicht ins Konto holen (${added.status}).`, data.detail ?? '')
       return voice
@@ -166,7 +171,8 @@ export async function elevenSpeakWithTimes(
         text,
         model_id: model,
         language_code: elevenLanguageCode(languageCode),
-        previous_text: direction,
+        // eleven_v3 lehnt previous_text ab; nur das ältere Modell bekommt die Regie.
+        ...(model === 'eleven_v3' ? {} : { previous_text: direction }),
         voice_settings: { stability: 0.4, similarity_boost: 0.75 },
       }),
     })
