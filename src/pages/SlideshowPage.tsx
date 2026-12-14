@@ -652,7 +652,11 @@ export function SlideshowPage() {
   const shownPicture = dialog && board && picture ? pictureShot(picture, board, dialog) : null
   const mimicFace =
     shownPicture?.frame.kind === 'mimik'
-      ? (picture?.stageMimicShots ?? []).find(
+      ? (
+          (picture && board && dialog ? watchBase(dialog, board, picture.id)?.holder.stageMimicShots : undefined) ??
+          picture?.stageMimicShots ??
+          []
+        ).find(
           (shot) =>
             shot.mood === shownPicture.frame.mood &&
             sameFigureName(shot.name, shownPicture.frame.name || ''),
