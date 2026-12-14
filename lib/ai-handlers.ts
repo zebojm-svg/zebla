@@ -40,7 +40,6 @@ import { inferDialogLineKind, languageName } from '../shared/types.js'
 import { lineNeedsWordPhonetic } from '../shared/word-glow.js'
 import { titleNeedsShortening } from '../shared/film-draft.js'
 import { lineHasTargetSpeech } from '../shared/film-dialog-native.js'
-import { ensureDialogAudio } from './dialog-audio.js'
 import {
   countFilledTargetSpeech,
   countMissingSourceText,
@@ -585,34 +584,38 @@ export async function handleNaturalDialog(req: VercelRequest, res: VercelRespons
         section.lines.map((line) => [line.id, (line.nativeText || line.text || '').trim()] as const),
       ),
     )
-    let sections = await naturalizeDialogSpeech(dialog.sections, source)
+    const sections = await naturalizeDialogSpeech(dialog.sections, source)
+    const originals = new Map(dialog.sections.flatMap((item) => item.lines).map((line) => [line.id, line]))
     const changed: string[] = []
+    // Lange Geschichten (40+ Zeilen): höchstens 4 Übersetzungen gleichzeitig, sonst Sperre bei Google.
+    // Gesprochen wird danach im Browser, je 3 Zeilen pro Aufruf, sonst läuft der Server in die Zeitgrenze.
+    const jobs: Array<() => Promise<void>> = []
     for (const section of sections) {
-      section.lines = await Promise.all(
-        section.lines.map(async (line) => {
-          const prev = before.get(line.id) || ''
-          const now = (line.nativeText || '').trim()
-          if (!now || now === prev) return line
-          changed.push(line.id)
-          const original = dialog.sections.flatMap((item) => item.lines).find((item) => item.id === line.id)
-          if (original && lineHasTargetSpeech(original)) {
-            const rewritten = await rewriteLineFromNative(original, now, dialog.targetLanguage, source)
-            return { ...rewritten, audioUrl: undefined, wordTimes: undefined }
-          }
-          return line
-        }),
-      )
+      section.lines.forEach((line, index) => {
+        const prev = before.get(line.id) || ''
+        const now = (line.nativeText || '').trim()
+        if (!now || now === prev) return
+        changed.push(line.id)
+        const original = originals.get(line.id)
+        if (!original || !lineHasTargetSpeech(original)) return
+        jobs.push(async () => {
+          const rewritten = await rewriteLineFromNative(original, now, dialog.targetLanguage, source)
+          section.lines[index] = { ...rewritten, audioUrl: undefined, wordTimes: undefined }
+        })
+      })
     }
-    let updated = await updateDialog(dialog.id, user.uid, { sections }, profile)
+    let next = 0
+    await Promise.all(
+      Array.from({ length: Math.min(4, jobs.length) }, async () => {
+        while (next < jobs.length) await jobs[next++]!()
+      }),
+    )
+    const updated = await updateDialog(dialog.id, user.uid, { sections }, profile)
     if (!updated) {
       res.status(500).json({ error: 'Die Zeilen wurden nicht gespeichert.' })
       return
     }
-    if (changed.length) {
-      const spoken = await ensureDialogAudio(dialog.id, user.uid, 1, { lineIds: changed, force: true })
-      updated = spoken.dialog
-    }
-    res.json({ dialog: updated, changed: changed.length })
+    res.json({ dialog: updated, changed: changed.length, changedIds: changed })
   } catch (err) {
     sendError(res, err)
   }

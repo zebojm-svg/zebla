@@ -28,6 +28,7 @@ import { translateTargetUntilDone, translateTimeoutHintDe } from '../lib/transla
 import { VisualBriefPanel } from '../components/VisualBriefPanel'
 import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../story/FilmProjectNav'
 import { VoiceAlignButton } from '../story/VoiceAlignButton'
+import { runAudioEnsurePass } from '../story/runAudioEnsurePass'
 import { FilmStyleTabs } from '../story/FilmSceneGenerate'
 import {
   DEFAULT_STORY_ART_STYLE,
@@ -878,9 +879,18 @@ export function DialogEditorPage() {
                   ) {
                     return
                   }
-                  const { dialog: next, changed } = await api.ai.naturalDialog(dialog.id)
+                  const { dialog: next, changed, changedIds } = await api.ai.naturalDialog(dialog.id)
                   setDialog(next)
                   setStatus(changed ? `${changed}` : t('editor.natural'))
+                  if (changedIds?.length) {
+                    const spoken = await runAudioEnsurePass({
+                      dialog: next,
+                      force: true,
+                      lineIds: changedIds,
+                      onDialog: setDialog,
+                    })
+                    if (spoken.message) setStatus(spoken.message)
+                  }
                 })
               }
             >
