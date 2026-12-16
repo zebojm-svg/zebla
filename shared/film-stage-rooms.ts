@@ -93,6 +93,9 @@ export function emptyRoomPrompt(input: {
   label: string
   description?: string
   storyText?: string
+  /** Was die Autorin selbst geschrieben hat. Dort steht, wo die Szenen spielen. */
+  storyBrief?: string
+  imageDirection?: string
 }): string {
   const lines = [EMPTY_ROOM_BRIEF]
   const style = input.styleSentence?.trim() ?? ''
@@ -101,6 +104,15 @@ export function emptyRoomPrompt(input: {
   const description = withoutStockPlaceHint(input.description ?? '')
   const place = [label, description].filter((part) => part && !isStockPlaceHint(part)).join('. ')
   if (place) lines.push('', `Place: ${place}`)
+  const brief = input.storyBrief?.trim() ?? ''
+  if (brief) {
+    lines.push(
+      '',
+      `The author's own story. It says where each scene happens. Draw only the place of the scene named above (outdoors if the story is outdoors there, e.g. a street or a market): ${brief}`,
+    )
+  }
+  const direction = input.imageDirection?.trim() ?? ''
+  if (direction) lines.push('', `Look of the places in this story: ${direction}`)
   lines.push('', placeTimeLine(label, description, input.storyText ?? ''))
   return lines.join('\n')
 }

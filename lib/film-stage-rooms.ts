@@ -98,6 +98,8 @@ export async function drawStageRoom(
       names,
     ),
     storyText: omitAbsentPeople(storyText, names),
+    storyBrief: omitAbsentPeople((dialog.creationPrompt || dialog.filmPrompt || '').slice(0, 1500), names),
+    imageDirection: (dialog.imageDirection ?? '').slice(0, 500),
   }))
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
   const styleUrl = dialog.stageStyleImageUrl?.trim()
