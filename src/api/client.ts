@@ -1448,7 +1448,7 @@ export const api = {
         TEXT_AI_TIMEOUT_MS,
       ),
     naturalDialog: (dialogId: string) =>
-      request<{ dialog: import('../types').Dialog; changed?: number }>(
+      request<{ dialog: import('../types').Dialog; changed?: number; changedIds?: string[] }>(
         '/natural-dialog',
         {
           method: 'POST',
