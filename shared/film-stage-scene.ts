@@ -20,6 +20,7 @@ import { stageCatalog, stagePlaceForPanel } from './film-stage-places.js'
 import { roomStammUrl } from './film-stage-rooms.js'
 import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog, type DialogLine } from './types.js'
 import {
+  dialogLinesOnPanel,
   isFilmStoryboard,
   normalizeFilmStoryboard,
   panelForDialogLine,
@@ -1645,6 +1646,21 @@ export function sceneCastMode(
     if (presentSomewhere.length && !presentSomewhere.some((name) => sameFigureName(name, human))) continue
     speakers.push(human)
   }
+  // Mehrere Zeilen auf einem Bild: Abspielen zeigt bei jeder Zeile, wer spricht. Auch sie brauchen Mimik.
+  for (const id of ids) {
+    const item = board.panels.find((candidate) => candidate.id === id)
+    if (!item) continue
+    const here = planPeopleOf(dialog, board, id)
+    const peers = board.panels.filter((candidate) => candidate.sceneId === item.sceneId)
+    const title = board.scenes.find((scene) => scene.id === item.sceneId)?.title
+    for (const line of dialogLinesOnPanel(item, dialog, peers, title)) {
+      if (inferDialogLineKind(line) !== 'speech') continue
+      const human = humans.find((name) => sameFigureName(name, line.speaker ?? ''))
+      if (!human || speakers.some((name) => sameFigureName(name, human))) continue
+      if (here.length && !here.some((name) => sameFigureName(name, human))) continue
+      speakers.push(human)
+    }
+  }
   const places = stageCatalog(dialog)
   const rows = scenePlanRows(dialog, board).rows
   const planKey = rows.find((row) => row.panelId === (holder?.id ?? panelId))?.placeKey
@@ -1907,6 +1923,55 @@ export function watchPicture(
   return { url: '', frame: { ...FULL_FRAME } }
 }
 
+/** Gesicht einer Person aus dieser Szene: gemalte Mimik, sonst Nah aus dem Grundbild. */
+function faceInScene(
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  name: string,
+  mood: MimicMood,
+  present: string[],
+): { url: string; frame: StageFrame } | undefined {
+  const found = watchBase(dialog, board, panel.id)
+  if (!found) return undefined
+  const mimic = acceptedMimicUrl(found.holder.stageMimicShots, name, mood, sameFigureName)
+  if (mimic) return { url: mimic, frame: { kind: 'mimik', name, mood, x: 0, y: 0, w: 1, h: 1 } }
+  const boxes = found.holder.stagePeopleBoxes ?? []
+  if (!boxes.some((item) => sameFigureName(item.name, name))) return undefined
+  const rect = frameRect('nah', name, found.holder, [], boxes, found.holder.stageThingBoxes ?? [], present)
+  return { url: found.url, frame: { kind: 'nah', name, ...rect } }
+}
+
+/**
+ * Abspielen, mehrere Zeilen auf einem Bild: die erste Zeile zeigt das Bild wie geplant.
+ * Jede weitere Zeile zeigt, wer spricht. Spricht dieselbe Person weiter, sieht man den Zuhörer.
+ * Erzähler, Handlung und wer nicht im Bild ist: das geplante Bild.
+ */
+export function watchPictureOnLine(
+  dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  lineIds: string[],
+  lineId: string,
+): { url: string; frame: StageFrame } {
+  const planned = watchPicture(dialog, board, panel)
+  const at = lineIds.indexOf(lineId)
+  if (at <= 0) return planned
+  const lines = (dialog.sections ?? []).flatMap((section) => section.lines)
+  const line = lines.find((item) => item.id === lineId)
+  if (!line || inferDialogLineKind(line) !== 'speech') return planned
+  const present = planPeopleOf(dialog, board, panel.id).filter(
+    (name) => !isAnimalFigure({ id: dialog.id ?? '', stageLooks: dialog.stageLooks }, name),
+  )
+  const speaker = present.find((name) => sameFigureName(name, line.speaker ?? ''))
+  if (!speaker) return planned
+  const before = lines.find((item) => item.id === lineIds[at - 1])
+  const listener = present.find((name) => !sameFigureName(name, speaker))
+  const again = Boolean(before && sameFigureName(before.speaker ?? '', speaker))
+  const heard = again && listener ? faceInScene(dialog, board, panel, listener, 'hoert', present) : undefined
+  return heard ?? faceInScene(dialog, board, panel, speaker, 'spricht', present) ?? planned
+}
+
 /** Alle Bilder einer Szene, die Abspielen wechseln kann. Volle Adressen, ohne die kleine Vorschau. */
 export function scenePictureUrls(dialog: SceneDialog, board: FilmStoryboard, sceneId: string): string[] {
   const found = new Set<string>()
@@ -2015,13 +2080,20 @@ export function benchMouthUrlForLine(
 
 /** Dieselbe Bildwahl für eine Dialogzeile. Export und Abspielen. */
 export function watchPictureForLine(
-  dialog: SceneDialog & { filmStoryboard?: FilmStoryboard | null },
+  dialog: SceneDialog & {
+    id?: string
+    stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks']
+    filmStoryboard?: FilmStoryboard | null
+  },
   lineId: string,
 ): { url: string; frame: StageFrame } | null {
   if (!isFilmStoryboard(dialog.filmStoryboard)) return null
   const board = normalizeFilmStoryboard(dialog.filmStoryboard)
   const panel = panelForDialogLine(board, lineId, dialog)
   if (!panel) return null
-  const shot = watchPicture(dialog, board, panel)
+  const scene = board.scenes.find((item) => item.id === panel.sceneId)
+  const peers = board.panels.filter((item) => item.sceneId === panel.sceneId)
+  const ids = dialogLinesOnPanel(panel, dialog, peers, scene?.title).map((line) => line.id)
+  const shot = watchPictureOnLine(dialog, board, panel, ids, lineId)
   return shot.url ? shot : null
 }
