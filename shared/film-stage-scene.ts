@@ -382,8 +382,28 @@ type GuestDialog = {
 }
 type GuestPanel = { id: string; lineIds?: string[]; caption?: string; imageCue?: string }
 
-/** Figuren mit Bogen, deren Name in den Zeilen dieser Szene steht. */
-export function sheetGuestsForScene(dialog: GuestDialog, panels: GuestPanel[], panelIds: string[]): SheetGuest[] {
+/**
+ * Figuren mit Bogen für das Grundbild einer Szene.
+ * Mit Szenenplan entscheidet der Plan: «ein Geschenk für Mama» holt Mama nicht ins Bild.
+ * Ohne Plan: wer spricht oder in der Szene genannt wird.
+ */
+export function sheetGuestsForScene(
+  dialog: GuestDialog,
+  panels: GuestPanel[],
+  panelIds: string[],
+  planned?: string[],
+): SheetGuest[] {
+  if (planned?.length) {
+    const guests: SheetGuest[] = []
+    for (const figure of dialog.stageFigures ?? []) {
+      const name = figure.name.trim()
+      if (!name || !figure.sheetUrl?.trim()) continue
+      if (!planned.some((have) => sameFigureName(have, name))) continue
+      if (guests.some((have) => sameFigureName(have.name, name))) continue
+      guests.push({ name, animal: isAnimalFigure(dialog, name) })
+    }
+    return guests
+  }
   const lines: GuestLine[] = []
   for (const section of dialog.sections ?? []) lines.push(...section.lines)
   const bits: string[] = []
@@ -418,6 +438,20 @@ function guestX(placements: Array<{ x: number }>): number {
     if (taken.every((have) => Math.abs(have - x) >= 12)) return x
   }
   return 86
+}
+
+/** Figuren mit Bogen, die laut Plan nicht in der Szene sind, gehen von der Bühne. Ohne Plan bleibt alles. */
+export function withoutUnplannedFigures<T extends { placements: FilmPlacement[] }>(
+  panel: T,
+  planned: string[] | undefined,
+  figures: Array<{ name: string; sheetUrl?: string }> | null | undefined,
+): T {
+  if (!planned?.length) return panel
+  const placements = panel.placements.filter((item) => {
+    const figure = (figures ?? []).some((have) => have.sheetUrl?.trim() && sameFigureName(have.name, item.name))
+    return !figure || planned.some((name) => sameFigureName(name, item.name))
+  })
+  return placements.length === panel.placements.length ? panel : { ...panel, placements }
 }
 
 /** Fehlende Figuren auf die Bühne. Tiere klein, die Füsse am Boden. Wer schon steht, bleibt. */

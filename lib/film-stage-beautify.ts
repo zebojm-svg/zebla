@@ -65,6 +65,7 @@ import {
   placeSheetGuests,
   sheetGuestsForScene,
   shoulderViews,
+  withoutUnplannedFigures,
   stageSceneGroups,
   writeShoulderShot,
 } from '../shared/film-stage-scene.js'
@@ -238,6 +239,13 @@ function absentPeople(dialog: Dialog, board: FilmStoryboard, onStage: string[]):
     for (const pl of panel.placements) names.push(pl.name)
   }
   return uniqueNames(names).filter((name) => !here.has(name.toLowerCase()))
+}
+
+/** Wer laut Szenenplan in diesen Bildern ist. Undefined heisst: kein Plan. */
+function plannedNamesOf(dialog: Dialog, board: FilmStoryboard, panelIds: string[]): string[] | undefined {
+  const rows = scenePlanRows(dialog, board).rows.filter((row) => panelIds.includes(row.panelId))
+  const names = uniqueNames(rows.flatMap((row) => row.people.map((person) => person.name)))
+  return names.length ? names : undefined
 }
 
 function storyLineOf(dialog: Dialog, panel: FilmStoryboardPanel): string {
@@ -435,7 +443,15 @@ export async function beautifyFilmStage(
   if (!room.url) throw new Error(STAGE_PLACE_MISSING)
   const staged = panel.stagePlaceKey === place.key ? panel : panelWithPlace(panel, place, dialog.stageRooms)
   const guestIds = sceneBase ? (group?.panelIds ?? [panel.id]) : []
-  const withGuests = sceneBase ? placeSheetGuests(staged, sheetGuestsForScene(dialog, board.panels, guestIds)) : staged
+  const planned = sceneBase ? plannedNamesOf(dialog, board, guestIds) : undefined
+  const sceneCast = <T extends FilmStoryboardPanel>(base: T): T =>
+    sceneBase
+      ? placeSheetGuests(
+          withoutUnplannedFigures(base, planned, dialog.stageFigures),
+          sheetGuestsForScene(dialog, board.panels, guestIds, planned),
+        )
+      : base
+  const withGuests = sceneCast(staged)
   const onStage = peopleOnThisStage(withGuests, dialog)
   const stage = await renderStageMockup(withGuests, dialog, board)
   const refs = await loadPlannedRefs(
@@ -463,11 +479,11 @@ export async function beautifyFilmStage(
   )
   const saved = await savePanelPatch(dialogId, userId, panel.id, profile, (fresh) => {
     const nextPlace = placeOf(dialog, board, fresh)
-    const guests = sceneBase ? placeSheetGuests(fresh, sheetGuestsForScene(dialog, board.panels, guestIds)) : fresh
+    const guests = sceneCast(fresh)
     const patch: Partial<FilmStoryboardPanel> = sceneBase
       ? { stageSceneBasePendingUrl: previewUrl }
       : { stageBeautifyPendingUrl: previewUrl }
-    if (guests.placements.length !== fresh.placements.length) patch.placements = guests.placements
+    if (guests.placements !== fresh.placements) patch.placements = guests.placements
     if (fresh.stagePlaceKey !== nextPlace.key && nextPlace.label !== 'Ort') {
       const placed = panelWithPlace(fresh, nextPlace, dialog.stageRooms)
       patch.stagePlaceKey = placed.stagePlaceKey
