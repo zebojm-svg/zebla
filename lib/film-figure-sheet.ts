@@ -41,7 +41,7 @@ import { appearanceFromLookFields, appearanceText, storedLook, STORY_LOOK_SEEDS,
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
-import { isNarratorName, isStageSpeaker, type Dialog } from '../shared/types.js'
+import { isGroupSpeaker, isNarratorName, isStageSpeaker, type Dialog } from '../shared/types.js'
 
 export function storyFigureNames(dialog: Dialog, board: FilmStoryboard): string[] {
   const names: string[] = []
@@ -49,7 +49,7 @@ export function storyFigureNames(dialog: Dialog, board: FilmStoryboard): string[
   for (const panel of board.panels) {
     for (const pl of panel.placements) names.push(pl.name)
   }
-  return uniqueNames(names).filter((name) => !isStageSpeaker(name) && !isNarratorName(name))
+  return uniqueNames(names).filter((name) => !isStageSpeaker(name) && !isNarratorName(name) && !isGroupSpeaker(name))
 }
 
 function cropRaw(data: Buffer, width: number, rect: { left: number; top: number; width: number; height: number }): Buffer {

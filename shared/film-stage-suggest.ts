@@ -13,7 +13,7 @@ import {
   type FilmPlacement,
   type FilmStoryboardPanel,
 } from './film-storyboard.js'
-import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog } from './types.js'
+import { inferDialogLineKind, isGroupSpeaker, isNarratorName, isStageSpeaker, type Dialog } from './types.js'
 
 export type SuggestedPerson = {
   name: string
@@ -50,7 +50,7 @@ export function stageLineInput(
 }
 
 export function stageCastNames(names: string[]): string[] {
-  return uniqueNames(names).filter((name) => !isStageSpeaker(name) && !isNarratorName(name))
+  return uniqueNames(names).filter((name) => !isStageSpeaker(name) && !isNarratorName(name) && !isGroupSpeaker(name))
 }
 
 /** Wer auf dieses Bild gehört, und ob die Person sitzt. */
