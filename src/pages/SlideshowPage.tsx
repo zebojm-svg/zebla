@@ -41,6 +41,7 @@ import { livingPictureSrc } from '../../shared/film-mimic'
 import { playUrlFrom } from '../../shared/image-play'
 import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
+import { genderFromStageLooks, lookupSpeakerRecord } from '../../shared/speakers'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
 import { loadLibraryClip, loadLibraryClips } from '../story/libraryAudio'
 import { useQuietStoryOpen } from '../story/quietStoryOpen'
@@ -507,11 +508,27 @@ export function SlideshowPage() {
     }
   }, [dialog?.id, shareToken, t])
 
+  // Ohne Tondatei spricht der Browser: Mann oder Frau aus dem Film, nicht aus dem Namen raten.
+  const speakerGenders = useMemo(() => {
+    const out: Record<string, 'male' | 'female'> = {}
+    for (const line of dialog?.sections.flatMap((s) => s.lines) ?? []) {
+      const name = (line.speaker || '').trim()
+      if (!name || out[name]) continue
+      const g =
+        lookupSpeakerRecord(dialog?.speakerProfiles, name)?.gender ??
+        lookupSpeakerRecord(dialog?.speakerVoices, name)?.gender ??
+        genderFromStageLooks(dialog?.stageLooks, name)
+      if (g === 'male' || g === 'female') out[name] = g
+    }
+    return out
+  }, [dialog?.sections, dialog?.speakerProfiles, dialog?.speakerVoices, dialog?.stageLooks])
+
   const { speakFrom, stop, speaking, activeLineId, highlightIndex, mouthOpen, cloudTtsReady, ttsError } =
     useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog,     {
       useCloudTts,
       sourceLanguage: dialog?.sourceLanguage,
       living,
+      speakerGenders,
     })
 
   useEffect(() => {

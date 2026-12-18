@@ -11,6 +11,7 @@ import {
   wordWeights,
 } from '../../shared/word-glow'
 import type { BirkenbihlWord } from '../types'
+import { genderFromKnownName, lookupSpeakerRecord } from '../../shared/speakers'
 
 const SPEECH_LANG_MAP: Record<string, string> = {
   de: 'de-DE',
@@ -256,7 +257,16 @@ function isFemaleVoice(v: SpeechSynthesisVoice): boolean {
   )
 }
 
-function guessSpeakerGender(speaker: string, speakerIndex: number): 'male' | 'female' {
+function guessSpeakerGender(
+  speaker: string,
+  speakerIndex: number,
+  hints?: Record<string, 'male' | 'female'>,
+): 'male' | 'female' {
+  // Aus dem Film (Aussehen, gespeicherte Stimme) — vor jedem Raten.
+  const hinted = lookupSpeakerRecord(hints, speaker)
+  if (hinted) return hinted
+  const known = genderFromKnownName(speaker)
+  if (known) return known
   const fold = speaker
     .toLowerCase()
     .normalize('NFD')
@@ -313,6 +323,7 @@ function pickVoicesForSpeakers(
   speakers: string[],
   speakerIndexMap: Map<string, number>,
   languageCode: string,
+  hints?: Record<string, 'male' | 'female'>,
 ): Map<string, SpeechSynthesisVoice> {
   const langVoices = voicesForLanguage(voices, languageCode)
   const pool = langVoices.length > 0 ? langVoices : voices
@@ -321,7 +332,7 @@ function pickVoicesForSpeakers(
 
   for (const speaker of speakers) {
     const idx = speakerIndexMap.get(speaker) ?? 0
-    const gender = guessSpeakerGender(speaker, idx)
+    const gender = guessSpeakerGender(speaker, idx, hints)
     const ranked = [...pool].sort(
       (a, b) =>
         voiceQualityScore(b, gender, languageCode) -
@@ -351,6 +362,8 @@ export interface SpeechReaderOptions {
   sourceLanguage?: string
   /** Mund auf/zu aus den Wortzeiten, die Stimme bleibt am Audio-Element. */
   living?: boolean
+  /** Mann oder Frau pro Person, aus Aussehen und gespeicherter Stimme. */
+  speakerGenders?: Record<string, 'male' | 'female'>
 }
 
 export function useSpeechReader(
@@ -361,6 +374,11 @@ export function useSpeechReader(
 ) {
   const useCloudTts = options?.useCloudTts !== false
   const sourceLanguage = options?.sourceLanguage
+  const speakerGenders = options?.speakerGenders
+  const speakerGendersRef = useRef(speakerGenders)
+  useEffect(() => {
+    speakerGendersRef.current = speakerGenders
+  }, [speakerGenders])
   const [speaking, setSpeaking] = useState(false)
   const [activeLineId, setActiveLineId] = useState<string | null>(null)
   const [highlightIndex, setHighlightIndex] = useState<number | null>(null)
@@ -549,6 +567,7 @@ export function useSpeechReader(
         speakers,
         speakerIndexMap,
         want,
+        speakerGendersRef.current,
       )
       speakerVoicesRef.current = picked
       speakerVoiceLangRef.current = want

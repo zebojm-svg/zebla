@@ -217,7 +217,7 @@ async function ensureSpeakerVoicesOnDialog(
     const stored = lookupSpeakerRecord(dialog.speakerVoices, s)
     return (
       stored &&
-      resolveSpeakerGender(s, 0, dialog.characterBible, dialog.speakerProfiles) === 'male' &&
+      resolveSpeakerGender(s, 0, dialog.characterBible, dialog.speakerProfiles, dialog.stageLooks) === 'male' &&
       (stored.gender === 'female' || /kore|aoede|leda/i.test(stored.voiceName || ''))
     )
   })
@@ -230,7 +230,7 @@ async function ensureSpeakerVoicesOnDialog(
         const stored = lookupSpeakerRecord(dialog.speakerVoices, s)
         return (
           stored &&
-          resolveSpeakerGender(s, 0, dialog.characterBible, dialog.speakerProfiles) === 'male' &&
+          resolveSpeakerGender(s, 0, dialog.characterBible, dialog.speakerProfiles, dialog.stageLooks) === 'male' &&
           (stored.gender === 'female' || /kore|aoede|leda/i.test(stored.voiceName || ''))
         )
       })
