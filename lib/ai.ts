@@ -308,7 +308,8 @@ async function regieContentRaw(
   return content
 }
 
-const REGIE_PRO_DEFAULT = 'gemini-2.5-pro'
+/** Gemini 2.5 Pro ist für neue Nutzer abgeschaltet (Dezember 2026). Fehlt Pro, schreibt Flash (regieJson). */
+const REGIE_PRO_DEFAULT = 'gemini-3.1-pro-preview'
 const REGIE_MODEL_FROM_ENV = process.env.GEMINI_REGIE_MODEL?.trim() || ''
 
 /** Die Regie denkt gründlich: Pro. Kleine Aufgaben bleiben auf TEXT_MODEL (Flash). */
@@ -489,7 +490,7 @@ export async function naturalizeDialogSpeech(
     }),
   )
   if (spoken.length < 2) return sections
-  const result = await chatJson<{ lines?: Array<{ id?: string; text?: string }> }>(
+  const result = await regieJson<{ lines?: Array<{ id?: string; text?: string }> }>(
     `Du hörst Muttersprachler im Alltag. Klingen diese Sätze so?
 Kurze Antworten, Füllwörter, Umgangssprache passend zur Situation.
 Keine Lehrbuchsätze. Wiederhole nicht, was gerade gesagt wurde.
@@ -503,7 +504,8 @@ Sprache: ${languageName(sourceLanguage)}.`,
         text: (line.nativeText || line.text || '').trim(),
       })),
     ),
-    { temperature: 0.7, model: REGIE_MODEL },
+    [],
+    { temperature: 0.7 },
   )
   const byId = new Map(
     (result.lines ?? [])
@@ -647,7 +649,7 @@ Niemals den Dialog der vorigen Szene kopieren. Szenen ohne neuen Inhalt weglasse
 Wenn die Handlung nach der ersten Szene fertig ist, nur eine Szene anlegen.
 Figuren mit klaren Namen. Länge unbegrenzt — so viel wie die Geschichte braucht.`
 
-  const result = await chatJson<{
+  const result = await regieJson<{
     title: string
     imageDirection?: string
     soundDirection?: string
@@ -665,7 +667,7 @@ Figuren mit klaren Namen. Länge unbegrenzt — so viel wie die Geschichte brauc
         propIds?: string[]
       }>
     }>
-  }>(system, `${prompt.trim()}${extra}`, { model: REGIE_MODEL, temperature: 0.7 })
+  }>(system, `${prompt.trim()}${extra}`, [], { temperature: 0.7 })
 
   const aiInventory = normalizeFilmInventory(result.filmInventory)
 
