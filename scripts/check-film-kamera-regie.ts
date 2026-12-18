@@ -17,6 +17,9 @@ import {
   normalizeStageShotPlan,
   parseCameraShot,
   shotIsPossible,
+  shotPlanStats,
+  wantsReaction,
+  wantsThink,
   type CameraShot,
   type ShotLineInfo,
   type ShotWorld,
@@ -104,6 +107,10 @@ const sameKind = applyShotRules({
   },
 })
 if (sameKind.lines.l5?.kind === 'nah') fail('Regel 2: höchstens 3 gleiche Arten hintereinander')
+if (!sameKind.lines.l5) fail('Regel 2 wählt eine andere Art, nicht die alte Regel')
+if (sameKind.lines.l5.kind === 'mimik' && sameKind.lines.l5.mood === 'spricht') {
+  fail('Regel 2 darf nicht wieder mimik spricht setzen')
+}
 
 const handKept = mergeHandShots(
   { source: 'hand', updatedAt: '', lines: { l2: { kind: 'ding', thing: 'Geschenk', hand: true } }, faces: [] },
@@ -139,9 +146,68 @@ if (zoomOpen.lines.l1?.kind !== 'zoom' || zoomOpen.lines.l1.richtung !== 'raus')
   fail('Regel 1: Zoom raus aus einer Totale gilt als Anfang')
 }
 
+const dingWrong = applyShotRules({
+  lines,
+  worlds: [world],
+  shots: {
+    l1: { kind: 'totale' },
+    l2: { kind: 'ding', thing: 'Baum' },
+    l3: { kind: 'nah', a: 'Schöme' },
+  },
+})
+if (dingWrong.lines.l2?.kind === 'ding') fail('Ding nur, wenn das Ding in der Zeile steht')
+if (!dingWrong.lines.l2) fail('falsches Ding bekommt eine andere Art, nicht die alte Regel')
+const dingRight = applyShotRules({
+  lines,
+  worlds: [world],
+  shots: { l1: { kind: 'totale' }, l2: { kind: 'ding', thing: 'Geschenk' } },
+})
+if (dingRight.lines.l2?.kind !== 'ding' || dingRight.lines.l2.thing !== 'Geschenk') {
+  fail('Ding bleibt, wenn es in der Zeile steht')
+}
+
+const thinkLine: ShotLineInfo = {
+  id: 'l2',
+  speaker: 'Ramo',
+  kind: 'speech',
+  text: 'Bitte kein Kuscheltier mehr, dachte sie heimlich.',
+  sceneKey: '1',
+}
+const thinkShot = applyShotRules({
+  lines: [lines[0]!, thinkLine],
+  worlds: [world],
+  shots: {
+    l1: { kind: 'totale' },
+    l2: { kind: 'mimik', a: 'Ramo', mood: 'spricht' },
+  },
+})
+if (thinkShot.lines.l2?.kind !== 'mimik' || thinkShot.lines.l2.mood !== 'denkt') {
+  fail('innere Gedanken werden mimik denkt')
+}
+
+const askShot = applyShotRules({
+  lines,
+  worlds: [world],
+  shots: {
+    l1: { kind: 'totale' },
+    l2: { kind: 'nah', a: 'Ramo' },
+    l3: { kind: 'mimik', a: 'Schöme', mood: 'spricht' },
+  },
+})
+if (askShot.lines.l3?.kind !== 'mimik' || askShot.lines.l3.a !== 'Ramo' || askShot.lines.l3.mood !== 'hoert') {
+  fail('eine Frage zeigt die Reaktion von wer zuhört')
+}
+
+if (!wantsThink('Bitte kein Kuscheltier mehr, heimlich') || !wantsReaction('Für mich?')) {
+  fail('heimlich und Frage werden erkannt')
+}
+
 if (mimicCostRappen(2) !== 6.8) fail('Kosten: 3,4 Rappen je Gesicht')
 if (!CAMERA_SHOT_RULES.includes('Schuss–Gegenschuss') || !CAMERA_SHOT_RULES.includes('keine Spiegelungen')) {
   fail('die Regeln stehen im Prompt')
+}
+if (!CAMERA_SHOT_RULES.includes('jede 4. Dialogzeile') || !CAMERA_SHOT_RULES.includes('genau dieses Ding')) {
+  fail('Anteile und Ding-in-der-Zeile stehen im Prompt')
 }
 
 const jobs = mimicJobsFromPlan(afterHand, '1', ['Ramo', 'Schöme'])
@@ -152,8 +218,10 @@ if (!normalized.hand || normalized.mood !== 'hoert') fail('Hand bleibt am Shot')
 
 const lib = readFileSync(new URL('../lib/film-kamera-regie.ts', import.meta.url), 'utf8')
 const readFn = lib.slice(lib.indexOf('export async function readFilmShotPlan'), lib.indexOf('export async function saveFilmShotLine'))
-if (!readFn.includes('chatJson') || lib.includes('paintGeminiParts')) fail('ein Text-Aufruf, keine Bild-KI')
-if (readFn.split('chatJson').length !== 2) fail('die Geschichte wird einmal gelesen')
+if (!readFn.includes('regieJson') || readFn.includes('chatJson') || lib.includes('paintGeminiParts')) {
+  fail('ein Text-Aufruf über Pro (regieJson), keine Bild-KI')
+}
+if (readFn.split('regieJson').length !== 2) fail('die Geschichte wird einmal gelesen')
 
 const api = readFileSync(new URL('../api/[...slug].ts', import.meta.url), 'utf8')
 const readAt = api.indexOf("route === 'film-stage-shot'")
@@ -202,6 +270,33 @@ if (countShotCuts([{ url: 'a', frame: { x: 0, y: 0, w: 1, h: 1 } }, { url: 'b', 
 const hand = handShotOnLine(undefined, 'l2', { kind: 'nah', a: 'Ramo' })
 if (hand.source !== 'hand' || !hand.lines.l2?.hand) fail('eine Wahl von Hand setzt source hand')
 
+const manyMimik: Record<string, CameraShot> = { l1: { kind: 'totale' } }
+const talk: ShotLineInfo[] = []
+for (let i = 2; i <= 9; i += 1) {
+  const id = `t${i}`
+  talk.push({
+    id,
+    speaker: i % 2 ? 'Schöme' : 'Ramo',
+    kind: 'speech',
+    text: i % 4 === 0 ? 'Für mich?' : 'Ja, das Geschenk.',
+    sceneKey: '1',
+  })
+  manyMimik[id] = { kind: 'mimik', a: i % 2 ? 'Schöme' : 'Ramo', mood: 'spricht' }
+}
+const varied = applyShotRules({
+  lines: [lines[0]!, ...talk],
+  worlds: [world],
+  shots: manyMimik,
+})
+const stats = shotPlanStats([lines[0]!, ...talk], varied.lines)
+if (stats.fallback) fail(`Regel-Zeilen sollen 0 sein, da sind ${stats.fallback}`)
+if (stats.mimicSpeak > 4) fail(`mimik spricht zu oft: ${stats.mimicSpeak}`)
+if (stats.reactions < 2) fail(`zu wenig Reaktionen: ${stats.reactions}`)
+if (!stats.schwenkZoom) fail('schwenk oder zoom fehlt in der Szene')
+console.log(
+  `Kennzahl: mimik spricht ${stats.mimicSpeak}/${stats.speech}, Reaktionen ${stats.reactions}, schwenk/zoom ${stats.schwenkZoom}, Regel ${stats.fallback}`,
+)
+
 console.log('OK kamera-regie Regeln')
 
 function report(title: string, dialog: Dialog) {
@@ -231,8 +326,12 @@ function report(title: string, dialog: Dialog) {
   })
   const faces = dialog.stageShotPlan?.faces?.length ?? 0
   const speakers = worlds.reduce((n, world) => n + world.speakers.length, 0)
+  const stats = shotPlanStats(storyLines, dialog.stageShotPlan?.lines ?? {})
   console.log(
     `${title}: ${storyLines.length} Zeilen, ${worlds.length} Szenen, ${speakers} sprechende Personen, ${countShotCuts(stills)} Bildwechsel, ${faces} Gesichter in der Regie.`,
+  )
+  console.log(
+    `Kennzahl: mimik spricht ${stats.mimicSpeak}/${stats.speech}, Reaktionen ${stats.reactions}, schwenk/zoom ${stats.schwenkZoom}, Regel ${stats.fallback}. Ziel Cadeau: Regel 0–2, mimik spricht ≤ 25, Reaktionen ≥ 8, schwenk/zoom ≥ 4.`,
   )
   console.log(JSON.stringify(sample, null, 2))
 }

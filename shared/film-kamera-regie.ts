@@ -21,7 +21,7 @@ function canonicalThingName(name: string): string {
 }
 
 export const CAMERA_SHOT_RULES =
-  'Pro Zeile genau eine Einstellung: totale; halbnah {a, b}; nah {a}; ding {thing}; mimik {a, mood: spricht|hoert|denkt}; schwenk {von, nach}; zoom {auf, richtung: rein|raus}. Keine Schulter-Bilder, keine neuen Orte, keine Personen die nicht da sind, keine Dinge ohne Box. 1. Jede Szene beginnt mit totale (oder zoom raus aus einer Totale). 2. Höchstens 3 gleiche Einstellungsarten hintereinander. 3. Dialog zwischen zwei Personen: Schuss–Gegenschuss (mimik oder nah wer spricht); bei Überraschung, Frage oder Pointe die Reaktion (mimik hoert oder denkt) von wer zuhört. 4. Wird ein Ding mit Box erwähnt, darf es kurz ding sein. 5. Erzähler und Handlung: totale, halbnah, schwenk oder zoom — kein Gesicht. 6. Höchstens zwei gemalte Gesichter pro sprechender Person in der Szene. denkt nur, wo die Geschichte es trägt. Die Liste der nötigen Gesichter steht unter gesichter. 7. Links und rechts bleibt, weil alles aus demselben Grundbild kommt — keine Spiegelungen.'
+  'Pro Zeile genau eine Einstellung: totale; halbnah {a, b}; nah {a}; ding {thing}; mimik {a, mood: spricht|hoert|denkt}; schwenk {von, nach}; zoom {auf, richtung: rein|raus}. Keine Schulter-Bilder, keine neuen Orte, keine Personen die nicht da sind, keine Dinge ohne Box. 1. Jede Szene beginnt mit totale (oder zoom raus aus einer Totale). 2. Höchstens 3 gleiche Einstellungsarten hintereinander. Verstoss: eine andere Art (halbnah der beiden, Reaktion von wer zuhört wenn die Art dann eine andere ist, sonst schwenk oder zoom) — nicht die alte Regel, nie die Zeile leer lassen. 3. Dialog zwischen zwei Personen: Schuss–Gegenschuss. Höchstens etwa die Hälfte der Dialogzeilen mimik spricht. Mindestens jede 4. Dialogzeile eine Reaktion (mimik hoert oder denkt von wer zuhört). Innere Gedanken, heimlich, flüstert: mimik denkt. Fragen, Pointen, peinliche Momente: die Reaktion von wer zuhört, nicht wer spricht. 4. ding nur, wenn genau dieses Ding in der Zeile vorkommt — nicht irgendeine Box der Szene. 5. Erzähler und Handlung: totale, halbnah, schwenk oder zoom — kein Gesicht. 6. Höchstens zwei gemalte Gesichter pro sprechender Person in der Szene. denkt nur, wo die Geschichte es trägt. Die Liste der nötigen Gesichter steht unter gesichter. 7. Links und rechts bleibt, weil alles aus demselben Grundbild kommt — keine Spiegelungen. Pro Szene mindestens ein schwenk oder zoom, wenn zwei Personen im Grundbild sind. Szenenende gern zoom raus.'
 
 export const MIMIC_FACE_RAPPEN = 3.4
 
@@ -203,6 +203,117 @@ function lineAllowsFace(kind: ShotLineInfo['kind']): boolean {
   return kind === 'speech'
 }
 
+export function wantsThink(text: string): boolean {
+  return /(heimlich|flüstert|flüster|für sich|innerlich|denkt|dachte|zu sich|bitte kein)/i.test(text)
+}
+
+export function wantsReaction(text: string): boolean {
+  if (/[?？]/.test(text)) return true
+  const compact = text.replace(/\s/g, '')
+  if (/!/.test(text) && compact.length >= 28) return true
+  return /(peinlich|verlegen|überrascht|unglaublich|was soll)/i.test(text)
+}
+
+export function lineMentionsThing(text: string, world: ShotWorld, thing?: string): boolean {
+  if (!thing) return false
+  const named = mentionedThing(text, world.things)
+  return Boolean(named && sameSubject(named, thing))
+}
+
+function speakerInWorld(world: ShotWorld, speaker: string): string | undefined {
+  return world.people.find((name) => sameFigureName(name, speaker))
+}
+
+function listenerInWorld(world: ShotWorld, speaker: string): string | undefined {
+  const who = speakerInWorld(world, speaker)
+  return world.people.find((name) => !who || !sameFigureName(name, who))
+}
+
+export function otherShotFor(
+  line: ShotLineInfo,
+  world: ShotWorld,
+  blocked: CameraShotKind,
+): CameraShot | undefined {
+  const speaker = speakerInWorld(world, line.speaker)
+  const other = listenerInWorld(world, line.speaker)
+  const mentioned = mentionedThing(line.text, world.things)
+  const pair =
+    world.people.length >= 2
+      ? { a: world.people[0]!, b: world.people.find((name) => !sameFigureName(name, world.people[0]!)) }
+      : undefined
+  const tryShot = (shot: CameraShot): CameraShot | undefined =>
+    shot.kind !== blocked && shotIsPossible(shot, world) ? shot : undefined
+  if (line.kind === 'speech') {
+    return (
+      (pair?.b && tryShot({ kind: 'halbnah', a: pair.a, b: pair.b })) ||
+      (speaker && other && tryShot({ kind: 'schwenk', von: speaker, nach: other })) ||
+      (mentioned && tryShot({ kind: 'ding', thing: mentioned })) ||
+      (speaker && tryShot({ kind: 'zoom', auf: speaker, richtung: 'rein' })) ||
+      (other && tryShot({ kind: 'nah', a: other })) ||
+      (other && tryShot({ kind: 'mimik', a: other, mood: 'hoert' })) ||
+      tryShot({ kind: 'totale' })
+    )
+  }
+  return (
+    (mentioned && tryShot({ kind: 'ding', thing: mentioned })) ||
+    (pair?.b && tryShot({ kind: 'schwenk', von: pair.a, nach: pair.b })) ||
+    (pair?.b && tryShot({ kind: 'halbnah', a: pair.a, b: pair.b })) ||
+    (world.people[0] && tryShot({ kind: 'zoom', auf: world.people[0], richtung: 'raus' })) ||
+    tryShot({ kind: 'totale' })
+  )
+}
+
+function rewriteSpeechShot(line: ShotLineInfo, world: ShotWorld, shot: CameraShot): CameraShot {
+  if (shot.hand || shot.kind !== 'mimik' || !shot.a) return shot
+  if (wantsThink(line.text) && sameFigureName(shot.a, line.speaker)) {
+    return { kind: 'mimik', a: shot.a, mood: 'denkt' }
+  }
+  if (!wantsReaction(line.text)) return shot
+  const listener = listenerInWorld(world, line.speaker)
+  if (!listener) return shot
+  return { kind: 'mimik', a: listener, mood: wantsThink(line.text) ? 'denkt' : 'hoert' }
+}
+
+function ensureSceneMotion(
+  lines: ShotLineInfo[],
+  worlds: ShotWorld[],
+  next: Record<string, CameraShot>,
+): void {
+  for (const world of worlds) {
+    if (world.people.length < 2) continue
+    const scene = lines.filter((line) => line.sceneKey === world.sceneKey)
+    if (!scene.length) continue
+    const hasMotion = scene.some((line) => {
+      const shot = next[line.id]
+      return shot?.kind === 'schwenk' || shot?.kind === 'zoom'
+    })
+    if (hasMotion) continue
+    const firstId = scene[0]?.id
+    const lastId = scene[scene.length - 1]?.id
+    const free = (line: ShotLineInfo) => {
+      const shot = next[line.id]
+      if (!shot || shot.hand || line.id === firstId) return false
+      if (shot.kind === 'ding' || shot.kind === 'schwenk' || shot.kind === 'zoom') return false
+      if (shot.kind === 'mimik' && shot.mood !== 'spricht') return false
+      return true
+    }
+    const lastOk =
+      lastId && lastId !== firstId && next[lastId] && !next[lastId]?.hand && free(scene[scene.length - 1]!)
+        ? scene[scene.length - 1]
+        : undefined
+    const pick = lastOk ?? [...scene].reverse().find(free)
+    if (!pick) continue
+    const from = world.people[0]!
+    const to = world.people.find((name) => !sameFigureName(name, from))
+    next[pick.id] =
+      pick.id === lastId
+        ? { kind: 'zoom', auf: from, richtung: 'raus' }
+        : to
+          ? { kind: 'schwenk', von: from, nach: to }
+          : { kind: 'zoom', auf: from, richtung: 'raus' }
+  }
+}
+
 export function faceBudgetFor(speakers: number, perSpeaker = 2): number {
   return Math.max(0, Math.max(0, speakers) * perSpeaker)
 }
@@ -214,7 +325,7 @@ function sceneSpeakerCount(worlds: ShotWorld[], sceneKey: string): number {
 function dropExtraFaces(faces: ShotFace[], worlds: ShotWorld[], perSpeaker = 2): ShotFace[] {
   const kept: ShotFace[] = []
   const used = new Map<string, number>()
-  const order: MimicMood[] = ['spricht', 'hoert', 'denkt']
+  const order: MimicMood[] = ['hoert', 'denkt', 'spricht']
   const sorted = [...faces].sort((a, b) => order.indexOf(a.mood) - order.indexOf(b.mood))
   for (const face of sorted) {
     const key = face.szene
@@ -351,9 +462,15 @@ export function applyShotRules(input: {
     const world = worldOf(line.sceneKey)
     const stored = input.shots[line.id]
     if (!world || !stored) continue
-    const shot = stored.hand ? stored : parseCameraShot(stored, world)
-    if (!shot || !shotIsPossible(shot, world)) continue
-    if (!lineAllowsFace(line.kind) && isFaceShot(shot) && !shot.hand) continue
+    let shot = stored.hand ? stored : parseCameraShot(stored, world)
+    if (shot && !stored.hand && !shotIsPossible(shot, world)) shot = undefined
+    if (shot && !stored.hand && shot.kind === 'ding' && !lineMentionsThing(line.text, world, shot.thing)) {
+      shot = undefined
+    }
+    if (shot && !stored.hand && !lineAllowsFace(line.kind) && isFaceShot(shot)) shot = undefined
+    if (shot && !stored.hand && line.kind === 'speech') shot = rewriteSpeechShot(line, world, shot)
+    if (!shot && !stored.hand) shot = otherShotFor(line, world, stored.kind ?? 'mimik')
+    if (!shot || (!stored.hand && !shotIsPossible(shot, world))) continue
     next[line.id] = normalizeCameraShot(shot)
   }
 
@@ -371,6 +488,7 @@ export function applyShotRules(input: {
   let runScene = ''
   for (const line of input.lines) {
     const shot = next[line.id]
+    const world = worldOf(line.sceneKey)
     if (!shot) {
       run.length = 0
       runScene = line.sceneKey
@@ -386,8 +504,15 @@ export function applyShotRules(input: {
       runScene = line.sceneKey
     }
     if (run.length >= 3 && run.every((kind) => kind === shot.kind)) {
-      delete next[line.id]
-      run.length = 0
+      const other = world ? otherShotFor(line, world, shot.kind) : undefined
+      if (other) {
+        next[line.id] = normalizeCameraShot(other)
+        run.length = 0
+        run.push(other.kind)
+      } else {
+        delete next[line.id]
+        run.length = 0
+      }
       continue
     }
     if (run[0] === shot.kind) run.push(shot.kind)
@@ -396,6 +521,8 @@ export function applyShotRules(input: {
       run.push(shot.kind)
     }
   }
+
+  ensureSceneMotion(input.lines, input.worlds, next)
 
   const fromShots: ShotFace[] = []
   for (const line of input.lines) {
@@ -417,6 +544,39 @@ export function applyShotRules(input: {
     next[line.id] = { kind: 'nah', a: shot.a }
   }
   return { lines: next, faces }
+}
+
+export function shotPlanStats(
+  lines: ShotLineInfo[],
+  shots: Record<string, CameraShot | undefined>,
+): {
+  lines: number
+  speech: number
+  mimicSpeak: number
+  reactions: number
+  schwenkZoom: number
+  fallback: number
+  kinds: Record<string, number>
+} {
+  const kinds: Record<string, number> = {}
+  let speech = 0
+  let mimicSpeak = 0
+  let reactions = 0
+  let schwenkZoom = 0
+  let fallback = 0
+  for (const line of lines) {
+    if (line.kind === 'speech') speech += 1
+    const shot = shots[line.id]
+    if (!shot) {
+      fallback += 1
+      continue
+    }
+    kinds[shot.kind] = (kinds[shot.kind] ?? 0) + 1
+    if (shot.kind === 'mimik' && shot.mood === 'spricht') mimicSpeak += 1
+    if (shot.kind === 'mimik' && (shot.mood === 'hoert' || shot.mood === 'denkt')) reactions += 1
+    if (shot.kind === 'schwenk' || shot.kind === 'zoom') schwenkZoom += 1
+  }
+  return { lines: lines.length, speech, mimicSpeak, reactions, schwenkZoom, fallback, kinds }
 }
 
 export function mergeHandShots(

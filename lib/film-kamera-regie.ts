@@ -2,8 +2,9 @@
  * Kamera-Regie: ein Text-Aufruf für die ganze Geschichte.
  */
 
-import { chatJson } from './ai.js'
+import { regieJson } from './ai.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
+import { TEXT_AI_TIMEOUT_MS } from '../shared/api-timeout.js'
 import {
   CAMERA_SHOT_RULES,
   handShotOnLine,
@@ -20,7 +21,7 @@ import type { Dialog } from '../shared/types.js'
 const SYSTEM = [
   'Du bist die Kamera-Regie einer Bildergeschichte. Antworte nur als JSON:',
   '{"zeilen":[{"id":"...","einstellung":"totale|halbnah|nah|ding|mimik|schwenk|zoom","a":"...","b":"...","thing":"...","mood":"spricht|hoert|denkt","von":"...","nach":"...","auf":"...","richtung":"rein|raus"}],"gesichter":[{"szene":"1","name":"...","mood":"spricht|hoert|denkt"}]}',
-  'Eine Zeile je id, dieselbe Reihenfolge.',
+  'Eine Zeile je id, dieselbe Reihenfolge. Variiere. Nicht fast nur mimik spricht.',
   CAMERA_SHOT_RULES,
 ].join('\n')
 
@@ -55,8 +56,9 @@ export async function readFilmShotPlan(
   if (!lines.length) throw new Error('Die Geschichte hat keine Zeilen für die Kamera.')
   const told = storyTextForShots(dialog, board)
   const ask = () =>
-    chatJson<{ zeilen?: unknown; gesichter?: unknown }>(SYSTEM, told, {
+    regieJson<{ zeilen?: unknown; gesichter?: unknown }>(SYSTEM, told, [], {
       temperature: 0.2,
+      timeoutMs: TEXT_AI_TIMEOUT_MS,
     })
   let raw: { zeilen?: unknown; gesichter?: unknown } | undefined
   let reason = 'Die Antwort hatte keine Zeilen.'
