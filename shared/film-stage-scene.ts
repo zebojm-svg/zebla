@@ -18,6 +18,12 @@ import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { panelsBeforeArrival, planLinesFromBoard, scenePlanRows } from './film-stage-plan.js'
 import { stageCatalog, stagePlaceForPanel } from './film-stage-places.js'
 import { roomStammUrl } from './film-stage-rooms.js'
+import {
+  shotDurationMs,
+  shotIsPossible,
+  shotWorldsOf,
+  type CameraShot,
+} from './film-kamera-regie.js'
 import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog, type DialogLine } from './types.js'
 import {
   dialogLinesOnPanel,
@@ -66,7 +72,25 @@ export type StageSceneGroup = {
   panelIds: string[]
 }
 
-type SceneDialog = Pick<Dialog, 'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan' | 'stageRooms'>
+type SceneDialog = Pick<
+  Dialog,
+  'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan' | 'stageRooms' | 'stageShotPlan'
+>
+
+export type WatchCrop = { x: number; y: number; w: number; h: number }
+
+export type WatchMotion = {
+  kind: 'schwenk' | 'zoom'
+  from: WatchCrop
+  to: WatchCrop
+  durationMs: number
+}
+
+export type WatchStill = {
+  url: string
+  frame: StageFrame
+  motion?: WatchMotion
+}
 
 export function stageSceneGroups(dialog: SceneDialog, board: FilmStoryboard): StageSceneGroup[] {
   const places = stageCatalog(dialog)
@@ -1923,6 +1947,136 @@ export function watchPicture(
   return { url: '', frame: { ...FULL_FRAME } }
 }
 
+function worldForLine(
+  dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
+  board: FilmStoryboard,
+  lineId: string,
+) {
+  const { lines, worlds } = shotWorldsOf(dialog, board)
+  const line = lines.find((item) => item.id === lineId)
+  const world = worlds.find((item) => item.sceneKey === line?.sceneKey)
+  return { line, world }
+}
+
+function subjectRect(
+  name: string,
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  present: string[],
+): WatchCrop {
+  const found = watchBase(dialog, board, panel.id)
+  const holder = found?.holder ?? panel
+  return frameRect(
+    'nah',
+    name,
+    holder,
+    [],
+    holder.stagePeopleBoxes ?? [],
+    holder.stageThingBoxes ?? [],
+    present,
+  )
+}
+
+function stillFromShot(
+  dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  shot: CameraShot,
+  durationMs: number,
+  present: string[],
+): WatchStill | undefined {
+  const found = watchBase(dialog, board, panel.id)
+  const baseUrl = found?.url || watchPicture(dialog, board, panel).url
+  if (!baseUrl) return undefined
+  const holder = found?.holder ?? panel
+  const full: WatchCrop = { x: 0, y: 0, w: 1, h: 1 }
+  if (shot.kind === 'totale') {
+    return { url: baseUrl, frame: { kind: 'totale', ...full } }
+  }
+  if (shot.kind === 'halbnah' && shot.a && shot.b) {
+    const rect = frameRect(
+      'halbnah',
+      undefined,
+      holder,
+      [],
+      holder.stagePeopleBoxes ?? [],
+      holder.stageThingBoxes ?? [],
+      [shot.a, shot.b],
+    )
+    return { url: baseUrl, frame: { kind: 'halbnah', ...rect } }
+  }
+  if (shot.kind === 'nah' && shot.a) {
+    return {
+      url: baseUrl,
+      frame: { kind: 'nah', name: shot.a, ...subjectRect(shot.a, dialog, board, panel, present) },
+    }
+  }
+  if (shot.kind === 'ding' && shot.thing) {
+    const rect = frameRect(
+      'nah',
+      shot.thing,
+      holder,
+      [],
+      holder.stagePeopleBoxes ?? [],
+      holder.stageThingBoxes ?? [],
+      present,
+    )
+    return { url: baseUrl, frame: { kind: 'nah', name: shot.thing, ...rect } }
+  }
+  if (shot.kind === 'mimik' && shot.a && shot.mood) {
+    return faceInScene(dialog, board, panel, shot.a, shot.mood, present)
+  }
+  if (shot.kind === 'schwenk' && shot.von && shot.nach) {
+    const from = subjectRect(shot.von, dialog, board, panel, present)
+    const to = subjectRect(shot.nach, dialog, board, panel, present)
+    return {
+      url: baseUrl,
+      frame: { kind: 'nah', name: shot.nach, ...to },
+      motion: { kind: 'schwenk', from, to, durationMs },
+    }
+  }
+  if (shot.kind === 'zoom' && shot.auf && shot.richtung) {
+    const target = shot.richtung === 'raus' ? full : subjectRect(shot.auf, dialog, board, panel, present)
+    const start = shot.richtung === 'raus' ? subjectRect(shot.auf, dialog, board, panel, present) : full
+    return {
+      url: baseUrl,
+      frame: { kind: shot.richtung === 'raus' ? 'totale' : 'nah', name: shot.auf, ...target },
+      motion: { kind: 'zoom', from: start, to: target, durationMs },
+    }
+  }
+  return undefined
+}
+
+export function lerpWatchCrop(from: WatchCrop, to: WatchCrop, t: number): WatchCrop {
+  const k = t < 0 ? 0 : t > 1 ? 1 : t
+  return {
+    x: from.x + (to.x - from.x) * k,
+    y: from.y + (to.y - from.y) * k,
+    w: from.w + (to.w - from.w) * k,
+    h: from.h + (to.h - from.h) * k,
+  }
+}
+
+function directedStill(
+  dialog: SceneDialog & { id?: string; stageLooks?: Parameters<typeof isAnimalFigure>[0]['stageLooks'] },
+  board: FilmStoryboard,
+  panel: FilmStoryboardPanel,
+  lineId: string,
+): WatchStill | undefined {
+  const plan = dialog.stageShotPlan
+  const stored = plan?.lines?.[lineId]
+  if (!stored) return undefined
+  const { world } = worldForLine(dialog, board, lineId)
+  if (!world || !shotIsPossible(stored, world)) return undefined
+  const present = world.people
+  const spoken = (dialog.sections ?? []).flatMap((section) => section.lines).find((item) => item.id === lineId)
+  const durationMs = spoken ? shotDurationMs(spoken) : 2500
+  const still = stillFromShot(dialog, board, panel, stored, durationMs, present)
+  if (!still?.url) return undefined
+  return still
+}
+
 /** Gesicht einer Person aus dieser Szene: gemalte Mimik, sonst Nah aus dem Grundbild. */
 function faceInScene(
   dialog: SceneDialog,
@@ -1953,7 +2107,9 @@ export function watchPictureOnLine(
   panel: FilmStoryboardPanel,
   lineIds: string[],
   lineId: string,
-): { url: string; frame: StageFrame } {
+): WatchStill {
+  const directed = directedStill(dialog, board, panel, lineId)
+  if (directed?.url) return directed
   const planned = watchPicture(dialog, board, panel)
   const at = lineIds.indexOf(lineId)
   if (at <= 0) return planned
@@ -2086,7 +2242,7 @@ export function watchPictureForLine(
     filmStoryboard?: FilmStoryboard | null
   },
   lineId: string,
-): { url: string; frame: StageFrame } | null {
+): WatchStill | null {
   if (!isFilmStoryboard(dialog.filmStoryboard)) return null
   const board = normalizeFilmStoryboard(dialog.filmStoryboard)
   const panel = panelForDialogLine(board, lineId, dialog)

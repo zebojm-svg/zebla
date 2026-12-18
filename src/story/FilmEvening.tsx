@@ -151,6 +151,12 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
         currentBoard = read.board
         onUpdated(currentDialog, currentBoard)
       }
+      label = 'Kamera'
+      setStep('Kamera …')
+      const shots = await api.ai.filmStageShot(dialog.id)
+      currentDialog = shots.dialog
+      currentBoard = shots.board
+      onUpdated(currentDialog, currentBoard)
       label = 'Auf die Bühnen'
       setStep('Auf die Bühnen …')
       const applied = await applyPlan(currentDialog, currentBoard)

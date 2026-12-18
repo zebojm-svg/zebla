@@ -6593,6 +6593,20 @@ html[dir='rtl'] .slideshow-topbar {
   width: 100%;
 }
 
+.film-scene-plan-camera {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 12rem;
+}
+
+.film-scene-plan-camera label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-weight: 400;
+}
+
 .film-scene-plan-actions,
 .film-scene-plan-ask {
   display: flex;

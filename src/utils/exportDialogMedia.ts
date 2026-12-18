@@ -9,7 +9,13 @@ import {
   drawPortraitKenBurns,
   KEN_BURNS_EXPORT_FRAMES,
 } from '../lib/kenBurns'
-import { benchMouthUrlForLine, isAnimalFigure, watchPictureForLine } from '../../shared/film-stage-scene'
+import {
+  benchMouthUrlForLine,
+  isAnimalFigure,
+  lerpWatchCrop,
+  watchPictureForLine,
+  type WatchMotion,
+} from '../../shared/film-stage-scene'
 import { mouthOpenAt } from '../../shared/word-glow'
 import { BOOKEND_END_SEC, BOOKEND_INTRO_SEC } from '../../shared/film-bookend'
 
@@ -47,6 +53,7 @@ export interface ExportSlide {
   line: DialogLine
   imageUrl: string | null
   frame?: { x: number; y: number; w: number; h: number }
+  motion?: WatchMotion
   mouthUrl?: string
   sectionTitle: string
   durationSec: number
@@ -97,6 +104,7 @@ export function buildExportSlides(dialog: Dialog): ExportSlide[] {
         line,
         imageUrl: shot?.url || line.imageUrl || sectionImage,
         ...(shot ? { frame: shot.frame } : {}),
+        ...(shot?.motion ? { motion: shot.motion } : {}),
         ...(mouthUrl && !isAnimalFigure(dialog, line.speaker) ? { mouthUrl } : {}),
         sectionTitle: section.title,
         durationSec: 0,
@@ -224,16 +232,18 @@ function drawExportStill(
   destW: number,
   destH: number,
   progress: number,
+  motion?: WatchMotion,
 ) {
-  const cropped = frame && (frame.w < 0.999 || frame.h < 0.999 || frame.x > 0.001 || frame.y > 0.001)
+  const crop = motion ? lerpWatchCrop(motion.from, motion.to, progress) : frame
+  const cropped = crop && (crop.w < 0.999 || crop.h < 0.999 || crop.x > 0.001 || crop.y > 0.001)
   if (!cropped) {
     drawPortraitKenBurns(ctx, bitmap, destX, destY, destW, destH, progress)
     return
   }
-  const sx = frame.x * bitmap.width
-  const sy = frame.y * bitmap.height
-  const sw = Math.max(1, frame.w * bitmap.width)
-  const sh = Math.max(1, frame.h * bitmap.height)
+  const sx = crop.x * bitmap.width
+  const sy = crop.y * bitmap.height
+  const sw = Math.max(1, crop.w * bitmap.width)
+  const sh = Math.max(1, crop.h * bitmap.height)
   const fit = Math.min(destW / sw, destH / sh)
   const drawW = sw * fit
   const drawH = sh * fit
@@ -257,7 +267,7 @@ function drawSlide(
 
   const imgH = Math.floor(height * 0.55)
   if (bitmap) {
-    drawExportStill(ctx, bitmap, slide.frame, 0, 0, width, imgH, kenBurnsProgress)
+    drawExportStill(ctx, bitmap, slide.frame, 0, 0, width, imgH, kenBurnsProgress, slide.motion)
   } else {
     ctx.fillStyle = '#1e293b'
     ctx.fillRect(0, 0, width, imgH)
@@ -581,9 +591,10 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
 
     const mouthBmp = mouthBitmaps[i]
     const speed = Math.min(1.3, Math.max(0.4, options.rate))
-    const frameCount = mouthBmp
-      ? Math.max(2, Math.round(slide.durationSec * 10))
-      : Math.max(2, KEN_BURNS_EXPORT_FRAMES)
+    const frameCount =
+      mouthBmp || slide.motion
+        ? Math.max(2, Math.round(slide.durationSec * 10))
+        : Math.max(2, KEN_BURNS_EXPORT_FRAMES)
     const frameDur = slide.durationSec / frameCount
     for (let f = 0; f < frameCount; f++) {
       const progress = frameCount > 1 ? f / (frameCount - 1) : 0

@@ -29,8 +29,16 @@ import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
 import { acceptedMimicUrl, isLivingStory, livingJobs, MIMIC_MOODS } from '../../shared/film-mimic'
+import {
+  lineIdOnPanel,
+  mimicCostRappen,
+  mimicJobsFromPlan,
+  shotWorldsOf,
+} from '../../shared/film-kamera-regie'
 import { SmallImg } from './SmallImg'
 import { RedoFix } from './RedoFix'
+import { CostConfirmDialog } from '../components/CostConfirmDialog'
+import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
 
 type Props = {
@@ -61,6 +69,7 @@ export function FilmSceneBase({
   onUpdated,
 }: Props) {
   const { t } = useI18n()
+  const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [baseNote, setBaseNote] = useState('')
@@ -91,6 +100,16 @@ export function FilmSceneBase({
     planPeople.length > 0
       ? cast.speakers.filter((name) => planPeople.some((person) => sameFigureName(person, name)))
       : cast.speakers
+  const shotSceneKey = (() => {
+    const { lines } = shotWorldsOf(dialog, board)
+    const lineId = lineIdOnPanel(dialog, panel)
+    return lines.find((item) => item.id === lineId)?.sceneKey ?? '1'
+  })()
+  const mimicJobs = mimicJobsFromPlan(dialog.stageShotPlan, shotSceneKey, mimicNames)
+  const mimicPending = mimicJobs.filter(
+    (job) => !acceptedMimicUrl(master?.stageMimicShots, job.name, job.mood, sameFigureName),
+  )
+  const mimicN = mimicPending.length
   const shotUrl =
     frame.kind === 'schulter' && frame.name ? acceptedShoulderUrl(master?.stageShoulderShots, frame.name) : ''
   const mimicUrl =
@@ -251,13 +270,23 @@ export function FilmSceneBase({
   }
 
   const paintMimic = async () => {
-    if (!cast.speakers.length) return
+    if (!mimicN) return
+    const cents = mimicCostRappen(mimicN)
+    const ok = await confirmCost({
+      title: t('board.mimic', { n: mimicN }),
+      description: t('board.mimicCost', { n: mimicN, cents }),
+      items: [{ label: t('board.mimic', { n: mimicN }), amount: t('board.mimicCost', { n: mimicN, cents }) }],
+      totalHint: t('board.mimicCost', { n: mimicN, cents }),
+    })
+    if (!ok) return
+    const wanted = mimicPending
     setBusy(true)
     setError('')
     try {
       let peopleBoxes = master?.stagePeopleBoxes ?? []
+      const names = [...new Set(wanted.map((job) => job.name))]
       const stillMissing = (boxes: typeof peopleBoxes) =>
-        cast.speakers.filter((name) => !boxesForMimic(boxes, [name]).length)
+        names.filter((name) => !boxesForMimic(boxes, [name]).length)
       let missing = stillMissing(peopleBoxes)
       if (missing.length) {
         try {
@@ -269,21 +298,19 @@ export function FilmSceneBase({
           peopleBoxes = holder?.stagePeopleBoxes ?? []
           missing = stillMissing(peopleBoxes)
         } catch (err) {
-          if (!boxesForMimic(peopleBoxes, cast.speakers).length) throw err
+          if (!boxesForMimic(peopleBoxes, names).length) throw err
         }
       }
-      const ready = cast.speakers.filter((name) => boxesForMimic(peopleBoxes, [name]).length)
+      const ready = wanted.filter((job) => boxesForMimic(peopleBoxes, [job.name]).length)
       if (!ready.length) {
-        const who = (missing.length ? missing : cast.speakers).join(', ')
-        const verb = (missing.length ? missing : cast.speakers).length === 1 ? 'wurde' : 'wurden'
+        const who = (missing.length ? missing : names).join(', ')
+        const verb = (missing.length ? missing : names).length === 1 ? 'wurde' : 'wurden'
         setError(`${who} ${verb} im Grundbild nicht gefunden.`)
         return
       }
-      for (const name of ready) {
-        for (const mood of MIMIC_MOODS) {
-          const result = await api.ai.filmStageMimic(dialog.id, panel.id, name, mood)
-          onUpdated(result.dialog, result.board)
-        }
+      for (const job of ready) {
+        const result = await api.ai.filmStageMimic(dialog.id, panel.id, job.name, job.mood)
+        onUpdated(result.dialog, result.board)
       }
       const laid = await api.ai.filmStageMimicPlan(dialog.id, panel.id)
       onUpdated(laid.dialog, laid.board)
@@ -388,9 +415,9 @@ export function FilmSceneBase({
             <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
           </div>
         )}
-        {accepted && !pending && cast.mimic ? (
+        {accepted && !pending && cast.mimic && mimicN > 0 ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintMimic()}>
-            {busy ? t('board.drawing') : t('board.mimic', { n: cast.speakers.length * 3 })}
+            {busy ? t('board.drawing') : t('board.mimic', { n: mimicN })}
           </button>
         ) : null}
         {accepted && !pending && mimicReady ? (
@@ -405,6 +432,9 @@ export function FilmSceneBase({
           </button>
         ) : null}
         {error ? <p className="redo-fix-error">{error}</p> : null}
+        {costPending ? (
+          <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />
+        ) : null}
       </div>
     )
   }
@@ -583,9 +613,9 @@ export function FilmSceneBase({
               </div>
             </>
           ) : null}
-          {accepted && !pending && cast.mimic ? (
+          {accepted && !pending && cast.mimic && mimicN > 0 ? (
             <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void paintMimic()}>
-              {busy ? t('board.drawing') : t('board.mimic', { n: cast.speakers.length * 3 })}
+              {busy ? t('board.drawing') : t('board.mimic', { n: mimicN })}
             </button>
           ) : null}
           {accepted && !pending && mimicReady ? (
@@ -720,6 +750,9 @@ export function FilmSceneBase({
         <p className="muted">{t('board.baseAll')}</p>
       )}
       {error ? <p className="alert alert-error">{error}</p> : null}
+      {costPending ? (
+        <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />
+      ) : null}
     </div>
   )
 }
