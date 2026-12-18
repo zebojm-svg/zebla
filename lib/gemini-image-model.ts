@@ -36,3 +36,14 @@ export function isGeminiImageUnavailable(message: string): boolean {
   if (/\b429\b|quota|resource_exhausted|resource exhausted/i.test(message)) return false
   return /not found|NOT_FOUND|UNKNOWN_MODEL|is not found for/i.test(message)
 }
+
+/**
+ * «Nano Banana 2 Lite»: etwa ein Viertel des Preises von Nano Banana 2 in 4K, nur 1K.
+ * Für Mimik und Lebendig: sie entstehen aus einem fertigen Bild, das gute Modell malt nur Ort und Grundbild.
+ */
+export const GEMINI_IMAGE_LITE = 'gemini-3.1-flash-lite-image'
+
+export function geminiLiteImageModelCandidates(): string[] {
+  const env = process.env.GEMINI_IMAGE_MODEL_LITE ? cleanModelId(process.env.GEMINI_IMAGE_MODEL_LITE) : ''
+  return [...new Set([env || GEMINI_IMAGE_LITE, ...geminiImageModelCandidates()].filter(Boolean))]
+}
