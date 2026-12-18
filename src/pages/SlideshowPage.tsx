@@ -51,7 +51,15 @@ import { VoiceAlignButton } from '../story/VoiceAlignButton'
 import { FilmStillPicture } from '../story/FilmStillArrange'
 import { dialogLinesOnPanel, isFilmStoryboard, normalizeFilmStoryboard, panelForDialogLine } from '../../shared/film-storyboard'
 import { panelHasStagePicture, panelWatchUrl } from '../../shared/film-still-arrange'
-import { frameViewBox, isAnimalFigure, scenePictureUrls, watchBase, watchMove, watchPicture } from '../../shared/film-stage-scene'
+import {
+  frameViewBox,
+  isAnimalFigure,
+  scenePictureUrls,
+  watchBase,
+  watchMove,
+  watchPicture,
+  watchPictureOnLine,
+} from '../../shared/film-stage-scene'
 import {
   BOOKEND_EN,
   BOOKEND_END_SEC,
@@ -649,7 +657,13 @@ export function SlideshowPage() {
       : []
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
-  const shownPicture = dialog && board && picture ? pictureShot(picture, board, dialog) : null
+  const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
+  const shownPicture =
+    dialog && board && picture
+      ? playingPictures && spokenLineId
+        ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), spokenLineId)
+        : pictureShot(picture, board, dialog)
+      : null
   const mimicFace =
     shownPicture?.frame.kind === 'mimik'
       ? (
@@ -662,7 +676,6 @@ export function SlideshowPage() {
             sameFigureName(shot.name, shownPicture.frame.name || ''),
         )
       : undefined
-  const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
   const spokenLine = spokenLineId
     ? dialog?.sections.flatMap((item) => item.lines).find((item) => item.id === spokenLineId)
     : undefined
