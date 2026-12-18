@@ -796,6 +796,15 @@ async function mimicKeepsSeat(crop: Buffer, painted: Buffer): Promise<boolean> {
   }
 }
 
+/**
+ * Lebendig-Fassung einer Mimik so gross wie die Vorlage, damit beim Wechseln nichts unscharf flackert.
+ * Neue Mimik ist 1K vom günstigen Modell, ihre Fassungen auch. Ältere 4K-Mimik bekommt weiter 4K.
+ */
+async function paintLikeSource(parts: Parameters<typeof paintGeminiParts>[0], source: Buffer): Promise<Buffer> {
+  const width = (await sharp(source).metadata().catch(() => ({ width: 0 }))).width ?? 0
+  return width > 1600 ? paintGeminiParts(parts, '4K') : paintGeminiParts(parts, undefined, { lite: true })
+}
+
 export async function paintMimicShot(
   dialogId: string,
   userId: string,
@@ -857,7 +866,7 @@ export async function paintMimicShot(
       prompt: mimicPrompt({ name, mood, again }),
       images,
     })
-    return paintGeminiParts(parts, '4K')
+    return paintGeminiParts(parts, undefined, { lite: true })
   }
   let painted = cropped
   try {
@@ -951,7 +960,7 @@ export async function paintLivingEdit(
               },
             ],
           })
-          return paintGeminiParts(parts, '4K')
+          return paintLikeSource(parts, source.buffer)
         }
         try {
           let closed = await paintClosed()
@@ -1049,7 +1058,7 @@ export async function paintLivingEdit(
         },
       ],
     })
-    return paintGeminiParts(parts, '4K')
+    return paintLikeSource(parts, got.buffer)
   }
   let painted: Buffer
   try {

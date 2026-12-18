@@ -8,7 +8,11 @@ import { assertAiAllowed } from './ai-authorize.js'
 import { randomUUID } from 'crypto'
 import { fetchImageBuffer, grayThumb } from './film-image-parts.js'
 import { nearCopy } from '../shared/film-regie-judge.js'
-import { geminiImageModelCandidates, isGeminiImageUnavailable } from './gemini-image-model.js'
+import {
+  geminiImageModelCandidates,
+  geminiLiteImageModelCandidates,
+  isGeminiImageUnavailable,
+} from './gemini-image-model.js'
 import {
   closeupLooksLikeWideCrop,
   cropWideStillToSpeaker,
@@ -124,10 +128,17 @@ async function generateStillPng(
 
 type ImagePart = { text?: string; inlineData?: { mimeType: string; data: string } }
 
+/**
+ * Ein Bild bei Google malen.
+ * `lite`: das günstige Modell in 1K, für Bilder, die aus einem fertigen Bild entstehen (Mimik, Lebendig).
+ * Fehlt es am Schlüssel, malt das normale Modell, auch in 1K.
+ */
 export async function paintGeminiParts(
   parts: ImagePart[],
   imageSize?: '4K' | '2K' | '1K',
+  options: { lite?: boolean } = {},
 ): Promise<Buffer> {
+  if (options.lite) return paintGeminiOnce(parts, undefined, true)
   const sizes: Array<'4K' | '2K' | '1K' | ''> = imageSize === '4K' ? ['4K', '2K', ''] : imageSize ? [imageSize, ''] : ['']
   let lastError = 'Standbild fehlgeschlagen.'
   for (const size of sizes) {
@@ -141,11 +152,11 @@ export async function paintGeminiParts(
   throw new Error(lastError)
 }
 
-async function paintGeminiOnce(parts: ImagePart[], imageSize?: '4K' | '2K' | '1K'): Promise<Buffer> {
+async function paintGeminiOnce(parts: ImagePart[], imageSize?: '4K' | '2K' | '1K', lite = false): Promise<Buffer> {
   const apiKey = requireGeminiKey()
   await assertAiAllowed()
   let lastError = 'Standbild fehlgeschlagen.'
-  for (const model of geminiImageModelCandidates()) {
+  for (const model of lite ? geminiLiteImageModelCandidates() : geminiImageModelCandidates()) {
     try {
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), imageSize === '4K' ? 140_000 : 90_000)
