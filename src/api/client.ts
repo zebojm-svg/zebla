@@ -1363,6 +1363,41 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, lineId, shot }),
       }),
+    filmRegie: (dialogId: string, mode?: 'full' | 'voice') =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard | null
+        report: import('../../shared/film-regie-aufsicht').RegieReport
+      }>(
+        '/film-regie',
+        { method: 'POST', body: JSON.stringify({ dialogId, mode }) },
+        TEXT_AI_TIMEOUT_MS,
+      ),
+    filmRegieRevert: (dialogId: string, correctionId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard | null
+      }>('/film-regie-revert', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, correctionId }),
+      }),
+    filmRegieApply: (dialogId: string, correctionId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard | null
+      }>('/film-regie-apply', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, correctionId }),
+      }),
+    filmRegieVision: (dialogId: string, on?: boolean) =>
+      request<{
+        dialog: import('../types').Dialog
+        board?: import('../../shared/film-storyboard').FilmStoryboard | null
+      }>(
+        '/film-regie-vision',
+        { method: 'POST', body: JSON.stringify({ dialogId, on }) },
+        TEXT_AI_TIMEOUT_MS,
+      ),
     filmStagePlanRead: async (dialogId: string) => {
       const once = () =>
         request<{

@@ -80,6 +80,8 @@ const CLIENT_DIALOG_FIELDS = [
   'stageLooks',
   'stageScenePlan',
   'stageShotPlan',
+  'regieReport',
+  'regieVisionOn',
 ] as const
 
 /** Nur harmlose Felder. Freigabe, Eigentümer und Kopie bleiben, wie der Server sie gesetzt hat. */

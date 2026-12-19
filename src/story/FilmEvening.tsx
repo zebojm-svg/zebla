@@ -123,6 +123,26 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
         currentDialog = await keepStyle(styled.dialog)
         onUpdated(currentDialog, currentBoard)
       }
+      if (!planAlreadyRead(currentDialog)) {
+        label = 'Geschichte lesen'
+        setStep('Geschichte lesen …')
+        const read = await api.ai.filmStagePlanRead(dialog.id)
+        currentDialog = read.dialog
+        currentBoard = read.board
+        onUpdated(currentDialog, currentBoard)
+      }
+      label = 'Kamera'
+      setStep('Kamera …')
+      const shots = await api.ai.filmStageShot(dialog.id)
+      currentDialog = shots.dialog
+      currentBoard = shots.board
+      onUpdated(currentDialog, currentBoard)
+      label = 'Regie'
+      setStep('Regie …')
+      const directed = await api.ai.filmRegie(dialog.id)
+      currentDialog = directed.dialog
+      currentBoard = directed.board ?? currentBoard
+      onUpdated(currentDialog, currentBoard)
       const places = placesToDraw(currentDialog)
       for (let i = 0; i < places.length; i++) {
         label = `Ort ${places[i]!.label}`
@@ -143,20 +163,6 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
         currentBoard = drawn.board
         onUpdated(currentDialog, currentBoard)
       }
-      if (!planAlreadyRead(currentDialog)) {
-        label = 'Geschichte lesen'
-        setStep('Geschichte lesen …')
-        const read = await api.ai.filmStagePlanRead(dialog.id)
-        currentDialog = read.dialog
-        currentBoard = read.board
-        onUpdated(currentDialog, currentBoard)
-      }
-      label = 'Kamera'
-      setStep('Kamera …')
-      const shots = await api.ai.filmStageShot(dialog.id)
-      currentDialog = shots.dialog
-      currentBoard = shots.board
-      onUpdated(currentDialog, currentBoard)
       label = 'Auf die Bühnen'
       setStep('Auf die Bühnen …')
       const applied = await applyPlan(currentDialog, currentBoard)
@@ -208,6 +214,14 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
       for (const panelId of again) {
         const index = ids.indexOf(panelId) + 1
         await markPeople(panelId, index, ids.length)
+        onUpdated(picture, shown)
+      }
+      if (picture.regieVisionOn) {
+        label = 'Regie'
+        setStep('Regie schaut die Bilder an …')
+        const seen = await api.ai.filmRegieVision(dialog.id)
+        picture = seen.dialog
+        shown = seen.board ?? shown
         onUpdated(picture, shown)
       }
       setStep('')

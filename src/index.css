@@ -5160,6 +5160,44 @@ html[dir='rtl'] .slideshow-topbar {
   font-size: 1.05rem;
 }
 
+.film-regie {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.film-regie-title {
+  margin: 0 0 0.35rem;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.film-regie-cost {
+  margin: 0 0 0.75rem;
+}
+
+.film-regie-list {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.film-regie-item p {
+  margin: 0 0 0.35rem;
+}
+
+.film-regie-vision {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+}
+
 .film-scene-list {
   display: flex;
   flex-direction: column;
