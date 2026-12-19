@@ -21,7 +21,6 @@ import {
   syntheticFaultsFound,
   syntheticRegieFaultDialog,
 } from '../shared/film-regie-aufsicht.ts'
-import { CAMERA_SHOT_RULES } from '../shared/film-kamera-regie.ts'
 import type { Dialog } from '../shared/types.ts'
 
 function fail(msg: string): never {
@@ -29,9 +28,12 @@ function fail(msg: string): never {
   process.exit(1)
 }
 
-if (!REGIE_AUFSICHT_RULES.includes(CAMERA_SHOT_RULES.slice(0, 40))) {
-  fail('Kamera-Regeln sind Teil der Aufsicht')
+if (REGIE_AUFSICHT_RULES.includes('Pro Zeile genau eine Einstellung')) {
+  fail('Kamera-Formalregeln nicht in der Aufsicht')
 }
+if (!REGIE_AUFSICHT_RULES.includes('Gruppen-Sprecher')) fail('Gruppen-Sprecher im Prompt')
+if (!REGIE_AUFSICHT_RULES.includes('cueSound')) fail('stille Handlung braucht cueSound-Regel')
+if (!/autor-Änderungen am Text sind immer frage/.test(REGIE_AUFSICHT_RULES)) fail('autor ist frage')
 if (REGIE_ROUND_RAPPEN < 12 || REGIE_ROUND_RAPPEN > 15) fail('Runde steht in der Preistabelle')
 if (REGIE_VISION_RAPPEN !== 0.5) fail('Bild-Blick 0,5 Rappen')
 
@@ -101,6 +103,10 @@ if (!found.parents || !found.plush || !found.voice || !found.spoken) {
   fail(`die vier Fehler werden gelesen: ${JSON.stringify(found)}`)
 }
 
+const beforeApply = countRegieSummary({ at: '', rounds: 1, costRappen: 0, corrections: parsed })
+if (beforeApply.applied !== 0) fail('vor Anwenden ist applied 0')
+if (beforeApply.wouldApply < 4) fail('Zähler zählt sicher schon vor dem Anwenden')
+
 const applied = applyRegieCorrections(dialog, parsed, 'sicher')
 const mamaGone = !applied.dialog.stageScenePlan?.rows[0]?.people.some((person) => person.name === 'Mama')
 const papaGone = !applied.dialog.stageScenePlan?.rows[0]?.people.some((person) => person.name === 'Papa')
@@ -110,12 +116,18 @@ if (applied.dialog.filmInventory?.props.find((prop) => prop.id === 'katze-1')?.n
 }
 if (applied.dialog.speakerVoices?.Tara?.gender !== 'female') fail('Tara bekommt Frauenstimme')
 const gift = applied.dialog.sections[0]?.lines.find((line) => line.id === 'l3')
-if (gift?.kind !== 'narrator') fail('stille Handlung wird gesprochen')
+if (gift?.kind === 'narrator') fail('stille Handlung nicht automatisch')
+if (autorLineIds(applied.corrections).includes('l3')) fail('Autor-Zeile nicht automatisch')
+const autorItem = applied.corrections.find((item) => item.kind === 'autor')
+if (autorItem?.stufe !== 'frage') fail('autor ist frage')
+const taken = applyRegieCorrections(dialog, parsed, 'all')
+const spoken = taken.dialog.sections[0]?.lines.find((line) => line.id === 'l3')
+if (spoken?.kind !== 'narrator') fail('stille Handlung wird gesprochen wenn übernommen')
+if (!autorLineIds(taken.corrections).includes('l3')) fail('Autor-Zeile merken')
 if (applied.dialog.stagePlaces?.find((place) => place.key === 'markt')?.label !== 'draussen, Weihnachtsmarkt') {
   fail('Ort wird Weihnachtsmarkt')
 }
 if (applied.corrections.some((item) => item.extraBase && item.applied)) fail('zweites Grundbild nicht automatisch')
-if (!autorLineIds(applied.corrections).includes('l3')) fail('Autor-Zeile merken')
 
 const locked: Dialog = {
   ...dialog,
@@ -139,7 +151,7 @@ const cam = parseRegieAnswer(
       {
         art: 'kamera',
         stufe: 'sicher',
-        warum: 'Totale am Anfang.',
+        warum: 'Person nicht in der Szene.',
         zeile: 'l1',
         einstellung: 'totale',
       },
@@ -148,7 +160,77 @@ const cam = parseRegieAnswer(
   hand,
   1,
 )[0]
-if (!cam || !skipReason(hand, cam)) fail('Handwahl der Kamera bleibt')
+if (cam) fail('Handwahl der Kamera bleibt ungemeldet')
+
+const dropped = parseRegieAnswer(
+  {
+    korrekturen: [
+      {
+        art: 'autor',
+        stufe: 'sicher',
+        warum: "'Alle zusammen' ist keine gültige Figur, daher wird der Text Julien zugewiesen",
+        zeile: 'l1',
+        speaker: 'Julien',
+      },
+      {
+        art: 'autor',
+        warum: 'Tous soll einer Person zugewiesen werden',
+        speaker: 'Tara',
+      },
+      {
+        art: 'kamera',
+        warum: 'Halbnah benötigt a und b',
+        zeile: 'l1',
+        einstellung: 'halbnah',
+      },
+      {
+        art: 'kamera',
+        warum: 'Regel füllen mit Halbnah',
+        zeile: 'l2',
+        einstellung: 'halbnah',
+      },
+      {
+        art: 'stimme',
+        warum: 'cueSpeech soll Deutsch sein',
+        zeile: 'l1',
+        cueSpeech: 'leise, auf Deutsch',
+      },
+      {
+        art: 'autor',
+        warum: 'Stille Handlungen müssen vom Erzähler gesprochen werden',
+        zeile: 'kessel',
+        lineKind: 'narrator',
+        text: 'Der Kessel pfeift.',
+      },
+    ],
+  },
+  {
+    ...dialog,
+    sections: [
+      {
+        id: 's1',
+        title: 'Weihnachtsmarkt',
+        lines: [
+          ...dialog.sections[0]!.lines,
+          {
+            id: 'kessel',
+            speaker: 'Handlung',
+            kind: 'action',
+            text: 'Der Kessel pfeift.',
+            cueSound: 'Kessel',
+          },
+        ],
+      },
+    ],
+  },
+  1,
+)
+if (
+  dropped.some((item) => item.lineId === 'kessel') ||
+  dropped.some((item) => /alle zusammen|tous|halbnah benötigt|regel füllen|cuespeech soll/i.test(item.warum))
+) {
+  fail('Gruppen, Kamera-Formalien, cueSpeech-Sprache und Geräusch bleiben ungemeldet')
+}
 
 const withReport: Dialog = {
   ...applied.dialog,

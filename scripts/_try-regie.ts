@@ -42,7 +42,7 @@ function dialogFromSnap(id: string, data: Record<string, unknown>): Dialog {
 function printReport(title: string, items: ReturnType<typeof parseRegieAnswer>, extra?: string) {
   const summary = countRegieSummary({ at: '', rounds: 1, costRappen: 0, corrections: items })
   console.log(`\n=== ${title} ===`)
-  console.log(`Korrekturen: ${items.length} (sicher angewandt würden ${summary.applied}, Fragen ${summary.questions})`)
+  console.log(`Korrekturen: ${items.length} (sicher angewandt würden ${summary.wouldApply}, Fragen ${summary.questions})`)
   if (extra) console.log(extra)
   for (const item of items) {
     console.log(`- [${item.stufe}/${item.kind}] ${item.warum}${item.lineId ? ` (${item.lineId})` : ''}`)

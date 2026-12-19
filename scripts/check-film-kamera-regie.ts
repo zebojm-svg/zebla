@@ -16,6 +16,7 @@ import {
   normalizeCameraShot,
   normalizeStageShotPlan,
   parseCameraShot,
+  fillCameraShotDefaults,
   shotIsPossible,
   shotPlanStats,
   wantsReaction,
@@ -60,6 +61,22 @@ const ghost = parseCameraShot({ einstellung: 'nah', a: 'Mama' }, world)
 if (ghost) fail('Person die nicht da ist fällt weg')
 const noBox = parseCameraShot({ einstellung: 'ding', thing: 'Rakete' }, world)
 if (noBox) fail('Ding ohne Box fällt weg')
+const halbBare = parseCameraShot({ einstellung: 'halbnah' }, world)
+if (halbBare?.kind !== 'halbnah' || halbBare.a !== 'Ramo' || halbBare.b !== 'Schöme') {
+  fail('Halbnah ohne a/b bekommt Standard')
+}
+const zoomBare = parseCameraShot({ einstellung: 'zoom' }, world)
+if (zoomBare?.kind !== 'zoom' || !zoomBare.auf || zoomBare.richtung !== 'rein') {
+  fail('Zoom ohne auf/richtung bekommt Standard')
+}
+const schwenkBare = parseCameraShot({ einstellung: 'schwenk' }, world)
+if (schwenkBare?.kind !== 'schwenk' || !schwenkBare.von || !schwenkBare.nach) {
+  fail('Schwenk ohne von/nach bekommt Standard')
+}
+const filled = fillCameraShotDefaults({ kind: 'halbnah' }, world)
+if (filled.kind !== 'halbnah' || filled.a !== 'Ramo' || filled.b !== 'Schöme') {
+  fail('fillCameraShotDefaults setzt a und b')
+}
 if (shotIsPossible({ kind: 'schulter' as CameraShot['kind'], a: 'Ramo' }, world)) {
   fail('Schulter ist nicht erlaubt')
 }

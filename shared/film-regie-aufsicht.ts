@@ -7,8 +7,8 @@ import { appearanceText } from './film-figure-look.js'
 import { sameFigureName } from './film-figure-sheet.js'
 import { lineStoryText } from './film-dialog-native.js'
 import {
-  CAMERA_SHOT_RULES,
   encodeCameraShot,
+  fillCameraShotDefaults,
   isStageShotPlan,
   parseCameraShot,
   shotWorldsOf,
@@ -17,7 +17,7 @@ import {
 } from './film-kamera-regie.js'
 import { stageCatalog } from './film-stage-places.js'
 import { scenePlanRows, type ScenePlanPerson, type ScenePlanRow } from './film-stage-plan.js'
-import { sceneBaseUrl, stageSceneGroups } from './film-stage-scene.js'
+import { frameSetByOwner, sceneBaseUrl, stageSceneGroups } from './film-stage-scene.js'
 import { stageBeautifyPrompt } from './film-stage-beautify.js'
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard } from './film-storyboard.js'
 import {
@@ -49,17 +49,18 @@ export const REGIE_VISION_RAPPEN = 0.5
 export const REGIE_AUFSICHT_RULES = [
   'Du bist die Regie. Du liest das Ganze, bevor teure Bilder oder Stimmen entstehen.',
   'Nur diese Korrektur-Arten: autor, szene, figur, stimme, kamera. Jede hat warum (ein Satz, Deutsch) und stufe sicher oder frage.',
-  'sicher = eindeutig falsch, wird automatisch angewendet. frage = unsicher oder teuer, dem Benutzer zeigen.',
-  'Wenig Korrekturen. Was schon stimmt, nicht anfassen. Lieber eine Frage als eine Erfindung.',
-  'autor: Zeile fehlt im Vergleich zum Auftrag; antwortet auf nichts; wichtiges Ereignis ist stille Handlung (kind=action) und muss gesprochen werden (Erzähler oder Figur); Ton passt nicht. Vorschlag text in der Ursprungssprache.',
+  'sicher nur für Szene-, Figur- oder Stimme-Fakten, die klar aus Auftrag oder Dialog folgen. frage = unsicher, teuer, oder Text ändern.',
+  'autor-Änderungen am Text sind immer frage, nie sicher.',
+  'Wenig Korrekturen. Was schon stimmt, nicht anfassen. Lieber eine Frage als eine Erfindung. Lieber nichts als Formalien.',
+  'autor: Zeile fehlt im Vergleich zum Auftrag; antwortet auf nichts; ein wichtiges Ereignis der Geschichte wird sonst nicht verstanden und die Zeile hat kein cueSound. Geräusch-Zeilen (Kessel, Tür, Schritte) bleiben still, auch ohne Text. Ton passt nicht. Vorschlag text in der Ursprungssprache.',
   'szene: Person raus oder rein (nur Personen aus dem Inventar); Ort falsch (genauer Name, z. B. draussen Weihnachtsmarkt, nicht Laden); Requisit falsch (z. B. Plüschkatze, kein echtes Tier); zweites Grundbild nur als frage.',
   'figur: fehlende Person ins Inventar; Aussehen widerspricht der Geschichte (Alter, Geschlecht, Kleidung).',
-  'stimme: Geschlecht oder Alter (jung) falsch; cueSpeech fehlt, wo die Zeile es braucht (flüstern, rufen, weinen).',
-  'kamera: nur Einstellungen aus der festen Liste. Keine Schulter, keine neuen Orte, keine Personen die nicht in der Szene sind.',
-  'Gesichter nur für Personen, die in dieser Szene wirklich da sind. Keine Eltern malen, die nicht in der Szene sind. «Alle zusammen» ist keine Figur.',
+  'stimme: nur Geschlecht oder Alter (jung) falsch. Sprache von cueSpeech ist egal, nicht korrigieren. cueSpeech fehlt nur, wo Flüstern, Rufen, Weinen wirklich fehlt.',
+  'kamera: nur wenn etwas inhaltlich nicht geht: Person nicht in der Szene, Gesicht des Erzählers oder der Handlung, Ding nicht im Bild. Keine Formalien: fehlende a/b, auf/richtung, von/nach füllt der Code; «Regel füllen», Zoom raus am Szenenende, gleiche Arten hintereinander sind kein Fehler. Feste Liste: totale, halbnah, nah, ding, mimik, schwenk, zoom. Keine Schulter, keine neuen Orte.',
+  'Gesichter nur für Personen, die in dieser Szene wirklich da sind. Keine Eltern malen, die nicht in der Szene sind.',
+  'Gruppen-Sprecher (Alle zusammen, Tous, Alle, Beide, Ensemble) sind gültig. Nie umbesetzen, nie als Fehler, nie einer Person zuweisen.',
   `Höchstens ${REGIE_MAX_BASE_PER_SCENE} Grundbild pro Szene, höchstens ${REGIE_MAX_KI_IMAGES_PER_SCENE} KI-Bilder pro Szene (Grundbild + Schulter). Budget aus der Preistabelle. Kein Extra-Bild aus sicher.`,
-  'Nicht ändern, was der Benutzer von Hand gesetzt hat: speakerProfiles, manuelle Kamera (hand), den Satz «Was stimmt nicht?».',
-  CAMERA_SHOT_RULES,
+  'Nicht ändern, was der Benutzer von Hand gesetzt hat: speakerProfiles, manuelle Kamera (hand), stageFrame von Hand, den Satz «Was stimmt nicht?». Szenen mit von Hand gesetzten Einstellungen: keine Kamera-Korrektur.',
 ].join(' ')
 
 export type RegieKind = 'autor' | 'szene' | 'figur' | 'stimme' | 'kamera'
@@ -256,9 +257,9 @@ export function parseRegieAnswer(
         : []
   const lines = allRegieLines(dialog)
   const out: RegieCorrection[] = []
-  list.forEach((item, index) => {
-    if (!item || typeof item !== 'object') return
-    const row = item as Record<string, unknown>
+  list.forEach((entry, index) => {
+    if (!entry || typeof entry !== 'object') return
+    const row = entry as Record<string, unknown>
     const kind = kindOf(row.art ?? row.kind ?? row.type)
     const warum = textOf(row.warum ?? row.reason ?? row.why)
     if (!kind || !warum) return
@@ -272,10 +273,10 @@ export function parseRegieAnswer(
     if (kind === 'kamera' && !shot) return
     const person = textOf(row.person ?? row.name ?? row.a) || undefined
     const extraBase = boolOf(row.zweitesGrundbild ?? row.extraBase)
-    out.push({
+    const item: RegieCorrection = {
       id: textOf(row.cid) || correctionId(kind, round, index, line?.id),
       kind,
-      stufe: extraBase ? 'frage' : stufeOf(row.stufe ?? row.level),
+      stufe: kind === 'autor' || kind === 'kamera' || extraBase ? 'frage' : stufeOf(row.stufe ?? row.level),
       warum: warum.slice(0, 280),
       round,
       applied: false,
@@ -297,7 +298,9 @@ export function parseRegieAnswer(
       cueSpeech: textOf(row.cueSpeech ?? row.regie) || undefined,
       shot,
       extraBase: extraBase || undefined,
-    })
+    }
+    if (dropRegieReason(dialog, item, line)) return
+    out.push(item)
   })
   return out
 }
@@ -309,15 +312,81 @@ export function lockedSpeakerNames(dialog: Pick<Dialog, 'speakerProfiles'>): str
   })
 }
 
+function sceneHasHandCamera(dialog: Dialog, sceneKey?: string): boolean {
+  if (!sceneKey) return false
+  const lineIds = allRegieLines(dialog)
+    .filter((line) => line.sceneKey === sceneKey)
+    .map((line) => line.id)
+  if (lineIds.some((id) => dialog.stageShotPlan?.lines?.[id]?.hand)) return true
+  const board = boardOf(dialog)
+  if (!board) return false
+  const groups = stageSceneGroups(dialog, board)
+  const index = Number(sceneKey) - 1
+  const group = groups[index]
+  if (!group) return false
+  return board.panels.some((panel) => group.panelIds.includes(panel.id) && frameSetByOwner(panel.stageFrame))
+}
+
+export function isGeräuschLine(
+  line: Pick<RegieStoryLine, 'text' | 'cueSound' | 'cueImage'> | undefined,
+): boolean {
+  if (!line) return false
+  if (line.cueSound?.trim()) return true
+  const blob = `${line.text} ${line.cueImage ?? ''}`.toLowerCase()
+  return /kessel|tür|türe|schritte|pfeift|klopft|plätschert|geräusch|wasser läuft|knarr/.test(blob)
+}
+
+function kameraInhalt(warum: string): boolean {
+  return (
+    /nicht (in der szene|da sind|da ist|im bild)|gehört nicht (in|auf|zur)|person(?:en)? die nicht/i.test(warum) ||
+    /gesicht.*(erzähler|handlung)|erzähler.*gesicht|handlung.*gesicht/i.test(warum) ||
+    /ding nicht|keine box|requisit nicht/i.test(warum)
+  )
+}
+
+export function dropRegieReason(
+  dialog: Dialog,
+  item: RegieCorrection,
+  line?: RegieStoryLine,
+): string | undefined {
+  const row = line ?? (item.lineId ? allRegieLines(dialog).find((entry) => entry.id === item.lineId) : undefined)
+  if (isGroupSpeaker(item.person) || isGroupSpeaker(item.speaker)) return 'Gruppen-Sprecher bleiben.'
+  if (row && isGroupSpeaker(row.speaker) && item.speaker && !isGroupSpeaker(item.speaker)) {
+    return 'Gruppen-Sprecher bleiben.'
+  }
+  if (/(alle zusammen|tous\b|keine gültige figur|einer person zugewiesen|umbesetz)/i.test(item.warum)) {
+    return 'Gruppen-Sprecher bleiben.'
+  }
+  if (item.kind === 'kamera') {
+    if (item.lineId && dialog.stageShotPlan?.lines?.[item.lineId]?.hand) {
+      return 'Die Einstellung hat der Benutzer selbst gesetzt.'
+    }
+    if (sceneHasHandCamera(dialog, item.sceneKey || row?.sceneKey)) {
+      return 'Szene von Hand, Kamera bleibt.'
+    }
+    if (!kameraInhalt(item.warum)) return 'Kamera-Formalien füllt der Code.'
+  }
+  if (item.kind === 'autor' && /stille|gesprochen werden|erzähler gesprochen/i.test(item.warum) && isGeräuschLine(row)) {
+    return 'Geräusch-Zeilen bleiben still.'
+  }
+  if (item.kind === 'stimme') {
+    const aboutLang =
+      /cuespeech soll|sprache (von )?cuespeech|cuespeech.*(deutsch|französ|francais|english|sprache)|regie.*deutsch/i.test(
+        item.warum,
+      )
+    const hasCast = Boolean(item.gender) || item.young !== undefined
+    if (aboutLang && !hasCast) return 'Sprache von cueSpeech ist egal.'
+  }
+  return undefined
+}
+
 export function skipReason(dialog: Dialog, item: RegieCorrection): string | undefined {
+  const dropped = dropRegieReason(dialog, item)
+  if (dropped) return dropped
   if (item.extraBase) return 'Zweites Grundbild nur als Frage.'
   if (item.kind === 'stimme' && item.person && item.gender) {
     const locked = lockedSpeakerNames(dialog).some((name) => sameFigureName(name, item.person ?? ''))
     if (locked) return 'Die Stimme hat der Benutzer selbst gesetzt.'
-  }
-  if (item.kind === 'kamera' && item.lineId) {
-    const shot = dialog.stageShotPlan?.lines?.[item.lineId]
-    if (shot?.hand) return 'Die Einstellung hat der Benutzer selbst gesetzt.'
   }
   if (item.kind === 'kamera' && item.shot && item.sceneKey) {
     const world = worldFor(dialog, item.sceneKey)
@@ -703,12 +772,15 @@ export function autorLineIds(items: RegieCorrection[]): string[] {
 
 export function countRegieSummary(report: RegieReport | null | undefined): {
   applied: number
+  wouldApply: number
   questions: number
 } {
   const items = report?.corrections ?? []
+  const open = items.filter((item) => !item.reverted && !item.skipped)
   return {
-    applied: items.filter((item) => item.applied && !item.reverted).length,
-    questions: items.filter((item) => item.stufe === 'frage' && !item.applied && !item.reverted).length,
+    applied: open.filter((item) => item.applied).length,
+    wouldApply: open.filter((item) => item.stufe === 'sicher').length,
+    questions: open.filter((item) => item.stufe === 'frage' && !item.applied).length,
   }
 }
 
@@ -796,15 +868,27 @@ export function regieBrief(dialog: Dialog, mode: RegieInspectMode = 'full'): str
     ]
       .filter(Boolean)
       .join(' | ')
+    const chor = isGroupSpeaker(line.speaker) ? ' chor-gültig' : ''
     chunks.push(
-      `- nr=${line.nr} id=${line.id} szene=${line.sceneKey} art=${line.kind || 'rede'} ${line.speaker}: ${line.text}${cues ? ` [${cues}]` : ''}`,
+      `- nr=${line.nr} id=${line.id} szene=${line.sceneKey} art=${line.kind || 'rede'} ${line.speaker}${chor}: ${line.text}${cues ? ` [${cues}]` : ''}`,
     )
+  }
+  const groups = uniqueSpeakersInDialog(dialog).filter((name) => isGroupSpeaker(name))
+  if (groups.length) {
+    chunks.push(`Gruppen-Sprecher (gültig, nicht umbesetzen): ${groups.join(', ')}.`)
   }
   if (board && dialog.stageShotPlan) {
     chunks.push('Kamera:')
+    const noted = new Set<string>()
     for (const line of lines) {
       const shot = dialog.stageShotPlan.lines[line.id]
-      chunks.push(`- ${line.id}: ${shot ? encodeCameraShot(shot) : '(Regel)'}${shot?.hand ? ' hand' : ''}`)
+      const world = worldFor(dialog, line.sceneKey)
+      const filled = shot && world ? fillCameraShotDefaults(shot, world) : shot
+      if (sceneHasHandCamera(dialog, line.sceneKey) && !noted.has(line.sceneKey)) {
+        noted.add(line.sceneKey)
+        chunks.push(`Szene ${line.sceneKey}: Einstellungen von Hand, Kamera nicht ändern.`)
+      }
+      chunks.push(`- ${line.id}: ${filled ? encodeCameraShot(filled) : '(Regel)'}${shot?.hand ? ' hand' : ''}`)
     }
   }
   chunks.push('Stimmen:')
@@ -830,8 +914,8 @@ export const REGIE_JSON_SHAPE =
 export function regieSystemPrompt(mode: RegieInspectMode = 'full'): string {
   const extra =
     mode === 'voice'
-      ? 'Nur art=stimme. cueSpeech und Geschlecht/Alter. Sonst leere Liste.'
-      : 'Lies alles. Wenige, klare Korrekturen.'
+      ? 'Nur art=stimme. Nur Geschlecht und Alter (jung). Sprache von cueSpeech ist egal. Gruppen-Sprecher nicht anfassen. Sonst leere Liste.'
+      : 'Lies alles. Wenige, klare Korrekturen. Keine Kamera-Formalien, keine Gruppen-Sprecher umbesetzen.'
   return [
     'Du bist die Regie einer Bildergeschichte. Antworte nur als JSON:',
     REGIE_JSON_SHAPE,

@@ -161,14 +161,47 @@ export function parseCameraShot(raw: unknown, world: ShotWorld): CameraShot | un
     return { kind: 'mimik', a: personA, mood }
   }
   if (kind === 'schwenk') {
-    if (!von || !nach || sameSubject(von, nach)) return undefined
-    return { kind: 'schwenk', von, nach }
+    const from = von ?? world.people[0]
+    const to = nach ?? world.people.find((name) => from && !sameFigureName(name, from)) ?? world.things[0]
+    if (!from || !to || sameSubject(from, to)) return undefined
+    return { kind: 'schwenk', von: from, nach: to }
   }
   if (kind === 'zoom') {
-    if (!auf || !dir) return undefined
-    return { kind: 'zoom', auf, richtung: dir }
+    const target = auf ?? personA ?? world.people[0] ?? world.things[0]
+    if (!target) return undefined
+    return { kind: 'zoom', auf: target, richtung: dir ?? 'rein' }
   }
   return undefined
+}
+
+/** Fehlende a/b, auf/richtung, von/nach — der Code darf das füllen, die Aufsicht-Regie nicht melden. */
+export function fillCameraShotDefaults(shot: CameraShot, world: ShotWorld): CameraShot {
+  const first = world.people[0]
+  const second = world.people.find((name) => first && !sameFigureName(name, first))
+  const thing = world.things[0]
+  if (shot.kind === 'halbnah') {
+    const a = shot.a?.trim() || first
+    const b = shot.b?.trim() || second
+    return a && b ? { ...shot, a, b } : shot
+  }
+  if (shot.kind === 'nah' || shot.kind === 'mimik') {
+    const a = shot.a?.trim() || first
+    return a ? { ...shot, a } : shot
+  }
+  if (shot.kind === 'ding') {
+    const named = shot.thing?.trim() || thing
+    return named ? { ...shot, thing: canonicalThingName(named) } : shot
+  }
+  if (shot.kind === 'schwenk') {
+    const von = shot.von?.trim() || first
+    const nach = shot.nach?.trim() || second || thing
+    return von && nach && !sameSubject(von, nach) ? { ...shot, von, nach } : shot
+  }
+  if (shot.kind === 'zoom') {
+    const auf = shot.auf?.trim() || first || thing
+    return auf ? { ...shot, auf, richtung: shot.richtung ?? 'rein' } : shot
+  }
+  return shot
 }
 
 export function shotIsPossible(shot: CameraShot, world: ShotWorld): boolean {
