@@ -273,9 +273,9 @@ function drawThoughtBubble(
   destH: number,
 ) {
   ctx.save()
-  ctx.fillStyle = 'rgba(255,255,255,0.78)'
-  ctx.strokeStyle = 'rgba(228,231,238,0.95)'
-  ctx.lineWidth = Math.max(1, destW * 0.002)
+  ctx.fillStyle = 'rgba(255,255,255,0.94)'
+  ctx.strokeStyle = '#2a2f3a'
+  ctx.lineWidth = Math.max(2, destW * 0.0022)
   for (const stem of layout.stems) {
     ctx.beginPath()
     ctx.arc(destX + stem.x * destW, destY + stem.y * destH, Math.max(3, stem.r * destW), 0, Math.PI * 2)
@@ -291,10 +291,21 @@ function drawThoughtBubble(
   ctx.fill()
   ctx.stroke()
   ctx.fillStyle = '#1a1f2b'
-  ctx.font = `${Math.round(Math.min(h * 0.32, destW * 0.028))}px system-ui, sans-serif`
+  const size = Math.round(Math.min(h * 0.24, destW * 0.022))
+  ctx.font = `${size}px system-ui, sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(layout.text, x + w / 2, y + h / 2, w * 0.86)
+  // Mehrere Zeilen, damit der ganze Gedanke in die Blase passt.
+  const maxW = w * 0.74
+  const rows: string[] = []
+  for (const word of layout.text.split(/\s+/).filter(Boolean)) {
+    const last = rows[rows.length - 1]
+    if (last !== undefined && ctx.measureText(`${last} ${word}`).width <= maxW) rows[rows.length - 1] = `${last} ${word}`
+    else rows.push(word)
+  }
+  const lineH = size * 1.2
+  const top = y + h / 2 - ((rows.length - 1) * lineH) / 2
+  rows.forEach((row, index) => ctx.fillText(row, x + w / 2, top + index * lineH, maxW))
   ctx.restore()
 }
 

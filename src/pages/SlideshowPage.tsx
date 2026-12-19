@@ -464,7 +464,7 @@ function SceneZoom({
                 left: `${stem.x * 100}%`,
                 top: `${stem.y * 100}%`,
                 width: `${stem.r * 2 * 100}%`,
-                height: `${stem.r * 2 * 100}%`,
+                aspectRatio: '1 / 1',
               }}
             />
           ))}
