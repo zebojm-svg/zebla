@@ -902,8 +902,10 @@ function round4(n: number): number {
 
 /** box_2d von Gemini: [oben, links, unten, rechts], 0 bis 1000. Werte bis 1 gelten als Anteile. */
 export function boxFromBox2d(raw: unknown): StagePersonBox | undefined {
-  if (!Array.isArray(raw) || raw.length < 4) return undefined
-  const nums = raw.slice(0, 4).map((value) => (typeof value === 'number' ? value : Number(value)))
+  // Manchmal kommt der Kasten verschachtelt: [[oben, links, unten, rechts]].
+  const flat = Array.isArray(raw) && raw.length === 1 && Array.isArray(raw[0]) ? (raw[0] as unknown[]) : raw
+  if (!Array.isArray(flat) || flat.length < 4) return undefined
+  const nums = flat.slice(0, 4).map((value) => (typeof value === 'number' ? value : Number(value)))
   if (nums.some((value) => !Number.isFinite(value))) return undefined
   const scale = Math.max(...nums.map((value) => Math.abs(value))) <= 1.5 ? 1 : 1000
   let [top, left, bottom, right] = nums.map((value) => value / scale)
