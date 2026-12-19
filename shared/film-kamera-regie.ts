@@ -21,7 +21,7 @@ function canonicalThingName(name: string): string {
 }
 
 export const CAMERA_SHOT_RULES =
-  'Pro Zeile genau eine Einstellung: totale; halbnah {a, b}; nah {a}; ding {thing}; mimik {a, mood: spricht|hoert|denkt}; schwenk {von, nach}; zoom {auf, richtung: rein|raus}. Keine Schulter-Bilder, keine neuen Orte, keine Personen die nicht da sind, keine Dinge ohne Box. 1. Jede Szene beginnt mit totale (oder zoom raus aus einer Totale). 2. Höchstens 3 gleiche Einstellungsarten hintereinander. Verstoss: eine andere Art (halbnah der beiden, Reaktion von wer zuhört wenn die Art dann eine andere ist, sonst schwenk oder zoom) — nicht die alte Regel, nie die Zeile leer lassen. 3. Dialog zwischen zwei Personen: Schuss–Gegenschuss. Höchstens etwa die Hälfte der Dialogzeilen mimik spricht. Mindestens jede 4. Dialogzeile eine Reaktion (mimik hoert oder denkt von wer zuhört). Innere Gedanken, heimlich, flüstert: mimik denkt. Fragen, Pointen, peinliche Momente: die Reaktion von wer zuhört, nicht wer spricht. 4. ding nur, wenn genau dieses Ding in der Zeile vorkommt — nicht irgendeine Box der Szene. 5. Erzähler und Handlung: totale, halbnah, schwenk oder zoom — kein Gesicht. 6. Höchstens zwei gemalte Gesichter pro sprechender Person in der Szene. denkt nur, wo die Geschichte es trägt. Die Liste der nötigen Gesichter steht unter gesichter. 7. Links und rechts bleibt, weil alles aus demselben Grundbild kommt — keine Spiegelungen. Pro Szene mindestens ein schwenk oder zoom, wenn zwei Personen im Grundbild sind. Szenenende gern zoom raus.'
+  'Pro Zeile genau eine Einstellung: totale; halbnah {a, b}; nah {a}; ding {thing}; mimik {a, mood: spricht|hoert|denkt}; schwenk {von, nach}; zoom {auf, richtung: rein|raus}. Keine Schulter-Bilder, keine neuen Orte, keine Personen die nicht da sind, keine Dinge ohne Box. 1. Jede Szene beginnt mit totale (oder zoom raus aus einer Totale). 2. Höchstens 3 gleiche Einstellungsarten hintereinander. Verstoss: eine andere Art (halbnah der beiden, Reaktion von wer zuhört wenn die Art dann eine andere ist, sonst schwenk oder zoom) — nicht die alte Regel, nie die Zeile leer lassen. 3. Dialog zwischen zwei Personen: Schuss–Gegenschuss. Höchstens etwa die Hälfte der Dialogzeilen mimik spricht. Wer spricht, ist meistens im Bild. Reaktion (mimik hoert oder denkt von wer zuhört, am liebsten von wer angesprochen wird) nur bei Fragen, Pointen, Überraschung, peinlichen Momenten — höchstens jede 3. Dialogzeile und nie zwei hintereinander. Innere Gedanken, heimlich, flüstert: mimik denkt von wer spricht. 4. ding nur, wenn genau dieses Ding in der Zeile vorkommt — nicht irgendeine Box der Szene. 5. Erzähler und Handlung: totale, halbnah, schwenk oder zoom — kein Gesicht. 6. Höchstens zwei gemalte Gesichter pro sprechender Person in der Szene. denkt nur, wo die Geschichte es trägt. Die Liste der nötigen Gesichter steht unter gesichter. 7. Links und rechts bleibt, weil alles aus demselben Grundbild kommt — keine Spiegelungen. Pro Szene mindestens ein schwenk oder zoom, wenn zwei Personen im Grundbild sind. Szenenende gern zoom raus.'
 
 export const MIMIC_FACE_RAPPEN = 3.4
 
@@ -242,8 +242,7 @@ export function wantsThink(text: string): boolean {
 
 export function wantsReaction(text: string): boolean {
   if (/[?？]/.test(text)) return true
-  const compact = text.replace(/\s/g, '')
-  if (/!/.test(text) && compact.length >= 28) return true
+  // Ein langer Ausruf allein ist keine Reaktion wert: sonst sieht man ständig wer zuhört.
   return /(peinlich|verlegen|überrascht|unglaublich|was soll)/i.test(text)
 }
 
@@ -257,9 +256,21 @@ function speakerInWorld(world: ShotWorld, speaker: string): string | undefined {
   return world.people.find((name) => sameFigureName(name, speaker))
 }
 
-function listenerInWorld(world: ShotWorld, speaker: string): string | undefined {
+function listenerInWorld(world: ShotWorld, speaker: string, text = '', before = ''): string | undefined {
   const who = speakerInWorld(world, speaker)
-  return world.people.find((name) => !who || !sameFigureName(name, who))
+  const others = world.people.filter((name) => !who || !sameFigureName(name, who))
+  // Angesprochen: Name im Satz, oder Mama/Papa in der Sprache der Geschichte.
+  const said = text.toLowerCase()
+  const named = others.find((name) => {
+    const n = name.toLowerCase()
+    if (n.length >= 3 && said.includes(n)) return true
+    if (/^(mama|mutter|mom|maman|mamá|mamma|madre|mère)$/.test(n)) return /\b(mama|maman|mamá|mamma|mom|mum|mutter|mère|madre)\b/.test(said)
+    if (/^(papa|vater|dad|papá|padre|père)$/.test(n)) return /\b(papa|papá|dad|vater|père|padre)\b/.test(said)
+    return false
+  })
+  if (named) return named
+  const previous = before ? others.find((name) => sameFigureName(name, before)) : undefined
+  return previous ?? others[0]
 }
 
 export function otherShotFor(
@@ -296,15 +307,63 @@ export function otherShotFor(
   )
 }
 
-function rewriteSpeechShot(line: ShotLineInfo, world: ShotWorld, shot: CameraShot): CameraShot {
+function rewriteSpeechShot(line: ShotLineInfo, world: ShotWorld, shot: CameraShot, before = ''): CameraShot {
   if (shot.hand || shot.kind !== 'mimik' || !shot.a) return shot
   if (wantsThink(line.text) && sameFigureName(shot.a, line.speaker)) {
     return { kind: 'mimik', a: shot.a, mood: 'denkt' }
   }
   if (!wantsReaction(line.text)) return shot
-  const listener = listenerInWorld(world, line.speaker)
+  const listener = listenerInWorld(world, line.speaker, line.text, before)
   if (!listener) return shot
   return { kind: 'mimik', a: listener, mood: wantsThink(line.text) ? 'denkt' : 'hoert' }
+}
+
+/** Gesicht von jemandem, der in dieser Zeile nicht spricht. */
+function isReaction(line: ShotLineInfo, shot: CameraShot | undefined): boolean {
+  return Boolean(
+    shot && !shot.hand && shot.kind === 'mimik' && shot.a && !sameFigureName(shot.a, line.speaker),
+  )
+}
+
+/**
+ * Wer spricht, ist meistens im Bild. Reaktionen nur bei Fragen und Überraschung,
+ * nie zwei hintereinander und höchstens jede dritte Dialogzeile einer Szene.
+ */
+function limitReactions(
+  lines: ShotLineInfo[],
+  worldOf: (sceneKey: string) => ShotWorld | undefined,
+  next: Record<string, CameraShot>,
+): void {
+  let scene = ''
+  let speech = 0
+  let reactions = 0
+  let lastWasReaction = false
+  for (const line of lines) {
+    if (line.sceneKey !== scene) {
+      scene = line.sceneKey
+      speech = 0
+      reactions = 0
+      lastWasReaction = false
+    }
+    if (line.kind !== 'speech') continue
+    speech += 1
+    const shot = next[line.id]
+    if (!isReaction(line, shot)) {
+      lastWasReaction = false
+      continue
+    }
+    const allowed = wantsReaction(line.text) && !lastWasReaction && (reactions + 1) * 3 <= speech + 1
+    if (allowed) {
+      reactions += 1
+      lastWasReaction = true
+      continue
+    }
+    const world = worldOf(line.sceneKey)
+    const speaker = world ? speakerInWorld(world, line.speaker) : undefined
+    if (speaker) next[line.id] = { kind: 'mimik', a: speaker, mood: wantsThink(line.text) ? 'denkt' : 'spricht' }
+    else delete next[line.id]
+    lastWasReaction = false
+  }
 }
 
 function ensureSceneMotion(
@@ -491,6 +550,15 @@ export function applyShotRules(input: {
     if (!firstOfScene.has(line.sceneKey)) firstOfScene.set(line.sceneKey, line.id)
   }
 
+  const speakerBefore = new Map<string, string>()
+  {
+    const last = new Map<string, string>()
+    for (const line of input.lines) {
+      if (line.kind !== 'speech') continue
+      speakerBefore.set(line.id, last.get(line.sceneKey) ?? '')
+      last.set(line.sceneKey, line.speaker)
+    }
+  }
   for (const line of input.lines) {
     const world = worldOf(line.sceneKey)
     const stored = input.shots[line.id]
@@ -501,11 +569,15 @@ export function applyShotRules(input: {
       shot = undefined
     }
     if (shot && !stored.hand && !lineAllowsFace(line.kind) && isFaceShot(shot)) shot = undefined
-    if (shot && !stored.hand && line.kind === 'speech') shot = rewriteSpeechShot(line, world, shot)
+    if (shot && !stored.hand && line.kind === 'speech') {
+      shot = rewriteSpeechShot(line, world, shot, speakerBefore.get(line.id) ?? '')
+    }
     if (!shot && !stored.hand) shot = otherShotFor(line, world, stored.kind ?? 'mimik')
     if (!shot || (!stored.hand && !shotIsPossible(shot, world))) continue
     next[line.id] = normalizeCameraShot(shot)
   }
+
+  limitReactions(input.lines, worldOf, next)
 
   for (const line of input.lines) {
     if (firstOfScene.get(line.sceneKey) !== line.id) continue
