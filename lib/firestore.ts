@@ -82,6 +82,8 @@ interface DialogDoc {
   stageLooks?: Dialog['stageLooks']
   stageScenePlan?: Dialog['stageScenePlan']
   stageShotPlan?: Dialog['stageShotPlan']
+  regieReport?: Dialog['regieReport']
+  regieVisionOn?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -152,6 +154,8 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     stageLooks: data.stageLooks ?? null,
     stageScenePlan: data.stageScenePlan ?? null,
     stageShotPlan: data.stageShotPlan ?? null,
+    regieReport: data.regieReport ?? null,
+    regieVisionOn: data.regieVisionOn,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   }
@@ -488,6 +492,8 @@ export async function updateDialog(
     stageLooks: Dialog['stageLooks']
     stageScenePlan: Dialog['stageScenePlan']
     stageShotPlan: Dialog['stageShotPlan']
+    regieReport: Dialog['regieReport']
+    regieVisionOn: boolean
   }>,
   profile?: UserProfile | null,
 ): Promise<Dialog | null> {
@@ -582,6 +588,8 @@ export async function updateDialog(
     stageLooks: pick(data.stageLooks, existing.stageLooks ?? undefined),
     stageScenePlan: pick(data.stageScenePlan, existing.stageScenePlan ?? undefined),
     stageShotPlan: pick(data.stageShotPlan, existing.stageShotPlan ?? undefined),
+    regieReport: pick(data.regieReport, existing.regieReport ?? undefined),
+    regieVisionOn: data.regieVisionOn !== undefined ? data.regieVisionOn : existing.regieVisionOn,
     createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),
   }
@@ -762,6 +770,8 @@ export async function cloneDialog(
     stageShotPlan: source.stageShotPlan
       ? JSON.parse(JSON.stringify(source.stageShotPlan))
       : undefined,
+    regieReport: source.regieReport ? JSON.parse(JSON.stringify(source.regieReport)) : undefined,
+    regieVisionOn: source.regieVisionOn,
     filmInventory: source.filmInventory
       ? JSON.parse(JSON.stringify(source.filmInventory))
       : undefined,
@@ -830,6 +840,8 @@ async function forkOpenEdit(
     stageLooks: snap.stageLooks ? JSON.parse(JSON.stringify(snap.stageLooks)) : undefined,
     stageScenePlan: snap.stageScenePlan ? JSON.parse(JSON.stringify(snap.stageScenePlan)) : undefined,
     stageShotPlan: snap.stageShotPlan ? JSON.parse(JSON.stringify(snap.stageShotPlan)) : undefined,
+    regieReport: snap.regieReport ? JSON.parse(JSON.stringify(snap.regieReport)) : undefined,
+    regieVisionOn: snap.regieVisionOn,
     createdAt: now,
     updatedAt: now,
   })

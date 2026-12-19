@@ -152,6 +152,10 @@ if (paintFn.split('filmStageSceneBeautify(').length !== 2) fail('jede Szene wird
 if (!paintFn.includes('Personen und Dinge, Grundbild')) fail('Personen und Dinge läuft für jedes Grundbild, auch das letzte')
 if (!page.includes('keepStyle')) fail('ein leerer Stilsatz wird noch einmal geschrieben')
 if (!page.includes('filmStageShot')) fail('Alles vorbereiten ruft die Kamera-Regie nach dem Szenenplan')
+if (!page.includes('filmRegie')) fail('Alles vorbereiten ruft die Aufsicht-Regie nach der Kamera')
+const prepFn = page.slice(page.indexOf('const prepare'), page.indexOf('const paint'))
+if (prepFn.indexOf('filmRegie') < prepFn.indexOf('filmStageShot')) fail('Regie nach der Kamera')
+if (prepFn.indexOf('filmStageRoom') < prepFn.indexOf('filmRegie')) fail('Orte nach der Regie')
 if (!page.includes('sheetsWithoutLook')) fail('der Bogen wartet auf den gespeicherten Aussehen-Satz')
 if (!page.includes('Der Bogen wurde nicht gezeichnet')) fail('leeres Aussehen hält den Lauf an')
 

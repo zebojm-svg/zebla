@@ -16,6 +16,7 @@ import {
   TTS_ENSURE_BATCH,
 } from '../shared/tts-batch.js'
 import { getDialog, updateDialog } from './firestore.js'
+import { runFilmRegie } from './film-regie-aufsicht.js'
 import { uploadLineAudio } from './audio-storage.js'
 import { synthesizeSpeech } from './tts.js'
 import {
@@ -342,6 +343,14 @@ export async function ensureDialogAudio(
   const callIndex = options?.callIndex
   if (callIndex != null && allowed > 0 && callIndex > allowed) {
     return { dialog, generated: 0, skipped: 0, failedIds: [], freshIds: [], capped: true }
+  }
+
+  if (!dialog.regieReport?.voiceLookAt) {
+    try {
+      dialog = (await runFilmRegie(dialogId, userId, null, 'voice')).dialog
+    } catch {
+      /* Stimmen trotzdem. */
+    }
   }
 
   dialog = await ensureSpeakerVoicesOnDialog(dialogId, userId, dialog)

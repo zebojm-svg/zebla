@@ -1,5 +1,6 @@
 import type { StageFigurePosePlan, StageFigureSheet } from './film-figure-sheet.js'
 import type { FilmPlan, FilmStoryboard } from './film-storyboard.js'
+import type { RegieReport } from './film-regie-aufsicht.js'
 
 export type DialogLength = 'short' | 'medium' | 'long'
 
@@ -363,6 +364,10 @@ export interface Dialog {
     >
     faces: Array<{ szene: string; name: string; mood: 'spricht' | 'hoert' | 'denkt' }>
   } | null
+  /** Aufsicht-Regie: letzter Bericht (Korrekturen, Kosten, Fragen). */
+  regieReport?: RegieReport | null
+  /** Nach dem Malen jedes Grundbild mit Flash anschauen. */
+  regieVisionOn?: boolean
   /** Bild 0: Cast-Referenz (intern, nicht in Diashow) – Standard für alle weiteren Bilder. */
   referenceImageUrl?: string
   referenceImagePrompt?: string

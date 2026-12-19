@@ -172,6 +172,13 @@ import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
+  applyFilmRegie,
+  revertFilmRegie,
+  runFilmRegie,
+  runRegieVision,
+  saveRegieVisionFlag,
+} from '../lib/film-regie-aufsicht.js'
+import {
   applyStagePlaces,
   saveStagePlaceList,
   setStagePanelPlace,
@@ -3028,6 +3035,70 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await saveFilmShotLine(dialogId.trim(), user.uid, profile, lineId.trim(), shot)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-regie' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, mode } = req.body as { dialogId?: string; mode?: 'full' | 'voice' }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await runFilmRegie(
+        dialogId.trim(),
+        user.uid,
+        profile,
+        mode === 'voice' ? 'voice' : 'full',
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-regie-revert' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, correctionId } = req.body as { dialogId?: string; correctionId?: string }
+      if (!dialogId?.trim() || !correctionId?.trim()) {
+        res.status(400).json({ error: 'dialogId und Korrektur fehlen.' })
+        return
+      }
+      const result = await revertFilmRegie(dialogId.trim(), user.uid, profile, correctionId.trim())
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-regie-apply' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, correctionId } = req.body as { dialogId?: string; correctionId?: string }
+      if (!dialogId?.trim() || !correctionId?.trim()) {
+        res.status(400).json({ error: 'dialogId und Korrektur fehlen.' })
+        return
+      }
+      const result = await applyFilmRegie(dialogId.trim(), user.uid, profile, correctionId.trim())
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-regie-vision' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, on } = req.body as { dialogId?: string; on?: boolean }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      if (typeof on === 'boolean') {
+        const dialog = await saveRegieVisionFlag(dialogId.trim(), user.uid, profile, on)
+        res.json({ dialog })
+        return
+      }
+      const result = await runRegieVision(dialogId.trim(), user.uid, profile)
       res.json(result)
       return
     }

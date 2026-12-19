@@ -41,6 +41,7 @@ import { FilmStageBeautify } from './FilmStageBeautify'
 import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stageSceneOf, watchPicture } from '../../shared/film-stage-scene'
 import { FilmStageSetup } from './FilmStageSetup'
 import { FilmEvening } from './FilmEvening'
+import { FilmRegieReport } from './FilmRegieReport'
 import { StripRedo } from './RedoFix'
 import { createRedoQueue } from './redo-queue'
 import { eveningFigureNames } from '../../shared/film-evening'
@@ -571,6 +572,14 @@ export function FilmStoryboardPage() {
       {board ? (
         <section className="film-next" aria-label={t('board.next')}>
           <p className="film-next-label">{t('board.next')}</p>
+          <FilmRegieReport
+            dialog={dialog}
+            disabled={locked}
+            onUpdated={(next, nextBoard) => {
+              if (nextBoard) apply(next, nextBoard)
+              else setDialog(next)
+            }}
+          />
           <FilmEvening
             quiet
             dialog={dialog}
