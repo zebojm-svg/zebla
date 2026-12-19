@@ -6,7 +6,7 @@ import { languageName } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 
-type Step = 'dialog' | 'board' | 'play'
+type Step = 'story' | 'pictures' | 'mimic' | 'translate' | 'audio'
 
 function editionLabel(source: string, target: string): string {
   const from = languageName((source || 'de').slice(0, 2))
@@ -132,20 +132,26 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
   const worldActive = path.startsWith('/library') || path.startsWith('/story')
   const active: Step | null = worldActive
     ? null
-    : path.includes('/slideshow')
-      ? 'play'
-      : path.endsWith('/board') || path.endsWith('/export')
-        ? 'board'
-        : 'dialog'
+    : path.includes('/mimik')
+      ? 'mimic'
+      : path.includes('/translate')
+        ? 'translate'
+        : path.includes('/audio') || path.includes('/slideshow')
+          ? 'audio'
+          : path.endsWith('/board') || path.endsWith('/export') || path.includes('/board/')
+            ? 'pictures'
+            : 'story'
 
   const href = (id: Step) => {
     if (!dialogId) return '/create'
-    if (id === 'dialog') {
+    if (id === 'story') {
       if (path.startsWith('/create')) return `${path}${location.search}`
       return `/dialog/${dialogId}`
     }
-    if (id === 'board') return `/dialog/${dialogId}/board`
-    return `/dialog/${dialogId}/slideshow`
+    if (id === 'pictures') return `/dialog/${dialogId}/board`
+    if (id === 'mimic') return `/dialog/${dialogId}/mimik`
+    if (id === 'translate') return `/dialog/${dialogId}/translate`
+    return `/dialog/${dialogId}/audio`
   }
 
   const onTitleInput = (value: string) => {
@@ -172,9 +178,11 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
   }
 
   const steps: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
-    { id: 'dialog', title: t('chrome.text'), icon: 'text' },
-    { id: 'board', title: t('chrome.pictures'), icon: 'pictures' },
-    { id: 'play', title: t('chrome.play'), icon: 'play' },
+    { id: 'story', title: t('chrome.story'), icon: 'text' },
+    { id: 'pictures', title: t('chrome.pictures'), icon: 'pictures' },
+    { id: 'mimic', title: t('chrome.mimic'), icon: 'mimic' },
+    { id: 'translate', title: t('chrome.translate'), icon: 'translate' },
+    { id: 'audio', title: t('chrome.audio'), icon: 'sound' },
   ]
 
   return (

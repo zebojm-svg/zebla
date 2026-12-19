@@ -3267,12 +3267,12 @@ html[dir='rtl'] .slideshow-topbar {
 
 @media (min-width: 900px) {
   .story-workflow {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(6, 1fr);
   }
 }
 
 .story-workflow.is-pictogram {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.4rem;
 }
 
@@ -5186,6 +5186,132 @@ html[dir='rtl'] .slideshow-topbar {
   padding-left: 1.4rem;
   padding-right: 1.4rem;
   font-size: 1.05rem;
+}
+
+.film-guide {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.film-guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+}
+
+.film-guide-toggle {
+  display: inline-flex;
+  gap: 0.3rem;
+  padding: 0.15rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.film-guide-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.8rem;
+  height: 1.8rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.film-guide-chip.is-done {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.film-guide-chip.is-here {
+  outline: 2px solid var(--accent);
+}
+
+.film-guide-chip.is-stale,
+.film-guide-chip.is-error {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.film-guide-next-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.film-guide-list {
+  margin: 0.75rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.film-guide-regie {
+  margin: 0.5rem 0 0;
+}
+
+.film-scene-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.6rem;
+}
+
+.film-scene-status p {
+  margin: 0;
+}
+
+.help-info {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.help-info-btn {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-h);
+  font: 700 0.8rem/1 var(--sans);
+  cursor: pointer;
+}
+
+.help-info-btn:hover,
+.help-info-btn:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.help-info-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  width: min(22rem, 80vw);
+  padding: 0.75rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+
+.help-info-pop p {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.help-info-pop p:last-child {
+  margin-bottom: 0;
 }
 
 .film-regie {

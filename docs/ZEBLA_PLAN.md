@@ -16,7 +16,9 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Grundsatz.** Nicht jedes Detail per Regel korrigieren. Die KI darf Fehler machen. Der Mensch sieht sie und sagt in einem Satz, was nicht stimmt. «Nochmals» nimmt diesen Satz mit. Neue Regeln nur, wenn ein Fehler in fast jeder Geschichte vorkommt.
 
-**Bilder-Seite.** Live. Oben ein Kasten «Nächster Schritt» mit genau einem grossen Knopf. Darunter pro Szene das Grundbild und eine kleine Reihe, dasselbe Bild wie beim Abspielen: Nah und Halbnah als Ausschnitt, Über die Schulter als gemaltes Schulter-Bild. Einstellung als Text, Klick öffnet das Bild. Figuren und Orte als Reihen. Stil, Plan, Stimmen, Bühnen und der alte Weg unter einem zugeklappten «Mehr einstellen». Gelbe Hinweise nur, wenn man etwas tun muss. Ist der Titel noch «Ohne Titel», zeigt das Feld die erste Zeile der Geschichte.
+**Fünf Schritte.** Reiter Geschichte → Bilder → Mimik → Übersetzung → Audio. Wegweiser oben auf jedem Schritt (fertig / offen / läuft / veraltet / Fehler), ein hervorgehobener «Nächster Schritt» mit Kosten, (i) an den KI-Knöpfen. Eine Preistabelle in `shared/price-table.ts`. «Diese Geschichte» aufgeteilt: Wer spielt mit + Räume + Licht auf Bilder, Stimmen auf Audio. Gedankenblase (#282) unberührt. Mehrere Zielsprachen = Auftrag 2, nicht hier.
+
+**Bilder-Seite.** Live, Bedienung neu geordnet. Oben der Wegweiser (Regie-Bericht und «Alles vorbereiten» gehören dazu). Pro Szene eine Statuszeile und ein nächster Knopf. Darunter das Grundbild und eine kleine Reihe, dasselbe Bild wie beim Abspielen: Nah und Halbnah als Ausschnitt, Über die Schulter als gemaltes Schulter-Bild. Einstellung als Text, Klick öffnet das Bild. Figuren und Orte als Reihen. Drehbuch-Kästchen (geplante Ausschnitte) sichtbar vor dem Malen. Stil, Bühnen und der alte Weg unter «Mehr einstellen». Stimmen nicht mehr hier. Gelbe Hinweise nur, wenn man etwas tun muss. Ist der Titel noch «Ohne Titel», zeigt das Feld die erste Zeile der Geschichte.
 
 **Stimmen bleiben.** Live. Pro Zeile steht, mit welcher Stimme das mp3 gemacht wurde (Name und Hash). «Stimmen angleichen (N Zeilen)» spricht nur Zeilen neu, deren Stimme fehlt oder nicht zur Person passt. Dieselbe Person hat in jeder Zeile denselben Stimm-Text, ohne Stimmung dazwischen. Zwei Männer klingen verschieden (tief und hell). Unter Stimmen: Probe hören. Fehlt die Datei, bleibt es still.
 
@@ -74,7 +76,7 @@ Seit Oktober erfindet die Bild-KI Figuren, Räume und Dinge über viele Bilder n
 
 **Wörter mitleuchten.** Live. Die Leuchte nimmt die Wörter der Zeile, die man sieht, und die Zeit des Tons, der gerade läuft. Sie bleibt nicht auf dem ersten Wort. Das Bild wechselt erst, wenn dieser Ton zu Ende ist. Bild und Zeile sind die, die gerade spricht.
 
-**Google-Guthaben.** Live. Ist das Guthaben alle (402 oder 429), steht überall derselbe Satz: «Das Guthaben der Google-KI ist aufgebraucht. Bitte in AI Studio aufladen.» Ohne «noch einmal». Auch unter «Lautschrift pro Wort nachholen».
+**Google-Guthaben.** Live. Drei Meldungen: Guthaben leer (402), Monatslimit (429 spending cap), kurz überlastet (429 rate limit) — je mit dem nächsten Schritt. Ohne «noch einmal».
 
 **Bilder breiter.** Live. Die Bilder-Seite nutzt auf einem breiten Fenster bis etwa 1100 px. Das Grundbild ist grösser. Die Miniaturen stehen in zwei Reihen, nicht in einer seitwärts scrollenden Reihe.
 

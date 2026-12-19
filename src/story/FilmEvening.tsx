@@ -27,6 +27,14 @@ import { getStoryStylePrompt } from '../../shared/story-art-styles'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
 import { RedoFix } from './RedoFix'
+import { CostConfirmDialog } from '../components/CostConfirmDialog'
+import { HelpInfo } from '../components/HelpInfo'
+import { useCostConfirm } from '../hooks/useCostConfirm'
+import { estimatePrepare } from '../lib/costEstimates'
+import { prepareCostItems, storyWorkflow } from '../../shared/film-workflow'
+import { formatCostAbout } from '../lib/costEstimates'
+import { timesPrice } from '../../shared/price-table'
+import { nextButtonLabel } from './workflowLabel'
 
 type Props = {
   dialog: Dialog
@@ -50,9 +58,11 @@ function costLine(count: number): string {
 
 export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, onUpdated }: Props) {
   const { t } = useI18n()
+  const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   const [step, setStep] = useState('')
   const [error, setError] = useState('')
   const [notes, setNotes] = useState<Record<string, string>>({})
+  const guide = storyWorkflow(dialog, board)
   const showPrepare = prepareOpen(dialog, board)
   const showPaint = readyToPaint(dialog, board)
   const showReview = reviewOpen(dialog, board)
@@ -79,6 +89,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
 
   const prepare = async () => {
     if (locked || !showPrepare) return
+    if (!(await confirmCost(estimatePrepare(prepareCostItems(dialog, board), t)))) return
     setError('')
     setStep('Bilder planen …')
     onBusy(true)
@@ -178,6 +189,18 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
 
   const paint = async () => {
     if (locked || !showPaint || !board) return
+    const n = grundbildMasters(dialog, board).length
+    const rappen = timesPrice(n, 'imageGood4k')
+    if (
+      !(await confirmCost({
+        title: t('guide.paint'),
+        description: t('help.paint.cost', { cost: formatCostAbout(rappen, t) }),
+        items: [{ label: t('guide.nPictures', { n }), amount: formatCostAbout(rappen, t) }],
+        totalHint: formatCostAbout(rappen, t),
+      }))
+    ) {
+      return
+    }
     setError('')
     onBusy(true)
     const ids = grundbildMasters(dialog, board)
@@ -328,13 +351,19 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
           </p>
         ) : null}
         {showPrepare ? (
-          <button type="button" className="btn btn-primary film-next-btn" disabled={locked} onClick={() => void prepare()}>
-            Alles vorbereiten
-          </button>
+          <>
+            <button type="button" className="btn btn-primary film-next-btn" disabled={locked} onClick={() => void prepare()}>
+              {guide.next?.action === 'prepare' ? nextButtonLabel(t, guide.next) : t('guide.prepare')}
+            </button>
+            <HelpInfo topic="prepare" vars={{ cost: formatCostAbout(guide.prepareTotal.rappen, t) }} />
+          </>
         ) : showPaint ? (
-          <button type="button" className="btn btn-primary film-next-btn" disabled={locked} onClick={() => void paint()}>
-            Alle Grundbilder malen
-          </button>
+          <>
+            <button type="button" className="btn btn-primary film-next-btn" disabled={locked} onClick={() => void paint()}>
+              {guide.next?.action === 'paint' ? nextButtonLabel(t, guide.next) : t('guide.paint')}
+            </button>
+            <HelpInfo topic="paint" vars={{ cost: formatCostAbout(guide.next?.rappen ?? 0, t) }} />
+          </>
         ) : missingPeople ? (
           <button type="button" className="btn btn-primary film-next-btn" disabled={locked} onClick={() => jumpTo('film-scenes')}>
             Bitte anschauen
@@ -344,6 +373,9 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
             {t('chrome.play')}
           </Link>
         )}
+        {costPending ? (
+          <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />
+        ) : null}
       </div>
     )
   }
@@ -376,9 +408,12 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
         </p>
       ) : null}
       {showPrepare ? (
-        <button type="button" className="btn btn-primary" disabled={locked} onClick={() => void prepare()}>
-          Alles vorbereiten
-        </button>
+        <>
+          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => void prepare()}>
+            {t('guide.prepare')}
+          </button>
+          <HelpInfo topic="prepare" vars={{ cost: formatCostAbout(guide.prepareTotal.rappen, t) }} />
+        </>
       ) : null}
       {showReview ? (
         <>
@@ -473,11 +508,15 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
             <>
               <p className="muted">{costLine(count)}</p>
               <button type="button" className="btn btn-primary" disabled={locked} onClick={() => void paint()}>
-                Alle Grundbilder malen
+                {t('guide.paint')}
               </button>
+              <HelpInfo topic="paint" vars={{ cost: formatCostAbout(timesPrice(count, 'imageGood4k'), t) }} />
             </>
           ) : null}
         </>
+      ) : null}
+      {costPending ? (
+        <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />
       ) : null}
     </div>
   )

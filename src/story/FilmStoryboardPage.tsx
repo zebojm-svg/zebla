@@ -5,7 +5,7 @@ import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
 import { shownError } from '../i18n/shownError'
-import { estimateBirkenbihl, estimateFillSource } from '../lib/costEstimates'
+import { estimateBirkenbihl, estimateFillSource, formatCostAbout } from '../lib/costEstimates'
 import { countMissingSourceText } from '../../shared/film-dialog-native'
 import type { MessageKey } from '../i18n/messages'
 import { FilmProjectNav } from './FilmProjectNav'
@@ -24,7 +24,6 @@ import {
   FilmStyleTabs,
 } from './FilmSceneGenerate'
 import { stillPackNumber } from '../../shared/film-still-pack'
-import { FilmCastVoices } from './FilmCastVoices'
 import { FilmKonfigWorkbench } from './FilmKonfigWorkbench'
 import { filmKonfigModeActive, KONFIG_MODE_BANNER_DE } from '../../shared/film-konfig'
 import { FilmScenePreviewPlayer } from './FilmScenePreview'
@@ -42,6 +41,10 @@ import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stage
 import { FilmStageSetup } from './FilmStageSetup'
 import { FilmEvening } from './FilmEvening'
 import { FilmRegieReport } from './FilmRegieReport'
+import { FilmGuide } from './FilmGuide'
+import { StoryMetaSheet } from './StoryMetaSheet'
+import { scenePictureStatus } from '../../shared/film-workflow'
+import { normalizeStoryMeta } from '../../shared/story-project'
 import { StripRedo } from './RedoFix'
 import { createRedoQueue } from './redo-queue'
 import { eveningFigureNames } from '../../shared/film-evening'
@@ -355,7 +358,7 @@ function PanelCard({
   )
 }
 
-export function FilmStoryboardPage() {
+export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 'mimic' }) {
   const { t } = useI18n()
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   const { id } = useParams<{ id: string }>()
@@ -558,6 +561,23 @@ export function FilmStoryboardPage() {
     void run(() => api.ai.filmStoryboard(id, false))
   }
 
+  const paintOneScene = (panelId: string, rappen: number) => {
+    if (!id) return
+    void (async () => {
+      const ok = await confirmCost({
+        title: t('guide.paint'),
+        description: t('help.paint.cost', { cost: formatCostAbout(rappen, t) }),
+        items: [{ label: t('guide.nPictures', { n: 1 }), amount: formatCostAbout(rappen, t) }],
+        totalHint: formatCostAbout(rappen, t),
+      })
+      if (!ok) return
+      await run(async () => {
+        await api.ai.filmStageSceneBeautify(id, panelId)
+        return api.ai.filmStageSceneBeautifyAccept(id, panelId)
+      })
+    })()
+  }
+
   return (
     <div className="page film-board-page">
       <FilmProjectNav
@@ -566,30 +586,49 @@ export function FilmStoryboardPage() {
         prompt={dialog.filmPrompt || dialog.creationPrompt || ''}
       />
       <div className="page-header film-board-head">
-        <h1>{t('board.title')}</h1>
+        <h1>{view === 'mimic' ? t('chrome.mimic') : t('board.title')}</h1>
       </div>
-
-      {board ? (
-        <section className="film-next" aria-label={t('board.next')}>
-          <p className="film-next-label">{t('board.next')}</p>
-          <FilmRegieReport
-            dialog={dialog}
-            disabled={locked}
-            onUpdated={(next, nextBoard) => {
-              if (nextBoard) apply(next, nextBoard)
-              else setDialog(next)
-            }}
-          />
-          <FilmEvening
-            quiet
-            dialog={dialog}
-            board={board}
-            styleId={activeStyle}
-            disabled={locked}
-            onBusy={setBusy}
-            onUpdated={apply}
-          />
-        </section>
+      <FilmGuide
+        dialog={dialog}
+        board={board}
+        current={view === 'mimic' ? 'mimic' : 'pictures'}
+        nextSlot={
+          view === 'pictures' ? (
+            <FilmEvening
+              quiet
+              dialog={dialog}
+              board={board}
+              styleId={activeStyle}
+              disabled={locked}
+              onBusy={setBusy}
+              onUpdated={apply}
+            />
+          ) : null
+        }
+        extra={
+          view === 'pictures' ? (
+            <FilmRegieReport
+              dialog={dialog}
+              disabled={locked}
+              onUpdated={(next, nextBoard) => {
+                if (nextBoard) apply(next, nextBoard)
+                else setDialog(next)
+              }}
+            />
+          ) : null
+        }
+      />
+      {view === 'pictures' ? (
+        <StoryMetaSheet
+          hideVoices
+          disabled={locked}
+          value={dialog.storyMeta}
+          onChange={(next) => {
+            const storyMeta = normalizeStoryMeta(next)
+            setDialog({ ...dialog, storyMeta })
+            void api.dialogs.update(dialog.id, { storyMeta }).then(({ dialog: saved }) => setDialog(saved))
+          }}
+        />
       ) : null}
 
       {error ? (
@@ -636,6 +675,9 @@ export function FilmStoryboardPage() {
 
       {board ? (
         <>
+          {view === 'pictures' ? (
+            <FilmScenePlan dialog={dialog} board={board} disabled={locked} onUpdated={apply} />
+          ) : null}
           <div id="film-scenes" className="film-scene-list">
             {scenes.map((scene, sceneIndex) => {
               const panels = panelsForDialogScene(board, dialog, scene.id)
@@ -647,6 +689,38 @@ export function FilmStoryboardPage() {
               return (
                 <section key={scene.id} className="film-scene-card">
                   <h2>{scene.title}</h2>
+                  {view === 'pictures' ? (() => {
+                    const status = scenePictureStatus(dialog, board, scene.id)
+                    return (
+                      <div className="film-scene-status">
+                        <p className="muted">
+                          {status.action === 'paint'
+                            ? t('board.sceneNextPaint', { cost: formatCostAbout(status.rappen, t) })
+                            : status.action === 'people'
+                              ? t('board.sceneNextPeople', { cost: formatCostAbout(status.rappen, t) })
+                              : t('board.sceneDone')}
+                        </p>
+                        {status.action === 'paint' && master ? (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={locked}
+                            onClick={() => paintOneScene(master.id, status.rappen)}
+                          >
+                            {t('board.sceneNextPaint', { cost: formatCostAbout(status.rappen, t) })}
+                          </button>
+                        ) : null}
+                        {status.action === 'people' && master ? (
+                          <FilmScenePeopleButton
+                            dialogId={dialog.id}
+                            panelId={master.id}
+                            disabled={locked}
+                            onUpdated={apply}
+                          />
+                        ) : null}
+                      </div>
+                    )
+                  })() : null}
                   <p className="muted">{t('slideshow.musicHint')}: {musicMoodLabel(moodForScene(scene))}</p>
                   {hero ? (
                     <SmallImg
@@ -661,6 +735,7 @@ export function FilmStoryboardPage() {
                   {master ? (
                     <FilmSceneBase
                       variant="card"
+                      tools={view}
                       dialog={dialog}
                       board={board}
                       panel={master}
@@ -742,6 +817,7 @@ export function FilmStoryboardPage() {
                         planKey={planRows.find((row) => row.panelId === open.id)?.placeKey}
                         isMaster={!master || master.id === open.id}
                         hideMasterTools
+                        tools={view}
                         disabled={locked}
                         onUpdated={apply}
                       />
@@ -752,6 +828,8 @@ export function FilmStoryboardPage() {
             })}
           </div>
 
+          {view === 'pictures' ? (
+          <>
           <section className="film-strip-block" aria-label={t('board.figures')}>
             <h2>{t('board.figures')}</h2>
             <div className="film-strip">
@@ -823,14 +901,6 @@ export function FilmStoryboardPage() {
             disabled={locked}
             onDialog={setDialog}
             onBoard={apply}
-          />
-
-          <FilmScenePlan dialog={dialog} board={board} disabled={locked} onUpdated={apply} />
-
-          <FilmCastVoices
-            dialog={dialog}
-            disabled={locked}
-            onDialogUpdated={setDialog}
           />
 
           {scenes.map((scene) => {
@@ -1069,6 +1139,8 @@ export function FilmStoryboardPage() {
             />
           </FilmDetails>
           </FilmDetails>
+          </>
+          ) : null}
         </>
       ) : (
         <div className="empty-state">

@@ -6,9 +6,10 @@ type Props = {
   value: StoryMeta | null | undefined
   onChange: (next: StoryMeta) => void
   disabled?: boolean
+  hideVoices?: boolean
 }
 
-export function StoryMetaSheet({ value, onChange, disabled }: Props) {
+export function StoryMetaSheet({ value, onChange, disabled, hideVoices }: Props) {
   const { t } = useI18n()
   const meta = normalizeStoryMeta(value)
   const set = (key: keyof StoryMeta, next: string) => {
@@ -29,6 +30,7 @@ export function StoryMetaSheet({ value, onChange, disabled }: Props) {
             placeholder={t('story.castPh')}
           />
         </label>
+        {hideVoices ? null : (
         <label>
           {t('story.voices')}
           <textarea
@@ -39,6 +41,7 @@ export function StoryMetaSheet({ value, onChange, disabled }: Props) {
             placeholder={t('story.voicesPh')}
           />
         </label>
+        )}
         <label>
           {t('story.rooms')}
           <textarea
