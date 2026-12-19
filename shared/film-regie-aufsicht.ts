@@ -17,6 +17,7 @@ import {
 } from './film-kamera-regie.js'
 import { stageCatalog } from './film-stage-places.js'
 import { scenePlanRows, type ScenePlanPerson, type ScenePlanRow } from './film-stage-plan.js'
+import { drawnRoomRef } from './film-stage-rooms.js'
 import { frameSetByOwner, sceneBaseUrl, stageSceneGroups } from './film-stage-scene.js'
 import { stageBeautifyPrompt } from './film-stage-beautify.js'
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard } from './film-storyboard.js'
@@ -53,7 +54,7 @@ export const REGIE_AUFSICHT_RULES = [
   'autor-Änderungen am Text sind immer frage, nie sicher.',
   'Wenig Korrekturen. Was schon stimmt, nicht anfassen. Lieber eine Frage als eine Erfindung. Lieber nichts als Formalien.',
   'autor: Zeile fehlt im Vergleich zum Auftrag; antwortet auf nichts. Eine stille Handlung (kind=action) ohne cueSound, die ein Ereignis der Geschichte trägt — jemand findet, gibt, bekommt, entdeckt, merkt, packt aus, umarmt — immer als autor/frage melden, mit Vorschlag text als Erzählersatz in der Ursprungssprache. Geräusch-Zeilen (Kessel, Tür, Schritte) bleiben still, auch ohne Text. Ton passt nicht.',
-  'szene: Person raus oder rein (nur Personen aus dem Inventar); Ort falsch (genauer Name, z. B. draussen Weihnachtsmarkt, nicht Laden); Requisit falsch (z. B. Plüschkatze, kein echtes Tier); zweites Grundbild nur als frage.',
+  'szene: Person raus oder rein (nur Personen aus dem Inventar); Ort falsch (Weihnachtsmarkt, nicht Laden); Requisit falsch (Plüschkatze, kein echtes Tier); zweites Grundbild nur als frage. Keine Korrektur nur weil Ort, Person oder Ding nicht exakt wie im Inventar geschrieben ist. Hat die Szene schon ein Grundbild oder ist der Ort gezeichnet, sind Ort- und Personen-Korrekturen immer frage, nie sicher.',
   'figur: fehlende Person ins Inventar; Aussehen widerspricht der Geschichte (Alter, Geschlecht, Kleidung).',
   'stimme: nur Geschlecht oder Alter (jung) falsch. Sprache von cueSpeech ist egal, nicht korrigieren. cueSpeech fehlt nur, wo Flüstern, Rufen, Weinen wirklich fehlt.',
   'kamera: nur wenn etwas inhaltlich nicht geht: Person nicht in der Szene, Gesicht des Erzählers oder der Handlung, Ding nicht im Bild. Keine Formalien: fehlende a/b, auf/richtung, von/nach füllt der Code; «Regel füllen», Zoom raus am Szenenende, gleiche Arten hintereinander sind kein Fehler. Feste Liste: totale, halbnah, nah, ding, mimik, schwenk, zoom. Keine Schulter, keine neuen Orte.',
@@ -299,6 +300,13 @@ export function parseRegieAnswer(
       shot,
       extraBase: extraBase || undefined,
     }
+    if (
+      item.kind === 'szene' &&
+      (item.place || item.personOp) &&
+      sceneIsPainted(dialog, item.sceneKey)
+    ) {
+      item.stufe = 'frage'
+    }
     if (dropRegieReason(dialog, item, line)) return
     out.push(item)
   })
@@ -310,6 +318,85 @@ export function lockedSpeakerNames(dialog: Pick<Dialog, 'speakerProfiles'>): str
     const row = dialog.speakerProfiles?.[name]
     return Boolean(row?.gender || row?.voiceName)
   })
+}
+
+function foldName(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '')
+}
+
+function namesAlike(a: string, b: string): boolean {
+  if (!a.trim() || !b.trim()) return false
+  if (sameFigureName(a, b)) return true
+  const fa = foldName(a)
+  const fb = foldName(b)
+  return fa.length >= 3 && fa === fb
+}
+
+function scenePlaceKey(dialog: Dialog, sceneKey?: string): string | undefined {
+  if (!sceneKey) return undefined
+  const ids = new Set(panelIdsForScene(dialog, sceneKey))
+  return clonePlanRows(dialog).find((row) => ids.has(row.panelId))?.placeKey
+}
+
+function placeLabelsForScene(dialog: Dialog, sceneKey?: string): string[] {
+  const key = scenePlaceKey(dialog, sceneKey)
+  const out: string[] = []
+  if (key) out.push(key, key.replace(/^(ort|sec):/, ''))
+  for (const place of dialog.stagePlaces ?? []) {
+    if (key && place.key !== key) continue
+    out.push(place.label, place.key)
+  }
+  for (const place of dialog.filmInventory?.places ?? []) {
+    if (key && place.key !== key) continue
+    out.push(place.labelDe, place.key)
+  }
+  return out.filter((item) => item.trim())
+}
+
+function sceneIsPainted(dialog: Dialog, sceneKey?: string): boolean {
+  if (!sceneKey) return false
+  const board = boardOf(dialog)
+  const ids = panelIdsForScene(dialog, sceneKey)
+  if (board) {
+    const panels = ids.length ? board.panels.filter((panel) => ids.includes(panel.id)) : []
+    for (const panel of panels) {
+      if (panel.stageSceneBaseUrl?.trim() || panel.stageSceneBasePendingUrl?.trim()) return true
+    }
+    if (ids[0] && sceneBaseUrl(dialog, board, ids[0])) return true
+  }
+  const key = scenePlaceKey(dialog, sceneKey)
+  return Boolean(key && drawnRoomRef(dialog.stageRooms, key).url)
+}
+
+function isNameSpellingCorrection(dialog: Dialog, item: RegieCorrection): boolean {
+  if (
+    /exakt wie im inventar|heisst nicht genau|heißt nicht genau|schreibweise|exakt heissen|exakt heißen|genau wie im inventar|muss exakt/i.test(
+      item.warum,
+    )
+  ) {
+    return true
+  }
+  if (item.place && placeLabelsForScene(dialog, item.sceneKey).some((label) => namesAlike(label, item.place ?? ''))) {
+    return true
+  }
+  if (item.person && !item.personOp && !item.appearance) {
+    const people = [
+      ...(dialog.filmInventory?.people ?? []).map((person) => person.name),
+      ...(dialog.stageLooks ?? []).map((look) => look.name),
+    ]
+    if (people.some((name) => namesAlike(name, item.person ?? '') && name !== item.person)) return true
+  }
+  if (item.prop) {
+    const hit = (dialog.filmInventory?.props ?? []).find((prop) => namesAlike(prop.nameDe, item.prop ?? ''))
+    if (hit && namesAlike(hit.nameDe, item.prop) && foldName(hit.nameDe) === foldName(item.prop ?? '') && hit.nameDe !== item.prop) {
+      return true
+    }
+  }
+  return false
 }
 
 function sceneHasHandCamera(dialog: Dialog, sceneKey?: string): boolean {
@@ -391,6 +478,7 @@ export function dropRegieReason(
   if (/(alle zusammen|tous\b|keine gültige figur|einer person zugewiesen|umbesetz)/i.test(item.warum)) {
     return 'Gruppen-Sprecher bleiben.'
   }
+  if (isNameSpellingCorrection(dialog, item)) return 'Namen gleicht der Code still an.'
   if (item.kind === 'kamera') {
     if (item.lineId && dialog.stageShotPlan?.lines?.[item.lineId]?.hand) {
       return 'Die Einstellung hat der Benutzer selbst gesetzt.'
@@ -551,7 +639,10 @@ function applySzene(dialog: Dialog, item: RegieCorrection): { dialog: Dialog; be
       }
     }
   }
-  if (item.place) {
+  const samePlace =
+    Boolean(item.place) &&
+    placeLabelsForScene(next, item.sceneKey).some((label) => namesAlike(label, item.place ?? ''))
+  if (item.place && !samePlace) {
     const places = (next.stagePlaces ?? []).map((place) => ({ ...place }))
     before.places = next.stagePlaces ?? []
     const ids = item.sceneKey ? new Set(panelIdsForScene(next, item.sceneKey)) : new Set<string>()

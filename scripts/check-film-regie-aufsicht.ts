@@ -35,6 +35,8 @@ if (!REGIE_AUFSICHT_RULES.includes('Gruppen-Sprecher')) fail('Gruppen-Sprecher i
 if (!REGIE_AUFSICHT_RULES.includes('findet')) fail('stille Geschichte (findet, gibt, …) im Prompt')
 if (!REGIE_AUFSICHT_RULES.includes('cueSound')) fail('stille Handlung braucht cueSound-Regel')
 if (!/autor-Änderungen am Text sind immer frage/.test(REGIE_AUFSICHT_RULES)) fail('autor ist frage')
+if (!REGIE_AUFSICHT_RULES.includes('exakt wie im Inventar')) fail('keine Namens-Korrektur im Prompt')
+if (!REGIE_AUFSICHT_RULES.includes('gezeichnet')) fail('gemalte Szene ist frage')
 if (REGIE_ROUND_RAPPEN < 12 || REGIE_ROUND_RAPPEN > 15) fail('Runde steht in der Preistabelle')
 if (REGIE_VISION_RAPPEN !== 0.5) fail('Bild-Blick 0,5 Rappen')
 
@@ -238,6 +240,64 @@ if (!syntheticFaultsFound(missing).spoken) fail('stille Geschichte ohne cueSound
 const giftAsk = missing.find((item) => item.lineId === 'l3')
 if (giftAsk?.kind !== 'autor' || giftAsk.stufe !== 'frage' || !giftAsk.text) {
   fail('Erzählersatz als Frage mit Vorschlag')
+}
+
+const spelling = parseRegieAnswer(
+  {
+    korrekturen: [
+      {
+        art: 'szene',
+        stufe: 'sicher',
+        warum: 'Der Ort muss exakt wie im Inventar heißen.',
+        ort: 'Laden',
+        szene: '1',
+      },
+    ],
+  },
+  dialog,
+  1,
+).filter((item) => item.kind === 'szene' && /exakt wie im inventar/i.test(item.warum))
+if (spelling.length) fail('Namens-Korrektur am Ort bleibt ungemeldet')
+
+const painted: Dialog = {
+  ...dialog,
+  filmStoryboard: {
+    ...(dialog.filmStoryboard as NonNullable<Dialog['filmStoryboard']>),
+    panels: (dialog.filmStoryboard as NonNullable<Dialog['filmStoryboard']>).panels.map((panel) => ({
+      ...panel,
+      stageSceneBaseUrl: 'https://example.com/base.png',
+    })),
+  },
+}
+const paintedParsed = parseRegieAnswer(
+  {
+    korrekturen: [
+      {
+        art: 'szene',
+        stufe: 'sicher',
+        warum: 'Die Eltern sind in dieser Szene nicht da.',
+        person: 'Mama',
+        op: 'raus',
+        szene: '1',
+      },
+      {
+        art: 'szene',
+        stufe: 'sicher',
+        warum: 'Es ist draussen ein Weihnachtsmarkt, kein Laden.',
+        ort: 'draussen, Weihnachtsmarkt',
+        szene: '1',
+      },
+    ],
+  },
+  painted,
+  1,
+)
+if (paintedParsed.some((item) => item.kind === 'szene' && item.stufe === 'sicher')) {
+  fail('gemalte Szene: Ort und Personen sind Frage')
+}
+const paintedApply = applyRegieCorrections(painted, paintedParsed, 'sicher')
+if (!paintedApply.dialog.stageScenePlan?.rows[0]?.people.some((person) => person.name === 'Mama')) {
+  fail('gemalte Szene: Personen nicht automatisch raus')
 }
 
 const withReport: Dialog = {
