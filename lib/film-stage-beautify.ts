@@ -39,7 +39,6 @@ import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppe
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import { watchBase } from '../shared/film-stage-scene.js'
 import {
-  isLivingStory,
   livingClosedPrompt,
   livingMouthPrompt,
   livingPrompt,
@@ -938,7 +937,6 @@ export async function paintLivingEdit(
   profile?: UserProfile | null,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
   const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
-  if (!isLivingStory(dialogId)) throw new Error('Lebendig wird zuerst nur in der Park-Geschichte probiert.')
   if (isAnimalFigure(dialog, name)) {
     throw new Error('Tiere bekommen keine Mund-Animation.')
   }
