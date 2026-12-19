@@ -141,9 +141,11 @@ if (bubble.y >= head.y) fail('Blase sitzt nicht über dem Kopf')
 const topHead = thoughtBubbleLayout({ x: 0.4, y: 0.01, w: 0.14, h: 0.12 }, 'Hallo')
 if (topHead.y < 0.02) fail('Blase oben aus dem Bild')
 if (topHead.y + topHead.h > 1) fail('Blase oben rutscht aus dem Bild')
-if (thoughtBubbleText('Ein sehr langer Satz der nicht in die Blase passt und weitergeht') !== '…') {
-  fail('langer Satz wird zu …')
-}
+const shortThought = 'On a vraiment encore besoin d\'un cadeau pour maman et papa !'
+if (thoughtBubbleText(shortThought) !== shortThought) fail('Gedanke bis 90 Zeichen steht ganz in der Blase')
+const longThought = thoughtBubbleText('Ein sehr langer Satz, der nicht in die Blase passt und immer weiter und weiter geht, bis niemand mehr mitliest')
+if (!longThought.endsWith(' …') || longThought.length > 90) fail('langer Satz wird am Wortende gekürzt')
+if (thoughtBubbleText('') !== '…') fail('leerer Gedanke wird zu …')
 const face = thoughtBubbleOnFace('Ja')
 if (face.y < 0.02 || face.y + face.h > 1) fail('Nah-Blase im Bild')
 

@@ -1417,8 +1417,10 @@ html[dir='rtl'] .slideshow-topbar {
   position: absolute;
   pointer-events: none;
   z-index: 4;
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
-  border: 1px solid var(--border);
+  /* Immer hell mit dunklem Rand, auch auf hellem Himmel und im dunklen Thema. */
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid #2a2f3a;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 .thought-stem {
   border-radius: 50%;
@@ -1430,9 +1432,9 @@ html[dir='rtl'] .slideshow-topbar {
   justify-content: center;
   padding: 0.35rem 0.55rem;
   border-radius: 45% 50% 48% 52%;
-  color: var(--text-h);
-  font-size: 0.85rem;
-  line-height: 1.2;
+  color: #1a1f2b;
+  font-size: clamp(0.8rem, 1.4vw, 1.2rem);
+  line-height: 1.25;
   text-align: center;
 }
 
