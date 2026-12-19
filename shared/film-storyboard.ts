@@ -466,6 +466,19 @@ function speakerFromLineText(text: string): string {
   return match?.[1]?.trim() ?? ''
 }
 
+/** Alle, die in der Geschichte sprechen — ohne Erzähler, Handlung und «Alle zusammen». */
+function dialogSpeakers(dialog: Dialog): string[] {
+  return [
+    ...new Set(
+      dialog.sections
+        .flatMap((s) => s.lines)
+        .filter((l) => inferDialogLineKind(l) === 'speech')
+        .map((l) => l.speaker.trim())
+        .filter((name) => name && !isStageSpeaker(name) && !isGroupSpeaker(name)),
+    ),
+  ]
+}
+
 function speakersInSection(
   section: DialogSection,
   existing: FilmDraftPanel[] = [],
@@ -710,7 +723,12 @@ export function ensureCoverageDrafts(
   const out: FilmDraftPanel[] = []
   for (const section of dialog.sections) {
     const existing = bySection.get(section.id) ?? []
-    const speakers = speakersInSection(section, existing)
+    const sectionSpeakers = speakersInSection(section, existing)
+    // Spricht in der Szene nur «Alle zusammen», stehen alle Figuren der Geschichte im Bild, nicht eine leere «Figur».
+    const speakers =
+      sectionSpeakers.length || !section.lines.some((l) => isGroupSpeaker(l.speaker))
+        ? sectionSpeakers
+        : dialogSpeakers(dialog)
     const sectionSetting = existing[0]?.settingHint?.trim() || defaultSetting(dialog, section)
     const blob = section.lines.map((l) => lineCueText(l)).join(' ')
     const poseHint = inferPoseId(blob)

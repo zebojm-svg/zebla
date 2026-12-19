@@ -43,7 +43,10 @@ export function eveningFigureNames(dialog: EveningDialog, board: FilmStoryboard 
   for (const panel of board?.panels ?? []) {
     for (const placed of panel.placements) names.push(placed.name)
   }
-  return uniqueNames(names).filter((name) => !isStageSpeaker(name) && !isNarratorName(name) && !isGroupSpeaker(name))
+  // «Figur» ist der Platzhalter für ein Bild ohne bekannte Person, keine Person mit Aussehen und Bogen.
+  return uniqueNames(names).filter(
+    (name) => name !== 'Figur' && !isStageSpeaker(name) && !isNarratorName(name) && !isGroupSpeaker(name),
+  )
 }
 
 /** Kein gespeicherter Satz und kein eingetragener Satz. Ein geleertes Feld bleibt leer. */
