@@ -66,6 +66,25 @@ export function livingJobs(
   return out
 }
 
+/** Ist dieses Lebendig-Bild schon gemalt? Mund: zu-Fassung an «spricht» und Mund im Bild beider. */
+export function livingJobDone(
+  job: LivingJob,
+  shots: StageMimicShot[] | undefined,
+  benchMouths: Array<{ name: string; url?: string }> | undefined,
+  sameName: (a: string, b: string) => boolean,
+): boolean {
+  if (job.part === 'mouth') {
+    const speaking = (shots ?? []).find((shot) => shot.mood === 'spricht' && sameName(shot.name, job.name))
+    const closed = !speaking?.url?.trim() || Boolean(speaking.mouthUrl?.trim())
+    const bench = (benchMouths ?? []).some((item) => sameName(item.name, job.name) && Boolean(item.url?.trim()))
+    return closed && bench
+  }
+  const shot = (shots ?? []).find((item) => item.mood === job.mood && sameName(item.name, job.name))
+  if (!shot) return false
+  const key = job.part === 'blink' ? 'blinkUrl' : job.part === 'gaze' ? 'gazeUrl' : 'gestureUrl'
+  return Boolean(shot[key]?.trim())
+}
+
 export function livingEditCount(
   shots: StageMimicShot[] | undefined,
   allow: (name: string) => boolean = () => true,
