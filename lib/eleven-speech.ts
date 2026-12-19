@@ -1,5 +1,6 @@
 import { elevenLabsConfigured } from './sound-library.js'
 import { wordStartsFromAlignment } from '../shared/word-glow.js'
+import { elevenAudioTags } from '../shared/eleven-tags.js'
 import {
   elevenLanguageCode,
   elevenModelsFor,
@@ -160,6 +161,9 @@ export async function elevenSpeakWithTimes(
   const models = elevenModelsFor(languageCode)
   let last = 'Die Stimme ist fehlgeschlagen.'
   for (const model of models) {
+    // v3 bekommt die Regie als Zeichen vorne ([whispers] …); das ältere Modell als previous_text.
+    const tags = model === 'eleven_v3' ? elevenAudioTags(direction) : ''
+    const sent = tags ? `${tags} ${text}` : text
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`, {
       method: 'POST',
       headers: {
@@ -168,7 +172,7 @@ export async function elevenSpeakWithTimes(
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        text,
+        text: sent,
         model_id: model,
         language_code: elevenLanguageCode(languageCode),
         // eleven_v3 lehnt previous_text ab; nur das ältere Modell bekommt die Regie.
@@ -186,8 +190,13 @@ export async function elevenSpeakWithTimes(
       last = detail || `ElevenLabs ${res.status}`
       continue
     }
-    const characters = data.alignment?.characters ?? []
-    const starts = data.alignment?.character_start_times_seconds ?? []
+    let characters = data.alignment?.characters ?? []
+    let starts = data.alignment?.character_start_times_seconds ?? []
+    // Wortzeiten nur für den Text selbst, nicht für die Zeichen davor.
+    if (tags && characters.join('').startsWith(tags)) {
+      characters = characters.slice(tags.length)
+      starts = starts.slice(tags.length)
+    }
     return {
       audioBase64: data.audio_base64,
       wordTimes: wordStartsFromAlignment(text, characters, starts),
