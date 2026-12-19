@@ -28,7 +28,7 @@ import {
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
-import { acceptedMimicUrl, livingJobs, MIMIC_MOODS } from '../../shared/film-mimic'
+import { acceptedMimicUrl, livingJobDone, livingJobs, MIMIC_MOODS } from '../../shared/film-mimic'
 import {
   lineIdOnPanel,
   mimicCostRappen,
@@ -329,7 +329,7 @@ export function FilmSceneBase({
     void run(() => api.ai.filmStageMimicPlan(dialog.id, panel.id))
   }
 
-  const livingJobsHere = (master?.stageMimicShots?.length ?? 0) > 0
+  const livingJobsAll = (master?.stageMimicShots?.length ?? 0) > 0
     ? [
         ...livingJobs(
           master?.stageMimicShots,
@@ -340,6 +340,10 @@ export function FilmSceneBase({
           .map((name) => ({ name, mood: 'spricht' as const, part: 'mouth' as const })),
       ]
     : []
+  // Nur was noch fehlt: ein zweiter Klick malt nicht alles noch einmal.
+  const livingJobsHere = livingJobsAll.filter(
+    (job) => !livingJobDone(job, master?.stageMimicShots, master?.stageBenchMouths, sameFigureName),
+  )
   const livingN =
     livingJobsHere.length + livingJobsHere.filter((job) => job.part === 'mouth').length
   const paintLiving = async () => {
