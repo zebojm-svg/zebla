@@ -35,9 +35,13 @@ import {
   mimicJobsFromPlan,
   shotWorldsOf,
 } from '../../shared/film-kamera-regie'
+import { livingCostFromJobs } from '../../shared/film-workflow'
+import { timesPrice } from '../../shared/price-table'
+import { formatCostAbout } from '../lib/costEstimates'
 import { SmallImg } from './SmallImg'
 import { RedoFix } from './RedoFix'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
+import { HelpInfo } from '../components/HelpInfo'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -53,6 +57,7 @@ type Props = {
   variant?: 'card'
   /** Im geöffneten Bild der Karte stehen diese Knöpfe schon unter dem Grundbild. */
   hideMasterTools?: boolean
+  tools?: 'pictures' | 'mimic' | 'all'
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
@@ -66,6 +71,7 @@ export function FilmSceneBase({
   disabled,
   variant,
   hideMasterTools,
+  tools = 'all',
   onUpdated,
 }: Props) {
   const { t } = useI18n()
@@ -348,6 +354,21 @@ export function FilmSceneBase({
     livingJobsHere.length + livingJobsHere.filter((job) => job.part === 'mouth').length
   const paintLiving = async () => {
     if (livingN < 1) return
+    const livingCost = livingCostFromJobs(livingJobsHere)
+    const ok = await confirmCost({
+      title: t('board.living', { n: livingN }),
+      description: t('help.living.cost', { cost: formatCostAbout(livingCost.rappen, t) }),
+      items: [
+        ...(livingCost.lite
+          ? [{ label: t('board.living', { n: livingCost.lite }), amount: formatCostAbout(timesPrice(livingCost.lite, 'imageLite1k'), t) }]
+          : []),
+        ...(livingCost.mouths
+          ? [{ label: t('help.living.what'), amount: formatCostAbout(timesPrice(livingCost.mouths, 'mouth4k'), t) }]
+          : []),
+      ],
+      totalHint: formatCostAbout(livingCost.rappen, t),
+    })
+    if (!ok) return
     setBusy(true)
     setError('')
     try {
@@ -363,9 +384,12 @@ export function FilmSceneBase({
   }
   const mimicReady = (master?.stageMimicShots ?? []).some((shot) => shot.url?.trim())
   const livingButton = livingN > 0 ? (
-    <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintLiving()}>
-      {busy ? t('board.drawing') : t('board.living', { n: livingN })}
-    </button>
+    <>
+      <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintLiving()}>
+        {busy ? t('board.drawing') : t('board.living', { n: livingN })}
+      </button>
+      <HelpInfo topic="living" vars={{ cost: formatCostAbout(livingCostFromJobs(livingJobsHere).rappen, t) }} />
+    </>
   ) : null
 
   const value =
@@ -380,9 +404,10 @@ export function FilmSceneBase({
 
   if (variant === 'card') {
     if (!isMaster || (!pending && !accepted)) return null
+    if (tools === 'mimic' && (!accepted || pending)) return null
     return (
       <div className="film-scene-master-tools">
-        {pending ? (
+        {tools !== 'mimic' && pending ? (
           <div className="film-beautify-proposal">
             <p className="muted">{t('board.suggest')}</p>
             <SmallImg src={pending} alt={t('board.suggestAlt')} />
@@ -406,7 +431,7 @@ export function FilmSceneBase({
               </button>
             </div>
           </div>
-        ) : (
+        ) : tools !== 'mimic' ? (
           <div className="redo-fix">
             <button
               type="button"
@@ -418,19 +443,22 @@ export function FilmSceneBase({
             </button>
             <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
           </div>
-        )}
-        {accepted && !pending && cast.mimic && mimicN > 0 ? (
-          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintMimic()}>
-            {busy ? t('board.drawing') : t('board.mimic', { n: mimicN })}
-          </button>
         ) : null}
-        {accepted && !pending && mimicReady ? (
+        {tools !== 'pictures' && accepted && !pending && cast.mimic && mimicN > 0 ? (
+          <>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintMimic()}>
+              {busy ? t('board.drawing') : t('board.mimic', { n: mimicN })}
+            </button>
+            <HelpInfo topic="mimic" vars={{ cost: formatCostAbout(mimicCostRappen(mimicN), t) }} />
+          </>
+        ) : null}
+        {tools !== 'pictures' && accepted && !pending && mimicReady ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={layMimic}>
             {t('board.mimicLay')}
           </button>
         ) : null}
-        {accepted && !pending ? livingButton : null}
-        {accepted && !pending && cast.facing && humans.length === 2 ? (
+        {tools !== 'pictures' && accepted && !pending ? livingButton : null}
+        {tools !== 'mimic' && accepted && !pending && cast.facing && humans.length === 2 ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintShoulders()}>
             {busy ? t('board.drawing') : t('board.shoulderShort')}
           </button>
@@ -617,18 +645,21 @@ export function FilmSceneBase({
               </div>
             </>
           ) : null}
-          {accepted && !pending && cast.mimic && mimicN > 0 ? (
-            <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void paintMimic()}>
-              {busy ? t('board.drawing') : t('board.mimic', { n: mimicN })}
-            </button>
+          {tools !== 'pictures' && accepted && !pending && cast.mimic && mimicN > 0 ? (
+            <>
+              <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={() => void paintMimic()}>
+                {busy ? t('board.drawing') : t('board.mimic', { n: mimicN })}
+              </button>
+              <HelpInfo topic="mimic" vars={{ cost: formatCostAbout(mimicCostRappen(mimicN), t) }} />
+            </>
           ) : null}
-          {accepted && !pending && mimicReady ? (
+          {tools !== 'pictures' && accepted && !pending && mimicReady ? (
             <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={layMimic}>
               {t('board.mimicLay')}
             </button>
           ) : null}
-          {accepted && !pending ? livingButton : null}
-          {accepted && !pending && cast.facing && humans.length === 2 ? (
+          {tools !== 'pictures' && accepted && !pending ? livingButton : null}
+          {tools !== 'mimic' && accepted && !pending && cast.facing && humans.length === 2 ? (
             <>
               {views.some((item) => {
                 const shot = (master?.stageShoulderShots ?? []).find((entry) =>

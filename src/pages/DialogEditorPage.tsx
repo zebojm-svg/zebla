@@ -8,34 +8,22 @@ import { inferDialogLineKind, LANGUAGES, languageLabel, languageName, needsRoman
 import { useI18n } from '../i18n/I18nContext'
 import { shownError } from '../i18n/shownError'
 import { shownSpeaker } from '../i18n/shownSpeaker'
-import { getIncludeRomanization, setIncludeRomanization, getAskVisualQuestions, setAskVisualQuestions } from '../lib/preferences'
+import { getIncludeRomanization, setIncludeRomanization } from '../lib/preferences'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { formatCreationPromptForDisplay } from '../../shared/dialog-image-context'
-import { uniqueSpeakersInDialog, speakerGender } from '../../shared/speakers'
 import { copyTextToClipboard } from '../utils/clipboard'
 import {
-  estimateAllSceneImages,
-  estimateAllSectionImages,
   estimateBirkenbihl,
   estimateFillSource,
-  estimateSceneImages,
-  estimateSectionImage,
-  estimateVisualTest,
+  formatCostAbout,
   lineCount,
 } from '../lib/costEstimates'
 import { translateTargetUntilDone, translateTimeoutHintDe } from '../lib/translateTarget'
-import { VisualBriefPanel } from '../components/VisualBriefPanel'
 import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../story/FilmProjectNav'
-import { VoiceAlignButton } from '../story/VoiceAlignButton'
-import { runAudioEnsurePass } from '../story/runAudioEnsurePass'
-import { FilmStyleTabs } from '../story/FilmSceneGenerate'
-import {
-  DEFAULT_STORY_ART_STYLE,
-  isStoryArtStyleId,
-  type StoryArtStyleId,
-} from '../../shared/story-art-styles'
-import { StoryMetaSheet } from '../story/StoryMetaSheet'
+import { FilmGuide } from '../story/FilmGuide'
+import { HelpInfo } from '../components/HelpInfo'
+import { timesPrice } from '../../shared/price-table'
 import { EMPTY_FILM_TITLE, FILM_DRAFT_MODES, displayFilmTitle, isPlaceholderDraftSection } from '../../shared/film-draft'
 import {
   dialogNeedsNativeFill,
@@ -51,9 +39,9 @@ import {
 import { normalizeStoryMeta } from '../../shared/story-project'
 import { patchFilmDraft } from '../lib/filmDraftSave'
 import { useQuietStoryOpen } from '../story/quietStoryOpen'
-import type { Dialog, DialogLineKind, FilmDraftMode, StoryMeta, VisualQuestion } from '../types'
+import type { Dialog, DialogLineKind, FilmDraftMode, StoryMeta } from '../types'
 
-export function DialogEditorPage() {
+export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'translate' }) {
   const { t, lang } = useI18n()
   const { id } = useParams<{ id: string }>()
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -64,7 +52,6 @@ export function DialogEditorPage() {
   const [status, setStatus] = useState('')
   const [targetFeedback, setTargetFeedback] = useState('')
   const [remainingLines, setRemainingLines] = useState<number | null>(null)
-  const [translateLang, setTranslateLang] = useState('en')
   const [includeRomanization, setIncludeRomanizationState] = useState(true)
   const [shareBusy, setShareBusy] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
@@ -76,9 +63,6 @@ export function DialogEditorPage() {
   const [storyMetaDraft, setStoryMetaDraft] = useState<StoryMeta>(normalizeStoryMeta(null))
   const [saveStatus, setSaveStatus] = useState<FilmSaveStatus>('idle')
   const [draftMode, setDraftMode] = useState<FilmDraftMode>('lucky')
-  const [askVisualQuestions, setAskVisualQuestionsState] = useState(true)
-  const [visualQuestions, setVisualQuestions] = useState<VisualQuestion[]>([])
-  const [pendingSectionId, setPendingSectionId] = useState<string | null>(null)
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
 
   const skipSaveRef = useRef(true)
@@ -95,7 +79,6 @@ export function DialogEditorPage() {
     if (!id) return
     const { dialog: d } = await api.dialogs.get(id)
     setDialog(d)
-    setTranslateLang(d.targetLanguage)
     setIncludeRomanizationState(getIncludeRomanization())
     setImageDirectionDraft(d.imageDirection ?? '')
     setSoundDirectionDraft(d.soundDirection ?? '')
@@ -106,7 +89,6 @@ export function DialogEditorPage() {
       setTitleDraft(d.title === EMPTY_FILM_TITLE ? '' : d.title)
       setStoryMetaDraft(normalizeStoryMeta(d.storyMeta))
     }
-    setAskVisualQuestionsState(getAskVisualQuestions())
   }
 
   const persistMeta = () => {
@@ -304,103 +286,6 @@ export function DialogEditorPage() {
     setTimeout(() => setShareCopied(false), 2500)
   }
 
-  const generateSceneImages = async (sectionId: string, start: Dialog): Promise<Dialog> => {
-    let beatIndex = -1
-    let replan = !start.visualScript?.beats?.length
-    let current = start
-    let done = false
-    while (!done) {
-      setStatus(
-        beatIndex < 0
-          ? 'Vorbereitung (ein Schritt, ca. 20–40 s) …'
-          : replan
-            ? 'KI plant Bilderskript …'
-            : `Bild ${beatIndex + 1} … (ca. 15–30 s)`,
-      )
-      const res = await api.ai.imageLines(
-        current.id,
-        sectionId,
-        beatIndex,
-        replan,
-        false,
-        false,
-      )
-      current = res.dialog
-      setDialog(res.dialog)
-      if (beatIndex < 0) {
-        if (res.prepPending) {
-          setStatus(res.reason ?? 'Nächstes Portrait …')
-          replan = false
-          await new Promise((r) => setTimeout(r, 1500))
-          continue
-        }
-        beatIndex = 0
-        replan = false
-        continue
-      }
-      done = res.done
-      beatIndex++
-      replan = false
-      if (!done) await new Promise((r) => setTimeout(r, 800))
-    }
-    setStatus(`Fertig – Bilder für diesen Abschnitt. Schon erzeugte Bilder wurden behalten.`)
-    return current
-  }
-
-  const runPictureStory = async (sectionId: string, fromDialog?: Dialog) => {
-    let current = fromDialog ?? dialog
-    setPendingSectionId(sectionId)
-
-    const ask = askVisualQuestions
-    if (!current.visualBrief?.directorPromptEn) {
-      setStatus('Bild-Regie liest Dialog und Hinweise …')
-      const res = await api.ai.visualBrief(current.id, { askQuestions: ask })
-      current = res.dialog
-      setDialog(res.dialog)
-      if (res.questions?.length) {
-        setVisualQuestions(res.questions)
-        setStatus('Bitte die Fragen zur Bild-Regie beantworten.')
-        return
-      }
-      setVisualQuestions([])
-    }
-
-    if (!current.visualBrief?.testApproved) {
-      if (!current.visualBrief?.testImageUrl) {
-        setStatus('Testbild wird erzeugt (ca. 20–40 s) …')
-        const t = await api.ai.visualTest(current.id)
-        current = t.dialog
-        setDialog(t.dialog)
-      }
-      setStatus('Bitte das Testbild prüfen.')
-      return
-    }
-
-    const longOneBlock =
-      current.sections.length === 1 && (current.sections[0]?.lines.length ?? 0) >= 8
-    if (longOneBlock) {
-      setStatus('Teile die Geschichte in Szenen (Sofa, Küche, …) …')
-      const split = await api.ai.split(current.id)
-      if (split.dialog) {
-        current = split.dialog
-        setDialog(split.dialog)
-      }
-      for (const sec of current.sections) {
-        current = await generateSceneImages(sec.id, current)
-      }
-      return
-    }
-
-    if (current.sections.length > 1) {
-      for (const sec of current.sections) {
-        current = await generateSceneImages(sec.id, current)
-      }
-      return
-    }
-
-    await generateSceneImages(sectionId, current)
-  }
-
   const saveLineCue = async (
     sectionId: string,
     lineId: string,
@@ -474,14 +359,18 @@ export function DialogEditorPage() {
         onTitleChange={setTitleDraft}
         saveStatus={saveStatus}
       />
+      <FilmGuide dialog={dialog} current={mode === 'translate' ? 'translate' : 'story'} />
       <div className="page-header">
         <div>
           <h1>{displayFilmTitle(titleDraft)}</h1>
           <p className="muted">
             <span className="dialog-lang-flag-inline" aria-hidden>
-              <LanguageFlag code={dialog.targetLanguage} size="md" />
+              <LanguageFlag
+                code={mode === 'translate' ? dialog.targetLanguage : dialog.sourceLanguage || lang}
+                size="md"
+              />
             </span>{' '}
-            {languageLabel(dialog.targetLanguage)} ·{' '}
+            {languageLabel(mode === 'translate' ? dialog.targetLanguage : dialog.sourceLanguage || lang)} ·{' '}
             {dialog.sections.length === 1
               ? t('editor.oneScene', { n: dialog.sections.length })
               : t('editor.manyScenes', { n: dialog.sections.length })}{' '}
@@ -489,6 +378,7 @@ export function DialogEditorPage() {
           </p>
         </div>
         <div className="header-actions">
+          {mode === 'story' ? (
           <label className="lang-select-row">
             <span>{t('create.sourceLang')}</span>
             <select
@@ -510,6 +400,8 @@ export function DialogEditorPage() {
               ))}
             </select>
           </label>
+          ) : null}
+          {mode === 'translate' ? (
           <label className="lang-select-row">
             <span>{t('create.targetLang')}</span>
             <select
@@ -521,7 +413,6 @@ export function DialogEditorPage() {
                 void runAction('lang', async () => {
                   const { dialog: d } = await api.dialogs.update(dialog.id, { targetLanguage: next })
                   setDialog(d)
-                  setTranslateLang(next)
                 })
               }}
             >
@@ -532,12 +423,13 @@ export function DialogEditorPage() {
               ))}
             </select>
           </label>
+          ) : null}
         </div>
       </div>
 
       {error && <div className="alert alert-error">{shownError(error, t)}</div>}
       {status && <div className="alert alert-warn">{status}</div>}
-      {dialogNeedsNativeFill(dialog) ? (
+      {mode === 'translate' && dialogNeedsNativeFill(dialog) ? (
         <div className="alert alert-warn">
           <p>
             {t('editor.missingNative', {
@@ -602,15 +494,12 @@ export function DialogEditorPage() {
         </p>
       ) : null}
 
-      <StoryMetaSheet
-        value={storyMetaDraft}
-        disabled={!!busy}
-        onChange={(next) => setStoryMetaDraft(next)}
-      />
+      {/* Wer spielt mit + Räume + Licht: Schritt 2. Stimmen: Schritt 5. */}
 
       <section className="panel dialog-meta-panel">
-        <h2>{t('chrome.text')}</h2>
-        <VoiceAlignButton dialog={dialog} disabled={!!busy} onDialog={setDialog} />
+        <h2>{mode === 'translate' ? t('chrome.translate') : t('chrome.story')}</h2>
+        {mode === 'story' ? (
+        <>
         <label className="dialog-meta-block">
           <span className="dialog-meta-label">{t('editor.what')}</span>
           <textarea
@@ -743,22 +632,7 @@ export function DialogEditorPage() {
             >
               {busy === 'film-from-prompt' ? t('editor.thinking') : t('editor.makeDialog')}
             </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={!!busy}
-              onClick={() =>
-                void runAction('target-lang', async () => {
-                  await runTranslate(dialog.targetLanguage, dialog)
-                })
-              }
-            >
-              {busy === 'target-lang'
-                ? remainingLines && remainingLines > 0
-                  ? t('editor.linesLeft', { n: remainingLines })
-                  : t('editor.targetRunning')
-                : t('editor.makeTarget')}
-            </button>
+            <HelpInfo topic="makeDialog" vars={{ cost: formatCostAbout(timesPrice(1, 'textPro'), t) }} />
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -795,87 +669,46 @@ export function DialogEditorPage() {
           </div>
           <p className="muted dialog-meta-hint">{t('editor.hint')}</p>
         </div>
-
-        <VisualBriefPanel
-          dialog={dialog}
-          questions={visualQuestions}
-          askQuestions={askVisualQuestions}
-          onAskQuestionsChange={(on) => {
-            setAskVisualQuestionsState(on)
-            setAskVisualQuestions(on)
-          }}
-          busy={!!busy}
-          onAnswer={(answers) => {
-            void runAction('visual-brief', async () => {
-              setStatus('Bild-Regie schreibt den Zwischen-Prompt …')
-              const res = await api.ai.visualBrief(dialog.id, {
-                answers,
-                askQuestions: false,
-              })
-              setDialog(res.dialog)
-              setVisualQuestions(res.questions ?? [])
-              if (pendingSectionId && !res.questions?.length) {
-                await runPictureStory(pendingSectionId, res.dialog)
+        </>
+        ) : (
+        <div className="dialog-meta-block">
+          <div className="button-row">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={!!busy}
+              onClick={() =>
+                void runAction('target-lang', async () => {
+                  await runTranslate(dialog.targetLanguage, dialog)
+                })
               }
-            })
-          }}
-          onApproveTest={() => {
-            void runAction('visual-test', async () => {
-              const res = await api.ai.visualTest(dialog.id, { approve: true })
-              setDialog(res.dialog)
-              if (pendingSectionId) await runPictureStory(pendingSectionId, res.dialog)
-            })
-          }}
-          onCommentTest={(comment) => {
-            void runAction('visual-test', async () => {
-              if (!(await confirmCost(estimateVisualTest(t)))) return
-              setStatus('Neues Testbild …')
-              const res = await api.ai.visualTest(dialog.id, { comment })
-              setDialog(res.dialog)
-            })
-          }}
-        />
-
-        {uniqueSpeakersInDialog(dialog).length > 0 && (
-          <div className="dialog-meta-block speaker-gender-block">
-            <h3 className="dialog-meta-label">{t('editor.speakerSex')}</h3>
-            <p className="muted dialog-meta-hint">{t('editor.speakerSexHint')}</p>
-            <div className="speaker-gender-grid">
-              {uniqueSpeakersInDialog(dialog).map((speaker) => (
-                <label key={speaker} className="speaker-gender-row">
-                  <span className="speaker-gender-name">{shownSpeaker(speaker, t('chrome.narrator'))}</span>
-                  <select
-                    value={speakerGender(dialog, speaker) ?? ''}
-                    disabled={!!busy}
-                    onChange={(e) => {
-                      const val = e.target.value as 'male' | 'female' | ''
-                      void runAction(`gender-${speaker}`, async () => {
-                        const profiles = { ...(dialog.speakerProfiles ?? {}) }
-                        if (val) profiles[speaker] = { gender: val }
-                        else delete profiles[speaker]
-                        const characterBible = dialog.characterBible?.map((c) =>
-                          c.name === speaker && val ? { ...c, gender: val } : c,
-                        )
-                        const { dialog: d } = await api.dialogs.update(dialog.id, {
-                          speakerProfiles: profiles,
-                          characterBible,
-                        })
-                        setDialog(d)
-                        setStatus(t('editor.sexSaved'))
-                      })
-                    }}
-                  >
-                    <option value="">{t('editor.auto')}</option>
-                    <option value="female">{t('editor.female')}</option>
-                    <option value="male">{t('editor.male')}</option>
-                  </select>
-                </label>
-              ))}
-            </div>
+            >
+              {busy === 'target-lang'
+                ? remainingLines && remainingLines > 0
+                  ? t('editor.linesLeft', { n: remainingLines })
+                  : t('editor.targetRunning')
+                : t('editor.makeTarget')}
+            </button>
+            <HelpInfo topic="target" vars={{ cost: formatCostAbout(timesPrice(1, 'textFlash'), t) }} />
           </div>
+          <div className="dialog-target-feedback" aria-live="polite">
+            {busy === 'target-lang' || busy === 'translate' ? (
+              <p className="alert alert-warn">
+                {t('editor.targetRunning')} {targetFeedback || status || '0'}
+              </p>
+            ) : error ? (
+              <p className="alert alert-error">{error || targetFeedback || '0 Zeilen'}</p>
+            ) : (
+              <p className="alert alert-warn">{targetFeedback || status || t('editor.noClick')}</p>
+            )}
+          </div>
+        </div>
         )}
+
+        
       </section>
 
+      {mode === 'story' ? (
       <section className="panel toolbar-panel" id="ki-werkzeuge">
         <h2>{t('editor.tools')}</h2>
         <div className="toolbar-grid">
@@ -891,211 +724,29 @@ export function DialogEditorPage() {
                   if (
                     !(await confirmCost({
                       title: t('editor.natural'),
-                      description: t('editor.naturalHint'),
-                      items: [],
-                      totalHint: '',
+                      description: t('help.natural.cost', { cost: formatCostAbout(timesPrice(1, 'textFlash'), t) }),
+                      items: [{ label: t('editor.natural'), amount: formatCostAbout(timesPrice(1, 'textFlash'), t) }],
+                      totalHint: formatCostAbout(timesPrice(1, 'textFlash'), t),
                     }))
                   ) {
                     return
                   }
-                  const { dialog: next, changed, changedIds } = await api.ai.naturalDialog(dialog.id)
+                  const { dialog: next, changed } = await api.ai.naturalDialog(dialog.id)
                   setDialog(next)
                   setStatus(changed ? `${changed}` : t('editor.natural'))
-                  if (changedIds?.length) {
-                    const spoken = await runAudioEnsurePass({
-                      dialog: next,
-                      force: true,
-                      lineIds: changedIds,
-                      onDialog: setDialog,
-                    })
-                    if (spoken.message) setStatus(spoken.message)
-                  }
                 })
               }
             >
               {busy === 'natural-dialog' ? t('editor.thinking') : t('editor.natural')}
             </button>
-          </div>
-          <div className="tool-group">
-            <span className="tool-label">{t('editor.makeTarget')}</span>
-            <p className="tool-hint muted">{t('editor.makeHint')}</p>
-            <div className="tool-controls">
-              <span className="lang-select-row">
-                <LanguageFlag code={translateLang} size="sm" />
-                <select value={translateLang} onChange={(e) => setTranslateLang(e.target.value)}>
-                  {LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {languageLabel(l.code)}
-                    </option>
-                  ))}
-                </select>
-              </span>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={!!busy}
-                onClick={() =>
-                  void runAction('translate', async () => {
-                    await runTranslate(translateLang, dialog)
-                  })
-                }
-              >
-                {busy === 'translate'
-                  ? remainingLines && remainingLines > 0
-                    ? t('editor.linesLeft', { n: remainingLines })
-                    : t('editor.targetRunning')
-                  : t('editor.makeTarget')}
-              </button>
-            </div>
-          </div>
-
-          <div className="tool-group">
-            <span className="tool-label">{t('editor.sections')}</span>
-            <div className="tool-controls tool-controls--single">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={!!busy}
-                onClick={() =>
-                  runAction('split', async () => {
-                    const { dialog: d } = await api.ai.split(dialog.id)
-                    setDialog(d)
-                  })
-                }
-              >
-                {busy === 'split' ? '…' : t('editor.split')}
-              </button>
-            </div>
-          </div>
-
-          <div className="tool-group">
-            <span className="tool-label">{t('chrome.pictures')}</span>
-            <FilmStyleTabs
-              value={
-                dialog.paintStyleId && isStoryArtStyleId(dialog.paintStyleId)
-                  ? dialog.paintStyleId
-                  : DEFAULT_STORY_ART_STYLE
-              }
-              disabled={!!busy}
-              lead={t('editor.styleLead')}
-              onChange={(next: StoryArtStyleId) => {
-                const plan = dialog.filmPlan
-                  ? {
-                      ...dialog.filmPlan,
-                      scenes: dialog.filmPlan.scenes.map((scene) => ({ ...scene, styleId: next })),
-                      updatedAt: new Date().toISOString(),
-                    }
-                  : undefined
-                setDialog({ ...dialog, paintStyleId: next, filmPlan: plan ?? dialog.filmPlan })
-                void api.dialogs
-                  .update(dialog.id, {
-                    paintStyleId: next,
-                    ...(plan ? { filmPlan: plan } : {}),
-                  })
-                  .then(({ dialog: saved }) => setDialog(saved))
-                  .catch((err) =>
-                    setError(err instanceof Error ? err.message : 'Stil konnte nicht gespeichert werden.'),
-                  )
-              }}
-            />
-            <div className="tool-controls tool-controls--stack">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={!!busy}
-                onClick={async () => {
-                  if (
-                    !(await confirmCost(
-                      estimateAllSceneImages(dialog.sections.length, t),
-                    ))
-                  )
-                    return
-                  await runAction('scenes-all', async () => {
-                    let current = dialog
-                    let generated = 0
-                    for (let si = 0; si < current.sections.length; si++) {
-                      const section = current.sections[si]
-                      let beatIndex = -1
-                      let replan = si === 0 && !current.visualScript?.beats?.length
-                      let done = false
-                      while (!done) {
-                        setStatus(
-                          beatIndex < 0
-                            ? `Abschnitt ${si + 1}/${current.sections.length}: Vorbereitung …`
-                            : `Abschnitt ${si + 1}/${current.sections.length}: neues Bild ${beatIndex + 1} …`,
-                        )
-                        const res = await api.ai.imageLines(
-                          current.id,
-                          section.id,
-                          beatIndex,
-                          replan,
-                          false,
-                          beatIndex >= 0,
-                        )
-                        current = res.dialog
-                        setDialog(res.dialog)
-                        if (beatIndex < 0) {
-                          if (res.prepPending) {
-                            replan = false
-                            await new Promise((r) => setTimeout(r, 1500))
-                            continue
-                          }
-                          beatIndex = 0
-                          replan = false
-                          continue
-                        }
-                        generated++
-                        done = res.done
-                        beatIndex++
-                        replan = false
-                        if (!done) {
-                          await new Promise((r) => setTimeout(r, 2500))
-                        }
-                      }
-                    }
-                    setStatus(
-                      `Fertig – ${generated} Dialogbild${generated !== 1 ? 'er' : ''} neu erzeugt. Seite ggf. einmal hart neu laden (Strg+F5), falls der Browser noch alte Vorschaubilder zeigt.`,
-                    )
-                  })
-                }}
-              >
-                {busy === 'scenes-all' ? t('editor.generating') : t('editor.allDialogPics')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={!!busy}
-                onClick={async () => {
-                  if (
-                    !(await confirmCost(
-                      estimateAllSectionImages(dialog.sections.length, t),
-                    ))
-                  )
-                    return
-                  await runAction('images', async () => {
-                    let current = dialog
-                    for (let i = 0; i < current.sections.length; i++) {
-                      const section = current.sections[i]
-                      setStatus(
-                        `Generiere Titelbild ${i + 1} von ${current.sections.length} (ca. 15–30 s) …`,
-                      )
-                      const { dialog: d } = await api.ai.image(current.id, section.id)
-                      current = d
-                      setDialog(d)
-                      if (i < current.sections.length - 1) {
-                        await new Promise((resolve) => setTimeout(resolve, 3000))
-                      }
-                    }
-                  })
-                }}
-              >
-                {busy === 'images' ? t('editor.generating') : t('editor.allTitles')}
-              </button>
-            </div>
+            <HelpInfo topic="natural" vars={{ cost: formatCostAbout(timesPrice(1, 'textFlash'), t) }} />
           </div>
         </div>
       </section>
+      ) : null}
+      
 
+      {mode === 'story' ? (
       <section className="panel share-panel">
         <h2>{t('editor.share')}</h2>
         <p className="muted share-hint">{t('editor.shareHint')}</p>
@@ -1142,41 +793,13 @@ export function DialogEditorPage() {
           </button>
         )}
       </section>
+      ) : null}
 
       {dialog.sections.map((section) => (
         <section key={section.id} className="panel section-panel">
           <div className="section-header">
             <h2>{section.title}</h2>
-            <div className="section-actions">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!!busy}
-                onClick={async () => {
-                  if (!(await confirmCost(estimateSectionImage(t)))) return
-                  await runAction(`img-${section.id}`, async () => {
-                    setStatus('Bild wird generiert (ca. 15–30 Sekunden) …')
-                    const { dialog: d } = await api.ai.image(dialog.id, section.id)
-                    setDialog(d)
-                  })
-                }}
-              >
-                {busy === `img-${section.id}` ? '…' : 'Titelbild'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!!busy}
-                onClick={async () => {
-                  if (!(await confirmCost(estimateSceneImages(2, t)))) return
-                  await runAction(`scenes-${section.id}`, async () => {
-                    await runPictureStory(section.id)
-                  })
-                }}
-              >
-                {busy === `scenes-${section.id}` ? '…' : 'Bilder / Bilderskript (KI)'}
-              </button>
-            </div>
+            <div className="section-actions" />
           </div>
 
           {section.imageUrl && (
@@ -1205,7 +828,7 @@ export function DialogEditorPage() {
                       <option value="action">{t('editor.lineAction')}</option>
                       <option value="narrator">{t('chrome.narrator')}</option>
                     </select>
-                    {inferDialogLineKind(line) === 'speech' ? (
+                    {mode === 'story' && inferDialogLineKind(line) === 'speech' ? (
                       <label className="checkbox-label dialog-line-thought">
                         <input
                           type="checkbox"
@@ -1225,22 +848,23 @@ export function DialogEditorPage() {
                       dialog.targetLanguage,
                       dialog.sourceLanguage,
                     )}
-                    targetText={lineTargetText(
+                    targetText={mode === 'story' ? '' : lineTargetText(
                       line,
                       dialog.targetLanguage,
                       dialog.sourceLanguage,
                     )}
-                    birkenbihl={line.birkenbihl}
+                    birkenbihl={mode === 'story' ? undefined : line.birkenbihl}
                     targetLanguage={dialog.targetLanguage}
                     sourceLanguage={dialog.sourceLanguage}
-                    showRomanization={includeRomanization}
+                    showRomanization={mode !== 'story' && includeRomanization}
                     kind={inferDialogLineKind(line)}
+                    hideTarget={mode === 'story'}
                   />
-                  <div className="film-line-cues">
+                  <div className="film-line-cues" hidden={mode !== 'story'}>
                     <input
                       className="input"
                       defaultValue={line.cueImage ?? ''}
-                      placeholder="Bild: sitzt links …"
+                      placeholder={t('editor.cueImagePh')}
                       disabled={!!busy}
                       onBlur={(e) => {
                         if ((e.target.value.trim() || '') !== (line.cueImage ?? '')) {
@@ -1251,7 +875,7 @@ export function DialogEditorPage() {
                     <input
                       className="input"
                       defaultValue={line.cueSound ?? ''}
-                      placeholder="Ton: Kessel pfeift …"
+                      placeholder={t('editor.cueSoundPh')}
                       disabled={!!busy}
                       onBlur={(e) => {
                         if ((e.target.value.trim() || '') !== (line.cueSound ?? '')) {
@@ -1262,7 +886,7 @@ export function DialogEditorPage() {
                     <input
                       className="input"
                       defaultValue={line.cueSpeech ?? ''}
-                      placeholder="Sprache: flüstert …"
+                      placeholder={t('editor.cueSpeechPh')}
                       disabled={!!busy}
                       onBlur={(e) => {
                         if ((e.target.value.trim() || '') !== (line.cueSpeech ?? '')) {

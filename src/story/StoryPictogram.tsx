@@ -8,6 +8,8 @@ export type StoryPictogramName =
   | 'chair'
   | 'sketch'
   | 'sound'
+  | 'mimic'
+  | 'translate'
 
 const ICONS: Record<StoryPictogramName, { label: string; path: string }> = {
   text: {
@@ -45,6 +47,14 @@ const ICONS: Record<StoryPictogramName, { label: string; path: string }> = {
   sound: {
     label: 'Geräusch',
     path: 'M4 10v4h3l5 4V6L7 10H4zM16.5 8.5a4.5 4.5 0 010 7',
+  },
+  mimic: {
+    label: 'Mimik',
+    path: 'M12 20a8 8 0 100-16 8 8 0 000 16zM8.5 10h.01M15.5 10h.01M8.5 14.5c1.2 1.5 5.8 1.5 7 0',
+  },
+  translate: {
+    label: 'Übersetzung',
+    path: 'M4 6h9M8 6v2M6 18l4-10h1l4 10M7 14h6M15 8h5l-5 10h5',
   },
 }
 

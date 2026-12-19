@@ -11,6 +11,7 @@ import { SlideshowPage } from './pages/SlideshowPage'
 import { ShareImportPage } from './pages/ShareImportPage'
 import { StoryPlayerPage } from './story/StoryPlayerPage'
 import { FilmStoryboardPage } from './story/FilmStoryboardPage'
+import { FilmAudioPage } from './story/FilmAudioPage'
 import { FilmStoryboardPrintPage } from './story/FilmStoryboardPrintPage'
 import { FilmLibraryPage } from './story/FilmLibraryPage'
 import { ClassesPage } from './pages/ClassesPage'
@@ -96,12 +97,36 @@ function AppRoutes() {
             </Layout>
           }
         />
+        <Route
+          path="/dialog/:id/translate"
+          element={
+            <Layout>
+              <DialogEditorPage mode="translate" />
+            </Layout>
+          }
+        />
         <Route path="/dialog/:id/slideshow" element={<SlideshowPage />} />
         <Route
           path="/dialog/:id/board"
           element={
             <Layout>
               <FilmStoryboardPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/dialog/:id/mimik"
+          element={
+            <Layout>
+              <FilmStoryboardPage view="mimic" />
+            </Layout>
+          }
+        />
+        <Route
+          path="/dialog/:id/audio"
+          element={
+            <Layout>
+              <FilmAudioPage />
             </Layout>
           }
         />

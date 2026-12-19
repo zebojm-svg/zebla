@@ -13,6 +13,7 @@ import {
   type FilmStoryboardPanel,
 } from './film-storyboard.js'
 import { inferDialogLineKind, type Dialog, type DialogLine } from './types.js'
+import { PRICE_RAPPEN } from './price-table.js'
 
 function canonicalThingName(name: string): string {
   const key = name.trim().toLowerCase()
@@ -23,7 +24,7 @@ function canonicalThingName(name: string): string {
 export const CAMERA_SHOT_RULES =
   'Pro Zeile genau eine Einstellung: totale; halbnah {a, b}; nah {a}; ding {thing}; mimik {a, mood: spricht|hoert|denkt}; schwenk {von, nach}; zoom {auf, richtung: rein|raus}. Keine Schulter-Bilder, keine neuen Orte, keine Personen die nicht da sind, keine Dinge ohne Box. 1. Jede Szene beginnt mit totale (oder zoom raus aus einer Totale). 2. Höchstens 3 gleiche Einstellungsarten hintereinander. Verstoss: eine andere Art (halbnah der beiden, Reaktion von wer zuhört wenn die Art dann eine andere ist, sonst schwenk oder zoom) — nicht die alte Regel, nie die Zeile leer lassen. 3. Dialog zwischen zwei Personen: Schuss–Gegenschuss. Höchstens etwa die Hälfte der Dialogzeilen mimik spricht. Mindestens jede 4. Dialogzeile eine Reaktion (mimik hoert oder denkt von wer zuhört). Innere Gedanken, heimlich, flüstert: mimik denkt. Fragen, Pointen, peinliche Momente: die Reaktion von wer zuhört, nicht wer spricht. 4. ding nur, wenn genau dieses Ding in der Zeile vorkommt — nicht irgendeine Box der Szene. 5. Erzähler und Handlung: totale, halbnah, schwenk oder zoom — kein Gesicht. 6. Höchstens zwei gemalte Gesichter pro sprechender Person in der Szene. denkt nur, wo die Geschichte es trägt. Die Liste der nötigen Gesichter steht unter gesichter. 7. Links und rechts bleibt, weil alles aus demselben Grundbild kommt — keine Spiegelungen. Pro Szene mindestens ein schwenk oder zoom, wenn zwei Personen im Grundbild sind. Szenenende gern zoom raus.'
 
-export const MIMIC_FACE_RAPPEN = 3.4
+export const MIMIC_FACE_RAPPEN = PRICE_RAPPEN.imageLite1k
 
 export type CameraShotKind = 'totale' | 'halbnah' | 'nah' | 'ding' | 'mimik' | 'schwenk' | 'zoom'
 

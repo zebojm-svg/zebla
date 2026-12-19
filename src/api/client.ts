@@ -119,9 +119,9 @@ async function request<T>(
     }
     const fromServer = typeof err?.error === 'string' ? err.error.trim() : ''
     const credit =
-      res.status === 402 || res.status === 429
-        ? googleCreditMessageDe(String(res.status))
-        : googleCreditMessageDe(fromServer) || googleCreditMessageDe(text)
+      googleCreditMessageDe(fromServer) ||
+      googleCreditMessageDe(text) ||
+      (res.status === 402 || res.status === 429 ? googleCreditMessageDe(String(res.status)) : null)
     if (credit) throw new Error(credit)
     if (fromServer) throw new Error(fromServer)
     throw new Error(
