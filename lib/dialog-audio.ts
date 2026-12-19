@@ -1,4 +1,6 @@
 import { inferDialogLineKind, type Dialog, type DialogLine, type DialogSection } from '../shared/types.js'
+import { chorusSpeakers, chorusTakesReady } from '../shared/chorus.js'
+import { lineIsThought, thoughtSpeechDirection } from '../shared/thought.js'
 import {
   lineBelongsToSpeaker,
   lookupSpeakerRecord,
@@ -6,7 +8,7 @@ import {
   spokenSpeakerName,
   uniqueSpeakersInDialog,
 } from '../shared/speakers.js'
-import { linePlaybackSpeech, lineSpeechText } from '../shared/line-speech.js'
+import { linePlaybackSpeech, lineSpeechText, speechTextDiffersFromLineText } from '../shared/line-speech.js'
 import {
   audioEnsureCallCap,
   cleanAudioPassId,
@@ -137,6 +139,7 @@ async function speakLine(
   voice: SpeakerVoiceProfile,
   speakerIdx: number,
   engine?: 'google' | 'elevenlabs',
+  asSpeaker?: string,
 ): Promise<{
   audioBase64: string
   seconds: number
@@ -145,7 +148,12 @@ async function speakLine(
   spoken: SpokenMark
 }> {
   const line = dialog.sections.flatMap((section) => section.lines).find((item) => item.id === lineId)
-  const direction = line ? lineSpeechDirection(line) : 'natürlich, wie im Alltag'
+  const thought = Boolean(line && lineIsThought(line))
+  const direction = thought
+    ? thoughtSpeechDirection(line ?? {})
+    : line
+      ? lineSpeechDirection(line)
+      : 'natürlich, wie im Alltag'
   const request = {
     text: speechText,
     languageCode: isDariLanguage(dialog.targetLanguage) ? 'fa-AF' : dialog.targetLanguage,
@@ -158,11 +166,17 @@ async function speakLine(
   }
   const useEleven = engine ? engine === 'elevenlabs' : wantsEleven(dialog)
   if (useEleven) {
-    const who = line ? voiceSpeaker(line) : ''
+    const who = asSpeaker || (line ? voiceSpeaker(line) : '')
     const native = await elevenNativeVoice(dialog.targetLanguage, voiceCast(dialog, who, voice.gender))
     if (native) {
       try {
-        const spoken = await elevenSpeakWithTimes(speechText, direction, native.id, dialog.targetLanguage)
+        const spoken = await elevenSpeakWithTimes(
+          speechText,
+          direction,
+          native.id,
+          dialog.targetLanguage,
+          thought,
+        )
         const seconds = mp3DurationSeconds(Uint8Array.from(Buffer.from(spoken.audioBase64, 'base64')))
         const accent = native.accent ? `, ${native.accent}` : ''
         return {
@@ -198,6 +212,83 @@ async function speakLine(
   seconds = secondsOf(again.audioBase64)
   const pace = paceTooSlow(charsPerSecond(chars, seconds), median) ? 'slow' : 'ok'
   return { audioBase64: again.audioBase64, seconds, pace, spoken: googleMark(again.voiceName) }
+}
+
+async function speakForPerson(
+  dialog: Dialog,
+  line: DialogLine,
+  speechText: string,
+  speaker: string,
+): Promise<{
+  speaker: string
+  audioBase64: string
+  seconds: number
+  pace: 'ok' | 'slow'
+  wordTimes?: number[]
+  spoken: SpokenMark
+  voice: SpeakerVoiceProfile
+}> {
+  const speakerIdx = speakerSlot(dialog, speaker)
+  const voice = getSpeakerVoice(dialog, speaker)
+  const tts = await speakLine(dialog, line.id, speechText, voice, speakerIdx, undefined, speaker)
+  return { speaker, voice, ...tts }
+}
+
+async function applySpokenLine(
+  dialog: Dialog,
+  line: DialogLine,
+  speechText: string,
+  passId: string | undefined,
+  force: boolean,
+): Promise<DialogLine> {
+  const members = chorusSpeakers(dialog, line)
+  if (members.length < 2) {
+    const who = voiceSpeaker(line)
+    const take = await speakForPerson(dialog, line, speechText, who)
+    const audioUrl = await uploadLineAudio(take.audioBase64, dialog.id, line.id)
+    const next = lineWithVoice(line, audioUrl, take.voice, take, take.wordTimes, passId, take.spoken)
+    const rest = { ...next }
+    delete rest.chorusAudio
+    return rest
+  }
+  const existing = force ? [] : [...(line.chorusAudio ?? [])]
+  const first = members[0]
+  if (
+    !force &&
+    line.audioUrl &&
+    first &&
+    !existing.some((item) => matchSpeakerName(item.speaker, first) && item.audioUrl)
+  ) {
+    existing.push({
+      speaker: first,
+      audioUrl: line.audioUrl,
+      audioDurationSec: line.audioDurationSec,
+    })
+  }
+  const takes: NonNullable<DialogLine['chorusAudio']> = []
+  let next = line
+  for (let i = 0; i < members.length; i++) {
+    const name = members[i]!
+    const have = existing.find((item) => matchSpeakerName(item.speaker, name) && item.audioUrl)
+    if (have) {
+      takes.push(have)
+      if (i === 0 && !next.audioUrl) {
+        next = { ...next, audioUrl: have.audioUrl, audioDurationSec: have.audioDurationSec }
+      }
+      continue
+    }
+    const take = await speakForPerson(dialog, line, speechText, name)
+    const audioUrl = await uploadLineAudio(take.audioBase64, dialog.id, line.id, i === 0 ? undefined : name)
+    takes.push({
+      speaker: name,
+      audioUrl,
+      audioDurationSec: Math.round(take.seconds * 10) / 10,
+    })
+    if (i === 0) {
+      next = lineWithVoice(next, audioUrl, take.voice, take, take.wordTimes, passId, take.spoken)
+    }
+  }
+  return { ...next, chorusAudio: takes }
 }
 
 async function ensureSpeakerVoicesOnDialog(
@@ -246,7 +337,7 @@ async function ensureSpeakerVoicesOnDialog(
             ...section,
             lines: section.lines.map((line) =>
               remapped.some((s) => matchSpeakerName(s, line.speaker))
-                ? { ...line, audioUrl: undefined }
+                ? { ...line, audioUrl: undefined, chorusAudio: undefined }
                 : line,
             ),
           })),
@@ -284,25 +375,22 @@ export async function getOrCreateLineAudio(
     dialog.sourceLanguage,
   ).trim()
   if (!speechText) throw new Error('Diese Zeile hat noch keine Zielsprache.')
-  if (found.line.audioUrl && readySpeech && !speechTextDiffersFromLineText(found.line)) {
+  const chorusOk = chorusTakesReady(found.line, chorusSpeakers(dialog, found.line))
+  if (
+    found.line.audioUrl &&
+    readySpeech &&
+    !speechTextDiffersFromLineText(found.line) &&
+    chorusOk
+  ) {
     return { audioUrl: found.line.audioUrl, cached: true, dialog }
   }
 
-  const who = voiceSpeaker(found.line)
-  const speakerIdx = speakerSlot(dialog, who)
-  const voice = getSpeakerVoice(dialog, who)
-
-  const tts = await speakLine(dialog, lineId, speechText, voice, speakerIdx)
-
-  const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, lineId)
-
+  const spoken = await applySpokenLine(dialog, found.line, speechText, undefined, false)
   const sections = dialog.sections.map((section, si) =>
     si === found.sectionIndex
       ? {
           ...section,
-          lines: section.lines.map((line, li) =>
-            li === found.lineIndex ? lineWithVoice(line, audioUrl, voice, tts, tts.wordTimes, undefined, tts.spoken) : line,
-          ),
+          lines: section.lines.map((line, li) => (li === found.lineIndex ? spoken : line)),
         }
       : section,
   )
@@ -310,7 +398,7 @@ export async function getOrCreateLineAudio(
   const updated = await updateDialog(dialogId, userId, { sections })
   if (!updated) throw new Error('Dialog konnte nicht gespeichert werden.')
 
-  return { audioUrl, cached: false, dialog: updated }
+  return { audioUrl: spoken.audioUrl || found.line.audioUrl || '', cached: false, dialog: updated }
 }
 
 export interface EnsureAudioProgress {
@@ -373,6 +461,7 @@ export async function ensureDialogAudio(
     sourceLanguage: dialog.sourceLanguage,
     force,
     limit: options?.limit ?? TTS_ENSURE_BATCH,
+    dialog,
   })
   let generated = 0
   const failedIds: string[] = []
@@ -384,17 +473,11 @@ export async function ensureDialogAudio(
       continue
     }
     try {
-      const who = voiceSpeaker(line)
-      const speakerIdx = speakerSlot(dialog, who)
-      const voice = getSpeakerVoice(dialog, who)
-      const tts = await speakLine(dialog, line.id, speechText, voice, speakerIdx)
-      const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, line.id)
+      const spoken = await applySpokenLine(dialog, line, speechText, passId, force)
       generated++
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) =>
-          l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes, passId, tts.spoken) : l,
-        ),
+        lines: sec.lines.map((l) => (l.id === line.id ? spoken : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
@@ -417,26 +500,32 @@ export async function regenerateSpeakerAudio(
   if (!dialog) throw new Error('Dialog nicht gefunden.')
 
   dialog = await ensureSpeakerVoicesOnDialog(dialogId, userId, dialog)
-  const speakerIdx = speakerSlot(dialog, speaker)
-  const voice = getSpeakerVoice(dialog, speaker)
 
   let generated = 0
   const now = Date.now()
   for (const section of dialog.sections) {
     for (const line of section.lines) {
-      if (!lineBelongsToSpeaker(line, speaker)) continue
+      const inChorus = chorusSpeakers(dialog, line).some((name) => matchSpeakerName(name, speaker))
+      if (!lineBelongsToSpeaker(line, speaker) && !inChorus) continue
       if (inferDialogLineKind(line) === 'action') continue
       const speechText = linePlaybackSpeech(line, dialog.targetLanguage, dialog.sourceLanguage)
       if (!speechText) continue
       if (lineFreshThisPass(line, { now })) continue
 
-      const tts = await speakLine(dialog, line.id, speechText, voice, speakerIdx)
-      const audioUrl = await uploadLineAudio(tts.audioBase64, dialogId, line.id)
+      const spoken = inChorus && !lineBelongsToSpeaker(line, speaker)
+        ? await applySpokenLine(
+            dialog,
+            { ...line, chorusAudio: (line.chorusAudio ?? []).filter((item) => !matchSpeakerName(item.speaker, speaker)) },
+            speechText,
+            undefined,
+            false,
+          )
+        : await applySpokenLine(dialog, line, speechText, undefined, true)
       generated++
 
       const sections = dialog.sections.map((sec) => ({
         ...sec,
-        lines: sec.lines.map((l) => (l.id === line.id ? lineWithVoice(l, audioUrl, voice, tts, tts.wordTimes, undefined, tts.spoken) : l)),
+        lines: sec.lines.map((l) => (l.id === line.id ? spoken : l)),
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated

@@ -467,7 +467,7 @@ function speakerFromLineText(text: string): string {
 }
 
 /** Alle, die in der Geschichte sprechen — ohne Erzähler, Handlung und «Alle zusammen». */
-function dialogSpeakers(dialog: Dialog): string[] {
+export function dialogSpeakers(dialog: Dialog): string[] {
   return [
     ...new Set(
       dialog.sections

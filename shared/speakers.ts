@@ -156,12 +156,12 @@ export function packSpeakerChoices(
 export function applyLineSpeaker(line: DialogLine, speaker: string): DialogLine {
   const name = speaker.trim()
   if (!name) {
-    return { ...line, speaker: '', kind: 'action', audioUrl: undefined, birkenbihl: undefined }
+    return { ...line, speaker: '', kind: 'action', audioUrl: undefined, birkenbihl: undefined, chorusAudio: undefined }
   }
   if (isNarratorName(name)) {
-    return { ...line, speaker: 'Erzähler', kind: 'narrator', audioUrl: undefined }
+    return { ...line, speaker: 'Erzähler', kind: 'narrator', audioUrl: undefined, chorusAudio: undefined }
   }
-  return { ...line, speaker: name, kind: 'speech', audioUrl: undefined }
+  return { ...line, speaker: name, kind: 'speech', audioUrl: undefined, chorusAudio: undefined }
 }
 
 export function speakerGender(

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { scheduleSpokenMix } from '../utils/mixSpokenLine'
 import { lineSpeechText, slideHoldMs } from '../../shared/line-speech'
 import {
   columnPhonetics,
@@ -100,6 +101,8 @@ export interface SpeakLine {
   glowWords?: BirkenbihlWord[]
   /** Startzeit je Wort in Sekunden, wenn die Aufnahme sie mitliefert. */
   wordTimes?: number[]
+  thought?: boolean
+  chorusAudio?: Array<{ speaker: string; audioUrl: string; audioDurationSec?: number }>
 }
 
 function normalizeVoiceLang(lang: string): string {
@@ -396,6 +399,9 @@ export function useSpeechReader(
   const glowRaf = useRef<number | null>(null)
   const glowGen = useRef(0)
   const playCleanup = useRef<((ok: boolean) => void) | null>(null)
+  const mixCtxRef = useRef<AudioContext | null>(null)
+  const mixStopRef = useRef<(() => void) | null>(null)
+  const padBufRef = useRef<AudioBuffer | null>(null)
   const livingRef = useRef(false)
   livingRef.current = Boolean(options?.living)
   const [mouthOpen, setMouthOpen] = useState(false)
@@ -539,6 +545,8 @@ export function useSpeechReader(
     stoppedRef.current = true
     window.speechSynthesis.cancel()
     cancelGlow()
+    mixStopRef.current?.()
+    mixStopRef.current = null
     playCleanup.current?.(false)
     if (cloudAudioRef.current) {
       cloudAudioRef.current.loop = false
@@ -661,6 +669,110 @@ export function useSpeechReader(
     [cancelGlow, endMouth, ensureAudioEl, followGlow],
   )
 
+  const followGlowClock = useCallback(
+    (startedAt: number, duration: number, onDone?: () => void) => {
+      cancelGlow()
+      const gen = glowGen.current
+      const tick = () => {
+        if (gen !== glowGen.current) return
+        const t = (performance.now() - startedAt) / 1000
+        const words = playWords(glowWordsRef.current)
+        if (words.length && duration > 0) {
+          const phonetics = columnPhonetics(glowWordsRef.current)
+          const weighted = words.map((word, index) => ({
+            ...word,
+            romanization: phonetics[index] || word.romanization,
+          }))
+          const saved = glowTimesRef.current
+          if (glowOnRef.current) {
+            const index =
+              saved && saved.length === words.length
+                ? glowIndexFromTimes(saved, t)
+                : glowIndexAt(wordWeights(weighted), t, duration)
+            setHighlightIndex((prev) => (prev === index ? prev : index))
+          }
+          if (livingRef.current) {
+            const open = mouthOpenAt(t, duration, weighted, saved)
+            setMouthOpen((prev) => (prev === open ? prev : open))
+          } else {
+            setMouthOpen((prev) => (prev ? false : prev))
+          }
+        }
+        if (stoppedRef.current || t >= duration) {
+          glowRaf.current = null
+          if (!stoppedRef.current && t >= duration) onDone?.()
+          return
+        }
+        glowRaf.current = window.requestAnimationFrame(tick)
+      }
+      glowRaf.current = window.requestAnimationFrame(tick)
+    },
+    [cancelGlow],
+  )
+
+  const playSpokenLine = useCallback(
+    async (line: SpeakLine, rate: number): Promise<boolean> => {
+      const chorus = (line.chorusAudio ?? []).filter((item) => item.audioUrl)
+      const thought = Boolean(line.thought)
+      if (!thought && chorus.length < 2) {
+        if (!line.audioUrl) return false
+        return playAudioUrl(line.audioUrl, line.id, rate)
+      }
+      if (stoppedRef.current) return false
+      const ctx =
+        mixCtxRef.current && mixCtxRef.current.state !== 'closed' ? mixCtxRef.current : new AudioContext()
+      mixCtxRef.current = ctx
+      if (ctx.state === 'suspended') await ctx.resume()
+      const voices: AudioBuffer[] = []
+      if (chorus.length >= 2 && dialogId) {
+        for (const take of chorus) {
+          const blob = await api.tts.lineAudio(dialogId, line.id, take.speaker)
+          voices.push(await ctx.decodeAudioData(await blob.arrayBuffer()))
+        }
+      } else {
+        const blob = dialogId
+          ? await api.tts.lineAudio(dialogId, line.id)
+          : await fetch(line.audioUrl || '').then((res) => res.blob())
+        voices.push(await ctx.decodeAudioData(await blob.arrayBuffer()))
+      }
+      let pad: AudioBuffer | null = null
+      if (thought) {
+        if (padBufRef.current) pad = padBufRef.current
+        else {
+          try {
+            const blob = await api.soundLibrary.audio('foley', 'thought')
+            pad = await ctx.decodeAudioData(await blob.arrayBuffer())
+            padBufRef.current = pad
+          } catch {
+            pad = null
+          }
+        }
+      }
+      return new Promise<boolean>((resolve) => {
+        let settled = false
+        const cleanup = (ok: boolean) => {
+          if (settled) return
+          settled = true
+          if (playCleanup.current === cleanup) playCleanup.current = null
+          mixStopRef.current?.()
+          mixStopRef.current = null
+          cancelGlow()
+          endMouth()
+          resolve(ok)
+        }
+        playCleanup.current = cleanup
+        setActiveLineId(line.id)
+        setHighlightIndex(glowOnRef.current ? 0 : null)
+        const { duration, stop } = scheduleSpokenMix(ctx, ctx.destination, voices, { thought, pad, rate })
+        mixStopRef.current = stop
+        const startedAt = performance.now()
+        followGlowClock(startedAt, duration, () => cleanup(true))
+        window.setTimeout(() => cleanup(true), duration * 1000 + 80)
+      })
+    },
+    [cancelGlow, dialogId, endMouth, followGlowClock, playAudioUrl],
+  )
+
   const playBlob = useCallback(
     (blob: Blob, lineId: string, rate: number): Promise<boolean> => {
       if (stoppedRef.current) return Promise.resolve(false)
@@ -693,8 +805,8 @@ export function useSpeechReader(
 
   const speakCloud = useCallback(
     async (line: SpeakLine, rate: number): Promise<boolean> => {
-      if (line.audioUrl) {
-        return playAudioUrl(line.audioUrl, line.id, rate)
+      if (line.audioUrl || (line.chorusAudio?.length ?? 0) >= 2) {
+        return playSpokenLine(line, rate)
       }
 
       if (!dialogId) return false
@@ -709,12 +821,19 @@ export function useSpeechReader(
       const updatedLine = dialog.sections
         .flatMap((s) => s.lines)
         .find((l) => l.id === line.id)
-      if (updatedLine?.audioUrl) {
-        return playAudioUrl(updatedLine.audioUrl, line.id, rate)
-      }
-      return playAudioUrl(audioUrl, line.id, rate)
+      return playSpokenLine(
+        {
+          ...line,
+          ...(updatedLine ?? {}),
+          audioUrl: updatedLine?.audioUrl ?? audioUrl,
+          chorusAudio: updatedLine?.chorusAudio ?? line.chorusAudio,
+          thought: updatedLine?.thought ?? line.thought,
+          wordTimes: updatedLine?.wordTimes ?? line.wordTimes,
+        },
+        rate,
+      )
     },
-    [dialogId, onDialogUpdated, playAudioUrl],
+    [dialogId, onDialogUpdated, playSpokenLine],
   )
 
   const speakText = useCallback(
@@ -866,6 +985,8 @@ export function useSpeechReader(
     ): Promise<boolean> => {
       stoppedRef.current = true
       window.speechSynthesis.cancel()
+      mixStopRef.current?.()
+      mixStopRef.current = null
       if (cloudAudioRef.current && !cloudAudioRef.current.loop) {
         cloudAudioRef.current.pause()
       }

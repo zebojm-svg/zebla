@@ -423,6 +423,25 @@ export function DialogEditorPage() {
     })
   }
 
+  const saveLineThought = async (sectionId: string, lineId: string, thought: boolean) => {
+    const sections = dialog.sections.map((sec) =>
+      sec.id !== sectionId
+        ? sec
+        : {
+            ...sec,
+            lines: sec.lines.map((ln) =>
+              ln.id === lineId
+                ? { ...ln, thought: thought || undefined, cueSpeech: thought && !(ln.cueSpeech || '').trim() ? 'in Gedanken' : ln.cueSpeech }
+                : ln,
+            ),
+          },
+    )
+    await runAction(`thought-${lineId}`, async () => {
+      const { dialog: d } = await api.dialogs.update(dialog.id, { sections })
+      setDialog(d)
+    })
+  }
+
   const saveLineKind = async (sectionId: string, lineId: string, kind: DialogLineKind) => {
     const sections = dialog.sections.map((sec) =>
       sec.id !== sectionId
@@ -1186,6 +1205,19 @@ export function DialogEditorPage() {
                       <option value="action">{t('editor.lineAction')}</option>
                       <option value="narrator">{t('chrome.narrator')}</option>
                     </select>
+                    {inferDialogLineKind(line) === 'speech' ? (
+                      <label className="checkbox-label dialog-line-thought">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(line.thought)}
+                          disabled={!!busy}
+                          onChange={(e) => {
+                            void saveLineThought(section.id, line.id, e.target.checked)
+                          }}
+                        />
+                        {t('editor.thought')}
+                      </label>
+                    ) : null}
                   </div>
                   <LineLanguageLayers
                     nativeText={lineGermanText(

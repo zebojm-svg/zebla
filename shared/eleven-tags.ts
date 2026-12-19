@@ -39,3 +39,14 @@ export function elevenAudioTags(direction?: string): string {
   }
   return tags.map((t) => `[${t}]`).join('')
 }
+
+/** Gedanken: [softly] oder [whispers], nicht die normale Regie. */
+export function elevenThoughtTags(direction?: string): string {
+  if (/flüster|fluester|wispert|tuschel/i.test(direction || '')) return '[whispers]'
+  return '[softly]'
+}
+
+export function elevenLineTags(direction?: string, thought?: boolean): string {
+  if (thought) return elevenThoughtTags(direction)
+  return elevenAudioTags(direction)
+}

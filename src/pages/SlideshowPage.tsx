@@ -59,10 +59,12 @@ import {
   watchBase,
   watchMove,
   watchPicture,
+  thoughtBubbleForWatch,
   watchPictureOnLine,
   type WatchMotion,
   type WatchStill,
 } from '../../shared/film-stage-scene'
+import { lineIsThought } from '../../shared/thought'
 import { shotDurationMs } from '../../shared/film-kamera-regie'
 import {
   BOOKEND_EN,
@@ -201,6 +203,7 @@ function SceneZoom({
   mouthOpen,
   motion,
   durationMs,
+  bubble,
 }: {
   url: string
   frame: { x: number; y: number; w: number; h: number; kind?: string; name?: string; mood?: string }
@@ -216,6 +219,7 @@ function SceneZoom({
   mouthOpen?: boolean
   motion?: WatchMotion
   durationMs?: number
+  bubble?: { x: number; y: number; w: number; h: number; stems: { x: number; y: number; r: number }[]; text: string } | null
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [viewAspect, setViewAspect] = useState(16 / 9)
@@ -450,6 +454,33 @@ function SceneZoom({
           }}
         />
       ))}
+      {bubble ? (
+        <>
+          {bubble.stems.map((stem, index) => (
+            <span
+              key={index}
+              className="thought-stem"
+              style={{
+                left: `${stem.x * 100}%`,
+                top: `${stem.y * 100}%`,
+                width: `${stem.r * 2 * 100}%`,
+                height: `${stem.r * 2 * 100}%`,
+              }}
+            />
+          ))}
+          <div
+            className="thought-cloud"
+            style={{
+              left: `${bubble.x * 100}%`,
+              top: `${bubble.y * 100}%`,
+              width: `${bubble.w * 100}%`,
+              height: `${bubble.h * 100}%`,
+            }}
+          >
+            {bubble.text}
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }
@@ -724,6 +755,15 @@ export function SlideshowPage() {
     ? dialog?.sections.flatMap((item) => item.lines).find((item) => item.id === spokenLineId)
     : undefined
   const textLines = playingPictures && spokenLine ? [spokenLine] : shownLines
+  const thoughtLine = playingPictures
+    ? spokenLine
+    : textLines.length === 1 && textLines[0] && lineIsThought(textLines[0])
+      ? textLines[0]
+      : undefined
+  const thoughtBubble =
+    dialog && thoughtLine && lineIsThought(thoughtLine)
+      ? thoughtBubbleForWatch(dialog, thoughtLine, shownPicture)
+      : null
   const speaksGerman = dialog
     ? storySpeaksGerman(
         dialog.sections.flatMap((section) => section.lines),
@@ -1522,6 +1562,7 @@ export function SlideshowPage() {
                     ? spokenLine.id
                     : undefined
                 }
+                bubble={thoughtBubble}
               />
             ) : pictures.length && picture ? (
               <FilmStillPicture

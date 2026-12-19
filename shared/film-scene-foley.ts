@@ -23,6 +23,7 @@ export type FoleyKind =
   | 'dishes'
   | 'laugh'
   | 'children'
+  | 'thought'
 
 export const FOLEY_NONE = 'kein Geräusch'
 
@@ -49,6 +50,7 @@ const FOLEY_LABEL_DE: Record<FoleyKind, string> = {
   dishes: 'Geschirr',
   laugh: 'Lachen',
   children: 'Kinder',
+  thought: 'Gedanken-Schimmer',
 }
 
 export function foleyLabel(kind: FoleyKind): string {

@@ -52,6 +52,10 @@ export const FOLEY_CLIPS: Record<FoleyKind, { prompt: string; seconds: number }>
   dishes: { prompt: 'Dishes clinking, realistic, no music, no voices.', seconds: 2 },
   laugh: { prompt: 'A short human laugh, realistic, no music.', seconds: 2 },
   children: { prompt: 'Children playing at a distance, realistic, no music.', seconds: 4 },
+  thought: {
+    prompt: 'soft dreamy shimmer pad, gentle, loopable, quiet ambient glow, no melody, no voices, no music, seamless loop.',
+    seconds: 8,
+  },
 }
 
 export type LibrarySlot = 'music' | 'foley' | 'room'

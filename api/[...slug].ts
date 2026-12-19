@@ -1661,15 +1661,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return
         }
         const found = findLineInDialog(dialog, lineId)
-        if (!found?.line.audioUrl) {
+        const speaker = typeof req.query.speaker === 'string' ? req.query.speaker.trim() : ''
+        const chorusTake = speaker
+          ? (found?.line.chorusAudio ?? []).find(
+              (item) => item.speaker.trim().toLowerCase() === speaker.toLowerCase() && item.audioUrl,
+            )
+          : undefined
+        const audioUrl = chorusTake?.audioUrl || found?.line.audioUrl
+        if (!audioUrl) {
           res.status(404).json({ error: 'Keine Audiodatei für diese Zeile.' })
           return
         }
         let buffer: Buffer
         try {
-          buffer = await downloadLineAudio(dialogId, lineId)
+          buffer = await downloadLineAudio(dialogId, lineId, chorusTake && speaker ? speaker : undefined)
         } catch {
-          const remote = await fetch(found.line.audioUrl)
+          const remote = await fetch(audioUrl)
           if (!remote.ok) throw new Error('Audiodatei nicht lesbar.')
           buffer = Buffer.from(await remote.arrayBuffer())
         }

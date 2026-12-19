@@ -1,6 +1,6 @@
 import { elevenLabsConfigured } from './sound-library.js'
 import { wordStartsFromAlignment } from '../shared/word-glow.js'
-import { elevenAudioTags } from '../shared/eleven-tags.js'
+import { elevenLineTags } from '../shared/eleven-tags.js'
 import {
   elevenLanguageCode,
   elevenModelsFor,
@@ -155,6 +155,7 @@ export async function elevenSpeakWithTimes(
   direction: string,
   voiceId: string,
   languageCode: string,
+  thought = false,
 ): Promise<{ audioBase64: string; wordTimes: number[]; model: string }> {
   const key = process.env.ELEVENLABS_API_KEY?.trim()
   if (!key) throw new Error('Der Schlüssel für die Stimmen fehlt.')
@@ -162,7 +163,7 @@ export async function elevenSpeakWithTimes(
   let last = 'Die Stimme ist fehlgeschlagen.'
   for (const model of models) {
     // v3 bekommt die Regie als Zeichen vorne ([whispers] …); das ältere Modell als previous_text.
-    const tags = model === 'eleven_v3' ? elevenAudioTags(direction) : ''
+    const tags = model === 'eleven_v3' ? elevenLineTags(direction, thought) : ''
     const sent = tags ? `${tags} ${text}` : text
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`, {
       method: 'POST',

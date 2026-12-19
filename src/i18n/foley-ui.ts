@@ -25,6 +25,7 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'Dishes',
     'foley.laugh': 'Laughter',
     'foley.children': 'Children',
+    'foley.thought': 'Thought shimmer',
   },
   fr: {
     'foley.fill': 'L’eau coule dans la bouilloire',
@@ -49,6 +50,7 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'Vaisselle',
     'foley.laugh': 'Rire',
     'foley.children': 'Enfants',
+    'foley.thought': 'Halo de pensée',
   },
   fa: {
     'foley.fill': 'آب در کتری می‌ریزد',
@@ -73,6 +75,7 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'ظرف‌ها',
     'foley.laugh': 'خنده',
     'foley.children': 'بچه‌ها',
+    'foley.thought': 'شبنم فکر',
   },
   tr: {
     'foley.fill': 'Su çaydanlığa dolar',
@@ -97,6 +100,7 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'Bulaşık',
     'foley.laugh': 'Gülme',
     'foley.children': 'Çocuklar',
+    'foley.thought': 'Düşünce ışıltısı',
   },
   ar: {
     'foley.fill': 'الماء يجري في الغلاية',
@@ -121,6 +125,7 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'أوانٍ',
     'foley.laugh': 'ضحك',
     'foley.children': 'أطفال',
+    'foley.thought': 'وميض الفكر',
   },
   uk: {
     'foley.fill': 'Вода тече в чайник',
@@ -145,6 +150,7 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'Посуд',
     'foley.laugh': 'Сміх',
     'foley.children': 'Діти',
+    'foley.thought': 'Мерехтіння думки',
   },
   ti: {
     'foley.fill': 'ማይ ናብ ቦይለር ይኣቱ',
@@ -169,6 +175,7 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'ቅርጺ',
     'foley.laugh': 'ሳቕታ',
     'foley.children': 'ቆልዑ',
+    'foley.thought': 'ብርሃን ሓሳብ',
   },
   so: {
     'foley.fill': 'Biyaha waxay u qulqulayaan kirli',
@@ -193,6 +200,7 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'Weelal',
     'foley.laugh': 'Qosol',
     'foley.children': 'Carruur',
+    'foley.thought': 'Iftiinka fikradda',
   },
   es: {
     'foley.fill': 'El agua entra en el hervidor',
@@ -217,5 +225,6 @@ export const foleyUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string>> 
     'foley.dishes': 'Vajilla',
     'foley.laugh': 'Risa',
     'foley.children': 'Niños',
+    'foley.thought': 'Brillo de pensamiento',
   },
 }

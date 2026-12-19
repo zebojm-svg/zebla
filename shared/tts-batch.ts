@@ -1,7 +1,8 @@
-import type { DialogLine } from './types.js'
+import type { Dialog, DialogLine } from './types.js'
 import { inferDialogLineKind } from './types.js'
 import { linePlaybackSpeech, lineSpeechText, speechTextDiffersFromLineText } from './line-speech.js'
 import { lineBelongsToSpeaker } from './speakers.js'
+import { chorusSpeakers, chorusTakesReady, spokenVoiceCount } from './chorus.js'
 
 /** Höchstens so viele Zeilen pro Aufruf. Eine Zeile dauert etwa 8 Sekunden. */
 export const TTS_ENSURE_BATCH = 3
@@ -21,12 +22,13 @@ export function audioBatchLimit(limit?: number): number {
 
 type AudioLine = Pick<
   DialogLine,
-  'id' | 'text' | 'nativeText' | 'birkenbihl' | 'kind' | 'speaker' | 'cueImage' | 'audioUrl'
+  'id' | 'text' | 'nativeText' | 'birkenbihl' | 'kind' | 'speaker' | 'cueImage' | 'audioUrl' | 'chorusAudio'
 >
 
 /**
  * Welche Zeilen dieser Aufruf spricht.
  * Fertige Zeilen bleiben. Höchstens TTS_ENSURE_BATCH Stück.
+ * Ein Chor zählt nach Stimmen, damit der Aufruf nicht zu lang wird.
  */
 export function linesPendingAudio(
   lines: AudioLine[],
@@ -36,6 +38,7 @@ export function linesPendingAudio(
     force?: boolean
     lineIds?: string[]
     limit?: number
+    dialog?: Dialog
   },
 ): { pending: AudioLine[]; skipped: number; batch: AudioLine[] } {
   const wanted = opts.lineIds?.filter(Boolean)
@@ -48,18 +51,32 @@ export function linesPendingAudio(
     const speech = linePlaybackSpeech(line, opts.targetLanguage, opts.sourceLanguage).trim()
     if (!speech) continue
     const ready = lineSpeechText(line, opts.targetLanguage, opts.sourceLanguage).trim()
+    const chorusOk =
+      !opts.dialog ||
+      chorusTakesReady(line, chorusSpeakers(opts.dialog, line as DialogLine))
     const kept =
       !opts.force &&
       Boolean(line.audioUrl) &&
       Boolean(ready) &&
-      !speechTextDiffersFromLineText(line as DialogLine)
+      !speechTextDiffersFromLineText(line as DialogLine) &&
+      chorusOk
     if (kept) {
       skipped++
       continue
     }
     pending.push(line)
   }
-  return { pending, skipped, batch: pending.slice(0, audioBatchLimit(opts.limit)) }
+  const cap = audioBatchLimit(opts.limit)
+  const batch: AudioLine[] = []
+  let units = 0
+  for (const line of pending) {
+    const n = opts.dialog ? spokenVoiceCount(opts.dialog, line as DialogLine) : 1
+    if (batch.length && units + n > cap) break
+    batch.push(line)
+    units += n
+    if (units >= cap) break
+  }
+  return { pending, skipped, batch }
 }
 
 /** Obergrenze der Aufrufe eines Laufs: ein Paket pro 3 Zeilen, plus zwei Reserve. */

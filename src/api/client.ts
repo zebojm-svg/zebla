@@ -459,9 +459,11 @@ export const api = {
         },
         300_000,
       ),
-    lineAudio: (dialogId: string, lineId: string) =>
+    lineAudio: (dialogId: string, lineId: string, speaker?: string) =>
       requestBlob(
-        `/dialog-audio-line?dialogId=${encodeURIComponent(dialogId)}&lineId=${encodeURIComponent(lineId)}`,
+        `/dialog-audio-line?dialogId=${encodeURIComponent(dialogId)}&lineId=${encodeURIComponent(lineId)}${
+          speaker ? `&speaker=${encodeURIComponent(speaker)}` : ''
+        }`,
       ),
     preview: (data: {
       dialogId: string
