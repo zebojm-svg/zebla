@@ -28,7 +28,7 @@ import {
 import { scenePlanRows } from '../../shared/film-stage-plan'
 import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../../shared/film-stage-places'
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
-import { acceptedMimicUrl, isLivingStory, livingJobs, MIMIC_MOODS } from '../../shared/film-mimic'
+import { acceptedMimicUrl, livingJobs, MIMIC_MOODS } from '../../shared/film-mimic'
 import {
   lineIdOnPanel,
   mimicCostRappen,
@@ -329,7 +329,7 @@ export function FilmSceneBase({
     void run(() => api.ai.filmStageMimicPlan(dialog.id, panel.id))
   }
 
-  const livingJobsHere = isLivingStory(dialog.id)
+  const livingJobsHere = (master?.stageMimicShots?.length ?? 0) > 0
     ? [
         ...livingJobs(
           master?.stageMimicShots,
