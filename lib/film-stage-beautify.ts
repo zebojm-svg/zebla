@@ -820,11 +820,18 @@ export async function paintMimicShot(
   if (!baseUrl) throw new Error('Zuerst das Grundbild übernehmen.')
   const cast = sceneCastMode(dialog, board, master.id)
   if (!cast.mimic) throw new Error('Mimik gibt es, wenn jemand in der Szene spricht.')
-  if (!cast.speakers.some((person) => sameFigureName(person, name))) {
-    throw new Error('Diese Person spricht in der Szene nicht.')
-  }
   if (mood !== 'spricht' && mood !== 'hoert' && mood !== 'denkt') throw new Error('Diese Mimik gibt es nicht.')
-  const box = boxesForMimic(master.stagePeopleBoxes ?? [], cast.speakers).find((item) =>
+  // Zuhören und Nachdenken gibt es auch für Personen, die in der Szene nur dabei sind (Reaktionen der Kamera-Regie).
+  const allowed =
+    mood === 'spricht'
+      ? cast.speakers
+      : [...cast.speakers, ...cast.humans.filter((person) => !cast.speakers.some((have) => sameFigureName(have, person)))]
+  if (!allowed.some((person) => sameFigureName(person, name))) {
+    throw new Error(
+      mood === 'spricht' ? 'Diese Person spricht in der Szene nicht.' : 'Diese Person ist in der Szene nicht im Bild.',
+    )
+  }
+  const box = boxesForMimic(master.stagePeopleBoxes ?? [], allowed).find((item) =>
     sameFigureName(item.name, name),
   )
   if (!box) throw new Error(`${name} wurde im Grundbild nicht gefunden.`)
