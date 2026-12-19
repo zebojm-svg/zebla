@@ -342,6 +342,27 @@ export interface Dialog {
       people: Array<{ name: string; pose: 'steht' | 'sitzt'; action: string }>
     }>
   } | null
+  /** Kamera-Regie: eine Einstellung pro Zeile. Fehlt das Feld, gilt die heutige Regel. */
+  stageShotPlan?: {
+    source: 'regie' | 'hand'
+    updatedAt: string
+    lines: Record<
+      string,
+      {
+        kind: 'totale' | 'halbnah' | 'nah' | 'ding' | 'mimik' | 'schwenk' | 'zoom'
+        a?: string
+        b?: string
+        thing?: string
+        mood?: 'spricht' | 'hoert' | 'denkt'
+        von?: string
+        nach?: string
+        auf?: string
+        richtung?: 'rein' | 'raus'
+        hand?: boolean
+      }
+    >
+    faces: Array<{ szene: string; name: string; mood: 'spricht' | 'hoert' | 'denkt' }>
+  } | null
   /** Bild 0: Cast-Referenz (intern, nicht in Diashow) – Standard für alle weiteren Bilder. */
   referenceImageUrl?: string
   referenceImagePrompt?: string

@@ -17,10 +17,41 @@ import {
 } from '../../shared/film-stage-plan'
 import { stillPackNumber } from '../../shared/film-still-pack'
 import { eveningAnchor } from '../../shared/film-evening'
+import {
+  cameraChoicesFor,
+  encodeCameraShot,
+  shotWorldsOf,
+  type CameraShot,
+} from '../../shared/film-kamera-regie'
 import { useI18n } from '../i18n/I18nContext'
-import type { FilmStoryboard } from '../../shared/film-storyboard'
+import type { MessageKey } from '../i18n/messages'
+import { dialogLinesOnPanel, type FilmStoryboard } from '../../shared/film-storyboard'
+import { inferDialogLineKind, type DialogLine } from '../../shared/types'
 
 type Draft = { placeKey: string; who: string; actions: string }
+
+function lineWho(line: DialogLine): string {
+  const kind = inferDialogLineKind(line)
+  if (kind === 'narrator') return 'Erzähler'
+  if (kind === 'action') return 'Handlung'
+  return (line.speaker || '').trim() || 'Rede'
+}
+
+function shotLabel(
+  shot: CameraShot,
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string,
+): string {
+  const mood =
+    shot.mood === 'hoert' ? t('plan.moodListen') : shot.mood === 'denkt' ? t('plan.moodThink') : t('plan.moodSpeak')
+  if (shot.kind === 'totale') return t('plan.shotTotale')
+  if (shot.kind === 'halbnah') return t('plan.shotHalbnah', { a: shot.a ?? '', b: shot.b ?? '' })
+  if (shot.kind === 'nah') return t('plan.shotNah', { a: shot.a ?? '' })
+  if (shot.kind === 'ding') return t('plan.shotDing', { thing: shot.thing ?? '' })
+  if (shot.kind === 'mimik') return t('plan.shotMimik', { a: shot.a ?? '', mood })
+  if (shot.kind === 'schwenk') return t('plan.shotSchwenk', { von: shot.von ?? '', nach: shot.nach ?? '' })
+  if (shot.richtung === 'raus') return t('plan.shotZoomOut', { auf: shot.auf ?? '' })
+  return t('plan.shotZoomIn', { auf: shot.auf ?? '' })
+}
 
 function draftsFrom(rows: ScenePlanRow[]): Record<string, Draft> {
   const out: Record<string, Draft> = {}
@@ -128,6 +159,7 @@ export function FilmScenePlan({
   }, [dialog, board, disabled, serverKey])
 
   const liveRows = () => rowsFromDrafts(planned.rows, draftsRef.current, cast)
+  const { lines: shotLines, worlds: shotWorlds } = useMemo(() => shotWorldsOf(dialog, board), [dialog, board])
 
   const save = (nextRows: ScenePlanRow[], nextSource: 'regel' | 'gelesen') =>
     enqueue(async () => {
@@ -149,6 +181,28 @@ export function FilmScenePlan({
       } finally {
         setBusy('')
       }
+    })
+
+  const planCamera = () =>
+    enqueue(async () => {
+      setBusy('kamera')
+      setError('')
+      setAsk('')
+      try {
+        const result = await api.ai.filmStageShot(dialog.id)
+        onUpdated(result.dialog, result.board)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t('plan.directError'))
+      } finally {
+        setBusy('')
+      }
+    })
+
+  const saveCamera = (lineId: string, shot: CameraShot) =>
+    enqueue(async () => {
+      setError('')
+      const result = await api.ai.filmStageShotSave(dialog.id, lineId, shot)
+      onUpdated(result.dialog, result.board)
     })
 
   const apply = (includeTouched: boolean, keepAsk = false) =>
@@ -199,6 +253,7 @@ export function FilmScenePlan({
               <th>{t('plan.place')}</th>
               <th>{t('plan.who')}</th>
               <th>{t('plan.pose')}</th>
+              <th>{t('plan.camera')}</th>
             </tr>
           </thead>
           <tbody>
@@ -210,6 +265,13 @@ export function FilmScenePlan({
               }
               const panel = board.panels.find((item) => item.id === row.panelId)
               const number = panel ? stillPackNumber(board, panel) : 0
+              const panelLines = panel ? dialogLinesOnPanel(panel, dialog) : []
+              const fallbackWorld = {
+                sceneKey: '1',
+                people: row.people.map((person) => person.name),
+                things: (panel?.stageThingBoxes ?? []).map((item) => item.name),
+                speakers: [],
+              }
               return (
                 <tr key={row.panelId}>
                   <th>{t('plan.pictureN', { n: number })}</th>
@@ -281,6 +343,46 @@ export function FilmScenePlan({
                       }}
                     />
                   </td>
+                  <td>
+                    <div className="film-scene-plan-camera">
+                      {panelLines.map((line) => {
+                        const sceneKey = shotLines.find((item) => item.id === line.id)?.sceneKey
+                        const world = shotWorlds.find((item) => item.sceneKey === sceneKey) ?? fallbackWorld
+                        const choices = cameraChoicesFor(world)
+                        const stored = dialog.stageShotPlan?.lines?.[line.id]
+                        const cameraValue = stored ? encodeCameraShot(stored) : ''
+                        const who = lineWho(line)
+                        return (
+                          <label key={line.id}>
+                            <span className="muted">{who}</span>
+                            <select
+                              aria-label={t('plan.cameraOnLine', { who })}
+                              value={choices.some((item) => item.value === cameraValue) ? cameraValue : ''}
+                              disabled={disabled || busy !== ''}
+                              onChange={(event) => {
+                                const picked = choices.find((item) => item.value === event.target.value)
+                                if (!picked) return
+                                void saveCamera(line.id, picked.shot).catch((err) =>
+                                  setError(err instanceof Error ? err.message : t('plan.saveError')),
+                                )
+                              }}
+                            >
+                              {cameraValue && !choices.some((item) => item.value === cameraValue) ? (
+                                <option value={cameraValue}>{stored ? shotLabel(stored, t) : t('plan.camera')}</option>
+                              ) : (
+                                <option value="">{t('plan.camera')}</option>
+                              )}
+                              {choices.map((choice) => (
+                                <option key={choice.value} value={choice.value}>
+                                  {shotLabel(choice.shot, t)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </td>
                 </tr>
               )
             })}
@@ -304,6 +406,9 @@ export function FilmScenePlan({
         </button>
         <button type="button" className="btn btn-secondary" disabled={disabled || busy !== ''} onClick={startApply}>
           {busy === 'anwenden' ? t('plan.applying') : t('plan.applyAll')}
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={disabled || busy !== ''} onClick={() => void planCamera()}>
+          {busy === 'kamera' ? t('plan.directing') : t('plan.direct')}
         </button>
       </div>
       {error ? <p className="alert alert-error">{error}</p> : null}

@@ -169,6 +169,8 @@ import {
 import { benchMouthUrlForLine, watchPictureForLine } from '../shared/film-stage-scene.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
+import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
+import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
   applyStagePlaces,
   saveStagePlaceList,
@@ -2995,6 +2997,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         includeTouched === true,
         Array.isArray(panelIds) ? panelIds.filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()) : undefined,
       )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-shot' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const result = await readFilmShotPlan(dialogId.trim(), user.uid, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-shot-save' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, lineId, shot } = req.body as {
+        dialogId?: string
+        lineId?: string
+        shot?: CameraShot
+      }
+      if (!dialogId?.trim() || !lineId?.trim() || !shot || typeof shot !== 'object' || !shot.kind) {
+        res.status(400).json({ error: 'dialogId, Zeile und Einstellung fehlen.' })
+        return
+      }
+      const result = await saveFilmShotLine(dialogId.trim(), user.uid, profile, lineId.trim(), shot)
       res.json(result)
       return
     }

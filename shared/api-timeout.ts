@@ -69,6 +69,7 @@ const TEXT_AI_PATHS = new Set([
   '/film-stage-looks',
   '/film-stage-places-suggest',
   '/film-stage-scene-people',
+  '/film-stage-shot',
 ])
 
 export function isTextAiPath(path: string): boolean {

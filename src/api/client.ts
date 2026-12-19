@@ -1330,6 +1330,39 @@ export const api = {
           ...(dropName ? { dropName } : {}),
         }),
       }),
+    filmStageShot: async (dialogId: string) => {
+      const once = () =>
+        request<{
+          dialog: import('../types').Dialog
+          board: import('../../shared/film-storyboard').FilmStoryboard
+        }>(
+          '/film-stage-shot',
+          {
+            method: 'POST',
+            body: JSON.stringify({ dialogId }),
+          },
+          TEXT_AI_TIMEOUT_MS,
+        )
+      try {
+        return await once()
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : ''
+        if (/angehalten/i.test(msg)) throw err
+        return await once()
+      }
+    },
+    filmStageShotSave: (
+      dialogId: string,
+      lineId: string,
+      shot: import('../../shared/film-kamera-regie').CameraShot,
+    ) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-shot-save', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, lineId, shot }),
+      }),
     filmStagePlanRead: async (dialogId: string) => {
       const once = () =>
         request<{

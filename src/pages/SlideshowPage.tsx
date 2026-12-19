@@ -60,7 +60,10 @@ import {
   watchMove,
   watchPicture,
   watchPictureOnLine,
+  type WatchMotion,
+  type WatchStill,
 } from '../../shared/film-stage-scene'
+import { shotDurationMs } from '../../shared/film-kamera-regie'
 import {
   BOOKEND_EN,
   BOOKEND_END_SEC,
@@ -196,6 +199,8 @@ function SceneZoom({
   mouthUrl,
   mouthClosedUrl,
   mouthOpen,
+  motion,
+  durationMs,
 }: {
   url: string
   frame: { x: number; y: number; w: number; h: number; kind?: string; name?: string; mood?: string }
@@ -209,6 +214,8 @@ function SceneZoom({
   mouthUrl?: string
   mouthClosedUrl?: string
   mouthOpen?: boolean
+  motion?: WatchMotion
+  durationMs?: number
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [viewAspect, setViewAspect] = useState(16 / 9)
@@ -227,7 +234,20 @@ function SceneZoom({
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  const box = frameViewBox(frame, viewAspect)
+  const [liveFrame, setLiveFrame] = useState(frame)
+  useLayoutEffect(() => {
+    if (!motion || !playing) {
+      setLiveFrame(frame)
+      return
+    }
+    setLiveFrame({ ...frame, ...motion.from })
+    let frameId = 0
+    frameId = window.requestAnimationFrame(() => {
+      setLiveFrame({ ...frame, ...motion.to })
+    })
+    return () => window.cancelAnimationFrame(frameId)
+  }, [motion, playing, frame, motion?.from.x, motion?.from.y, motion?.to.x, motion?.to.y, durationMs])
+  const box = frameViewBox(liveFrame, viewAspect)
   const prevShot = useRef<{ url: string; frame: typeof frame } | null>(null)
   const [step, setStep] = useState<'ride' | 'fade' | 'still' | 'cut'>('cut')
   const [ghost, setGhost] = useState<{ url: string; frame: typeof frame } | null>(null)
@@ -382,12 +402,18 @@ function SceneZoom({
     frameRef.current?.setAttribute('data-blinks', String(blinks.current))
   }, [pose, decoded])
   const ghostBox = ghost ? frameViewBox(ghost.frame, viewAspect) : null
+  const rideMs = motion && playing ? Math.max(400, durationMs || motion.durationMs || 2500) : 1100
   const pictureStyle = {
     left: `${box.left}%`,
     top: `${box.top}%`,
     width: `${box.width}%`,
     height: `${box.height}%`,
-    transition: step === 'ride' ? undefined : 'opacity 80ms linear',
+    transition:
+      motion && playing
+        ? `left ${rideMs}ms ease, top ${rideMs}ms ease, width ${rideMs}ms ease, height ${rideMs}ms ease`
+        : step === 'ride'
+          ? undefined
+          : 'opacity 80ms linear',
   }
   return (
     <div
@@ -675,10 +701,11 @@ export function SlideshowPage() {
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
-  const shownPicture =
+  const shotLineId = playingPictures && spokenLineId ? spokenLineId : shownLines[0]?.id
+  const shownPicture: WatchStill | null =
     dialog && board && picture
-      ? playingPictures && spokenLineId
-        ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), spokenLineId)
+      ? shotLineId
+        ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), shotLineId)
         : pictureShot(picture, board, dialog)
       : null
   const mimicFace =
@@ -1455,6 +1482,8 @@ export function SlideshowPage() {
                 frame={shownPicture.frame}
                 alt={picture?.caption || 'Bild'}
                 playing={playingPictures}
+                motion={playingPictures ? shownPicture.motion : undefined}
+                durationMs={spokenLine ? shotDurationMs(spokenLine) : shownPicture.motion?.durationMs}
                 alive={
                   living &&
                   ((shownPicture.frame.kind === 'mimik' &&
