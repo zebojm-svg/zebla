@@ -1,12 +1,23 @@
 import { adminStorage } from './firebase-admin.js'
 
-export function lineAudioPath(dialogId: string, lineId: string): string {
-  return `dialog-audio/${dialogId}/${lineId}.mp3`
+function speakerSlug(speaker: string): string {
+  return speaker
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
 }
 
-export async function downloadLineAudio(dialogId: string, lineId: string): Promise<Buffer> {
+export function lineAudioPath(dialogId: string, lineId: string, speaker?: string): string {
+  if (!speaker) return `dialog-audio/${dialogId}/${lineId}.mp3`
+  return `dialog-audio/${dialogId}/${lineId}--${speakerSlug(speaker)}.mp3`
+}
+
+export async function downloadLineAudio(dialogId: string, lineId: string, speaker?: string): Promise<Buffer> {
   const bucket = adminStorage().bucket()
-  const file = bucket.file(lineAudioPath(dialogId, lineId))
+  const file = bucket.file(lineAudioPath(dialogId, lineId, speaker))
   const [buf] = await file.download()
   return buf
 }
@@ -27,8 +38,9 @@ export async function uploadLineAudio(
   audioBase64: string,
   dialogId: string,
   lineId: string,
+  speaker?: string,
 ): Promise<string> {
-  return uploadMp3(lineAudioPath(dialogId, lineId), audioBase64)
+  return uploadMp3(lineAudioPath(dialogId, lineId, speaker), audioBase64)
 }
 
 export function sceneBedPath(dialogId: string): string {

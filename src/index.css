@@ -1407,6 +1407,34 @@ html[dir='rtl'] .slideshow-topbar {
   max-width: 8.5rem;
   width: auto;
 }
+.dialog-line-thought {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--text);
+}
+.thought-stem,
+.thought-cloud {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid var(--border);
+}
+.thought-stem {
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.thought-cloud {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.55rem;
+  border-radius: 45% 50% 48% 52%;
+  color: var(--text-h);
+  font-size: 0.85rem;
+  line-height: 1.2;
+  text-align: center;
+}
 
 .birkenbihl-line { overflow-x: auto; }
 

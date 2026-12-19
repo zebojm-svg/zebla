@@ -27,6 +27,7 @@ import {
   lookupSpeakerRecord,
   uniqueSpeakersInDialog,
 } from './speakers.js'
+import { thoughtWarum } from './thought.js'
 import {
   inferDialogLineKind,
   isGroupSpeaker,
@@ -60,6 +61,7 @@ export const REGIE_AUFSICHT_RULES = [
   'kamera: nur wenn etwas inhaltlich nicht geht: Person nicht in der Szene, Gesicht des Erzählers oder der Handlung, Ding nicht im Bild. Keine Formalien: fehlende a/b, auf/richtung, von/nach füllt der Code; «Regel füllen», Zoom raus am Szenenende, gleiche Arten hintereinander sind kein Fehler. Feste Liste: totale, halbnah, nah, ding, mimik, schwenk, zoom. Keine Schulter, keine neuen Orte.',
   'Gesichter nur für Personen, die in dieser Szene wirklich da sind. Keine Eltern malen, die nicht in der Szene sind.',
   'Gruppen-Sprecher (Alle zusammen, Tous, Alle, Beide, Ensemble) sind gültig. Nie umbesetzen, nie als Fehler, nie einer Person zuweisen.',
+  'Denkt jemand den Satz nur (denkt, in Gedanken, sagt sich, ohne es auszusprechen): autor/frage, thought true, warum wie «Julien denkt diesen Satz nur». Stimme bleibt dieselbe Person.',
   `Höchstens ${REGIE_MAX_BASE_PER_SCENE} Grundbild pro Szene, höchstens ${REGIE_MAX_KI_IMAGES_PER_SCENE} KI-Bilder pro Szene (Grundbild + Schulter). Budget aus der Preistabelle. Kein Extra-Bild aus sicher.`,
   'Nicht ändern, was der Benutzer von Hand gesetzt hat: speakerProfiles, manuelle Kamera (hand), stageFrame von Hand, den Satz «Was stimmt nicht?». Szenen mit von Hand gesetzten Einstellungen: keine Kamera-Korrektur.',
 ].join(' ')
@@ -99,6 +101,7 @@ export type RegieCorrection = {
   gender?: 'male' | 'female'
   young?: boolean
   cueSpeech?: string
+  thought?: boolean
   shot?: CameraShot
   extraBase?: boolean
   before?: unknown
@@ -297,6 +300,7 @@ export function parseRegieAnswer(
       gender: genderOf(row.geschlecht ?? row.gender),
       young: row.jung === undefined && row.young === undefined ? undefined : boolOf(row.jung ?? row.young),
       cueSpeech: textOf(row.cueSpeech ?? row.regie) || undefined,
+      thought: boolOf(row.thought ?? row.gedanke) || thoughtWarum(warum) || undefined,
       shot,
       extraBase: extraBase || undefined,
     }
@@ -548,6 +552,7 @@ function lineSnapshot(line: DialogLine): Partial<DialogLine> {
     nativeText: line.nativeText,
     cueSpeech: line.cueSpeech,
     cueImage: line.cueImage,
+    thought: line.thought,
   }
 }
 
@@ -586,6 +591,10 @@ function applyAutor(dialog: Dialog, item: RegieCorrection): { dialog: Dialog; be
         }
       }
       if (item.cueSpeech) line.cueSpeech = item.cueSpeech
+      if (item.thought || thoughtWarum(item.warum)) {
+        line.thought = true
+        if (!line.cueSpeech?.trim()) line.cueSpeech = 'in Gedanken'
+      }
       if (item.speaker && inferDialogLineKind(line) === 'speech') line.speaker = item.speaker
       return { dialog: { ...dialog, sections }, before }
     }
@@ -803,6 +812,7 @@ function restoreLine(dialog: Dialog, snap: Partial<DialogLine>): Dialog {
     if (snap.nativeText !== undefined) line.nativeText = snap.nativeText
     if (snap.cueSpeech !== undefined) line.cueSpeech = snap.cueSpeech
     if (snap.cueImage !== undefined) line.cueImage = snap.cueImage
+    if (snap.thought !== undefined) line.thought = snap.thought
     return { ...dialog, sections }
   }
   return dialog
@@ -1038,7 +1048,7 @@ export function regieBrief(dialog: Dialog, mode: RegieInspectMode = 'full'): str
 }
 
 export const REGIE_JSON_SHAPE =
-  '{"korrekturen":[{"art":"autor|szene|figur|stimme|kamera","stufe":"sicher|frage","warum":"ein Satz Deutsch","zeile":"id oder Nummer","text":"Vorschlag Ursprungssprache","lineKind":"speech|narrator|action","person":"Name","op":"rein|raus","ort":"...","requisit":"...","aussehen":"...","geschlecht":"male|female","jung":false,"cueSpeech":"...","einstellung":{"einstellung":"totale|halbnah|nah|ding|mimik|schwenk|zoom","a":"...","b":"...","thing":"...","mood":"spricht|hoert|denkt","von":"...","nach":"...","auf":"...","richtung":"rein|raus"},"zweitesGrundbild":false}]}'
+  '{"korrekturen":[{"art":"autor|szene|figur|stimme|kamera","stufe":"sicher|frage","warum":"ein Satz Deutsch","zeile":"id oder Nummer","text":"Vorschlag Ursprungssprache","lineKind":"speech|narrator|action","thought":false,"person":"Name","op":"rein|raus","ort":"...","requisit":"...","aussehen":"...","geschlecht":"male|female","jung":false,"cueSpeech":"...","einstellung":{"einstellung":"totale|halbnah|nah|ding|mimik|schwenk|zoom","a":"...","b":"...","thing":"...","mood":"spricht|hoert|denkt","von":"...","nach":"...","auf":"...","richtung":"rein|raus"},"zweitesGrundbild":false}]}'
 
 export function regieSystemPrompt(mode: RegieInspectMode = 'full'): string {
   const extra =

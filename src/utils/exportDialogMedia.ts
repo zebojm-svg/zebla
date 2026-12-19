@@ -18,6 +18,9 @@ import {
 } from '../../shared/film-stage-scene'
 import { mouthOpenAt } from '../../shared/word-glow'
 import { BOOKEND_END_SEC, BOOKEND_INTRO_SEC } from '../../shared/film-bookend'
+import { thoughtBubbleForWatch } from '../../shared/film-stage-scene'
+import { lineIsThought, type ThoughtBubbleLayout } from '../../shared/thought'
+import { renderSpokenLine } from './mixSpokenLine'
 
 const FPS = 30
 const GAP_SEC = 0.4
@@ -55,6 +58,7 @@ export interface ExportSlide {
   frame?: { x: number; y: number; w: number; h: number }
   motion?: WatchMotion
   mouthUrl?: string
+  bubble?: ThoughtBubbleLayout
   sectionTitle: string
   durationSec: number
 }
@@ -106,6 +110,11 @@ export function buildExportSlides(dialog: Dialog): ExportSlide[] {
         ...(shot ? { frame: shot.frame } : {}),
         ...(shot?.motion ? { motion: shot.motion } : {}),
         ...(mouthUrl && !isAnimalFigure(dialog, line.speaker) ? { mouthUrl } : {}),
+        ...(lineIsThought(line) && shot
+          ? { bubble: thoughtBubbleForWatch(dialog, line, shot) ?? undefined }
+          : lineIsThought(line)
+            ? { bubble: thoughtBubbleForWatch(dialog, line, null) ?? undefined }
+            : {}),
         sectionTitle: section.title,
         durationSec: 0,
       })
@@ -126,24 +135,6 @@ export function validateDialogExport(dialog: Dialog): string | null {
   return null
 }
 
-async function renderAtRate(
-  buffer: AudioBuffer,
-  rate: number,
-): Promise<AudioBuffer> {
-  const clamped = Math.min(1.3, Math.max(0.4, rate))
-  const offline = new OfflineAudioContext(
-    1,
-    Math.max(1, Math.ceil((buffer.duration / clamped) * buffer.sampleRate)),
-    buffer.sampleRate,
-  )
-  const src = offline.createBufferSource()
-  src.buffer = buffer
-  src.playbackRate.value = clamped
-  src.connect(offline.destination)
-  src.start(0)
-  return offline.startRendering()
-}
-
 function averageChannels(buffer: AudioBuffer): Float32Array {
   const len = buffer.length
   const out = new Float32Array(len)
@@ -162,14 +153,37 @@ export async function buildCombinedAudio(
 ): Promise<AudioBuffer> {
   const ctx = new AudioContext()
   try {
+    let pad: AudioBuffer | null = null
+    if (slides.some((slide) => lineIsThought(slide.line))) {
+      try {
+        const blob = await api.soundLibrary.audio('foley', 'thought')
+        pad = await ctx.decodeAudioData(await blob.arrayBuffer())
+      } catch {
+        pad = null
+      }
+    }
     const parts: AudioBuffer[] = []
     for (let i = 0; i < slides.length; i++) {
       onProgress?.(`Audio ${i + 1}/${slides.length} …`)
-      const blob = await api.tts.lineAudio(dialogId, slides[i].lineId)
-      const raw = await ctx.decodeAudioData(await blob.arrayBuffer())
-      const atRate = await renderAtRate(raw, rate)
-      parts.push(atRate)
-      slides[i].durationSec = atRate.duration
+      const slide = slides[i]
+      const takes = (slide.line.chorusAudio ?? []).filter((item) => item.audioUrl)
+      const voices: AudioBuffer[] = []
+      if (takes.length >= 2) {
+        for (const take of takes) {
+          const blob = await api.tts.lineAudio(dialogId, slide.lineId, take.speaker)
+          voices.push(await ctx.decodeAudioData(await blob.arrayBuffer()))
+        }
+      } else {
+        const blob = await api.tts.lineAudio(dialogId, slide.lineId)
+        voices.push(await ctx.decodeAudioData(await blob.arrayBuffer()))
+      }
+      const mixed = await renderSpokenLine(voices, {
+        thought: lineIsThought(slide.line),
+        pad,
+        rate,
+      })
+      parts.push(mixed)
+      slides[i].durationSec = mixed.duration
     }
 
     const gapSamples = Math.floor(GAP_SEC * ctx.sampleRate)
@@ -250,6 +264,40 @@ function drawExportStill(
   ctx.drawImage(bitmap, sx, sy, sw, sh, destX + (destW - drawW) / 2, destY + (destH - drawH) / 2, drawW, drawH)
 }
 
+function drawThoughtBubble(
+  ctx: CanvasRenderingContext2D,
+  layout: ThoughtBubbleLayout,
+  destX: number,
+  destY: number,
+  destW: number,
+  destH: number,
+) {
+  ctx.save()
+  ctx.fillStyle = 'rgba(255,255,255,0.78)'
+  ctx.strokeStyle = 'rgba(228,231,238,0.95)'
+  ctx.lineWidth = Math.max(1, destW * 0.002)
+  for (const stem of layout.stems) {
+    ctx.beginPath()
+    ctx.arc(destX + stem.x * destW, destY + stem.y * destH, Math.max(3, stem.r * destW), 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  }
+  const x = destX + layout.x * destW
+  const y = destY + layout.y * destH
+  const w = layout.w * destW
+  const h = layout.h * destH
+  ctx.beginPath()
+  ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#1a1f2b'
+  ctx.font = `${Math.round(Math.min(h * 0.32, destW * 0.028))}px system-ui, sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(layout.text, x + w / 2, y + h / 2, w * 0.86)
+  ctx.restore()
+}
+
 function drawSlide(
   ctx: CanvasRenderingContext2D,
   slide: ExportSlide,
@@ -276,6 +324,7 @@ function drawSlide(
     ctx.textAlign = 'center'
     ctx.fillText(slide.sectionTitle, width / 2, imgH / 2)
   }
+  if (slide.bubble) drawThoughtBubble(ctx, slide.bubble, 0, 0, width, imgH)
 
   const panelY = imgH
   const panelH = height - imgH

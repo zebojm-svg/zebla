@@ -113,6 +113,17 @@ export interface DialogLine {
   audioPace?: 'ok' | 'slow'
   /** Startzeit je Wort in der Sprachdatei, in Sekunden. */
   wordTimes?: number[]
+  /** Nur gedacht, nicht laut gesagt. Dieselbe Stimme, weicher, mit Gedankenblase. */
+  thought?: boolean
+  /**
+   * Chor: jede Person der Szene spricht denselben Satz mit ihrer Stimme.
+   * audioUrl und wordTimes bleiben die der ersten Stimme.
+   */
+  chorusAudio?: Array<{
+    speaker: string
+    audioUrl: string
+    audioDurationSec?: number
+  }>
   /** Dieser Lauf hat die Zeile schon neu gesprochen. Dieselbe Kennung spricht sie nicht noch einmal. */
   audioRegenPass?: string
   /** Zeitpunkt der letzten Neu-Aufnahme, in Millisekunden. */

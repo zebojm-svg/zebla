@@ -39,6 +39,7 @@ import {
 } from '../shared/film-inventory.js'
 import { titleIsShort, titleWords } from '../shared/film-draft.js'
 import { spokenSpeakerName } from '../shared/speakers.js'
+import { cueMarksThought, promptMarksThought } from '../shared/thought.js'
 import { inferSoundCueDe, orderTeaBeats } from '../shared/film-scene-foley.js'
 import {
   applyNativeFirstDraftLine,
@@ -610,7 +611,7 @@ JSON:
     {
       "title": "Szenenname",
       "lines": [
-        { "kind": "speech|action|narrator", "speaker": "Name oder Handlung oder Erzähler", "text": "Satz oder was passiert", "cueImage": "was die Kamera ZEIGT", "cueSound": "Wasser läuft / Kessel pfeift / Tee plätschert / Klopfen", "cueSpeech": "optional", "propIds": ["blumen-1"] }
+        { "kind": "speech|action|narrator", "speaker": "Name oder Handlung oder Erzähler", "text": "Satz oder was passiert", "thought": false, "cueImage": "was die Kamera ZEIGT", "cueSound": "Wasser läuft / Kessel pfeift / Tee plätschert / Klopfen", "cueSpeech": "optional", "propIds": ["blumen-1"] }
       ]
     }
   ]
@@ -626,6 +627,7 @@ VOLLSTÄNDIG — die Zuschauer hören nur speech und narrator:
 - Gesten aus dem Prompt (umarmen, nicken, lächeln) gehören in eine Zeile: Erzähler oder Handlung.
 - Jede Antwort antwortet auf eine Zeile, die es wirklich gibt. Kein «Er hat recht», «Ja, wirklich!» oder «Genau!» auf etwas, das niemand gesagt hat.
 - Sprechen alle zusammen: speaker «Alle zusammen».
+- Denkt jemand nur (denkt, in Gedanken, sagt sich, ohne es auszusprechen): thought true, speaker bleibt die Person, cueSpeech «in Gedanken». Nicht laut gesagt.
 - Prüfe am Schluss Satz für Satz im Prompt, ob er im Film vorkommt. Fehlt etwas, füge die Zeile ein.
 Niemals deutsche Handlungsnotizen (bereitet Tee vor, füllt Wasser, trägt die Kanne) als kind=narrator oder kind=speech — die bleiben still. Tee-Zubereitung ist Handlung, nicht Erzähler.
 Bei Handlung cueSound immer konkret, und jede Geräusch-Handlung ist eine EIGENE Zeile (nicht auffüllen + pfeifen + eingießen in einem Satz):
@@ -671,6 +673,7 @@ Figuren mit klaren Namen. Länge unbegrenzt — so viel wie die Geschichte brauc
         cueImage?: string
         cueSound?: string
         cueSpeech?: string
+        thought?: boolean
         propIds?: string[]
       }>
     }>
@@ -707,17 +710,26 @@ Figuren mit klaren Namen. Länge unbegrenzt — so viel wie die Geschichte brauc
             },
             aiInventory,
           )
+          const thought =
+            kind === 'speech' &&
+            (l.thought === true ||
+              promptMarksThought(prompt, speaker, text) ||
+              cueMarksThought({ cueSpeech: l.cueSpeech, text, nativeText: text }))
           return {
             id: newLineId(),
             kind,
             speaker,
             text,
+            ...(thought ? { thought: true } : {}),
             cueImage: cueImage || undefined,
             cueSound:
               kind === 'action'
                 ? inferSoundCueDe(l.text ?? '', l.cueSound) || undefined
                 : l.cueSound?.trim() || undefined,
-            cueSpeech: l.cueSpeech?.trim() || undefined,
+            cueSpeech:
+              thought && !(l.cueSpeech || '').trim()
+                ? 'in Gedanken'
+                : l.cueSpeech?.trim() || undefined,
             propIds: propIds.length ? propIds : undefined,
           }
         })

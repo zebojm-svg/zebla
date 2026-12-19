@@ -368,6 +368,8 @@ const de = {
   'foley.dishes': 'Geschirr',
   'foley.laugh': 'Lachen',
   'foley.children': 'Kinder',
+  'foley.thought': 'Gedanken-Schimmer',
+  'editor.thought': 'Gedanke',
   'create.loading': 'Lade Entwurf …',
   'create.filmTitle': 'Titel',
   'create.yourFilm': 'Dein Film',
@@ -509,10 +511,12 @@ const de = {
   'cost.allScenes.note': 'Bestehende Szenenbilder werden ersetzt.',
   'cost.ttsRedo.title': 'Audio neu erstellen',
   'cost.ttsRedo.body': 'Alle {n} {lines} werden erneut gesprochen. Die bisherigen Aufnahmen werden ersetzt.',
-  'cost.ttsRedo.note': 'Nur nötig nach einer Textänderung oder wenn die falsche Sprache gesprochen wurde.',
+  'cost.ttsRedo.note':
+    'Nur nötig nach einer Textänderung oder wenn die falsche Sprache gesprochen wurde. Chor zählt je Stimme.',
   'cost.ttsMissing.title': 'Sprache erzeugen',
   'cost.ttsMissing.body': '{n} {lines} ohne gespeicherte Aufnahme.',
-  'cost.ttsMissing.note': 'Schon gespeicherte Zeilen kosten beim Abspielen nichts mehr.',
+  'cost.ttsMissing.note':
+    'Schon gespeicherte Zeilen kosten beim Abspielen nichts mehr. Chor: jede Stimme zählt. Gedanken: kein Aufpreis ausser dem einen Bibliotheks-Klang.',
   'error.googleCredit': 'Das Guthaben der Google-KI ist aufgebraucht. Bitte in AI Studio aufladen.',
   'error.failed': 'Anfrage fehlgeschlagen ({status}).',
   'error.server': 'Server-Fehler ({status}). Bitte später erneut versuchen.',

@@ -1,4 +1,18 @@
+import type { Dialog, DialogLine } from '../../shared/types'
+import { spokenVoiceCount, missingChorusNames } from '../../shared/chorus'
+import { lineSpeechText } from '../../shared/line-speech'
 import type { MessageKey } from '../i18n/messages'
+
+function spokenTakes(dialog: Dialog, line: DialogLine): number {
+  return spokenVoiceCount(dialog, line)
+}
+
+function missingTakes(dialog: Dialog, line: DialogLine): number {
+  if (!lineSpeechText(line).trim()) return 0
+  const n = spokenVoiceCount(dialog, line)
+  if (n < 2) return line.audioUrl ? 0 : 1
+  return missingChorusNames(dialog, line).length
+}
 
 export interface CostEstimate {
   title: string
@@ -27,44 +41,33 @@ function about(n: number, t: CostT): string {
   return t('cost.about', { n })
 }
 
-export function estimateRegenerateTts(
-  dialog: {
-    sections: { lines: { text: string; audioUrl?: string; birkenbihl?: { text: string }[] }[] }[]
-  },
-  t: CostT,
-): CostEstimate {
-  const total = dialog.sections.reduce(
-    (n, s) =>
-      n +
-      s.lines.filter((l) => {
-        const spoken = l.birkenbihl?.length
-          ? l.birkenbihl.map((w) => w.text.trim()).filter(Boolean).join(' ')
-          : l.text.trim()
-        return Boolean(spoken)
-      }).length,
+export function estimateRegenerateTts(dialog: Dialog, t: CostT): CostEstimate {
+  const lines = dialog.sections.reduce(
+    (n, s) => n + s.lines.filter((l) => Boolean(lineSpeechText(l).trim())).length,
     0,
   )
-  const cents = Math.max(1, Math.round(total * 0.2))
+  const takes = dialog.sections.reduce(
+    (n, s) => n + s.lines.reduce((m, l) => m + (lineSpeechText(l).trim() ? spokenTakes(dialog, l) : 0), 0),
+    0,
+  )
+  const cents = Math.max(1, Math.round(takes * 0.2))
+  const items = [
+    { label: t('cost.linesWord'), amount: String(lines) },
+    { label: t('cost.estimated'), amount: about(cents, t) },
+  ]
+  if (takes > lines) items.splice(1, 0, { label: t('cost.newTts'), amount: String(takes) })
   return {
     title: t('cost.ttsRedo.title'),
-    description: t('cost.ttsRedo.body', { n: total, lines: linesWord(total, t) }),
-    items: [
-      { label: t('cost.linesWord'), amount: String(total) },
-      { label: t('cost.estimated'), amount: about(cents, t) },
-    ],
+    description: t('cost.ttsRedo.body', { n: takes, lines: linesWord(takes, t) }),
+    items,
     totalHint: about(cents, t),
     note: t('cost.ttsRedo.note'),
   }
 }
 
-export function estimateMissingTts(
-  dialog: {
-    sections: { lines: { text: string; audioUrl?: string }[] }[]
-  },
-  t: CostT,
-): CostEstimate {
+export function estimateMissingTts(dialog: Dialog, t: CostT): CostEstimate {
   const missing = dialog.sections.reduce(
-    (n, s) => n + s.lines.filter((l) => l.text.trim() && !l.audioUrl).length,
+    (n, s) => n + s.lines.reduce((m, l) => m + missingTakes(dialog, l), 0),
     0,
   )
   const cents = Math.max(1, Math.round(missing * 0.2))

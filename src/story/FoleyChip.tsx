@@ -25,6 +25,7 @@ const FOLEY_KEY: Record<FoleyKind, MessageKey> = {
   dishes: 'foley.dishes',
   laugh: 'foley.laugh',
   children: 'foley.children',
+  thought: 'foley.thought',
 }
 
 export function shownFoleyName(kind: FoleyKind, t: (key: MessageKey) => string): string {
@@ -76,7 +77,7 @@ export function FoleyChip({
       >
         <option value="">{t('slideshow.soundAuto')}</option>
         <option value="off">{t('slideshow.soundNone')}</option>
-        {FOLEY_KINDS.map((kind) => (
+        {FOLEY_KINDS.filter((kind) => kind !== 'thought').map((kind) => (
           <option key={kind} value={kind}>
             {shownFoleyName(kind, t)}
           </option>

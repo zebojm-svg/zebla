@@ -25,6 +25,13 @@ import {
   type CameraShot,
 } from './film-kamera-regie.js'
 import { inferDialogLineKind, isNarratorName, isStageSpeaker, type Dialog, type DialogLine } from './types.js'
+import { lineSpeechText } from './line-speech.js'
+import {
+  lineIsThought,
+  thoughtBubbleLayout,
+  thoughtBubbleOnFace,
+  type ThoughtBubbleLayout,
+} from './thought.js'
 import {
   dialogLinesOnPanel,
   isFilmStoryboard,
@@ -2110,13 +2117,25 @@ export function watchPictureOnLine(
   lineIds: string[],
   lineId: string,
 ): WatchStill {
+  const lines = (dialog.sections ?? []).flatMap((section) => section.lines)
+  const line = lines.find((item) => item.id === lineId)
+  const presentThink = planPeopleOf(dialog, board, panel.id).filter(
+    (name) => !isAnimalFigure({ id: dialog.id ?? '', stageLooks: dialog.stageLooks }, name),
+  )
+  if (line && lineIsThought(line) && inferDialogLineKind(line) === 'speech') {
+    const stored = dialog.stageShotPlan?.lines?.[lineId]
+    if (!stored?.hand && !frameSetByOwner(panel.stageFrame)) {
+      const who =
+        presentThink.find((name) => sameFigureName(name, line.speaker ?? '')) || line.speaker.trim()
+      const think = who ? faceInScene(dialog, board, panel, who, 'denkt', presentThink) : undefined
+      if (think?.url) return think
+    }
+  }
   const directed = directedStill(dialog, board, panel, lineId)
   if (directed?.url) return directed
   const planned = watchPicture(dialog, board, panel)
   const at = lineIds.indexOf(lineId)
   if (at <= 0) return planned
-  const lines = (dialog.sections ?? []).flatMap((section) => section.lines)
-  const line = lines.find((item) => item.id === lineId)
   if (!line || inferDialogLineKind(line) !== 'speech') return planned
   const present = planPeopleOf(dialog, board, panel.id).filter(
     (name) => !isAnimalFigure({ id: dialog.id ?? '', stageLooks: dialog.stageLooks }, name),
@@ -2254,4 +2273,24 @@ export function watchPictureForLine(
   const ids = dialogLinesOnPanel(panel, dialog, peers, scene?.title).map((line) => line.id)
   const shot = watchPictureOnLine(dialog, board, panel, ids, lineId)
   return shot.url ? shot : null
+}
+
+/** Gedankenblase über dem Kopf, im sichtbaren Ausschnitt. Overlay, nicht gemalt. */
+export function thoughtBubbleForWatch(
+  dialog: SceneDialog & { filmStoryboard?: FilmStoryboard | null },
+  line: DialogLine,
+  still?: WatchStill | null,
+): ThoughtBubbleLayout | null {
+  if (!lineIsThought(line) || inferDialogLineKind(line) !== 'speech') return null
+  const text = lineSpeechText(line) || line.text
+  if (still?.frame.kind === 'mimik') return thoughtBubbleOnFace(text)
+  if (!isFilmStoryboard(dialog.filmStoryboard)) return thoughtBubbleOnFace(text)
+  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
+  const panel = panelForDialogLine(board, line.id, dialog)
+  if (!panel) return thoughtBubbleOnFace(text)
+  const holder = watchBase(dialog, board, panel.id)?.holder ?? panel
+  const person = (holder.stagePeopleBoxes ?? []).find((item) => sameFigureName(item.name, line.speaker))
+  if (!person?.head) return thoughtBubbleOnFace(text)
+  const frame = still?.frame ?? { x: 0, y: 0, w: 1, h: 1 }
+  return thoughtBubbleLayout(person.head, text, { x: frame.x, y: frame.y, w: frame.w, h: frame.h })
 }
