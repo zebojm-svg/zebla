@@ -32,6 +32,7 @@ if (REGIE_AUFSICHT_RULES.includes('Pro Zeile genau eine Einstellung')) {
   fail('Kamera-Formalregeln nicht in der Aufsicht')
 }
 if (!REGIE_AUFSICHT_RULES.includes('Gruppen-Sprecher')) fail('Gruppen-Sprecher im Prompt')
+if (!REGIE_AUFSICHT_RULES.includes('findet')) fail('stille Geschichte (findet, gibt, …) im Prompt')
 if (!REGIE_AUFSICHT_RULES.includes('cueSound')) fail('stille Handlung braucht cueSound-Regel')
 if (!/autor-Änderungen am Text sind immer frage/.test(REGIE_AUFSICHT_RULES)) fail('autor ist frage')
 if (REGIE_ROUND_RAPPEN < 12 || REGIE_ROUND_RAPPEN > 15) fail('Runde steht in der Preistabelle')
@@ -159,7 +160,7 @@ const cam = parseRegieAnswer(
   },
   hand,
   1,
-)[0]
+).find((item) => item.kind === 'kamera')
 if (cam) fail('Handwahl der Kamera bleibt ungemeldet')
 
 const dropped = parseRegieAnswer(
@@ -230,6 +231,13 @@ if (
   dropped.some((item) => /alle zusammen|tous|halbnah benötigt|regel füllen|cuespeech soll/i.test(item.warum))
 ) {
   fail('Gruppen, Kamera-Formalien, cueSpeech-Sprache und Geräusch bleiben ungemeldet')
+}
+
+const missing = parseRegieAnswer({ korrekturen: [] }, dialog, 1)
+if (!syntheticFaultsFound(missing).spoken) fail('stille Geschichte ohne cueSound wird gemeldet')
+const giftAsk = missing.find((item) => item.lineId === 'l3')
+if (giftAsk?.kind !== 'autor' || giftAsk.stufe !== 'frage' || !giftAsk.text) {
+  fail('Erzählersatz als Frage mit Vorschlag')
 }
 
 const withReport: Dialog = {

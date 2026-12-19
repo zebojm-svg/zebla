@@ -52,7 +52,7 @@ export const REGIE_AUFSICHT_RULES = [
   'sicher nur für Szene-, Figur- oder Stimme-Fakten, die klar aus Auftrag oder Dialog folgen. frage = unsicher, teuer, oder Text ändern.',
   'autor-Änderungen am Text sind immer frage, nie sicher.',
   'Wenig Korrekturen. Was schon stimmt, nicht anfassen. Lieber eine Frage als eine Erfindung. Lieber nichts als Formalien.',
-  'autor: Zeile fehlt im Vergleich zum Auftrag; antwortet auf nichts; ein wichtiges Ereignis der Geschichte wird sonst nicht verstanden und die Zeile hat kein cueSound. Geräusch-Zeilen (Kessel, Tür, Schritte) bleiben still, auch ohne Text. Ton passt nicht. Vorschlag text in der Ursprungssprache.',
+  'autor: Zeile fehlt im Vergleich zum Auftrag; antwortet auf nichts. Eine stille Handlung (kind=action) ohne cueSound, die ein Ereignis der Geschichte trägt — jemand findet, gibt, bekommt, entdeckt, merkt, packt aus, umarmt — immer als autor/frage melden, mit Vorschlag text als Erzählersatz in der Ursprungssprache. Geräusch-Zeilen (Kessel, Tür, Schritte) bleiben still, auch ohne Text. Ton passt nicht.',
   'szene: Person raus oder rein (nur Personen aus dem Inventar); Ort falsch (genauer Name, z. B. draussen Weihnachtsmarkt, nicht Laden); Requisit falsch (z. B. Plüschkatze, kein echtes Tier); zweites Grundbild nur als frage.',
   'figur: fehlende Person ins Inventar; Aussehen widerspricht der Geschichte (Alter, Geschlecht, Kleidung).',
   'stimme: nur Geschlecht oder Alter (jung) falsch. Sprache von cueSpeech ist egal, nicht korrigieren. cueSpeech fehlt nur, wo Flüstern, Rufen, Weinen wirklich fehlt.',
@@ -302,7 +302,7 @@ export function parseRegieAnswer(
     if (dropRegieReason(dialog, item, line)) return
     out.push(item)
   })
-  return out
+  return ensureStoryEventAutor(dialog, out, round)
 }
 
 export function lockedSpeakerNames(dialog: Pick<Dialog, 'speakerProfiles'>): string[] {
@@ -334,6 +334,40 @@ export function isGeräuschLine(
   if (line.cueSound?.trim()) return true
   const blob = `${line.text} ${line.cueImage ?? ''}`.toLowerCase()
   return /kessel|tür|türe|schritte|pfeift|klopft|plätschert|geräusch|wasser läuft|knarr/.test(blob)
+}
+
+const STORY_EVENT_RE =
+  /\b(findet|fand|finden|gibt|gab|geben|bekommt|bekam|bekommen|entdeckt|entdeckte|entdecken|merkt|merkte|merken|packt\s+aus|auspackt|packte\s+aus|umarmt|umarmte|umarmen)\b/i
+
+export function isStoryEventAction(text: string): boolean {
+  return STORY_EVENT_RE.test(text.trim())
+}
+
+function ensureStoryEventAutor(
+  dialog: Dialog,
+  items: RegieCorrection[],
+  round: number,
+): RegieCorrection[] {
+  const have = new Set(items.filter((item) => item.kind === 'autor' && item.lineId).map((item) => item.lineId))
+  const extra: RegieCorrection[] = []
+  for (const line of allRegieLines(dialog)) {
+    if (line.kind !== 'action') continue
+    if (isGeräuschLine(line) || !isStoryEventAction(line.text)) continue
+    if (have.has(line.id)) continue
+    extra.push({
+      id: correctionId('autor', round, extra.length, line.id),
+      kind: 'autor',
+      stufe: 'frage',
+      warum: 'Das Ereignis steht nur als stille Handlung und muss gesprochen werden.',
+      round,
+      applied: false,
+      lineId: line.id,
+      speaker: 'Erzähler',
+      text: line.text,
+      lineKind: 'narrator',
+    })
+  }
+  return extra.length ? [...items, ...extra] : items
 }
 
 function kameraInhalt(warum: string): boolean {
@@ -869,8 +903,12 @@ export function regieBrief(dialog: Dialog, mode: RegieInspectMode = 'full'): str
       .filter(Boolean)
       .join(' | ')
     const chor = isGroupSpeaker(line.speaker) ? ' chor-gültig' : ''
+    const story =
+      line.kind === 'action' && !isGeräuschLine(line) && isStoryEventAction(line.text)
+        ? ' stille-geschichte'
+        : ''
     chunks.push(
-      `- nr=${line.nr} id=${line.id} szene=${line.sceneKey} art=${line.kind || 'rede'} ${line.speaker}${chor}: ${line.text}${cues ? ` [${cues}]` : ''}`,
+      `- nr=${line.nr} id=${line.id} szene=${line.sceneKey} art=${line.kind || 'rede'} ${line.speaker}${chor}${story}: ${line.text}${cues ? ` [${cues}]` : ''}`,
     )
   }
   const groups = uniqueSpeakersInDialog(dialog).filter((name) => isGroupSpeaker(name))
