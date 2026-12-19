@@ -6,6 +6,7 @@
 
 import {
   inferDialogLineKind,
+  isGroupSpeaker,
   isStageSpeaker,
   type Dialog,
   type DialogSection,
@@ -138,7 +139,7 @@ export function normalizeFilmInventory(
   if (!raw) return null
   const people = (raw.people ?? [])
     .map((p) => ({ name: (p.name || '').trim() }))
-    .filter((p) => p.name && !isStageSpeaker(p.name))
+    .filter((p) => p.name && !isStageSpeaker(p.name) && !isGroupSpeaker(p.name))
   const seenPeople = new Set<string>()
   const peopleOut = people.filter((p) => {
     const k = p.name.toLowerCase()
@@ -187,7 +188,7 @@ export function deriveFilmInventory(dialog: Pick<Dialog, 'sections' | 'filmInven
     for (const line of section.lines) {
       const kind = inferDialogLineKind(line)
       const speaker = (line.speaker || '').trim()
-      if (speaker && kind === 'speech' && !isStageSpeaker(speaker) && !seenPeople.has(speaker.toLowerCase())) {
+      if (speaker && kind === 'speech' && !isStageSpeaker(speaker) && !isGroupSpeaker(speaker) && !seenPeople.has(speaker.toLowerCase())) {
         seenPeople.add(speaker.toLowerCase())
         people.push({ name: speaker })
       }

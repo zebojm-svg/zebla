@@ -28,6 +28,14 @@ export function isStageSpeaker(name?: string): boolean {
   return STAGE_SPEAKER_RE.test((name || '').trim())
 }
 
+const GROUP_SPEAKER_RE =
+  /^(alle|alle zusammen|alle gemeinsam|alle drei|alle vier|alle fünf|beide|beide zusammen|zusammen|chor|tous|tous ensemble|toutes|ensemble|les deux|all|all together|everyone|together|both|todos|todos juntos|tutti|tutti insieme|insieme|همه|همه با هم|هر دو)$/i
+
+/** «Alle zusammen», «Beide», «Tous» … — mehrere sprechen. Wird gesprochen, ist aber keine eigene Figur. */
+export function isGroupSpeaker(name?: string): boolean {
+  return GROUP_SPEAKER_RE.test((name || '').trim())
+}
+
 /** Off / Erzähler — wird gesprochen, auch wenn die KI «Handlung» geschrieben hat. */
 export function isNarratorName(name?: string): boolean {
   return NARRATOR_SPEAKER_RE.test((name || '').trim())

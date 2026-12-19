@@ -4,7 +4,7 @@ import {
   matchSpeakerName,
   uniqueSpeakersInDialog,
 } from '../shared/speakers.js'
-import { genderFromKnownName, guessSpeakerGenderFromName } from './speaker-gender.js'
+import { genderFromKnownName, genderFromStageLooks, guessSpeakerGenderFromName } from './speaker-gender.js'
 import {
   GEMINI_TTS_VOICE_NAMES,
   isGeminiTtsVoiceName,
@@ -129,6 +129,7 @@ export function resolveSpeakerGender(
   speakerIndex: number,
   characterBible?: CharacterVisual[],
   speakerProfiles?: Record<string, { gender?: 'male' | 'female' }>,
+  stageLooks?: { name: string; appearance: string }[] | null,
 ): 'male' | 'female' {
   const known = genderFromKnownName(speaker)
   const fromProfile = lookupSpeakerRecord(speakerProfiles, speaker)?.gender
@@ -137,6 +138,8 @@ export function resolveSpeakerGender(
   if (fromProfile === 'male' || fromProfile === 'female') return fromProfile
   const fromBible = characterBible?.find((c) => matchSpeakerName(c.name, speaker))?.gender
   if (fromBible === 'male' || fromBible === 'female') return fromBible
+  const fromLook = genderFromStageLooks(stageLooks, speaker)
+  if (fromLook) return fromLook
   return guessSpeakerGenderFromName(speaker, speakerIndex)
 }
 
@@ -195,7 +198,7 @@ export function buildSpeakerVoiceProfiles(dialog: Dialog): Record<string, Speake
     }
 
     const speakerIdx = indices.get(speaker) ?? 0
-    const gender = resolveSpeakerGender(speaker, speakerIdx, bible, dialog.speakerProfiles)
+    const gender = resolveSpeakerGender(speaker, speakerIdx, bible, dialog.speakerProfiles, dialog.stageLooks)
     const genderSlot = gender === 'male' ? maleSlot++ : femaleSlot++
     const usedMale = Object.values(profiles)
       .filter((profile) => profile.gender === 'male')
@@ -240,6 +243,7 @@ export function getSpeakerVoice(
     idx,
     dialog.characterBible,
     dialog.speakerProfiles,
+    dialog.stageLooks,
   )
   let voiceName =
     user?.voiceName ??

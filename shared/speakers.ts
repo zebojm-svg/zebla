@@ -49,9 +49,33 @@ export function lookupSpeakerRecord<T>(
 }
 
 const MALE_NAMES =
-  /\b(ben|max|tom|john|james|paul|mark|hans|peter|mike|david|alex|luke|tim|sam|chris|dan|jun|jin|hyun|joon|ho|seo|minho|taehyung|ramo|reza|ali|hassan|amir|mehdi|khan|ubai|ubaid|schome|schoeme|shome|kellner|waiter|garcon)\b/
+  /\b(ben|max|tom|john|james|paul|mark|hans|peter|mike|david|alex|luke|tim|sam|chris|dan|jun|jin|hyun|joon|ho|seo|minho|taehyung|ramo|reza|ali|hassan|amir|mehdi|khan|ubai|ubaid|schome|schoeme|shome|kellner|waiter|garcon|julien|leo|noah|luca|lucas|louis|hugo|felix|jonas|elias|samir|omar|karim|papa|papi|vater|dad|daddy|pere|opa|grosspapa|grossvater|onkel|bruder|sohn|herr|monsieur|verkaufer|lehrer|baba|pedar)\b/
 const FEMALE_NAMES =
-  /\b(anna|maria|sarah|lisa|emma|julia|sophie|elena|kate|amy|linda|laura|nina|sara|yuna|hee|su|young|mi|zahra|maryam|fatemeh|kellnerin|soojin|mina)\b/
+  /\b(anna|maria|sarah|lisa|emma|julia|sophie|elena|kate|amy|linda|laura|nina|sara|yuna|hee|su|young|mi|zahra|maryam|fatemeh|kellnerin|soojin|mina|tara|lina|mia|lea|chloe|camille|manon|ines|zoe|clara|lena|hannah|mila|sofia|leonie|minka|mama|mami|maman|mutter|mom|mum|mommy|mere|oma|grossmama|grossmutter|tante|schwester|tochter|frau|madame|verkauferin|lehrerin|madar)\b/
+const FEMALE_LOOK =
+  /\b(frau|dame|madchen|mutter|mama|tochter|schwester|oma|grossmutter|tante|jugendliche|schulerin|lehrerin|studentin|woman|girl|lady|mother|femme|fille)\b/
+const MALE_LOOK =
+  /\b(mann|herr|bub|knabe|vater|papa|sohn|bruder|opa|grossvater|onkel|jugendlicher|schuler|lehrer|student|man|boy|father|homme|garcon)\b/
+
+/** «Frau etwa 45», «Jugendliche, 15 Jahre», «Mann mit Bart» → Geschlecht. Was zuerst steht, zählt. */
+export function genderFromLook(look?: string): 'male' | 'female' | undefined {
+  const fold = foldSpeakerName(look || '')
+  const f = fold.search(FEMALE_LOOK)
+  const m = fold.search(MALE_LOOK)
+  if (f < 0 && m < 0) return undefined
+  if (m < 0) return 'female'
+  if (f < 0) return 'male'
+  return f < m ? 'female' : 'male'
+}
+
+/** Geschlecht aus dem gespeicherten Aussehen («Aussehen» auf der Bilder-Seite). */
+export function genderFromStageLooks(
+  stageLooks: { name: string; appearance: string }[] | null | undefined,
+  speaker: string,
+): 'male' | 'female' | undefined {
+  const look = stageLooks?.find((l) => matchSpeakerName(l.name, speaker))?.appearance
+  return genderFromLook(look)
+}
 
 /** Nur bekannte Namen — für Bilder und Stimmen, ohne geratenes gerade/ungerade. */
 export function genderFromKnownName(speaker: string): 'male' | 'female' | undefined {

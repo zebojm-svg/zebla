@@ -581,7 +581,7 @@ Originalfiguren, kein Petit Nicolas.`,
 
   const modeHint =
     mode === 'embellish'
-      ? 'Schmücke gesprochene Dialoge aus, wo es dem Film hilft. So viele Szenen und Zeilen wie der Stoff braucht (auch ein 15-Minuten-Film). Keine künstliche 20-Zeilen-Grenze.'
+      ? 'Schmücke gesprochene Dialoge aus, wo es dem Film hilft — aber lass nichts aus dem Prompt weg. So viele Szenen und Zeilen wie der Stoff braucht (auch ein 15-Minuten-Film). Keine künstliche 20-Zeilen-Grenze.'
       : 'Halte dich eng an den Prompt. Erfinde wenig dazu. Lücken nur so weit füllen, dass es spielbar ist. So lang wie der Text hergibt — keine künstliche Kürze, aber nicht extra aufblasen.'
 
   const extra = answers?.trim()
@@ -618,8 +618,15 @@ JSON:
 kind:
 - speech = jemand spricht (speaker = Figurenname, text NUR in ${nativeLang})
 - narrator = Erzähler erzählt (speaker "Erzähler", text NUR in ${nativeLang}). Die Einladung / Geschichte gehört hierher — in ${nativeLang}.
-- action = stilles Zwischenbild, niemand spricht. Nur kurze Geräusch-Handlung auf Deutsch. Beispiel: speaker "Handlung", text "Ramo füllt Wasser in den Kessel.", cueImage "EIN Ramo füllt denselben Kessel an der Spüle, Kamera auf Augenhöhe eines Stehenden, Kessel und Hahn in Arbeitshöhe, nicht die Füsse, Kessel noch nicht auf dem Herd", cueSound "Wasser läuft in den Kessel"
+- action = stilles Zwischenbild, niemand spricht, wird NICHT übersetzt und nur mit Deutsch-Hilfe eingeblendet. Nur kurze Geräusch-Handlung oder Geste auf Deutsch, die nichts Neues erzählt. Beispiel: speaker "Handlung", text "Ramo füllt Wasser in den Kessel.", cueImage "EIN Ramo füllt denselben Kessel an der Spüle, Kamera auf Augenhöhe eines Stehenden, Kessel und Hahn in Arbeitshöhe, nicht die Füsse, Kessel noch nicht auf dem Herd", cueSound "Wasser läuft in den Kessel"
 Niemals die Geschichte als kind=action schreiben — sonst erzählt der Erzähler nichts.
+VOLLSTÄNDIG — die Zuschauer hören nur speech und narrator:
+- Was man zum Verstehen braucht, ist gesprochen: wer was findet, kauft, auspackt, überreicht, wie die Stimmung kippt, wer erleichtert ist, wo man jetzt ist. Das sagt der Erzähler (kind=narrator) oder eine Figur, nicht kind=action.
+- Jede wörtliche Rede und jeder Gedanke aus dem Prompt (nach Doppelpunkt, in Anführungszeichen, «sagt», «denkt», «flüstert», «betet») wird eine eigene Zeile — auch kurze wie «Jaja», «Wow», «Toll, danke». Inhalt behalten, nur im Ton anpassen.
+- Gesten aus dem Prompt (umarmen, nicken, lächeln) gehören in eine Zeile: Erzähler oder Handlung.
+- Jede Antwort antwortet auf eine Zeile, die es wirklich gibt. Kein «Er hat recht», «Ja, wirklich!» oder «Genau!» auf etwas, das niemand gesagt hat.
+- Sprechen alle zusammen: speaker «Alle zusammen».
+- Prüfe am Schluss Satz für Satz im Prompt, ob er im Film vorkommt. Fehlt etwas, füge die Zeile ein.
 Niemals deutsche Handlungsnotizen (bereitet Tee vor, füllt Wasser, trägt die Kanne) als kind=narrator oder kind=speech — die bleiben still. Tee-Zubereitung ist Handlung, nicht Erzähler.
 Bei Handlung cueSound immer konkret, und jede Geräusch-Handlung ist eine EIGENE Zeile (nicht auffüllen + pfeifen + eingießen in einem Satz):
 Dieselbe Kanne und derselbe Herd in ALLEN Küchenzeilen (nicht mal Gasherd, mal Induktion; nicht jede Zeile eine neue Kanne).

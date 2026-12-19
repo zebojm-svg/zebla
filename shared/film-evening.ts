@@ -11,7 +11,7 @@ import { roomPlateFor } from './film-stage-rooms.js'
 import { sceneBaseUrl, stageSceneGroups } from './film-stage-scene.js'
 import type { FilmStoryboard } from './film-storyboard.js'
 import { getStoryStylePrompt } from './story-art-styles.js'
-import { isNarratorName, isStageSpeaker, type Dialog } from './types.js'
+import { isGroupSpeaker, isNarratorName, isStageSpeaker, type Dialog } from './types.js'
 
 export type EveningDialog = Pick<
   Dialog,
@@ -43,7 +43,7 @@ export function eveningFigureNames(dialog: EveningDialog, board: FilmStoryboard 
   for (const panel of board?.panels ?? []) {
     for (const placed of panel.placements) names.push(placed.name)
   }
-  return uniqueNames(names).filter((name) => !isStageSpeaker(name) && !isNarratorName(name))
+  return uniqueNames(names).filter((name) => !isStageSpeaker(name) && !isNarratorName(name) && !isGroupSpeaker(name))
 }
 
 /** Kein gespeicherter Satz und kein eingetragener Satz. Ein geleertes Feld bleibt leer. */

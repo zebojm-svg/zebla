@@ -53,11 +53,13 @@ function speakerSlot(dialog: Dialog, speaker: string): number {
 }
 
 const NARRATOR_NAME = /^(erzähler|erzählerin|narrator)$/i
-const CHILD_LOOK = /\b(kind|kinder|child|kid|mädchen|boy|girl|schüler|schülerin|baby|teen)\b|jährig/i
+const CHILD_LOOK =
+  /\b(kind|kinder|child|kid|mädchen|boy|girl|schüler|schülerin|baby|teen|teenager|jugendlich\w*|adolescent\w*)\b|jährig/i
 
 /**
  * Feste Stimme pro Person: Stelle unter den Sprechern gleichen Geschlechts,
- * Erzähler für sich, Kinder nur, wenn ihr Aussehen ein Kind beschreibt.
+ * Erzähler für sich, junge Stimmen nur, wenn ihr Aussehen ein Kind oder
+ * Jugendliche unter 18 beschreibt.
  */
 function voiceCast(dialog: Dialog, speaker: string, gender: 'male' | 'female'): VoiceCast {
   const narrator = NARRATOR_NAME.test(speaker.trim())
@@ -67,7 +69,7 @@ function voiceCast(dialog: Dialog, speaker: string, gender: 'male' | 'female'): 
   const slot = Math.max(0, same.findIndex((name) => matchSpeakerName(name, speaker)))
   const look = (dialog.stageLooks ?? []).find((item) => matchSpeakerName(item.name, speaker))?.appearance ?? ''
   const young = look.match(/(\d{1,2})\s*-?\s*(jährig|jahre|years)/i)
-  const child = narrator ? false : CHILD_LOOK.test(look) && (!young || Number(young[1]) < 16)
+  const child = narrator ? false : CHILD_LOOK.test(look) && (!young || Number(young[1]) < 18)
   return { gender, slot, narrator, child }
 }
 
@@ -215,7 +217,7 @@ async function ensureSpeakerVoicesOnDialog(
     const stored = lookupSpeakerRecord(dialog.speakerVoices, s)
     return (
       stored &&
-      resolveSpeakerGender(s, 0, dialog.characterBible, dialog.speakerProfiles) === 'male' &&
+      resolveSpeakerGender(s, 0, dialog.characterBible, dialog.speakerProfiles, dialog.stageLooks) === 'male' &&
       (stored.gender === 'female' || /kore|aoede|leda/i.test(stored.voiceName || ''))
     )
   })
@@ -228,7 +230,7 @@ async function ensureSpeakerVoicesOnDialog(
         const stored = lookupSpeakerRecord(dialog.speakerVoices, s)
         return (
           stored &&
-          resolveSpeakerGender(s, 0, dialog.characterBible, dialog.speakerProfiles) === 'male' &&
+          resolveSpeakerGender(s, 0, dialog.characterBible, dialog.speakerProfiles, dialog.stageLooks) === 'male' &&
           (stored.gender === 'female' || /kore|aoede|leda/i.test(stored.voiceName || ''))
         )
       })

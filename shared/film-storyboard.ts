@@ -22,6 +22,7 @@ import {
 } from './film-dialog-native.js'
 import {
   inferDialogLineKind,
+  isGroupSpeaker,
   isStageSpeaker,
   type BirkenbihlWord,
   type Dialog,
@@ -474,7 +475,7 @@ function speakersInSection(
       section.lines
         .filter((l) => inferDialogLineKind(l) === 'speech')
         .map((l) => l.speaker.trim())
-        .filter((name) => name && !isStageSpeaker(name)),
+        .filter((name) => name && !isStageSpeaker(name) && !isGroupSpeaker(name)),
     ),
   ]
   if (fromLines.length > 0) return fromLines
@@ -732,13 +733,15 @@ export function ensureCoverageDrafts(
       })
       const geminiShot = parseFilmShot(prior?.shot)
       const shot: FilmShot =
-        !hadWide && kind === 'speech'
-          ? geminiShot === 'insert'
-            ? 'insert'
-            : 'wide'
-          : geminiShot === 'insert' || geminiShot === 'closeup'
-            ? geminiShot
-            : inferred.shot
+        kind === 'speech' && isGroupSpeaker(speaker)
+          ? 'wide'
+          : !hadWide && kind === 'speech'
+            ? geminiShot === 'insert'
+              ? 'insert'
+              : 'wide'
+            : geminiShot === 'insert' || geminiShot === 'closeup'
+              ? geminiShot
+              : inferred.shot
       const setting = inferSettingHintDe(
         `${lineStoryText(line)} ${lineCue} ${priorCue} ${section.title}`,
         prior?.settingHint || sectionSetting,
