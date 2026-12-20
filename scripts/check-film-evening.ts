@@ -100,7 +100,7 @@ const openBoard = boardOf([
 if (placesToDraw(oneRoom).map((place) => place.label).join(',') !== 'Bäckerei') {
   fail('ein gezeichneter Ort bleibt, der leere kommt dran')
 }
-if (sheetsToDraw(oneRoom, openBoard).join(',') !== 'Noah,Verkäuferin') fail('ein Figurenbogen bleibt')
+if (sheetsToDraw(oneRoom, openBoard).join(',') !== 'Noah,Verkäuferin') fail('eine Figurenkarte bleibt')
 if (sheetsWithoutLook(oneRoom, openBoard).length) fail('mit Aussehen-Satz darf der Bogen gezeichnet werden')
 const bareLooks = { ...fresh, stageLooks: [{ name: 'Lina', appearance: '' }] } as Dialog
 if (sheetsWithoutLook(bareLooks, openBoard).join(',') !== 'Lina,Noah,Verkäuferin') {
@@ -140,7 +140,7 @@ if (!reviewOpen(ready, done)) fail('nach dem Malen bleibt Bitte anschauen')
 if (mastersMissingPeople(ready, done).join(',') !== 'p1,p2') fail('Grundbilder ohne Markierung werden noch gesucht')
 
 const page = readFileSync(new URL('../src/story/FilmEvening.tsx', import.meta.url), 'utf8')
-if (!page.includes('Alles vorbereiten') || !page.includes('Alle Grundbilder malen')) fail('die beiden Knöpfe fehlen')
+if (!page.includes("t('guide.prepare')") || !page.includes("t('guide.paint')")) fail('die beiden Knöpfe fehlen')
 if (!page.includes('Bitte anschauen') || !page.includes('board.again')) fail('die Liste zum Anschauen fehlt')
 if (!page.includes('scrollIntoView') || !page.includes('SmallImg')) fail('die Liste zeigt Bilder und springt hin')
 if (!page.includes('Ort ${i + 1} von ${places.length}')) fail('der Fortschritt nennt Ort 1 von 2')
@@ -156,8 +156,8 @@ if (!page.includes('filmRegie')) fail('Alles vorbereiten ruft die Aufsicht-Regie
 const prepFn = page.slice(page.indexOf('const prepare'), page.indexOf('const paint'))
 if (prepFn.indexOf('filmRegie') < prepFn.indexOf('filmStageShot')) fail('Regie nach der Kamera')
 if (prepFn.indexOf('filmStageRoom') < prepFn.indexOf('filmRegie')) fail('Orte nach der Regie')
-if (!page.includes('sheetsWithoutLook')) fail('der Bogen wartet auf den gespeicherten Aussehen-Satz')
-if (!page.includes('Der Bogen wurde nicht gezeichnet')) fail('leeres Aussehen hält den Lauf an')
+if (!page.includes('sheetsWithoutLook')) fail('die Karte wartet auf den gespeicherten Aussehen-Satz')
+if (!page.includes('Die Karte wurde nicht gemalt')) fail('leeres Aussehen hält den Lauf an')
 
 const lookSrc = readFileSync(new URL('../lib/film-figure-sheet.ts', import.meta.url), 'utf8')
 const lookFn = lookSrc.split('export async function suggestEmptyLooks')[1]?.split('export async function')[0] ?? ''

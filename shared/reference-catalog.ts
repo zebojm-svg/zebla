@@ -5,7 +5,7 @@ export const REFERENCE_TAG = 'referenz'
 export const CHARACTER_REFERENCE_LINE =
   'Identity reference plate: one person only, full body, front view, plain quiet background. Later pictures must keep this face, hair and clothes.'
 
-export type CatalogKind = 'character' | 'environment' | 'sound'
+export type CatalogKind = 'character' | 'environment' | 'prop' | 'sound'
 
 export function isCatalogReference(asset: { type?: string; tags?: string[] }): boolean {
   if (asset.type === 'sound') return true

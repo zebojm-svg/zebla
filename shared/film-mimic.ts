@@ -240,9 +240,9 @@ export function nextMimic(input: {
   return { kind: 'mimik', name: other(desired.name), mood: 'spricht' }
 }
 
-/** Figurenbogen nur als Gesicht. Pose und Ort kommen aus dem Ausschnitt. */
+/** Figurenkarte oder Bogen nur als Gesicht. Pose und Ort kommen aus dem Ausschnitt. */
 export function mimicFacePreface(name: string): string {
-  return `Face template only for ${name.trim()}. Same age, same beard or the same clean chin, same hair, same skin. Do not copy the pose, the seat or the background from this sheet.`
+  return `Face template only for ${name.trim()}. Same age, same beard or the same clean chin, same hair, same skin. Do not copy the pose, the seat or the background from this reference.`
 }
 
 /** Der Ausdruck. Beim Sprechen dazu der offene Mund und die Hand auf Brusthöhe. */

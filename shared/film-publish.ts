@@ -76,6 +76,7 @@ const CLIENT_DIALOG_FIELDS = [
   'stageRooms',
   'stagePlaces',
   'stageFigures',
+  'stageFigureCards',
   'stageFigurePoses',
   'stageLooks',
   'stageScenePlan',

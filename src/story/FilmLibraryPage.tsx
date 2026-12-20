@@ -93,6 +93,7 @@ export function FilmLibraryPage() {
   const shelfParam = params.get('shelf')
   const shelf: LibraryShelfId = isLibraryShelf(shelfParam) ? shelfParam : 'character'
   const [assets, setAssets] = useState<StoryLibraryAsset[]>([])
+  const [figureStories, setFigureStories] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('')
@@ -100,6 +101,16 @@ export function FilmLibraryPage() {
   const [pendingId, setPendingId] = useState<string | null>(null)
 
   const load = async () => {
+    try {
+      const synced = await api.ai.filmFigureCardsSync(dialogId)
+      if (synced.figureStories) setFigureStories(synced.figureStories)
+      if (synced.assets?.length) {
+        setAssets(synced.assets)
+        return
+      }
+    } catch {
+      /* Liste ohne Sync bleibt nutzbar */
+    }
     const { assets: list } = await api.story.listLibrary()
     setAssets(list)
   }
@@ -173,7 +184,7 @@ export function FilmLibraryPage() {
         <div>
           <h1>Katalog</h1>
           <p className="muted">
-            Neue Figuren stehen hier, mit dem Satz, mit dem sie gezeichnet wurden. Die bisherigen liegen im Archiv.
+            Pro Figur eine Karte. Alte Posen liegen im Archiv. Orte und Requisiten darunter.
           </p>
         </div>
         <Link to={dialogId ? `/story?dialog=${dialogId}` : '/story'} className="btn btn-ghost">
@@ -187,7 +198,12 @@ export function FilmLibraryPage() {
         <p className="muted">Lade Katalog …</p>
       ) : (
         <>
-          <ReferenceCatalog assets={assets} onChange={load} dialogId={dialogId} />
+          <ReferenceCatalog
+            assets={assets}
+            onChange={load}
+            dialogId={dialogId}
+            figureStories={figureStories}
+          />
           <details className="catalog-archive">
           <summary>Altes Regal</summary>
           <p className="muted">

@@ -440,6 +440,21 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
     })
   }
 
+  const cardsSynced = useRef('')
+  useEffect(() => {
+    if (!id || !dialog || cardsSynced.current === id) return
+    cardsSynced.current = id
+    void api.ai
+      .filmFigureCardsSync(id)
+      .then((result) => {
+        if (result.dialog && result.board) apply(result.dialog, result.board)
+        else if (result.dialog) setDialog(result.dialog)
+      })
+      .catch(() => {
+        /* Katalog-Sync darf das Öffnen nicht blockieren */
+      })
+  }, [id, dialog])
+
   const stills = useSceneStills(id, apply)
   const refHighlight = new Set(stills.refHighlightIds)
 

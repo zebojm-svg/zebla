@@ -34,7 +34,7 @@ const plate: StoryLibraryAsset = {
   type: 'character',
   name: 'Reto',
   imageUrl: 'https://example.com/reto-ref.png',
-  tags: ['referenz', 'standing-front'],
+  tags: ['referenz', 'standing-front', 'figurenkarte'],
   createdAt: '2026-11-27T10:00:00.000Z',
 }
 
@@ -64,8 +64,8 @@ const glass: StoryLibraryAsset = {
   createdAt: '2026-11-27T10:00:00.000Z',
 }
 const split = splitCatalogArchive([oldPose, prompted, glass])
-if (split.archive.length !== 1 || split.archive[0]?.id !== 'old') fail('Figur ohne Satz liegt im Archiv')
-if (!split.active.some((asset) => asset.id === 'prompted')) fail('neue Figur bleibt im Katalog')
+if (split.archive.length !== 1 || split.archive[0]?.id !== 'old') fail('Pose ohne Karte liegt im Archiv')
+if (!split.active.some((asset) => asset.id === 'prompted')) fail('Figurenkarte bleibt im Katalog')
 if (!split.active.some((asset) => asset.id === 'glass')) fail('Geräusch bleibt im Katalog')
 if (!isCatalogReference(glass)) fail('Geräusch ist eine Referenz')
 if (isCatalogReference(oldPose)) fail('Pose ohne Kennzeichen ist keine Referenz')
@@ -156,5 +156,6 @@ if (!roomPlateTags('comic', 'Küche mit Sofa').includes('ort:kueche')) fail('neu
 if (!roomPlateTags('comic', 'Küche mit Sofa').includes('sofa')) fail('Sofa wird zum Stichwort')
 if (!characterPlateTags('comic', 'Junge mit Brille').includes('brille')) fail('Brille wird zum Stichwort')
 if (!characterPlateTags('comic', 'Junge mit Brille').includes('standing-front')) fail('neue Figur ist das Stehbild')
+if (!characterPlateTags('comic', 'Junge mit Brille').includes('figurenkarte')) fail('neue Figur ist eine Karte')
 
 console.log('OK reference-catalog')

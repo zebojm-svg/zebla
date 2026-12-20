@@ -7,14 +7,19 @@ import { newPlaceKey, stageCatalog, type StagePlaceRef } from '../../shared/film
 import { stageRoomFor } from '../../shared/film-stage-rooms'
 import {
   basePoseLines,
-  normalizePoseLines,
   poseImageIsWholeSheet,
   sameFigureName,
   SHEET_CUT_REMOVED_DE,
   type StagePoseLine,
 } from '../../shared/film-figure-sheet'
+import { figureCardOf, figureTemplateUrl } from '../../shared/film-figure-card'
 import { appearanceText } from '../../shared/film-figure-look'
 import { eveningAnchor } from '../../shared/film-evening'
+import { timesPrice } from '../../shared/price-table'
+import { formatCostAbout } from '../lib/costEstimates'
+import { readImageFileAsDataUrl } from '../lib/readImageFile'
+import { downloadImageUrl } from '../utils/downloadImage'
+import { HelpInfo } from '../components/HelpInfo'
 import type { Dialog } from '../types'
 import { isNarratorName, isStageSpeaker } from '../../shared/types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -72,7 +77,9 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
   const [zoom, setZoom] = useState<{ url: string; title: string } | null>(null)
   const [poseDrafts, setPoseDrafts] = useState<Record<string, StagePoseLine[]>>({})
   const [lookDrafts, setLookDrafts] = useState<Record<string, string>>({})
-  const [extraPose, setExtraPose] = useState<Record<string, string>>({})
+  const [clothingDrafts, setClothingDrafts] = useState<Record<string, string>>({})
+  const cardFileRef = useRef<HTMLInputElement | null>(null)
+  const [cardUploadName, setCardUploadName] = useState('')
   const [placeNames, setPlaceNames] = useState<Record<string, string>>({})
   const [addedPlace, setAddedPlace] = useState('')
   const [proposal, setProposal] = useState<Array<{ name: string; sectionIds: string[] }> | null>(null)
@@ -225,6 +232,11 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
     return appearanceText(dialog, name)
   }
 
+  const clothingFor = (name: string): string => {
+    if (clothingDrafts[name] !== undefined) return clothingDrafts[name]
+    return figureCardOf(dialog.stageFigureCards, name)?.clothing ?? ''
+  }
+
   const saveLook = (name: string, appearance: string) => {
     setLookDrafts((prev) => ({ ...prev, [name]: appearance }))
     void api.ai
@@ -240,29 +252,29 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .catch((err) => setError(err instanceof Error ? err.message : 'Das Aussehen konnte nicht gespeichert werden.'))
   }
 
-  const saveLines = (name: string, poses: StagePoseLine[]) => {
-    const next = normalizePoseLines(poses)
-    setPoseDrafts((prev) => ({ ...prev, [name]: next }))
+  const saveClothing = (name: string, clothing: string) => {
+    setClothingDrafts((prev) => ({ ...prev, [name]: clothing }))
     void api.ai
-      .filmStagePosesSave(dialog.id, name, next)
-      .then(({ dialog: saved }) => onDialog(saved))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Die Posen konnten nicht gespeichert werden.'))
-  }
-
-  const suggestPoses = (name: string) => {
-    setBusy(`posen:${name}`)
-    setError('')
-    void api.ai
-      .filmStagePoses(dialog.id, name)
+      .filmStageFigureClothing(dialog.id, name, clothing)
       .then(({ dialog: saved }) => {
-        setPoseDrafts((prev) => {
+        setClothingDrafts((prev) => {
           const next = { ...prev }
           delete next[name]
           return next
         })
         onDialog(saved)
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Die Posen konnten nicht gelesen werden.'))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Kleidung konnte nicht gespeichert werden.'))
+  }
+
+  const uploadCard = (name: string, file: File | undefined) => {
+    if (!file) return
+    setBusy(`figur:${name}`)
+    setError('')
+    void readImageFileAsDataUrl(file)
+      .then((dataUrl) => api.ai.filmStageFigureUpload(dialog.id, name, dataUrl))
+      .then(({ dialog: saved, board: next }) => onBoard(saved, next))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Das Bild konnte nicht als Karte gespeichert werden.'))
       .finally(() => setBusy(''))
   }
 
@@ -288,7 +300,7 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
     setBusy(`figur:${next}`)
     void drawFigureRef
       .current(next)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Der Figurenbogen konnte nicht gezeichnet werden.'))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Die Figurenkarte konnte nicht gemalt werden.'))
       .finally(() => {
         figureNow.current = ''
         pumpFigures()
@@ -301,22 +313,6 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
     figureQueue.current.push(name)
     setFigureWait([...figureQueue.current])
     pumpFigures()
-  }
-
-  const addOnePose = (name: string) => {
-    const text = (extraPose[name] ?? '').trim()
-    if (!text) return
-    setBusy(`eine:${name}`)
-    setError('')
-    void api.ai
-      .filmStageLookSave(dialog.id, name, lookFor(name))
-      .then(() => api.ai.filmStageFigurePose(dialog.id, name, text))
-      .then(({ dialog: saved, board: next }) => {
-        setExtraPose((prev) => ({ ...prev, [name]: '' }))
-        onBoard(saved, next)
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Die Pose konnte nicht gezeichnet werden.'))
-      .finally(() => setBusy(''))
   }
 
   const savePlaces = (next: StagePlaceRef[], merge?: { from: string; into: string }) => {
@@ -386,16 +382,6 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .filmStageSuggest(dialog.id)
       .then(({ dialog: next, board: nextBoard }) => onBoard(next, nextBoard))
       .catch((err) => setError(err instanceof Error ? err.message : 'Der Vorschlag konnte nicht gesetzt werden.'))
-      .finally(() => setBusy(''))
-  }
-
-  const recutFigure = (name: string) => {
-    setBusy(`schnitt:${name}`)
-    setError('')
-    void api.ai
-      .filmStageFigureCut(dialog.id, name)
-      .then(({ dialog: saved, board: next }) => onBoard(saved, next))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Die Ausschnitte konnten nicht neu geschnitten werden.'))
       .finally(() => setBusy(''))
   }
 
@@ -644,31 +630,62 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       </button>
       <h2>{t('board.figures')}</h2>
       <p className="muted">
-        Unter dem Namen steht, wie die Person aussieht. Der Figurenbogen bleibt ganz.
-        Beim Verschönern ist er die Vorlage für Gesicht, Haar und Kleidung.
-        Auf der Bühne stehen Puppen: steht oder sitzt, in der Farbe der Kleidung.
+        Eine Karte pro Figur: Gesicht und die ganze Figur, stehend. Dieselbe Karte gilt in jeder Geschichte.
+        Die Pose steht im Bildauftrag, zum Beispiel «sitzt auf der Bank».
       </p>
+      <input
+        ref={cardFileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (cardUploadName) uploadCard(cardUploadName, file)
+        }}
+      />
       <div className="film-stage-rooms">
         {figures.map((name) => {
-          const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
+          const card = figureCardOf(dialog.stageFigureCards, name)
+          const url = figureTemplateUrl(dialog, name)
+          const fromLibrary = Boolean(card?.assetId && !card.declined)
           const drawing = busy === `figur:${name}`
-          const poses = linesFor(name)
           return (
             <div key={name} id={eveningAnchor('figur', name)} className="film-stage-room">
-              {sheet ? (
+              {url ? (
                 <button
                   type="button"
                   className="film-figure-zoom"
-                  title={`${name}, ganzes Blatt gross ansehen`}
-                  onClick={() => setZoom({ url: sheet.sheetUrl, title: `${name}, ganzes Blatt` })}
+                  title={`${name}, Figurenkarte gross ansehen`}
+                  onClick={() => setZoom({ url, title: `${name}, Figurenkarte` })}
                 >
-                  <SmallImg src={sheet.sheetUrl} alt="" />
+                  <SmallImg src={url} alt="" />
                 </button>
               ) : (
-                <div className="film-stage-room-empty">Noch kein Bogen</div>
+                <div className="film-stage-room-empty">{t('board.cardEmpty')}</div>
               )}
               <div>
                 <strong>{name}</strong>
+                {fromLibrary || card?.declined ? (
+                  <label className="film-look">
+                    <input
+                      type="checkbox"
+                      checked={fromLibrary}
+                      disabled={disabled || busy !== ''}
+                      onChange={() => {
+                        setBusy(`figur:${name}`)
+                        void api.ai
+                          .filmStageFigureUse(dialog.id, name, !fromLibrary)
+                          .then(({ dialog: saved, board: next }) => onBoard(saved, next))
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : 'Die Wahl konnte nicht gespeichert werden.'),
+                          )
+                          .finally(() => setBusy(''))
+                      }}
+                    />{' '}
+                    {t('board.cardFromLibrary', { name })}
+                  </label>
+                ) : null}
                 <label className="film-look">
                   Aussehen
                   <textarea
@@ -684,55 +701,22 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     onBlur={(event) => saveLook(name, event.target.value)}
                   />
                 </label>
-                {false && (sheet?.poses.length ?? 0) > 0 ? (
-                  <div className="film-figure-poses">
-                    {(sheet?.poses ?? []).map((pose) => (
-                      <button
-                        key={pose.id}
-                        type="button"
-                        className="film-figure-zoom"
-                        title={`${pose.text || pose.label} gross ansehen`}
-                        onClick={() => setZoom({ url: pose.imageUrl, title: `${name}, ${pose.text || pose.label}` })}
-                      >
-                        <SmallImg src={pose.imageUrl} alt={pose.text || pose.label} />
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                <div className="film-pose-list">
-                  {poses.map((pose) => (
-                    <input
-                      key={pose.id}
-                      value={pose.text}
-                      readOnly={pose.id === 'steht' || pose.id === 'sitzt'}
-                      disabled={disabled || busy !== ''}
-                      aria-label={pose.id === 'steht' || pose.id === 'sitzt' ? pose.text : `Pose von ${name}`}
-                      onChange={(event) => {
-                        const text = event.target.value
-                        setPoseDrafts((prev) => ({
-                          ...prev,
-                          [name]: poses.map((item) => (item.id === pose.id ? { ...item, text } : item)),
-                        }))
-                      }}
-                      onBlur={(event) => {
-                        const text = event.target.value
-                        saveLines(
-                          name,
-                          poses.map((item) => (item.id === pose.id ? { ...item, text } : item)),
-                        )
-                      }}
-                    />
-                  ))}
-                </div>
-                <div className="film-figure-actions">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
+                <label className="film-look">
+                  {t('board.cardClothes')}
+                  <textarea
+                    value={clothingFor(name)}
+                    aria-label={`${t('board.cardClothes')} ${name}`}
+                    placeholder={t('board.cardClothesPh')}
+                    rows={2}
                     disabled={disabled || busy !== ''}
-                    onClick={() => suggestPoses(name)}
-                  >
-                    {busy === `posen:${name}` ? 'Lese …' : 'Posen aus der Geschichte'}
-                  </button>
+                    onChange={(event) => {
+                      const clothing = event.target.value
+                      setClothingDrafts((prev) => ({ ...prev, [name]: clothing }))
+                    }}
+                    onBlur={(event) => saveClothing(name, event.target.value)}
+                  />
+                </label>
+                <div className="film-figure-actions">
                   <button
                     type="button"
                     className="btn btn-secondary"
@@ -743,43 +727,34 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                       ? 'Zeichne …'
                       : figureWait.includes(name)
                         ? 'Wartet …'
-                        : sheet
-                          ? 'Figurenbogen nochmals'
-                          : 'Figurenbogen zeichnen'}
+                        : url
+                          ? t('board.cardPaintAgain')
+                          : t('board.cardPaint')}
                   </button>
-                  {false && sheet ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={disabled || busy !== ''}
-                      onClick={() => recutFigure(name)}
-                    >
-                      {busy === `schnitt:${name}` ? 'Schneide …' : 'Ausschnitte neu schneiden'}
-                    </button>
-                  ) : null}
-                </div>
-                {false ? (
-                <div className="film-pose-add">
-                  <input
-                    value={extraPose[name] ?? ''}
-                    disabled={disabled || busy !== ''}
-                    placeholder="Zum Beispiel: rennt zur Tür"
-                    aria-label={`Pose dazu für ${name}`}
-                    onChange={(event) => setExtraPose((prev) => ({ ...prev, [name]: event.target.value }))}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') addOnePose(name)
-                    }}
-                  />
+                  <HelpInfo topic="figureCard" vars={{ cost: formatCostAbout(timesPrice(1, 'imageGood4k'), t) }} />
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    disabled={disabled || busy !== '' || !(extraPose[name] ?? '').trim() || !sheet}
-                    onClick={() => addOnePose(name)}
+                    disabled={disabled || busy !== ''}
+                    onClick={() => {
+                      setCardUploadName(name)
+                      cardFileRef.current?.click()
+                    }}
                   >
-                    {busy === `eine:${name}` ? 'Zeichne …' : 'Pose dazu'}
+                    {t('board.cardUpload')}
                   </button>
+                  {url ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={busy !== ''}
+                      onClick={() => void downloadImageUrl(url, `${name}-karte.png`)}
+                    >
+                      {t('board.download')}
+                    </button>
+                  ) : null}
                 </div>
-                ) : null}
+                {/* Ausgeblendet: Posen aus der Geschichte, Pose dazu, Ausschnitte neu schneiden. */}
               </div>
             </div>
           )

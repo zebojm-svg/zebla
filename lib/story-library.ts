@@ -38,7 +38,7 @@ export async function listStoryAssets(
   const snap = await adminDb()
     .collection('storyAssets')
     .where('userId', '==', userId)
-    .limit(200)
+    .limit(2500)
     .get()
 
   let items = snap.docs
@@ -130,6 +130,58 @@ export async function setStoryAssetTags(
   const data = snap.data() as StoryLibraryDoc
   if (data.userId !== userId) return
   await ref.update({ tags: normalizeTags(tags) })
+}
+
+export async function patchStoryAsset(
+  userId: string,
+  id: string,
+  patch: {
+    imageUrl?: string
+    description?: string
+    tags?: string[]
+    prompt?: string
+  },
+): Promise<StoryLibraryAsset | null> {
+  const ref = adminDb().collection('storyAssets').doc(id)
+  const snap = await ref.get()
+  if (!snap.exists) return null
+  const data = snap.data() as StoryLibraryDoc
+  if (data.userId !== userId) return null
+  const next: Record<string, unknown> = {}
+  if (patch.imageUrl?.trim()) next.imageUrl = patch.imageUrl.trim()
+  if (patch.description !== undefined) next.description = patch.description.trim() || undefined
+  if (patch.tags) next.tags = normalizeTags(patch.tags)
+  if (patch.prompt !== undefined) next.prompt = patch.prompt.trim().slice(0, 12000) || undefined
+  if (!Object.keys(next).length) return { id, ...data }
+  await ref.update(next)
+  return { id, ...data, ...next } as StoryLibraryAsset
+}
+
+export async function addStoryAssetTags(
+  userId: string,
+  ids: string[],
+  extra: string[],
+): Promise<number> {
+  if (!ids.length || !extra.length) return 0
+  const db = adminDb()
+  let n = 0
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400)
+    const batch = db.batch()
+    for (const id of chunk) {
+      const ref = db.collection('storyAssets').doc(id)
+      const snap = await ref.get()
+      if (!snap.exists) continue
+      const data = snap.data() as StoryLibraryDoc
+      if (data.userId !== userId) continue
+      const tags = normalizeTags([...(data.tags ?? []), ...extra])
+      if (tags.join(',') === normalizeTags(data.tags ?? []).join(',')) continue
+      batch.update(ref, { tags })
+      n += 1
+    }
+    await batch.commit()
+  }
+  return n
 }
 
 export async function markStoryAssetReference(
