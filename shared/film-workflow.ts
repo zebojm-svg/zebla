@@ -25,7 +25,6 @@ import { acceptedMimicUrl, livingJobDone, livingJobs, type LivingJob } from './f
 import { countRegieSummary, isRegieReport } from './film-regie-aufsicht.js'
 import { isAnimalFigure, sceneCastMode, sceneBaseUrl, stageSceneGroups } from './film-stage-scene.js'
 import {
-  boardFollowsDialog,
   isFilmStoryboard,
   normalizeFilmStoryboard,
   panelForDialogLine,
@@ -33,7 +32,8 @@ import {
 } from './film-storyboard.js'
 import type { FilmStoryboard } from './film-storyboard.js'
 import { inferDialogLineKind, type Dialog, type DialogLine } from './types.js'
-import { lineSpeechText, speechTextDiffersFromLineText } from './line-speech.js'
+import { lineSpeechText } from './line-speech.js'
+import { storyTextHash } from './film-story-stamp.js'
 import { addRappen, formatRappenDe, PRICE_RAPPEN, timesPrice } from './price-table.js'
 import { sameFigureName } from './film-figure-sheet.js'
 import { staleVoiceLineIds } from './voice-stamp.js'
@@ -109,31 +109,33 @@ function storyLineCount(dialog: Pick<Dialog, 'sections'>): number {
   return spokenLines(dialog).length
 }
 
+function stampForLine(
+  dialog: Pick<Dialog, 'sections' | 'stagePlaces' | 'stageRooms' | 'stageScenePlan'>,
+  board: FilmStoryboard,
+  panel: { id: string; storyStamp?: Record<string, string> },
+  lineId: string,
+): string | undefined {
+  const own = panel.storyStamp?.[lineId]
+  if (own) return own
+  const group = stageSceneGroups(dialog as Dialog, board).find((item) => item.panelIds.includes(panel.id))
+  const master = group ? board.panels.find((item) => item.id === group.panelIds[0]) : undefined
+  return master?.storyStamp?.[lineId]
+}
+
 export function stalePictureBits(
   dialog: Pick<Dialog, 'sections' | 'filmStoryboard'>,
   board: FilmStoryboard | null,
 ): StaleBits {
   const empty: StaleBits = { lines: [], pictures: [], voices: [] }
   if (!board || storyLineCount(dialog) === 0) return empty
-  const spoken = spokenLines(dialog)
-  if (!boardFollowsDialog(board, dialog)) {
-    return {
-      lines: spoken.map((line) => line.id),
-      pictures: board.panels.filter((panel) => panel.stageSceneBaseUrl || panel.stillUrl).map((panel) => panel.id),
-      voices: [],
-    }
-  }
   const lines: string[] = []
   const pictures: string[] = []
-  for (const line of spoken) {
+  for (const line of spokenLines(dialog)) {
     const panel = panelForDialogLine(board, line.id, dialog)
     if (!panel) continue
-    const caption = (panel.caption || '').replace(/\s+/g, ' ').trim()
-    if (!caption) continue
-    const now = lineStoryText(line).replace(/\s+/g, ' ').trim()
-    const a = caption.toLowerCase()
-    const b = now.toLowerCase()
-    if (a === b || a.includes(b) || b.includes(a)) continue
+    const stamp = stampForLine(dialog, board, panel, line.id)
+    if (!stamp) continue
+    if (stamp === storyTextHash(lineStoryText(line))) continue
     lines.push(line.id)
     pictures.push(panel.id)
   }
@@ -146,7 +148,6 @@ export function staleVoiceBits(dialog: Dialog): string[] {
     for (const line of section.lines ?? []) {
       if (inferDialogLineKind(line) === 'action') continue
       if (!lineSpeechText(line, dialog.targetLanguage, dialog.sourceLanguage).trim()) continue
-      if (speechTextDiffersFromLineText(line)) ids.add(line.id)
       if (missingChorusNames(dialog, line).length) ids.add(line.id)
     }
   }
@@ -335,10 +336,7 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
             : lines > 0
               ? 'Stimmen sind da.'
               : 'Noch kein Text zum Sprechen.',
-      stale:
-        voiceStale.length || pictureStale.lines.length
-          ? { lines: pictureStale.lines, pictures: pictureStale.pictures, voices: voiceStale }
-          : undefined,
+      stale: voiceStale.length ? { lines: [], pictures: [], voices: voiceStale } : undefined,
     },
   ]
 

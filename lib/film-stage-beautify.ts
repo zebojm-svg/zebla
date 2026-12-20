@@ -78,6 +78,11 @@ import {
 } from '../shared/film-stage-rooms.js'
 import { getStoryStylePrompt } from '../shared/story-art-styles.js'
 import type { Dialog } from '../shared/types.js'
+import {
+  lineIdsForPanelGroup,
+  mergeStoryStamp,
+  storyStampForDialog,
+} from '../shared/film-story-stamp.js'
 
 export type StagePiece = {
   buffer: Buffer
@@ -509,6 +514,10 @@ export async function acceptFilmStageBeautify(
   const next = withPanel(board, panelId, {
     stageBeautifyUrl: url,
     stageBeautifyOwn: true,
+    storyStamp: mergeStoryStamp(
+      panel.storyStamp,
+      storyStampForDialog(dialog, panel.lineIds ?? []),
+    ),
     stageBeautifyPendingUrl: undefined,
     stageBeautifyLayout: stageLayoutKey({
       backgroundUrl: panel.background.imageUrl,
@@ -597,10 +606,19 @@ export async function acceptStageSceneBase(
   const url = master.stageSceneBasePendingUrl?.trim()
   if (!url) throw new Error('Kein Vorschlag zum Übernehmen.')
   const place = placeOf(dialog, board, master)
-  const next = withPanel(board, master.id, {
+  const groupIds = group?.panelIds ?? [master.id]
+  const stamp = storyStampForDialog(dialog, lineIdsForPanelGroup(board, groupIds))
+  let next = withPanel(board, master.id, {
     stageSceneBaseUrl: url,
     stageSceneBasePendingUrl: undefined,
+    storyStamp: mergeStoryStamp(master.storyStamp, stamp),
   })
+  for (const id of groupIds) {
+    if (id === master.id) continue
+    const panel = next.panels.find((item) => item.id === id)
+    if (!panel) continue
+    next = withPanel(next, id, { storyStamp: mergeStoryStamp(panel.storyStamp, stamp) })
+  }
   const updated = await updateDialog(
     dialogId,
     userId,

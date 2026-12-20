@@ -23,9 +23,10 @@ import {
   GOOGLE_MONTH_CAP_DE,
   googleCreditMessageDe,
 } from '../shared/google-credit.ts'
-import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.ts'
+import { boardFollowsDialog, type FilmStoryboard, type FilmStoryboardPanel } from '../shared/film-storyboard.ts'
 import type { Dialog } from '../shared/types.ts'
 import { livingJobs } from '../shared/film-mimic.ts'
+import { storyTextHash } from '../shared/film-story-stamp.ts'
 
 function fail(msg: string): never {
   console.error(`FAIL: ${msg}`)
@@ -136,6 +137,64 @@ if (paintedGuide.steps.find((s) => s.id === 'pictures')?.state !== 'done') {
 const scene = scenePictureStatus(painted, paintedBoard, 's1')
 if (scene.action !== 'done') fail(`Szene sollte fertig sein: ${scene.reason}`)
 
+const captionBoard: FilmStoryboard = {
+  ...paintedBoard,
+  panels: paintedBoard.panels.map((item) =>
+    item.id === 'p1'
+      ? { ...item, caption: 'Julien und Tara schlendern durch den Weihnachtsmarkt.' }
+      : item,
+  ),
+}
+const captionGuide = storyWorkflow(painted, captionBoard)
+if (captionGuide.steps.find((s) => s.id === 'pictures')?.state === 'stale') {
+  fail('Caption ohne Stempel ist nicht veraltet')
+}
+
+const changedNoStamp: Dialog = {
+  ...painted,
+  sections: [
+    {
+      id: 's1',
+      title: 'Park',
+      lines: [
+        { id: 'l1', speaker: 'Anna', text: '', nativeText: 'Ganz anderer Satz.', kind: 'speech' },
+        { id: 'l2', speaker: 'Ben', text: '', nativeText: 'Hallo du.', kind: 'speech' },
+      ],
+    },
+  ],
+} as Dialog
+const noStampGuide = storyWorkflow(changedNoStamp, paintedBoard)
+if (noStampGuide.steps.find((s) => s.id === 'pictures')?.state === 'stale') {
+  fail('ohne Stempel nicht veraltet')
+}
+if (noStampGuide.steps.find((s) => s.id === 'mimic')?.state === 'stale') {
+  fail('Mimik ohne Stempel nicht veraltet')
+}
+if (noStampGuide.steps.find((s) => s.id === 'translate')?.state === 'stale') {
+  fail('Übersetzung ohne Stempel nicht veraltet')
+}
+
+const otherSceneBoard: FilmStoryboard = {
+  ...paintedBoard,
+  panels: paintedBoard.panels.map((item) => ({ ...item, sceneId: 'andere', sectionId: 'andere', lineIds: ['x'] })),
+}
+if (boardFollowsDialog(otherSceneBoard, painted)) fail('Board folgt dem Dialog hier nicht')
+const followGuide = storyWorkflow(painted, otherSceneBoard)
+if (followGuide.steps.find((s) => s.id === 'pictures')?.state === 'stale') {
+  fail('boardFollowsDialog=false ist nicht alles veraltet')
+}
+
+const stampedBoard: FilmStoryboard = {
+  ...paintedBoard,
+  panels: paintedBoard.panels.map((item) =>
+    item.id === 'p1' ? { ...item, storyStamp: { l1: storyTextHash('Hallo.') } } : item,
+  ),
+}
+const matchGuide = storyWorkflow(painted, stampedBoard)
+if (matchGuide.steps.find((s) => s.id === 'pictures')?.state === 'stale') {
+  fail('passender Stempel ist nicht veraltet')
+}
+
 const staleDialog: Dialog = {
   ...painted,
   sections: [
@@ -149,11 +208,12 @@ const staleDialog: Dialog = {
     },
   ],
 } as Dialog
-const staleGuide = storyWorkflow(staleDialog, paintedBoard)
+const staleGuide = storyWorkflow(staleDialog, stampedBoard)
 const picStep = staleGuide.steps.find((s) => s.id === 'pictures')
-if (picStep?.state !== 'stale') fail('geänderter Text macht Bilder veraltet')
+if (picStep?.state !== 'stale') fail('geänderter Text mit Stempel macht Bilder veraltet')
 if (!picStep?.stale?.lines.includes('l1')) fail('veraltet nennt die Zeile')
 if (picStep.stale?.lines.includes('l2')) fail('unberührte Zeile bleibt')
+if (staleGuide.steps.find((s) => s.id === 'mimic')?.state !== 'stale') fail('Mimik folgt dem Text-Stempel')
 
 const living = livingJobs([
   { name: 'Anna', mood: 'spricht', url: 'https://example.com/a.png' },
@@ -237,11 +297,28 @@ async function live() {
       }
     }
     if (guide.regieQuestions) console.log(`  Regie: ${guide.regieQuestions} Fragen`)
+    const by = Object.fromEntries(guide.steps.map((s) => [s.id, s.state]))
+    if (id === 'ZjHRJouvWI33PAGFOfQI') {
+      if (by.pictures !== 'done') fail(`Jugendliche pictures=${by.pictures}`)
+      if (by.mimic !== 'open') fail(`Jugendliche mimic=${by.mimic}`)
+      if (by.translate !== 'done') fail(`Jugendliche translate=${by.translate}`)
+      if (by.audio !== 'done') fail(`Jugendliche audio=${by.audio}`)
+    }
+    if (id === 'wCV13vbBCiQLjaEHTeki') {
+      if (by.pictures !== 'done') fail(`Park pictures=${by.pictures}`)
+      if (by.mimic !== 'open') fail(`Park mimic=${by.mimic}`)
+      if (by.translate !== 'done') fail(`Park translate=${by.translate}`)
+      if (by.audio !== 'done') fail(`Park audio=${by.audio}`)
+    }
+    if (id === '2m18qOrApOPIyrpAIlZX') {
+      const stale = guide.steps.filter((s) => s.state === 'stale').map((s) => s.id)
+      if (stale.length) fail(`Le Cadeau veraltet: ${stale.join(', ')}`)
+    }
   }
 }
 
 console.log(
-  'OK: Preistabelle, leere Geschichte, Text ohne Bilder, veraltete Zeile, Mund 4K, Google-Fehler getrennt.',
+  'OK: Preistabelle, leere Geschichte, Stempel für veraltet, Mund 4K, Google-Fehler getrennt.',
 )
 void live().catch((err) => {
   console.error(err instanceof Error ? err.message : err)
