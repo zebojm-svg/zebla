@@ -62,7 +62,7 @@ import {
   type StillCatalogItem,
 } from '../shared/film-still-pack.ts'
 import { clientTimeoutMessage } from '../shared/api-timeout.ts'
-import { GOOGLE_CREDIT_DE } from '../shared/google-credit.ts'
+import { GOOGLE_BUSY_DE, GOOGLE_CREDIT_DE } from '../shared/google-credit.ts'
 import {
   buildFilmStillPrompt,
   stillEditHintPriorityEn,
@@ -695,8 +695,8 @@ if (stillEditPlannerGoogleHttpStatus(sdk402) !== 402) fail('Google 402 Payment R
 if (stillEditPlannerErrorDe(new Error(sdk402)) !== GOOGLE_CREDIT_DE) {
   fail('402 ist das aufgebrauchte Google-Guthaben, ohne noch einmal')
 }
-if (stillEditPlannerErrorDe(new Error('429 Too Many Requests')) !== GOOGLE_CREDIT_DE) {
-  fail('429 ist dasselbe Guthaben, ohne noch einmal')
+if (stillEditPlannerErrorDe(new Error('429 Too Many Requests')) !== GOOGLE_BUSY_DE) {
+  fail('429 ohne Quota ist kurz überlastet')
 }
 if (stillEditPlannerErrorDe(new Error('Your prepayment credits are depleted')) !== GOOGLE_CREDIT_DE) {
   fail('prepayment credits ist das Guthaben')

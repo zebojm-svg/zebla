@@ -146,6 +146,8 @@ export interface FilmStoryboardPanel {
     h: number
     moved?: boolean
   }
+  /** Text-Hash der Zeilen, als das Bild übernommen wurde. Ohne Stempel gilt das Bild nicht als veraltet. */
+  storyStamp?: Record<string, string>
   /** Schönes Bild der ganzen Szene. Liegt auf dem ersten Bild der Szene. */
   stageSceneBaseUrl?: string
   stageSceneBasePendingUrl?: string
@@ -982,6 +984,7 @@ export function buildBoardFromDrafts(
       stageLayoutOwn: prev?.stageLayoutOwn,
       stageFrame: prev?.stageFrame,
       stageSceneBaseUrl: prev?.stageSceneBaseUrl,
+      storyStamp: prev?.storyStamp,
       stageSceneBasePendingUrl: prev?.stageSceneBasePendingUrl,
       stagePeopleBoxes: prev?.stagePeopleBoxes,
       stageThingBoxes: prev?.stageThingBoxes,

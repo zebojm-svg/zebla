@@ -24,6 +24,7 @@ export function LineLanguageLayers({
   nativeSlot,
   missingNativeHint,
   missingTargetHint,
+  hideTarget,
 }: {
   nativeText?: string
   targetText?: string
@@ -36,6 +37,7 @@ export function LineLanguageLayers({
   nativeSlot?: ReactNode
   missingNativeHint?: string
   missingTargetHint?: string
+  hideTarget?: boolean
 }) {
   const { t } = useI18n()
   const native = (nativeText || '').trim()
@@ -75,7 +77,7 @@ export function LineLanguageLayers({
           ))}
       </div>
 
-      {speech ? (
+      {speech && !hideTarget ? (
         <>
           <div className="line-lang-block">
             <p className="line-lang-label">{t('editor.layerTarget')}</p>

@@ -3,6 +3,7 @@
  * Die Kamera-Regie (#271) ist ein Teil davon, kein zweites System.
  */
 
+import { PRICE_RAPPEN } from './price-table.js'
 import { appearanceText } from './film-figure-look.js'
 import { sameFigureName } from './film-figure-sheet.js'
 import { lineStoryText } from './film-dialog-native.js'
@@ -44,9 +45,9 @@ export const REGIE_MAX_BASE_PER_SCENE = 1
 export const REGIE_MAX_KI_IMAGES_PER_SCENE = 3
 
 /** Preistabelle: Aufsicht-Regie, Rappen. */
-export const REGIE_ROUND_RAPPEN = 14
-export const REGIE_VOICE_LOOK_RAPPEN = 5
-export const REGIE_VISION_RAPPEN = 0.5
+export const REGIE_ROUND_RAPPEN = PRICE_RAPPEN.textPro
+export const REGIE_VOICE_LOOK_RAPPEN = PRICE_RAPPEN.voiceLook
+export const REGIE_VISION_RAPPEN = PRICE_RAPPEN.regieVision
 
 export const REGIE_AUFSICHT_RULES = [
   'Du bist die Regie. Du liest das Ganze, bevor teure Bilder oder Stimmen entstehen.',
