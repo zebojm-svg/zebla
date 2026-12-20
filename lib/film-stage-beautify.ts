@@ -216,7 +216,7 @@ async function renderStageMockup(
   return compositeStagePng(pieces)
 }
 
-function peopleOnThisStage(
+export function peopleOnThisStage(
   panel: FilmStoryboardPanel,
   dialog?: Dialog,
 ): { names: string[]; people: Array<{ url: string; name: string; colorName?: string }> } {
@@ -275,7 +275,7 @@ function planKeyFor(dialog: Dialog, board: FilmStoryboard, panelId: string): str
   return scenePlanRows(dialog, board).rows.find((row) => row.panelId === panelId)?.placeKey ?? ''
 }
 
-function placeOf(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
+export function placeOf(dialog: Dialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
   return stagePlaceForPanel(panel, stageCatalog(dialog), planKeyFor(dialog, board, panel.id))
 }
 
@@ -357,12 +357,12 @@ async function loadPlannedRefs(
   return loaded
 }
 
-async function uploadPng(buffer: Buffer, path: string): Promise<string> {
+export async function uploadPng(buffer: Buffer, path: string): Promise<string> {
   const { savePublicImage } = await import('./image-storage.js')
   return savePublicImage(buffer, path, 'image/png')
 }
 
-async function loadOwnedBoard(
+export async function loadOwnedBoard(
   dialogId: string,
   userId: string,
   profile?: UserProfile | null,
@@ -411,7 +411,7 @@ function withPanel(
 }
 
 /** Frisch lesen und nur dieses eine Bild anfassen, direkt vor dem Schreiben. */
-async function savePanelPatch(
+export async function savePanelPatch(
   dialogId: string,
   userId: string,
   panelId: string,
@@ -685,7 +685,7 @@ export async function acceptUploadedSceneBase(
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
 }
 
-function planSeatText(dialog: Dialog, board: FilmStoryboard, master: FilmStoryboardPanel): string {
+export function planSeatText(dialog: Dialog, board: FilmStoryboard, master: FilmStoryboardPanel): string {
   const rows = scenePlanRows(dialog, board).rows
   const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(master.id))
   const ids = new Set(group?.panelIds ?? [master.id])
@@ -711,7 +711,7 @@ function planPose(
   return undefined
 }
 
-function sceneMasterOf(dialog: Dialog, board: FilmStoryboard, panelId: string) {
+export function sceneMasterOf(dialog: Dialog, board: FilmStoryboard, panelId: string) {
   const found = board.panels.find((item) => item.id === panelId)
   if (!found) return undefined
   const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(found.id))

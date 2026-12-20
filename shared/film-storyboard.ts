@@ -60,6 +60,7 @@ export type StageShoulderShot = {
 }
 
 export type { MimicMood, StageMimicShot } from './film-mimic.js'
+export type { StageViewShot } from './film-blickwinkel.js'
 
 export type FilmMatchKind = 'reuse' | 'transform' | 'missing'
 export type FilmDepth = 'foreground' | 'mid' | 'background'
@@ -159,6 +160,8 @@ export interface FilmStoryboardPanel {
   stageShoulderShots?: StageShoulderShot[]
   /** Drei Nahaufnahmen pro Person: spricht, hört zu, denkt nach. Liegt auf dem ersten Bild der Szene. */
   stageMimicShots?: StageMimicShot[]
+  /** Neue Blickwinkel derselben Szene, gemalt. Liegt auf dem ersten Bild der Szene. */
+  stageViewShots?: import('./film-blickwinkel.js').StageViewShot[]
   /** Beide halbnah: der Mund nur dieser Person, dasselbe Grundbild. */
   stageBenchMouths?: Array<{ name: string; url?: string }>
   /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
@@ -990,6 +993,7 @@ export function buildBoardFromDrafts(
       stageThingBoxes: prev?.stageThingBoxes,
       stageShoulderShots: prev?.stageShoulderShots,
       stageMimicShots: prev?.stageMimicShots,
+      stageViewShots: prev?.stageViewShots,
       stageBenchMouths: prev?.stageBenchMouths,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
