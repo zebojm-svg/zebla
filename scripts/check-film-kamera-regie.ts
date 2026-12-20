@@ -223,7 +223,7 @@ if (mimicCostRappen(2) !== 6.8) fail('Kosten: 3,4 Rappen je Gesicht')
 if (!CAMERA_SHOT_RULES.includes('Schuss–Gegenschuss') || !CAMERA_SHOT_RULES.includes('keine Spiegelungen')) {
   fail('die Regeln stehen im Prompt')
 }
-if (!CAMERA_SHOT_RULES.includes('jede 4. Dialogzeile') || !CAMERA_SHOT_RULES.includes('genau dieses Ding')) {
+if (!CAMERA_SHOT_RULES.includes('jede 3. Dialogzeile') || !CAMERA_SHOT_RULES.includes('genau dieses Ding')) {
   fail('Anteile und Ding-in-der-Zeile stehen im Prompt')
 }
 
@@ -348,7 +348,7 @@ function report(title: string, dialog: Dialog) {
     `${title}: ${storyLines.length} Zeilen, ${worlds.length} Szenen, ${speakers} sprechende Personen, ${countShotCuts(stills)} Bildwechsel, ${faces} Gesichter in der Regie.`,
   )
   console.log(
-    `Kennzahl: mimik spricht ${stats.mimicSpeak}/${stats.speech}, Reaktionen ${stats.reactions}, schwenk/zoom ${stats.schwenkZoom}, Regel ${stats.fallback}. Ziel Cadeau: Regel 0–2, mimik spricht ≤ 25, Reaktionen ≥ 8, schwenk/zoom ≥ 4.`,
+    `Kennzahl: mimik spricht ${stats.mimicSpeak}/${stats.speech}, Reaktionen ${stats.reactions}, schwenk/zoom ${stats.schwenkZoom}, Regel ${stats.fallback}. Ziel Cadeau: Regel 0–2, Reaktionen höchstens jede 3. Dialogzeile, schwenk/zoom ≥ 4.`,
   )
   console.log(JSON.stringify(sample, null, 2))
 }
