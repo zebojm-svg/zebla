@@ -145,6 +145,7 @@ import {
   acceptFilmStageBeautify,
   acceptShoulderShot,
   acceptStageSceneBase,
+  acceptUploadedSceneBase,
   assertShoulderReady,
   assertStagePlaceDrawn,
   beautifyFilmStage,
@@ -186,7 +187,6 @@ import {
 } from '../lib/film-stage-places.js'
 import { drawStageRoom, saveStageStyle } from '../lib/film-stage-rooms.js'
 import {
-  drawFigureSheet,
   drawOneFigurePose,
   dropInvalidSheetPoses,
   recutFigureSheet,
@@ -195,6 +195,13 @@ import {
   suggestEmptyLooks,
   suggestFigurePoses,
 } from '../lib/film-figure-sheet.js'
+import {
+  drawFigureCard,
+  saveFigureClothing,
+  setFigureLibraryUse,
+  syncOwnerFigureCards,
+  uploadFigureCard,
+} from '../lib/film-figure-card.js'
 import {
   konfigAdopt,
   konfigApplyLookDe,
@@ -3160,6 +3167,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    if (route === 'film-stage-scene-upload' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, dataUrl } = req.body as {
+        dialogId?: string
+        panelId?: string
+        dataUrl?: string
+      }
+      if (!dialogId?.trim() || !panelId?.trim() || !dataUrl?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und Bild fehlen.' })
+        return
+      }
+      const uploaded = await acceptUploadedSceneBase(
+        dialogId.trim(),
+        user.uid,
+        panelId.trim(),
+        dataUrl.trim(),
+        profile,
+      )
+      try {
+        await gateAi(user.uid)
+        const found = await findStageScenePeople(dialogId.trim(), user.uid, panelId.trim(), profile)
+        res.json(found)
+      } catch {
+        res.json(uploaded)
+      }
+      return
+    }
+
     if (route === 'film-stage-scene-beautify-discard' && req.method === 'POST') {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
@@ -3489,7 +3525,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
       await gateAi(user.uid)
-      const { dialogId, name, poses, note } = req.body as {
+      const { dialogId, name, note } = req.body as {
         dialogId?: string
         name?: string
         poses?: Array<{ id?: string; text?: string }>
@@ -3499,13 +3535,82 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         res.status(400).json({ error: 'dialogId und name fehlen.' })
         return
       }
-      const result = await drawFigureSheet(
+      const result = await drawFigureCard(
         dialogId.trim(),
         user.uid,
         name.trim(),
         profile,
-        Array.isArray(poses) ? poses : undefined,
         typeof note === 'string' ? note : undefined,
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-figure-cards-sync' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      const result = await syncOwnerFigureCards(
+        user.uid,
+        typeof dialogId === 'string' ? dialogId : undefined,
+        profile,
+      )
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-figure-upload' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, name, dataUrl } = req.body as {
+        dialogId?: string
+        name?: string
+        dataUrl?: string
+      }
+      if (!dialogId?.trim() || !name?.trim() || !dataUrl?.trim()) {
+        res.status(400).json({ error: 'dialogId, name und Bild fehlen.' })
+        return
+      }
+      const result = await uploadFigureCard(dialogId.trim(), user.uid, name.trim(), dataUrl.trim(), profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-figure-clothing' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, name, clothing } = req.body as {
+        dialogId?: string
+        name?: string
+        clothing?: string
+      }
+      if (!dialogId?.trim() || !name?.trim() || typeof clothing !== 'string') {
+        res.status(400).json({ error: 'dialogId, name und clothing fehlen.' })
+        return
+      }
+      const result = await saveFigureClothing(dialogId.trim(), user.uid, name.trim(), clothing, profile)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-figure-use' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, name, useLibrary } = req.body as {
+        dialogId?: string
+        name?: string
+        useLibrary?: boolean
+      }
+      if (!dialogId?.trim() || !name?.trim() || typeof useLibrary !== 'boolean') {
+        res.status(400).json({ error: 'dialogId, name und useLibrary fehlen.' })
+        return
+      }
+      const result = await setFigureLibraryUse(
+        dialogId.trim(),
+        user.uid,
+        name.trim(),
+        useLibrary,
+        profile,
       )
       res.json(result)
       return
@@ -3872,7 +3977,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         basisId?: string
         prompt?: string
       }
-      if (!type || !name?.trim() || (type !== 'sound' && !imageUrl?.trim())) {
+      if (!type || !name?.trim() || (type !== 'sound' && type !== 'prop' && !imageUrl?.trim())) {
         res.status(400).json({ error: 'Typ, Name und Bild-URL fehlen.' })
         return
       }

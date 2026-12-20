@@ -11,6 +11,8 @@ export type HelpTopic =
   | 'mimic'
   | 'living'
   | 'voices'
+  | 'figureCard'
+  | 'uploadBase'
 
 const PARTS = ['what', 'out', 'choice', 'cost', 'ifNot'] as const
 

@@ -22,7 +22,7 @@ import { scenePlanRows } from '../../shared/film-stage-plan'
 import { sceneBaseUrl, stageSceneGroups } from '../../shared/film-stage-scene'
 import { stageCatalog } from '../../shared/film-stage-places'
 import { roomPlateFor } from '../../shared/film-stage-rooms'
-import { sameFigureName } from '../../shared/film-figure-sheet'
+import { figureTemplateUrl } from '../../shared/film-figure-card'
 import { getStoryStylePrompt } from '../../shared/story-art-styles'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -107,7 +107,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
       }
       const still = sheetsWithoutLook(currentDialog, currentBoard)
       if (still.length) {
-        throw new Error(`Aussehen von ${still.join(' und ')} fehlt. Der Bogen wurde nicht gezeichnet.`)
+        throw new Error(`Aussehen von ${still.join(' und ')} fehlt. Die Karte wurde nicht gemalt.`)
       }
     }
     try {
@@ -163,12 +163,12 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
         currentBoard = drawn.board
         onUpdated(currentDialog, currentBoard)
       }
-      label = 'Figurenbogen'
+      label = 'Figurenkarte'
       await ensureLooks()
       const names = sheetsToDraw(currentDialog, currentBoard)
       for (let i = 0; i < names.length; i++) {
-        label = `Figurenbogen ${names[i]}`
-        setStep(`Figurenbogen ${i + 1} von ${names.length} …`)
+        label = `Figurenkarte ${names[i]}`
+        setStep(`Figurenkarte ${i + 1} von ${names.length} …`)
         const drawn = await api.ai.filmStageFigure(dialog.id, names[i]!)
         currentDialog = await keepStyle(drawn.dialog)
         currentBoard = drawn.board
@@ -276,14 +276,14 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
   const redoSheet = async (name: string, note?: string) => {
     if (locked) return
     setError('')
-    setStep('Figurenbogen nochmals …')
+    setStep('Figurenkarte nochmals …')
     onBusy(true)
     try {
       const drawn = await api.ai.filmStageFigure(dialog.id, name, undefined, note)
       onUpdated(drawn.dialog, drawn.board)
       setNotes((prev) => ({ ...prev, [`figur:${name}`]: '' }))
     } catch (err) {
-      fail(err, 'Der Figurenbogen konnte nicht nochmals gezeichnet werden.')
+      fail(err, 'Die Figurenkarte konnte nicht nochmals gezeichnet werden.')
     } finally {
       setStep('')
       onBusy(false)
@@ -446,8 +446,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
               )
             })}
             {figures.map((name) => {
-              const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
-              const url = sheet?.sheetUrl?.trim()
+              const url = figureTemplateUrl(dialog, name)
               return (
                 <div key={name} className="film-evening-card">
                   <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('figur', name))}>

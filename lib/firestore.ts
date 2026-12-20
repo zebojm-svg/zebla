@@ -78,6 +78,7 @@ interface DialogDoc {
   stageRooms?: Dialog['stageRooms']
   stagePlaces?: Dialog['stagePlaces']
   stageFigures?: Dialog['stageFigures']
+  stageFigureCards?: Dialog['stageFigureCards']
   stageFigurePoses?: Dialog['stageFigurePoses']
   stageLooks?: Dialog['stageLooks']
   stageScenePlan?: Dialog['stageScenePlan']
@@ -150,6 +151,7 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     stageRooms: data.stageRooms ?? null,
     stagePlaces: data.stagePlaces ?? null,
     stageFigures: data.stageFigures ?? null,
+    stageFigureCards: data.stageFigureCards ?? null,
     stageFigurePoses: data.stageFigurePoses ?? null,
     stageLooks: data.stageLooks ?? null,
     stageScenePlan: data.stageScenePlan ?? null,
@@ -488,6 +490,7 @@ export async function updateDialog(
     stageRooms: Dialog['stageRooms']
     stagePlaces: Dialog['stagePlaces']
     stageFigures: Dialog['stageFigures']
+    stageFigureCards: Dialog['stageFigureCards']
     stageFigurePoses: Dialog['stageFigurePoses']
     stageLooks: Dialog['stageLooks']
     stageScenePlan: Dialog['stageScenePlan']
@@ -584,6 +587,7 @@ export async function updateDialog(
     stageRooms: pick(data.stageRooms, existing.stageRooms ?? undefined),
     stagePlaces: pick(data.stagePlaces, existing.stagePlaces ?? undefined),
     stageFigures: pick(data.stageFigures, existing.stageFigures ?? undefined),
+    stageFigureCards: pick(data.stageFigureCards, existing.stageFigureCards ?? undefined),
     stageFigurePoses: pick(data.stageFigurePoses, existing.stageFigurePoses ?? undefined),
     stageLooks: pick(data.stageLooks, existing.stageLooks ?? undefined),
     stageScenePlan: pick(data.stageScenePlan, existing.stageScenePlan ?? undefined),
@@ -760,6 +764,9 @@ export async function cloneDialog(
     stageFigures: source.stageFigures
       ? JSON.parse(JSON.stringify(source.stageFigures))
       : undefined,
+    stageFigureCards: source.stageFigureCards
+      ? JSON.parse(JSON.stringify(source.stageFigureCards))
+      : undefined,
     stageFigurePoses: source.stageFigurePoses
       ? JSON.parse(JSON.stringify(source.stageFigurePoses))
       : undefined,
@@ -834,6 +841,9 @@ async function forkOpenEdit(
     stageRooms: snap.stageRooms ? JSON.parse(JSON.stringify(snap.stageRooms)) : undefined,
     stagePlaces: snap.stagePlaces ? JSON.parse(JSON.stringify(snap.stagePlaces)) : undefined,
     stageFigures: snap.stageFigures ? JSON.parse(JSON.stringify(snap.stageFigures)) : undefined,
+    stageFigureCards: snap.stageFigureCards
+      ? JSON.parse(JSON.stringify(snap.stageFigureCards))
+      : undefined,
     stageFigurePoses: snap.stageFigurePoses
       ? JSON.parse(JSON.stringify(snap.stageFigurePoses))
       : undefined,

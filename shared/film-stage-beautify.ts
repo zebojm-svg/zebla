@@ -4,6 +4,8 @@
  * Personen, die nicht auf dieser Bühne stehen, kommen nicht in den Text.
  */
 
+import { characterCardPreface } from './film-figure-card.js'
+
 /** Bilder an Gemini, die Bühne mitgezählt. Darüber wird gekürzt, nicht abgebrochen. */
 export const STAGE_BEAUTIFY_MAX_IMAGES = 6
 
@@ -69,18 +71,22 @@ function cleanUrl(url: string | undefined): string {
   return url?.trim() ?? ''
 }
 
-export type BeautifyPersonRef = { url: string; name: string; colorName?: string; animal?: boolean }
+export type BeautifyPersonRef = { url: string; name: string; colorName?: string; animal?: boolean; fromCard?: boolean }
 
 const ANIMAL_SMALL_LINE =
   'This animal is small, at the people\'s feet. Use only its look. Ignore the sheet layout.'
+
+function personPreface(person: BeautifyPersonRef): string {
+  return person.fromCard
+    ? characterCardPreface(person.name, person.colorName)
+    : characterSheetPreface(person.name, person.colorName)
+}
 
 function personRef(person: BeautifyPersonRef, small = false): PlannedBeautifyRef {
   return {
     kind: 'people',
     url: person.url,
-    preface: small
-      ? `${ANIMAL_SMALL_LINE} ${characterSheetPreface(person.name, person.colorName)}`
-      : characterSheetPreface(person.name, person.colorName),
+    preface: small ? `${ANIMAL_SMALL_LINE} ${personPreface(person)}` : personPreface(person),
     ...(small ? { small: true } : {}),
   }
 }

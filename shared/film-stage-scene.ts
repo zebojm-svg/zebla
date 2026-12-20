@@ -13,6 +13,7 @@ import {
   sceneWantsMimic,
   type MimicMood,
 } from './film-mimic.js'
+import { figureHasTemplate } from './film-figure-card.js'
 import { appearanceText } from './film-figure-look.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { panelsBeforeArrival, planLinesFromBoard, scenePlanRows } from './film-stage-plan.js'
@@ -410,7 +411,21 @@ type GuestDialog = {
   id: string
   stageLooks?: Parameters<typeof appearanceText>[0]['stageLooks']
   stageFigures?: Array<{ name: string; sheetUrl?: string }> | null
+  stageFigureCards?: Array<{ name: string; cardUrl?: string; declined?: boolean }> | null
   sections?: Array<{ lines: GuestLine[] }>
+}
+
+function templateNames(dialog: GuestDialog): string[] {
+  const names: string[] = []
+  for (const figure of dialog.stageFigures ?? []) {
+    if (figure.name.trim() && figureHasTemplate(dialog, figure.name)) names.push(figure.name.trim())
+  }
+  for (const card of dialog.stageFigureCards ?? []) {
+    const name = card.name.trim()
+    if (!name || names.some((have) => sameFigureName(have, name))) continue
+    if (figureHasTemplate(dialog, name)) names.push(name)
+  }
+  return names
 }
 type GuestPanel = { id: string; lineIds?: string[]; caption?: string; imageCue?: string }
 
@@ -427,9 +442,7 @@ export function sheetGuestsForScene(
 ): SheetGuest[] {
   if (planned?.length) {
     const guests: SheetGuest[] = []
-    for (const figure of dialog.stageFigures ?? []) {
-      const name = figure.name.trim()
-      if (!name || !figure.sheetUrl?.trim()) continue
+    for (const name of templateNames(dialog)) {
       if (!planned.some((have) => sameFigureName(have, name))) continue
       if (guests.some((have) => sameFigureName(have.name, name))) continue
       guests.push({ name, animal: isAnimalFigure(dialog, name) })
@@ -453,9 +466,7 @@ export function sheetGuestsForScene(
   }
   const blob = bits.join('\n')
   const guests: SheetGuest[] = []
-  for (const figure of dialog.stageFigures ?? []) {
-    const name = figure.name.trim()
-    if (!name || !figure.sheetUrl?.trim()) continue
+  for (const name of templateNames(dialog)) {
     const named =
       speakers.some((speaker) => sameFigureName(speaker, name)) || nameInScene(blob, name)
     if (!named || guests.some((have) => sameFigureName(have.name, name))) continue
@@ -477,10 +488,12 @@ export function withoutUnplannedFigures<T extends { placements: FilmPlacement[] 
   panel: T,
   planned: string[] | undefined,
   figures: Array<{ name: string; sheetUrl?: string }> | null | undefined,
+  cards?: Array<{ name: string; cardUrl?: string; declined?: boolean }> | null,
 ): T {
   if (!planned?.length) return panel
+  const dialog = { stageFigures: figures, stageFigureCards: cards }
   const placements = panel.placements.filter((item) => {
-    const figure = (figures ?? []).some((have) => have.sheetUrl?.trim() && sameFigureName(have.name, item.name))
+    const figure = figureHasTemplate(dialog, item.name)
     return !figure || planned.some((name) => sameFigureName(name, item.name))
   })
   return placements.length === panel.placements.length ? panel : { ...panel, placements }

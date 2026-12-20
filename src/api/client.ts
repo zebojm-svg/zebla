@@ -1027,6 +1027,42 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, name, poses, note }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmFigureCardsSync: (dialogId?: string) =>
+      request<{
+        dialog?: import('../types').Dialog
+        board?: import('../../shared/film-storyboard').FilmStoryboard
+        assets: import('../../shared/story-types').StoryLibraryAsset[]
+        figureStories: Record<string, number>
+        created: string[]
+        archived: number
+        beforeVisible: Array<{ id: string; name: string }>
+        afterVisible: Array<{ id: string; name: string }>
+      }>('/film-figure-cards-sync', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId }),
+      }),
+    filmStageFigureUpload: (dialogId: string, name: string, dataUrl: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>(
+        '/film-stage-figure-upload',
+        { method: 'POST', body: JSON.stringify({ dialogId, name, dataUrl }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageFigureClothing: (dialogId: string, name: string, clothing: string) =>
+      request<{ dialog: import('../types').Dialog }>('/film-stage-figure-clothing', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, name, clothing }),
+      }),
+    filmStageFigureUse: (dialogId: string, name: string, useLibrary: boolean) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-figure-use', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, name, useLibrary }),
+      }),
     filmStagePoses: (dialogId: string, name: string) =>
       request<{ dialog: import('../types').Dialog }>(
         '/film-stage-poses',
@@ -1105,6 +1141,15 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, panelId }),
       }),
+    filmStageSceneUpload: (dialogId: string, panelId: string, dataUrl: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>(
+        '/film-stage-scene-upload',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, dataUrl }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmStageSceneBeautifyDiscard: (dialogId: string, panelId: string) =>
       request<{
         dialog: import('../types').Dialog
@@ -1749,7 +1794,7 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ id }) },
       ),
     saveToLibrary: (input: {
-      type: 'character' | 'environment' | 'scene' | 'sound'
+      type: 'character' | 'environment' | 'scene' | 'prop' | 'sound'
       name: string
       description?: string
       imageUrl?: string

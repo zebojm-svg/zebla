@@ -15,10 +15,12 @@ import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 import { SmallImg } from './SmallImg'
 import { type StoryArtStyleId } from '../../shared/story-art-styles'
 import { emptyCatalogCast, type CatalogCast } from '../../shared/catalog-cast'
+import { sameFigureName } from '../../shared/film-figure-sheet'
 
 const KINDS: Array<{ id: CatalogKind; title: string; icon: StoryPictogramName }> = [
   { id: 'character', title: 'Figur', icon: 'person' },
-  { id: 'environment', title: 'Raum', icon: 'room' },
+  { id: 'environment', title: 'Ort', icon: 'room' },
+  { id: 'prop', title: 'Requisite', icon: 'chair' },
   { id: 'sound', title: 'Geräusch', icon: 'sound' },
 ]
 
@@ -26,15 +28,22 @@ function kindLabel(kind: CatalogKind): { field: string; button: string; hint: st
   if (kind === 'character') {
     return {
       field: 'Wie sieht die Figur aus?',
-      button: 'Referenzbild zeichnen',
-      hint: 'Das kostet ein Bild. Der Satz wird gespeichert und geht bei jeder neuen Sicht mit.',
+      button: 'Figurenkarte zeichnen',
+      hint: 'Ein Bild: Gesicht und die ganze Figur. Dasselbe gilt in jeder Geschichte.',
     }
   }
   if (kind === 'environment') {
     return {
-      field: 'Wie sieht der Raum aus?',
-      button: 'Raum zeichnen',
+      field: 'Wie sieht der Ort aus?',
+      button: 'Ort zeichnen',
       hint: 'Das kostet ein Bild. Fenster, Boden und Herd bleiben diese Referenz.',
+    }
+  }
+  if (kind === 'prop') {
+    return {
+      field: 'Wie sieht die Requisite aus?',
+      button: 'Requisite merken',
+      hint: 'Name und Satz. Ein Bild kommt, wenn du eines hochlädst oder aus einer Szene erntest.',
     }
   }
   return {
@@ -48,10 +57,12 @@ export function ReferenceCatalog({
   assets,
   onChange,
   dialogId,
+  figureStories,
 }: {
   assets: StoryLibraryAsset[]
   onChange: () => Promise<void> | void
   dialogId?: string
+  figureStories?: Record<string, number>
 }) {
   const [kind, setKind] = useState<CatalogKind>('character')
   const [name, setName] = useState('')
@@ -64,6 +75,7 @@ export function ReferenceCatalog({
   const [query, setQuery] = useState('')
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [cast, setCast] = useState<CatalogCast>(emptyCatalogCast)
+  const [showArchive, setShowArchive] = useState(false)
 
   useEffect(() => {
     if (!dialogId) return
@@ -150,6 +162,18 @@ export function ReferenceCatalog({
       .filter((group) => group.items.length > 0)
   }, [assets, needle])
   const sounds = assets.filter((asset) => asset.type === 'sound' && (!needle || catalogHay(asset).includes(needle)))
+  const props = assets.filter(
+    (asset) => asset.type === 'prop' && (!needle || catalogHay(asset).includes(needle)),
+  )
+
+  const storiesFor = (name: string): number => {
+    const counts = figureStories ?? {}
+    let n = 0
+    for (const [key, count] of Object.entries(counts)) {
+      if (sameFigureName(key, name)) n = Math.max(n, count)
+    }
+    return n
+  }
 
   const create = async () => {
     const trimmedName = name.trim()
@@ -161,9 +185,9 @@ export function ReferenceCatalog({
     setBusy(true)
     setError('')
     try {
-      if (kind === 'sound') {
+      if (kind === 'sound' || kind === 'prop') {
         await api.story.saveToLibrary({
-          type: 'sound',
+          type: kind,
           name: trimmedName,
           description: trimmedDescription,
           tags: [REFERENCE_TAG],
@@ -289,11 +313,17 @@ export function ReferenceCatalog({
                     </div>
                   )}
                   <span className="catalog-cover-name">{stack.displayName}</span>
-                  {stack.hidden.length > 0 ? (
-                    <span className="catalog-cover-more muted">{stack.hidden.length} weitere</span>
-                  ) : stack.cover.prompt ? (
-                    <span className="catalog-cover-more muted">Satz gespeichert</span>
-                  ) : null}
+                  {(() => {
+                    const n = storiesFor(stack.displayName)
+                    if (n === 1) return <span className="catalog-cover-more muted">in 1 Geschichte</span>
+                    if (n > 1) return <span className="catalog-cover-more muted">in {n} Geschichten</span>
+                    if (stack.hidden.length > 0) {
+                      return <span className="catalog-cover-more muted">{stack.hidden.length} weitere</span>
+                    }
+                    return stack.cover.prompt ? (
+                      <span className="catalog-cover-more muted">Satz gespeichert</span>
+                    ) : null
+                  })()}
                 </button>
                 {dialogId ? (
                   <button
@@ -376,7 +406,9 @@ export function ReferenceCatalog({
             className="input"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder={kind === 'character' ? 'Reto' : kind === 'environment' ? 'Küche' : 'Glas fällt'}
+            placeholder={
+              kind === 'character' ? 'Ramo' : kind === 'environment' ? 'Küche' : kind === 'prop' ? 'Bank' : 'Glas fällt'
+            }
           />
         </label>
         <label>
@@ -391,11 +423,13 @@ export function ReferenceCatalog({
                 ? 'Ein Glas fällt auf den Boden und zerspringt.'
                 : kind === 'character'
                   ? 'Junge, dunkle Haare, blaues Hemd'
-                  : 'Helle Küche, Gasherd, Fenster zur Strasse'
+                  : kind === 'prop'
+                    ? 'Holzbank im Park, schmale Lehne'
+                    : 'Helle Küche, Gasherd, Fenster zur Strasse'
             }
           />
         </label>
-        {kind !== 'sound' ? <StoryStylePicker value={styleId} onChange={setStyleId} compact /> : null}
+        {kind !== 'sound' && kind !== 'prop' ? <StoryStylePicker value={styleId} onChange={setStyleId} compact /> : null}
         <div>
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? '…' : copy.button}
@@ -422,32 +456,66 @@ export function ReferenceCatalog({
 
       {kind === 'character' ? (
         <>
-          {characterGroups.length === 0 && archiveGroups.length === 0 ? (
+          {characterGroups.length === 0 ? (
             <p className="muted">
               {needle
                 ? 'Nichts gefunden.'
-                : 'Noch keine neue Figur. Oben ein Referenzbild zeichnen. Der Satz wird mitgespeichert.'}
+                : 'Noch keine Figurenkarte. Oben eine Karte zeichnen oder in einer Geschichte anlegen.'}
             </p>
-          ) : characterGroups.length > 0 ? (
+          ) : (
             renderCharacterGroups(characterGroups, 'neu')
-          ) : null}
+          )}
           {archiveCount > 0 ? (
-            needle ? (
-              <section className="catalog-archive">
-                <h2>Archiv</h2>
-                {renderCharacterGroups(archiveGroups, 'archiv')}
-              </section>
-            ) : (
-              <details className="catalog-archive">
-                <summary>Archiv ({archiveCount})</summary>
-                <p className="muted">
-                  Bisherige Figuren. Sie bleiben für alte Filme. Neue Geschichten bekommen oben eine neue Figur.
-                </p>
-                {renderCharacterGroups(archiveGroups, 'archiv')}
-              </details>
-            )
+            <label className="catalog-archive-toggle">
+              <input
+                type="checkbox"
+                checked={showArchive}
+                onChange={(event) => setShowArchive(event.target.checked)}
+              />{' '}
+              Archiv zeigen ({archiveCount})
+            </label>
+          ) : null}
+          {showArchive && archiveCount > 0 ? (
+            <section className="catalog-archive">
+              <p className="muted">
+                Alte Posen und Bögen. Sie bleiben für alte Filme. Nicht gelöscht.
+              </p>
+              {renderCharacterGroups(archiveGroups, 'archiv')}
+            </section>
           ) : null}
         </>
+      ) : null}
+
+      {kind === 'prop' ? (
+        props.length === 0 ? (
+          <p className="muted">Noch keine Requisite. Oben den Namen merken, oder aus einer Szene ernten.</p>
+        ) : (
+          <div className="story-character-grid">
+            {props.map((asset) => (
+              <article key={asset.id} className="story-character-card catalog-card">
+                {asset.imageUrl ? (
+                  <SmallImg src={asset.imageUrl} alt={asset.name} />
+                ) : (
+                  <div className="catalog-sound-mark">
+                    <StoryPictogram name="chair" />
+                  </div>
+                )}
+                <p>{asset.name}</p>
+                {asset.description ? <p className="story-card-subtitle muted">{asset.description}</p> : null}
+                <div className="story-character-card-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={pendingId === asset.id}
+                    onClick={() => void remove(asset)}
+                  >
+                    Löschen
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )
       ) : null}
 
       {kind === 'environment' ? (

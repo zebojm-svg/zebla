@@ -10,6 +10,7 @@ import {
   libraryPoseKey,
   partitionLibraryCharacters,
 } from './library-identities.js'
+import { FIGURE_CARD_TAG, isFigureCard, splitCardCatalog, visibleCharacterTiles } from './film-figure-card.js'
 import { REFERENCE_TAG } from './reference-catalog.js'
 import type { StoryLibraryAsset } from './story-types.js'
 
@@ -109,9 +110,13 @@ export function styleLabelOf(styleId: string): string {
 }
 
 export function characterPlateTags(styleId: string | undefined, description: string): string[] {
-  const tags = [REFERENCE_TAG, 'standing-front', ...detailTags(description)]
+  const tags = [REFERENCE_TAG, FIGURE_CARD_TAG, 'standing-front', ...detailTags(description)]
   if (styleId && isStoryArtStyleId(styleId)) tags.push(`stil:${styleId}`)
   return tags
+}
+
+export function figureCardTags(styleId: string | undefined, description: string): string[] {
+  return characterPlateTags(styleId, description)
 }
 
 export function roomPlateTags(styleId: string | undefined, description: string): string[] {
@@ -150,6 +155,10 @@ function placeRank(placeId: PlaceId): number {
 }
 
 function pickCover(assets: StoryLibraryAsset[]): StoryLibraryAsset | undefined {
+  const cards = assets
+    .filter(isFigureCard)
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+  if (cards[0]) return cards[0]
   const standing = assets
     .filter(isStandingFull)
     .sort((a, b) => {
@@ -263,19 +272,21 @@ export function orderRooms(assets: StoryLibraryAsset[]): StyleGroup<RoomGroup>[]
 }
 
 /** Eine Figur ohne gespeicherten Zeichensatz ist eine bisherige Figur. */
-export function isArchivedFigure(asset: Pick<StoryLibraryAsset, 'type' | 'prompt'>): boolean {
-  return asset.type === 'character' && !(asset.prompt ?? '').trim()
+export function isArchivedFigure(asset: Pick<StoryLibraryAsset, 'type' | 'prompt' | 'tags'>): boolean {
+  if (asset.type !== 'character') return false
+  if (isFigureCard(asset)) return false
+  return !(asset.prompt ?? '').trim()
 }
 
-/** Neue Figuren bleiben im Katalog. Bisherige Figuren wandern ins Archiv. */
+/** Sichtbar: eine Karte pro Figur. Posen und alte Bögen liegen im Archiv. */
 export function splitCatalogArchive(assets: StoryLibraryAsset[]): {
   active: StoryLibraryAsset[]
   archive: StoryLibraryAsset[]
 } {
-  const archive = assets.filter(isArchivedFigure)
-  const archived = new Set(archive.map((asset) => asset.id))
-  return { active: assets.filter((asset) => !archived.has(asset.id)), archive }
+  return splitCardCatalog(assets)
 }
+
+export { visibleCharacterTiles }
 
 export function catalogHay(asset: StoryLibraryAsset): string {
   const text = [asset.name, asset.description ?? '', asset.prompt ?? '', ...(asset.tags ?? [])].join(' ')

@@ -4,7 +4,7 @@
  */
 
 export const PRICE_RAPPEN = {
-  /** Gutes Bildmodell, 4K — Grundbild, Ort, Figurenbogen, Mund im weiten Bild. */
+  /** Gutes Bildmodell, 4K — Grundbild, Ort, Figurenkarte, Mund im weiten Bild. */
   imageGood4k: 15,
   /** Gutes Bildmodell, 1K. */
   imageGood1k: 4,
@@ -26,6 +26,10 @@ export const PRICE_RAPPEN = {
   regieVision: 0.5,
   /** Nur Stimmen anschauen, ohne volle Regie. */
   voiceLook: 5,
+  /** Personen und Dinge im Grundbild finden. */
+  peopleLook: 1,
+  /** Eigenes Bild hochladen. */
+  upload: 0,
 } as const
 
 export type PriceKey = keyof typeof PRICE_RAPPEN

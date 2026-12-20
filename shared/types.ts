@@ -1,3 +1,4 @@
+import type { StageFigureCard } from './film-figure-card.js'
 import type { StageFigurePosePlan, StageFigureSheet } from './film-figure-sheet.js'
 import type { FilmPlan, FilmStoryboard } from './film-storyboard.js'
 import type { RegieReport } from './film-regie-aufsicht.js'
@@ -339,8 +340,10 @@ export interface Dialog {
   stageRooms?: { key: string; label: string; imageUrl: string; stammUrl?: string }[] | null
   /** Orte dieser Geschichte. Frei benannt. Leer heisst: ein Ort je Abschnitt. */
   stagePlaces?: { key: string; label: string }[] | null
-  /** Figurenbogen je Person: ein Blatt und die ausgeschnittenen Posen. */
+  /** Figurenbogen je Person (alt): ein Blatt und die ausgeschnittenen Posen. Fallback, wenn keine Karte. */
   stageFigures?: StageFigureSheet[] | null
+  /** Figurenkarte je Person: ein Bild, aus der Bibliothek oder für diese Geschichte. */
+  stageFigureCards?: StageFigureCard[] | null
   /** Posen, die diese Geschichte für die Figur braucht. Stehen und Sitzen sind immer dabei. */
   stageFigurePoses?: StageFigurePosePlan[] | null
   /** Aussehen je Person. Geht in den Figurenbogen und in die Personenbeschreibung. */

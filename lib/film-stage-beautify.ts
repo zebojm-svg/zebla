@@ -9,6 +9,7 @@ import { chatJsonWithImages } from './ai.js'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
+import { uploadDialogImage } from './image-storage.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel, sourceCropPixels } from '../shared/film-still-arrange.js'
 import {
   isFilmStoryboard,
@@ -34,7 +35,8 @@ import {
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
-import { appearanceText, wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
+import { appearanceForPaint, figureSourceKind, figureTemplateUrl } from '../shared/film-figure-card.js'
+import { wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import { watchBase } from '../shared/film-stage-scene.js'
@@ -226,11 +228,18 @@ function peopleOnThisStage(
     if (!name || seen.has(name.toLowerCase())) continue
     seen.add(name.toLowerCase())
     names.push(name)
-    const sheet = (dialog?.stageFigures ?? []).find((item) => sameFigureName(item.name, name))?.sheetUrl?.trim()
-    if (!sheet) continue
+    const url = dialog ? figureTemplateUrl(dialog, name) : ''
+    if (!url) continue
     const colorName = wearColorName(dialog ? wearColorsFor(dialog, [name])[0]?.color : undefined)
     const animal = dialog ? isAnimalFigure(dialog, name) : false
-    people.push({ url: sheet, name, ...(colorName ? { colorName } : {}), ...(animal ? { animal: true } : {}) })
+    const fromCard = dialog ? figureSourceKind(dialog, name) === 'card' : false
+    people.push({
+      url,
+      name,
+      ...(colorName ? { colorName } : {}),
+      ...(animal ? { animal: true } : {}),
+      ...(fromCard ? { fromCard: true } : {}),
+    })
   }
   return { names: uniqueNames(names), people }
 }
@@ -312,7 +321,7 @@ function promptForPanel(
     peopleNames: onStage.names,
     actions,
     appearances: onStage.names
-      .map((name) => ({ name, appearance: appearanceText(dialog, name) }))
+      .map((name) => ({ name, appearance: appearanceForPaint(dialog, name) }))
       .filter((item) => item.appearance),
   })
 }
@@ -451,7 +460,7 @@ export async function beautifyFilmStage(
   const sceneCast = <T extends FilmStoryboardPanel>(base: T): T =>
     sceneBase
       ? placeSheetGuests(
-          withoutUnplannedFigures(base, planned, dialog.stageFigures),
+          withoutUnplannedFigures(base, planned, dialog.stageFigures, dialog.stageFigureCards),
           sheetGuestsForScene(dialog, board.panels, guestIds, planned),
         )
       : base
@@ -619,6 +628,48 @@ export async function acceptStageSceneBase(
     if (!panel) continue
     next = withPanel(next, id, { storyStamp: mergeStoryStamp(panel.storyStamp, stamp) })
   }
+  const updated = await updateDialog(
+    dialogId,
+    userId,
+    {
+      filmStoryboard: normalizeFilmStoryboard(next),
+      stageRooms: rememberRoomStamm(dialog.stageRooms, place, url),
+    },
+    profile,
+  )
+  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
+    throw new Error('Das Grundbild konnte nicht gespeichert werden.')
+  }
+  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
+const UPLOAD_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp'])
+const UPLOAD_MAX = 20 * 1024 * 1024
+
+export async function acceptUploadedSceneBase(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  dataUrl: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const match = dataUrl.trim().match(/^data:([^;]+);base64,(.+)$/)
+  if (!match) throw new Error('Bitte ein PNG, JPG oder WebP.')
+  const mime = match[1].toLowerCase()
+  if (!UPLOAD_TYPES.has(mime)) throw new Error('Bitte ein PNG, JPG oder WebP.')
+  const bytes = Buffer.from(match[2], 'base64')
+  if (bytes.length > UPLOAD_MAX) throw new Error('Das Bild ist grösser als 20 MB.')
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const found = board.panels.find((item) => item.id === panelId)
+  if (!found) throw new Error('Dieses Bild gibt es nicht.')
+  const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(found.id))
+  const master = board.panels.find((item) => item.id === group?.panelIds[0]) ?? found
+  const url = await uploadDialogImage(dataUrl.trim(), dialogId, `grund-${master.id}`)
+  const place = placeOf(dialog, board, master)
+  const next = withPanel(board, master.id, {
+    stageSceneBaseUrl: url,
+    stageSceneBasePendingUrl: undefined,
+  })
   const updated = await updateDialog(
     dialogId,
     userId,

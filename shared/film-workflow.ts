@@ -228,7 +228,7 @@ export function prepareCostItems(dialog: Dialog, board: FilmStoryboard | null): 
   const places = placesToDraw(dialog).length
   if (places) items.push({ label: 'Orte', count: places, rappen: timesPrice(places, 'imageGood4k') })
   const sheets = sheetsToDraw(dialog, board).length
-  if (sheets) items.push({ label: 'Figurenbogen', count: sheets, rappen: timesPrice(sheets, 'imageGood4k') })
+  if (sheets) items.push({ label: 'Figurenkarte', count: sheets, rappen: timesPrice(sheets, 'imageGood4k') })
   return items
 }
 
@@ -432,7 +432,7 @@ export function scenePictureStatus(
     return { reason: 'Grundbild fehlt.', action: 'paint', rappen: timesPrice(1, 'imageGood4k') }
   }
   if (!master.stagePeopleBoxes?.length) {
-    return { reason: 'Personen im Grundbild noch nicht gefunden.', action: 'people', rappen: timesPrice(1, 'textFlash') }
+    return { reason: 'Personen im Grundbild noch nicht gefunden.', action: 'people', rappen: timesPrice(1, 'peopleLook') }
   }
   return { reason: 'Grundbild ist da.', action: 'done', rappen: 0 }
 }

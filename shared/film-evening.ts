@@ -3,8 +3,8 @@
  * Was schon da ist, bleibt. Keine Prüfschleife.
  */
 
+import { figureHasTemplate } from './film-figure-card.js'
 import { appearanceText, storedLook } from './film-figure-look.js'
-import { sameFigureName } from './film-figure-sheet.js'
 import { uniqueNames } from './film-stage-beautify.js'
 import { stageCatalog, type StagePlaceRef } from './film-stage-places.js'
 import { roomPlateFor } from './film-stage-rooms.js'
@@ -20,6 +20,7 @@ export type EveningDialog = Pick<
   | 'filmInventory'
   | 'stageLooks'
   | 'stageFigures'
+  | 'stageFigureCards'
   | 'stagePlaces'
   | 'stageRooms'
   | 'stageScenePlan'
@@ -63,10 +64,7 @@ export function placesToDraw(dialog: EveningDialog): StagePlaceRef[] {
 }
 
 export function sheetsToDraw(dialog: EveningDialog, board: FilmStoryboard | null): string[] {
-  return eveningFigureNames(dialog, board).filter((name) => {
-    const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
-    return !sheet?.sheetUrl?.trim()
-  })
+  return eveningFigureNames(dialog, board).filter((name) => !figureHasTemplate(dialog, name))
 }
 
 /** Bögen, für die der Aussehen-Satz noch fehlt. Die werden nicht gezeichnet. */

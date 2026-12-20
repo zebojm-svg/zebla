@@ -11,17 +11,14 @@ import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { uploadDialogImage } from './image-storage.js'
 import { saveStoryAsset } from './story-library.js'
 import {
-  STAGE_BEAUTIFY_LOOK_LINE,
   STAGE_BEAUTIFY_ONE_LOOK_LINE,
   STAGE_BEAUTIFY_STYLE_LINE,
-  leadWithFix,
 } from '../shared/film-stage-beautify.js'
 import { omitAbsentPeople, uniqueNames } from '../shared/film-stage-beautify.js'
 import {
   applySheetToPlacements,
   basePoseLines,
   cutIsWholeSheet,
-  figureSheetPrompt,
   keyFlatCell,
   SHEET_CUT_FAILED_DE,
   SHEET_CUT_REMOVED_DE,
@@ -90,16 +87,6 @@ async function sliceSheet(png: Buffer, expected: number): Promise<Array<Buffer |
     )
   }
   return cells
-}
-
-function lookUrl(board: FilmStoryboard, name: string): string | undefined {
-  for (const panel of board.panels) {
-    for (const pl of panel.placements) {
-      const url = pl.imageUrl?.trim()
-      if (url && sameFigureName(pl.name, name)) return url
-    }
-  }
-  return undefined
 }
 
 function upsertSheet(sheets: StageFigureSheet[] | null | undefined, sheet: StageFigureSheet): StageFigureSheet[] {
@@ -232,36 +219,6 @@ async function commitSheet(
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
 }
 
-/** Der Bogen bleibt ganz. Die Posenliste bleibt, es wird nichts ausgeschnitten. */
-async function saveWholeSheet(
-  dialogId: string,
-  userId: string,
-  profile: UserProfile | null | undefined,
-  canonical: string,
-  sheetUrl: string,
-  posePlan: StagePoseLine[],
-): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
-  const freshStart = await getDialog(dialogId, userId, profile)
-  if (!freshStart || !isFilmStoryboard(freshStart.filmStoryboard)) throw new Error('Kein Storyboard.')
-  const existing = (freshStart.stageFigures ?? []).find((item) => sameFigureName(item.name, canonical))
-  const sheets = upsertSheet(freshStart.stageFigures, {
-    name: canonical,
-    sheetUrl,
-    poses: existing?.poses ?? [],
-  })
-  const plans = upsertPlan(freshStart.stageFigurePoses, { name: canonical, poses: posePlan })
-  const updated = await updateDialog(
-    dialogId,
-    userId,
-    { stageFigures: sheets, stageFigurePoses: plans },
-    profile,
-  )
-  if (!updated || !isFilmStoryboard(updated.filmStoryboard)) {
-    throw new Error('Der Figurenbogen konnte nicht gespeichert werden.')
-  }
-  return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
-}
-
 /** Ein Text-Aufruf für diese eine Figur. Der Satz aus «Was stimmt nicht?» gilt zuerst. */
 export async function suggestOneLook(
   dialogId: string,
@@ -308,81 +265,11 @@ export async function drawFigureSheet(
   userId: string,
   personName: string,
   profile?: UserProfile | null,
-  poseLines?: Array<{ id?: string; text?: string } | string> | null,
+  _poseLines?: Array<{ id?: string; text?: string } | string> | null,
   note?: string,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
-  const name = personName.trim()
-  if (!name) throw new Error('Der Name fehlt.')
-  const loaded = await getDialog(dialogId, userId, profile)
-  if (!loaded || !isFilmStoryboard(loaded.filmStoryboard)) throw new Error('Kein Storyboard.')
-  let dialog = await ensureSeededLooks(loaded, userId, profile)
-  const board = normalizeFilmStoryboard(dialog.filmStoryboard)
-  const known = storyFigureNames(dialog, board)
-  const canonical = known.find((item) => sameFigureName(item, name))
-  if (!canonical) throw new Error(`«${name}» steht nicht in dieser Geschichte.`)
-
-  const others = known.filter((item) => !sameFigureName(item, canonical))
-  const styleSentence = omitAbsentPeople(
-    dialog.stageStyleSentence?.trim() || getStoryStylePrompt(dialog.paintStyleId),
-    others,
-  )
-  const planned = normalizePoseLines(
-    poseLines ??
-      dialog.stageFigurePoses?.find((item) => sameFigureName(item.name, canonical))?.poses ??
-      basePoseLines(),
-  )
-  if (!appearanceText(dialog, canonical).trim()) {
-    dialog = (await suggestOneLook(dialogId, userId, canonical, note, profile)).dialog
-  }
-  const appearance = appearanceText(dialog, canonical)
-  if (!appearance) {
-    throw new Error(`Aussehen von ${canonical} fehlt. Der Bogen wurde nicht gezeichnet.`)
-  }
-  const prompt = leadWithFix(
-    note,
-    figureSheetPrompt({
-      name: canonical,
-      styleSentence,
-      appearance,
-      poses: planned.map((pose) => ({ ...pose, text: omitAbsentPeople(pose.text, others) || pose.text })),
-    }),
-  )
-  const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }]
-  const styleUrl = dialog.stageStyleImageUrl?.trim()
-  if (styleUrl) {
-    const image = await fetchImageBuffer(styleUrl, 15_000)
-    if (image) {
-      parts.push({ text: STAGE_BEAUTIFY_STYLE_LINE })
-      parts.push({
-        inlineData: { mimeType: image.mimeType || 'image/png', data: image.buffer.toString('base64') },
-      })
-    }
-  }
-  if (!appearance) {
-    const look = lookUrl(board, canonical)
-    if (look) {
-      const image = await fetchImageBuffer(look, 15_000)
-      if (image) {
-        parts.push({ text: STAGE_BEAUTIFY_LOOK_LINE })
-        parts.push({
-          inlineData: { mimeType: image.mimeType || 'image/png', data: image.buffer.toString('base64') },
-        })
-      }
-    }
-  }
-
-  let painted: Buffer
-  try {
-    painted = await paintGeminiParts(parts)
-  } catch (err) {
-    throw new Error(stillEditImageErrorDe(err))
-  }
-  const sheetUrl = await uploadDialogImage(
-    `data:image/png;base64,${painted.toString('base64')}`,
-    dialogId,
-    `bogen-${canonical}`,
-  )
-  return saveWholeSheet(dialogId, userId, profile, canonical, sheetUrl, planned)
+  const { drawFigureCard } = await import('./film-figure-card.js')
+  return drawFigureCard(dialogId, userId, personName, profile, note)
 }
 
 /** Dasselbe Blatt noch einmal schneiden. Zeichnet nicht neu. */

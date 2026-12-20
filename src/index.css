@@ -6568,6 +6568,20 @@ html[dir='rtl'] .slideshow-topbar {
   gap: 0.5rem;
 }
 
+.catalog-archive-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.4rem);
+  margin: var(--space-4, 1rem) 0;
+  font-size: 0.95rem;
+}
+.catalog-archive-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
 .catalog-archive {
   margin-top: 1.5rem;
 }

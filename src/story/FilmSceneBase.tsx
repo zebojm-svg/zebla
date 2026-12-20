@@ -38,6 +38,8 @@ import {
 import { livingCostFromJobs } from '../../shared/film-workflow'
 import { timesPrice } from '../../shared/price-table'
 import { formatCostAbout } from '../lib/costEstimates'
+import { readImageFileAsDataUrl } from '../lib/readImageFile'
+import { downloadImageUrl } from '../utils/downloadImage'
 import { SmallImg } from './SmallImg'
 import { RedoFix } from './RedoFix'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
@@ -76,6 +78,7 @@ export function FilmSceneBase({
 }: Props) {
   const { t } = useI18n()
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
+  const baseFileRef = useRef<HTMLInputElement | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [baseNote, setBaseNote] = useState('')
@@ -188,6 +191,56 @@ export function FilmSceneBase({
     }, 400)
   }
   saveFrameRef.current = saveFrame
+
+  const paintBase = () => {
+    if (!drawn.url) {
+      setError(STAGE_PLACE_MISSING)
+      return
+    }
+    void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id))
+  }
+
+  const uploadOwnBase = (file: File | undefined) => {
+    if (!file) return
+    void run(async () => {
+      const dataUrl = await readImageFileAsDataUrl(file)
+      return api.ai.filmStageSceneUpload(dialog.id, panel.id, dataUrl)
+    })
+  }
+
+  const baseFileInput = (
+    <input
+      ref={baseFileRef}
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      hidden
+      onChange={(event) => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        uploadOwnBase(file)
+      }}
+    />
+  )
+
+  const baseUploadRow = (
+    <>
+      {baseFileInput}
+      <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => baseFileRef.current?.click()}>
+        {t('board.baseUpload')}
+      </button>
+      <HelpInfo topic="uploadBase" vars={{ cost: formatCostAbout(timesPrice(1, 'peopleLook'), t) }} />
+      {accepted ? (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy}
+          onClick={() => void downloadImageUrl(accepted, `${panel.id}-grundbild.png`)}
+        >
+          {t('board.download')}
+        </button>
+      ) : null}
+    </>
+  )
 
   const acceptBase = async () => {
     setBusy(true)
@@ -575,39 +628,19 @@ export function FilmSceneBase({
       )}
       {isMaster && hideMasterTools && !accepted && !pending ? (
         <>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={disabled || busy}
-            onClick={() => {
-              if (!drawn.url) {
-                setError(STAGE_PLACE_MISSING)
-                return
-              }
-              void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id))
-            }}
-          >
+          <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={paintBase}>
             {busy ? t('board.drawing') : t('board.base')}
           </button>
+          {baseUploadRow}
           <p className="muted">{t('board.baseHint')}</p>
         </>
       ) : null}
       {isMaster && !hideMasterTools ? (
         <>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={disabled || busy}
-            onClick={() => {
-              if (!drawn.url) {
-                setError(STAGE_PLACE_MISSING)
-                return
-              }
-              void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id))
-            }}
-          >
+          <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={paintBase}>
             {busy ? t('board.drawing') : t('board.base')}
           </button>
+          {baseUploadRow}
           <p className="muted">{t('board.baseHint')}</p>
           {pending ? (
             <div className="film-beautify-proposal">

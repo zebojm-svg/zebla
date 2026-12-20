@@ -346,20 +346,20 @@ if (figureImageIsSheet(280, 520)) fail('eine stehende Figur bleibt')
 if (figureImageIsSheet(420, 260)) fail('eine sitzende Figur bleibt')
 
 const src = readFileSync(new URL('../lib/film-figure-sheet.ts', import.meta.url), 'utf8')
+const cardSrc = readFileSync(new URL('../lib/film-figure-card.ts', import.meta.url), 'utf8')
 if (src.includes('judge') || src.includes('from-still')) fail('keine Prüfung, kein Ausschnitt aus einem Gruppenbild')
-if (!src.includes('STAGE_BEAUTIFY_STYLE_LINE') || !src.includes('STAGE_BEAUTIFY_LOOK_LINE')) {
-  fail('Beispiel nur als Stil, Aussehen nur als Aussehen')
-}
+if (!src.includes('STAGE_BEAUTIFY_STYLE_LINE')) fail('Beispiel nur als Stil')
+if (!cardSrc.includes('STAGE_BEAUTIFY_STYLE_LINE')) fail('Karte: Beispiel nur als Stil')
 const drawAt = src.indexOf('export async function drawFigureSheet')
 const drawFn = src.slice(drawAt, src.indexOf('export async function recutFigureSheet'))
-if (!drawFn.includes('paintGeminiParts') || drawFn.indexOf('paintGeminiParts') > drawFn.indexOf('saveWholeSheet')) {
-  fail('erst zeichnen, dann den ganzen Bogen speichern')
-}
+if (!drawFn.includes('drawFigureCard')) fail('Figurenbogen malt die Karte')
 if (drawFn.includes('sliceSheet')) fail('zeichnen schneidet den Bogen nicht')
-if (!drawFn.includes('if (!appearance)')) fail('gefülltes Aussehen nimmt kein altes Bühnenbild')
+if (!cardSrc.includes('paintGeminiParts')) fail('die Karte wird gemalt')
+if (!cardSrc.includes('if (!appearance)')) fail('gefülltes Aussehen nimmt kein altes Bühnenbild')
 const page = readFileSync(new URL('../src/story/FilmStageSetup.tsx', import.meta.url), 'utf8')
-if (!page.includes('Figurenbogen zeichnen') || !page.includes('Ausschnitte neu schneiden')) fail('Knopf fehlt')
-if (!page.includes('figureQueue') || !page.includes('Wartet …')) fail('Klicks auf den Figurenbogen warten in der Reihe')
+if (!page.includes('board.cardPaint') || !page.includes('Ausschnitte neu schneiden')) fail('Knopf fehlt')
+if (!page.includes('board.cardUpload') || !page.includes('board.download')) fail('Hochladen und Herunterladen fehlen')
+if (!page.includes('figureQueue') || !page.includes('Wartet …')) fail('Klicks auf die Figurenkarte warten in der Reihe')
 if (!page.includes('Aussehen von')) fail('Feld Aussehen fehlt')
 if (!page.includes('Posen aus der Geschichte') || !page.includes('Pose dazu')) fail('Posen-Knopf fehlt')
 if (!page.includes('gross ansehen')) fail('gross ansehen fehlt')
@@ -424,7 +424,11 @@ if (appearanceText({ id: PARK_DIALOG_ID, stageLooks: [{ name: 'Ramo', appearance
   fail('geleertes Aussehen bleibt leer')
 }
 if (appearanceText({ id: 'andere', stageLooks: null }, 'Ramo') !== '') fail('andere Geschichte ohne Text')
-if (!drawFn.includes('suggestOneLook') || drawFn.indexOf('suggestOneLook') > drawFn.indexOf('paintGeminiParts')) {
+const drawCardFn = cardSrc.slice(
+  cardSrc.indexOf('export async function drawFigureCard'),
+  cardSrc.indexOf('export async function uploadFigureCard'),
+)
+if (!drawCardFn.includes('suggestOneLook') || drawCardFn.indexOf('suggestOneLook') > drawCardFn.indexOf('paintGeminiParts')) {
   fail('fehlendes Aussehen wird zuerst vorgeschlagen, dann gezeichnet')
 }
 const oneLookFn = src.slice(src.indexOf('export async function suggestOneLook'), src.indexOf('export async function drawFigureSheet'))
