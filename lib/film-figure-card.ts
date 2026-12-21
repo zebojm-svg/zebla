@@ -194,7 +194,7 @@ export async function syncOwnerFigureCards(
     if (loaded && isFilmStoryboard(loaded.filmStoryboard)) {
       const shown = normalizeFilmStoryboard(loaded.filmStoryboard)
       const names = storyFigureNames(loaded, shown)
-      const cards = cardsToAttach(names, assets, loaded.stageFigureCards)
+      const cards = cardsToAttach(names, assets, loaded.stageFigureCards, loaded.stageFigures)
       const looks = [...(loaded.stageLooks ?? [])]
       for (const name of names) {
         const card = figureCardOf(cards, name)

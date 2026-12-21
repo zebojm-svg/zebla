@@ -13,7 +13,7 @@ export const STAGE_BEAUTIFY_MAX_IMAGES = 6
 const SHOULDER_MAX_IMAGES = 4
 
 export const STAGE_BEAUTIFY_BRIEF =
-  'Redraw this stage mock-up as a finished illustration. Keep EXACTLY: the same room, the same furniture in the same places, the same people, the same objects. Keep EXACTLY each person\'s position, size and facing direction. Arms, hands and posture may follow the action described for that person. Keep each facial expression exactly as on the stage. Do not add or remove any person or object. Make bodies, hands and furniture look natural. No text, no speech bubbles, no lettering or logos on clothes.'
+  'Redraw this stage mock-up as a finished illustration. Keep EXACTLY: the same room, the same furniture in the same places, the same people, the same objects. Keep EXACTLY each person\'s position, size and facing direction. Arms, hands and posture may follow the action described for that person. Keep each facial expression exactly as on the stage. Do not add or remove any person or object. Make bodies, hands and furniture look natural. No text, no speech bubbles, no lettering or logos on clothes. The small dark name tags above the figures on the mock-up are only labels: do not draw them, no dark bars, boxes or signs where they were.'
 
 export const STAGE_BEAUTIFY_ONE_LOOK_LINE =
   'ONLY the look of this person (face, hair, skin, clothes). Ignore their background completely.'
