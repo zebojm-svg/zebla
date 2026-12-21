@@ -10,6 +10,7 @@ export type StoryPictogramName =
   | 'sound'
   | 'mimic'
   | 'translate'
+  | 'dialog'
 
 const ICONS: Record<StoryPictogramName, { label: string; path: string }> = {
   text: {
@@ -51,6 +52,10 @@ const ICONS: Record<StoryPictogramName, { label: string; path: string }> = {
   mimic: {
     label: 'Mimik',
     path: 'M12 20a8 8 0 100-16 8 8 0 000 16zM8.5 10h.01M15.5 10h.01M8.5 14.5c1.2 1.5 5.8 1.5 7 0',
+  },
+  dialog: {
+    label: 'Dialog',
+    path: 'M4 5h11v8H8l-4 3V5zM15 9h5v8l-3-2h-6v-2',
   },
   translate: {
     label: 'Übersetzung',

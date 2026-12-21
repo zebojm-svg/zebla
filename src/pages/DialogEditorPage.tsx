@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { SmallImg } from '../story/SmallImg'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
@@ -21,6 +21,10 @@ import {
 import { translateTargetUntilDone, translateTimeoutHintDe } from '../lib/translateTarget'
 import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../story/FilmProjectNav'
 import { FilmGuide } from '../story/FilmGuide'
+import { FilmDialogTools } from '../story/FilmDialogTools'
+import { dialogRegieOf } from '../story/dialogRegie'
+import { shotLabel } from '../story/shotLabel'
+import { cameraChoicesFor, encodeCameraShot } from '../../shared/film-kamera-regie'
 import { HelpInfo } from '../components/HelpInfo'
 import { timesPrice } from '../../shared/price-table'
 import { EMPTY_FILM_TITLE, FILM_DRAFT_MODES, displayFilmTitle, isPlaceholderDraftSection } from '../../shared/film-draft'
@@ -40,8 +44,10 @@ import { patchFilmDraft } from '../lib/filmDraftSave'
 import { useQuietStoryOpen } from '../story/quietStoryOpen'
 import type { Dialog, DialogLineKind, FilmDraftMode, StoryMeta } from '../types'
 
-export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'translate' }) {
+export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog' | 'translate' }) {
   const { t, lang } = useI18n()
+  const navigate = useNavigate()
+  const [readingId, setReadingId] = useState('')
   const { id } = useParams<{ id: string }>()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   useQuietStoryOpen(dialog, setDialog, Boolean(dialog))
@@ -258,6 +264,9 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
   }
 
 
+  const regie = dialogRegieOf(dialog)
+  const lines = dialog.sections.reduce((n, section) => n + section.lines.length, 0)
+
   const saveLineCue = async (
     sectionId: string,
     lineId: string,
@@ -468,6 +477,18 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
 
       {/* Wer spielt mit + Räume + Licht: Schritt 2. Stimmen: Schritt 5. */}
 
+      {mode === 'dialog' ? (
+        <FilmDialogTools
+          dialog={dialog}
+          regie={regie}
+          disabled={!!busy}
+          onUpdated={setDialog}
+          onReading={(lineId) => {
+            setReadingId(lineId)
+            if (lineId) document.getElementById(`line-${lineId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          }}
+        />
+      ) : (
       <section className="panel dialog-meta-panel">
         <h2>{mode === 'translate' ? t('chrome.translate') : t('chrome.story')}</h2>
         {mode === 'story' ? (
@@ -518,34 +539,32 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
           </label>
         </details>
         <div className="dialog-meta-block">
-          <fieldset className="film-draft-modes">
+          <fieldset className="film-draft-modes is-compact">
             <legend>{t('editor.legend')}</legend>
-            {FILM_DRAFT_MODES.map((m) => (
-              <label key={m.id} className={`film-draft-mode${draftMode === m.id ? ' is-on' : ''}`}>
-                <input
-                  type="radio"
-                  name="editor-film-draft-mode"
-                  checked={draftMode === m.id}
-                  onChange={() => setDraftMode(m.id)}
-                />
-                <span>
-                  <strong>
-                    {m.id === 'embellish'
-                      ? t('editor.modeEmbellish')
-                      : m.id === 'ask'
-                        ? t('editor.modeAsk')
-                        : t('editor.modeLucky')}
-                  </strong>
-                  <span className="muted">
-                    {m.id === 'embellish'
-                      ? t('editor.modeEmbellishHint')
-                      : m.id === 'ask'
-                        ? t('editor.modeAskHint')
-                        : t('editor.modeLuckyHint')}
-                  </span>
-                </span>
-              </label>
-            ))}
+            <div className="film-draft-mode-row" role="radiogroup">
+              {FILM_DRAFT_MODES.map((m) => (
+                <label key={m.id} className={`film-draft-pill${draftMode === m.id ? ' is-on' : ''}`}>
+                  <input
+                    type="radio"
+                    name="editor-film-draft-mode"
+                    checked={draftMode === m.id}
+                    onChange={() => setDraftMode(m.id)}
+                  />
+                  {m.id === 'embellish'
+                    ? t('editor.modeEmbellish')
+                    : m.id === 'ask'
+                      ? t('editor.modeAsk')
+                      : t('editor.modeLucky')}
+                </label>
+              ))}
+            </div>
+            <p className="muted film-draft-mode-hint">
+              {draftMode === 'embellish'
+                ? t('editor.modeEmbellishHint')
+                : draftMode === 'ask'
+                  ? t('editor.modeAskHint')
+                  : t('editor.modeLuckyHint')}
+            </p>
           </fieldset>
           <div className="button-row">
             <button
@@ -599,6 +618,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
                   if (result.speechDirection) setSpeechDirectionDraft(result.speechDirection)
                   const n = d.sections.length
                   setStatus(t('editor.madeScenes', { n }))
+                  navigate(`/dialog/${d.id}/dialog`)
                 })
               }
             >
@@ -636,7 +656,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
             ) : error ? (
               <p className="alert alert-error">{error || targetFeedback || '0 Zeilen'}</p>
             ) : (
-              <p className="alert alert-warn">{targetFeedback || status || t('editor.noClick')}</p>
+              targetFeedback ? <p className="alert alert-warn">{targetFeedback}</p> : null
             )}
           </div>
           <p className="muted dialog-meta-hint">{t('editor.hint')}</p>
@@ -671,7 +691,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
             ) : error ? (
               <p className="alert alert-error">{error || targetFeedback || '0 Zeilen'}</p>
             ) : (
-              <p className="alert alert-warn">{targetFeedback || status || t('editor.noClick')}</p>
+              targetFeedback ? <p className="alert alert-warn">{targetFeedback}</p> : null
             )}
           </div>
         </div>
@@ -680,46 +700,24 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
         
       </section>
 
-      {mode === 'story' ? (
-      <section className="panel toolbar-panel" id="ki-werkzeuge">
-        <h2>{t('editor.tools')}</h2>
-        <div className="toolbar-grid">
-          <div className="tool-group">
-            <span className="tool-label">{t('editor.natural')}</span>
-            <p className="tool-hint muted">{t('editor.naturalHint')}</p>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={!!busy}
-              onClick={() =>
-                void runAction('natural-dialog', async () => {
-                  if (
-                    !(await confirmCost({
-                      title: t('editor.natural'),
-                      description: t('help.natural.cost', { cost: formatCostAbout(timesPrice(1, 'textFlash'), t) }),
-                      items: [{ label: t('editor.natural'), amount: formatCostAbout(timesPrice(1, 'textFlash'), t) }],
-                      totalHint: formatCostAbout(timesPrice(1, 'textFlash'), t),
-                    }))
-                  ) {
-                    return
-                  }
-                  const { dialog: next, changed } = await api.ai.naturalDialog(dialog.id)
-                  setDialog(next)
-                  setStatus(changed ? `${changed}` : t('editor.natural'))
-                })
-              }
-            >
-              {busy === 'natural-dialog' ? t('editor.thinking') : t('editor.natural')}
-            </button>
-            <HelpInfo topic="natural" vars={{ cost: formatCostAbout(timesPrice(1, 'textFlash'), t) }} />
-          </div>
-        </div>
-      </section>
-      ) : null}
+      )}
       
 
 
-      {dialog.sections.map((section) => (
+      {mode === 'story' ? (
+        lines > 0 ? (
+          <section className="panel film-dialog-link">
+            <p>{t('editor.dialogReady', { n: lines })}</p>
+            <Link className="btn btn-primary" to={`/dialog/${dialog.id}/dialog`}>
+              {t('editor.toDialog')}
+            </Link>
+          </section>
+        ) : null
+      ) : null}
+      {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.noPictures')}</p> : null}
+      {mode === 'dialog' ? <p className="muted">{t('dialog.editHint')}</p> : null}
+
+      {mode !== 'story' && dialog.sections.map((section) => (
         <section key={section.id} className="panel section-panel">
           <div className="section-header">
             <h2>{section.title}</h2>
@@ -731,8 +729,25 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
           )}
 
           <div className="dialog-lines">
-            {section.lines.map((line) => (
-              <div key={line.id} className="dialog-line">
+            {section.lines.map((line) => {
+              const info = mode === 'dialog' ? regie.byLine.get(line.id) : undefined
+              const choices = info ? cameraChoicesFor(info.world) : []
+              const cameraValue = info?.shot ? encodeCameraShot(info.shot) : ''
+              const thumb = mode === 'dialog' ? info?.thumbUrl || line.imageUrl : line.imageUrl
+              return (
+              <div key={line.id}>
+              {info?.sceneStart ? (
+                <div className="film-dialog-scene">
+                  <strong>{t('dialog.scene', { n: info.sceneStart.number })}</strong>
+                  {info.sceneStart.seeDe ? (
+                    <span>
+                      {' '}
+                      · {t('dialog.regieWord')}: {info.sceneStart.seeDe}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+              <div id={`line-${line.id}`} className={`dialog-line${readingId === line.id ? ' is-reading' : ''}`}>
                 <div className="dialog-line-body">
                   <div className="dialog-line-head">
                     <strong className="speaker">{shownSpeaker(line.speaker, t('chrome.narrator'))}</strong>
@@ -752,7 +767,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
                       <option value="action">{t('editor.lineAction')}</option>
                       <option value="narrator">{t('chrome.narrator')}</option>
                     </select>
-                    {mode === 'story' && inferDialogLineKind(line) === 'speech' ? (
+                    {mode === 'dialog' && inferDialogLineKind(line) === 'speech' ? (
                       <label className="checkbox-label dialog-line-thought">
                         <input
                           type="checkbox"
@@ -766,25 +781,80 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
                       </label>
                     ) : null}
                   </div>
+                  {mode === 'dialog' ? (
+                    <textarea
+                      key={`${line.id}-${lineGermanText(line, dialog.targetLanguage, dialog.sourceLanguage)}`}
+                      className="input dialog-line-edit"
+                      rows={2}
+                      defaultValue={lineGermanText(line, dialog.targetLanguage, dialog.sourceLanguage)}
+                      disabled={!!busy}
+                      onBlur={(e) => {
+                        const next = e.target.value.trim()
+                        const before = lineGermanText(line, dialog.targetLanguage, dialog.sourceLanguage).trim()
+                        if (!next || next === before) return
+                        void runAction(`text-${line.id}`, async () => {
+                          const { dialog: d } = await api.ai.rewriteLine(dialog.id, line.id, next)
+                          setDialog(d)
+                        })
+                      }}
+                    />
+                  ) : (
                   <LineLanguageLayers
                     nativeText={lineGermanText(
                       line,
                       dialog.targetLanguage,
                       dialog.sourceLanguage,
                     )}
-                    targetText={mode === 'story' ? '' : lineTargetText(
+                    targetText={mode !== 'translate' ? '' : lineTargetText(
                       line,
                       dialog.targetLanguage,
                       dialog.sourceLanguage,
                     )}
-                    birkenbihl={mode === 'story' ? undefined : line.birkenbihl}
+                    birkenbihl={mode !== 'translate' ? undefined : line.birkenbihl}
                     targetLanguage={dialog.targetLanguage}
                     sourceLanguage={dialog.sourceLanguage}
-                    showRomanization={mode !== 'story' && includeRomanization}
+                    showRomanization={mode === 'translate' && includeRomanization}
                     kind={inferDialogLineKind(line)}
-                    hideTarget={mode === 'story'}
+                    hideTarget={mode !== 'translate'}
                   />
-                  <div className="film-line-cues" hidden={mode !== 'story'}>
+                  )}
+                  {info ? (
+                    <div className="film-dialog-regie">
+                      <label>
+                        <span className="muted">{t('dialog.camera')}</span>
+                        <select
+                          className="input"
+                          value={choices.some((item) => item.value === cameraValue) ? cameraValue : ''}
+                          disabled={!!busy}
+                          onChange={(e) => {
+                            const picked = choices.find((item) => item.value === e.target.value)
+                            if (!picked) return
+                            void runAction(`shot-${line.id}`, async () => {
+                              const result = await api.ai.filmStageShotSave(dialog.id, line.id, picked.shot)
+                              setDialog(result.dialog)
+                            })
+                          }}
+                        >
+                          {cameraValue && !choices.some((item) => item.value === cameraValue) ? (
+                            <option value={cameraValue}>{info.shot ? shotLabel(info.shot, t) : t('dialog.camera')}</option>
+                          ) : (
+                            <option value="">{t('dialog.cameraAuto')}</option>
+                          )}
+                          {choices.map((choice) => (
+                            <option key={choice.value} value={choice.value}>
+                              {shotLabel(choice.shot, t)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {info.viewDe ? (
+                        <p className="film-dialog-view">
+                          <span className="muted">{t('dialog.viewLabel')}:</span> {info.viewDe}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <div className="film-line-cues" hidden={mode !== 'dialog'}>
                     <input
                       className="input"
                       defaultValue={line.cueImage ?? ''}
@@ -820,15 +890,11 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
                     />
                   </div>
                 </div>
-                {line.imageUrl && (
-                  <SmallImg
-                    src={line.imageUrl}
-                    alt=""
-                    className="line-thumb"
-                  />
-                )}
+                {thumb ? <SmallImg src={thumb} alt="" className="line-thumb" /> : null}
               </div>
-            ))}
+              </div>
+              )
+            })}
           </div>
         </section>
       ))}

@@ -567,7 +567,7 @@ export async function handleNaturalDialog(req: VercelRequest, res: VercelRespons
     const profile = await requireProfile(user.uid)
     await assertCanUseAi(profile)
     await consumeQuota(profile, 'aiCalls')
-    const body = req.body as { dialogId?: string }
+    const body = req.body as { dialogId?: string; instruction?: unknown }
     const dialogId = dialogIdFromRequest(req, body)
     if (!dialogId) {
       res.status(400).json({ error: 'dialogId fehlt.' })
@@ -584,7 +584,8 @@ export async function handleNaturalDialog(req: VercelRequest, res: VercelRespons
         section.lines.map((line) => [line.id, (line.nativeText || line.text || '').trim()] as const),
       ),
     )
-    const sections = await naturalizeDialogSpeech(dialog.sections, source)
+    const instruction = typeof body.instruction === 'string' ? body.instruction : ''
+    const sections = await naturalizeDialogSpeech(dialog.sections, source, instruction)
     const originals = new Map(dialog.sections.flatMap((item) => item.lines).map((line) => [line.id, line]))
     const changed: string[] = []
     // Lange Geschichten (40+ Zeilen): höchstens 4 Übersetzungen gleichzeitig, sonst Sperre bei Google.
