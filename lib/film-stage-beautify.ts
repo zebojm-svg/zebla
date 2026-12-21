@@ -626,6 +626,7 @@ export async function acceptStageSceneBase(
     stageSceneBaseUrl: url,
     stageSceneBasePendingUrl: undefined,
     storyStamp: mergeStoryStamp(master.storyStamp, stamp),
+    ...facesForNewBase(master, url),
   })
   for (const id of groupIds) {
     if (id === master.id) continue
@@ -646,6 +647,18 @@ export async function acceptStageSceneBase(
     throw new Error('Das Grundbild konnte nicht gespeichert werden.')
   }
   return { dialog: updated, board: normalizeFilmStoryboard(updated.filmStoryboard) }
+}
+
+/**
+ * Mimik, Lebendig und Münder sind Ausschnitte aus dem Grundbild. Kommt ein neues Grundbild,
+ * passen sie nicht mehr: weg damit, der Wegweiser zeigt die Mimik dann wieder als offen.
+ */
+export function facesForNewBase(
+  master: Pick<FilmStoryboardPanel, 'stageSceneBaseUrl'>,
+  url: string,
+): Partial<FilmStoryboardPanel> {
+  if ((master.stageSceneBaseUrl?.trim() || '') === url.trim()) return {}
+  return { stageMimicShots: [], stageBenchMouths: [] }
 }
 
 const UPLOAD_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp'])
@@ -674,6 +687,7 @@ export async function acceptUploadedSceneBase(
   const next = withPanel(board, master.id, {
     stageSceneBaseUrl: url,
     stageSceneBasePendingUrl: undefined,
+    ...facesForNewBase(master, url),
   })
   const updated = await updateDialog(
     dialogId,

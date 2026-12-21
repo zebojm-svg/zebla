@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
-import { compositeStagePng } from '../lib/film-stage-beautify.ts'
+import { compositeStagePng, facesForNewBase } from '../lib/film-stage-beautify.ts'
 import {
   STAGE_BEAUTIFY_BRIEF,
   STAGE_BEAUTIFY_ROOM_LINE,
@@ -265,5 +265,11 @@ const out = await compositeStagePng([
 ])
 const meta = await sharp(out).metadata()
 if (meta.width !== 960 || meta.height !== 540) fail('Bühne ist 960 mal 540')
+
+{
+  const fresh = facesForNewBase({ stageSceneBaseUrl: 'alt.png' }, 'neu.png')
+  if (fresh.stageMimicShots?.length !== 0 || fresh.stageBenchMouths?.length !== 0) fail('Neues Grundbild löscht alte Mimik')
+  if (Object.keys(facesForNewBase({ stageSceneBaseUrl: 'neu.png' }, 'neu.png')).length) fail('Gleiches Grundbild behält Mimik')
+}
 
 console.log('OK stage-beautify')
