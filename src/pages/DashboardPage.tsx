@@ -10,6 +10,8 @@ import { useI18n } from '../i18n/I18nContext'
 import { isStoryFolder } from '../../shared/story-project'
 import { StoryPictogram } from '../story/StoryPictogram'
 import { SmallImg } from '../story/SmallImg'
+import { CardMenu, type CardMenuEntry } from '../components/CardMenu'
+import { previewUrlFromDialog } from '../../shared/film-publish'
 
 function folderPath(
   folderId: string | null,
@@ -84,6 +86,32 @@ function moveTargets(
     })
   }
   return targets.sort((a, b) => a.label.localeCompare(b.label, 'de'))
+}
+
+/** Titelbild einer Kachel: das erste Grundbild, sonst irgendein Bild der Geschichte. */
+function coverOf(dialog: Dialog | null | undefined): string {
+  if (!dialog) return ''
+  const panels = (dialog.filmStoryboard as { panels?: Array<{ stageSceneBaseUrl?: string }> } | null | undefined)?.panels ?? []
+  for (const panel of panels) {
+    if (panel.stageSceneBaseUrl?.trim()) return panel.stageSceneBaseUrl
+  }
+  return previewUrlFromDialog(dialog as Parameters<typeof previewUrlFromDialog>[0])
+}
+
+function StoryIcons({ id, t }: { id: string; t: ReturnType<typeof useI18n>['t'] }) {
+  return (
+    <span className="tile-icons">
+      <Link to={`/dialog/${id}`} className="story-icon-link" title={t('chrome.text')} aria-label={t('chrome.text')}>
+        <StoryPictogram name="text" />
+      </Link>
+      <Link to={`/dialog/${id}/board`} className="story-icon-link" title={t('chrome.pictures')} aria-label={t('chrome.pictures')}>
+        <StoryPictogram name="pictures" />
+      </Link>
+      <Link to={`/dialog/${id}/slideshow`} className="story-icon-link" title={t('chrome.play')} aria-label={t('chrome.play')}>
+        <StoryPictogram name="play" />
+      </Link>
+    </span>
+  )
 }
 
 export function DashboardPage() {
@@ -752,116 +780,92 @@ export function DashboardPage() {
             const story = isStoryFolder(folder)
             const storyDialog =
               dialogs.find((d) => d.folderId === folder.id) ?? null
+            const cover = story ? coverOf(storyDialog) : ''
+            const shareable = folder.scope !== 'class' && isTeacherOrMaster
+            const menu: CardMenuEntry[] = showFolderActions
+              ? [
+                  { label: t('dashboard.rename'), onClick: () => void renameFolder(folder) },
+                  { label: t('dashboard.move'), onClick: () => openMoveFolder(folder) },
+                  story && storyDialog && storyDialog.userId === user?.id && !storyDialog.classId
+                    ? {
+                        label:
+                          shareCopiedId === storyDialog.id
+                            ? t('dash.linkCopied')
+                            : storyDialog.shareToken
+                              ? t('dash.copyLink')
+                              : t('dash.share'),
+                        title: t('dash.shareTitle'),
+                        disabled: shareBusyId === storyDialog.id,
+                        onClick: () => void shareDialog(storyDialog),
+                      }
+                    : null,
+                  shareable && {
+                    label: shareCopiedId === folder.id ? t('dash.linkCopied') : t('dash.public'),
+                    title: t('dash.publicAll'),
+                    disabled: shareBusyId === folder.id,
+                    onClick: () => void shareFolder(folder),
+                  },
+                  shareable &&
+                    dialogs.some((d) => d.folderId === folder.id && !d.classId && d.shareToken) && {
+                      label: t('editor.stopShare'),
+                      disabled: shareBusyId === folder.id,
+                      onClick: () => void stopShareFolder(folder),
+                    },
+                  { label: t('common.delete'), danger: true, onClick: () => void deleteFolder(folder) },
+                ]
+              : []
             return (
               <article
                 key={folder.id}
-                className={`library-card folder-card${isClassRoot ? ' class-folder-card' : ''}${story ? ' story-folder-card' : ''}`}
+                className={`library-card tile-card${isClassRoot ? ' class-folder-card' : ''}${story ? ' story-tile' : ' folder-tile'}`}
               >
                 <button
                   type="button"
-                  className="folder-open"
+                  className="tile-cover"
                   onClick={() => openFolder(folder.id)}
+                  aria-label={folder.name}
                 >
-                  <span className="folder-icon" aria-hidden>
-                    {isClassRoot ? '🏫' : story ? '🎬' : '📁'}
-                  </span>
-                  <h3>{folder.name}</h3>
+                  {cover ? (
+                    <SmallImg src={cover} alt="" />
+                  ) : (
+                    <span className="tile-cover-icon" aria-hidden>
+                      {isClassRoot ? '🏫' : story ? '🎬' : '📁'}
+                    </span>
+                  )}
                 </button>
-                {story && (
-                  <p className="dialog-meta">{t('dash.story')}</p>
-                )}
-                {story && storyDialog && (
-                  <div className="library-card-actions">
-                    <Link
-                      to={`/dialog/${storyDialog.id}`}
-                      className="story-icon-link"
-                      title={t('chrome.text')}
-                      aria-label={t('chrome.text')}
-                    >
-                      <StoryPictogram name="text" />
-                    </Link>
-                    <Link
-                      to={`/dialog/${storyDialog.id}/board`}
-                      className="story-icon-link"
-                      title={t('chrome.pictures')}
-                      aria-label={t('chrome.pictures')}
-                    >
-                      <StoryPictogram name="pictures" />
-                    </Link>
-                    <Link
-                      to={`/dialog/${storyDialog.id}/slideshow`}
-                      className="story-icon-link"
-                      title={t('chrome.play')}
-                      aria-label={t('chrome.play')}
-                    >
-                      <StoryPictogram name="play" />
-                    </Link>
-                  </div>
-                )}
-                {story && !storyDialog && (
-                  <div className="library-card-actions">
-                    <Link
-                      to={`/create?folder=${folder.id}`}
-                      className="btn btn-primary btn-sm"
-                    >
-                      {t('dash.continue')}
-                    </Link>
-                  </div>
-                )}
-                {showFolderActions && (
-                  <div className="library-card-actions">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => renameFolder(folder)}
-                    >
-                      {t('dashboard.rename')}
+                <div className="tile-body">
+                  <h3 className="tile-title">
+                    <button type="button" className="tile-title-link" onClick={() => openFolder(folder.id)}>
+                      {folder.name}
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => openMoveFolder(folder)}
-                    >
-                      {t('dashboard.move')}
-                    </button>
-                    {folder.scope !== 'class' && isTeacherOrMaster && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={shareBusyId === folder.id}
-                          onClick={() => void shareFolder(folder)}
-                          title={t('dash.publicAll')}
-                        >
-                          {shareBusyId === folder.id
-                            ? '…'
-                            : shareCopiedId === folder.id
-                              ? t('dash.linkCopied')
-                              : t('dash.public')}
-                        </button>
-                        {dialogs.some(
-                          (d) => d.folderId === folder.id && !d.classId && d.shareToken,
-                        ) && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            disabled={shareBusyId === folder.id}
-                            onClick={() => void stopShareFolder(folder)}
-                          >
-                            {t('editor.stopShare')}
-                          </button>
-                        )}
-                      </>
+                  </h3>
+                  {story && storyDialog ? (
+                    <p className="dialog-meta tile-meta">
+                      <LanguageFlag code={storyDialog.targetLanguage} />{' '}
+                      {languageLabel(storyDialog.targetLanguage)} ·{' '}
+                      {storyDialog.sections.length === 1
+                        ? t('dash.sectionOne', { n: storyDialog.sections.length })
+                        : t('dash.sectionMany', { n: storyDialog.sections.length })}
+                    </p>
+                  ) : (
+                    <p className="dialog-meta tile-meta">{story ? t('dash.story') : t('dash.folder')}</p>
+                  )}
+                  {storyDialog?.filmPublish === 'live' ? (
+                    <span className="film-shield">{t('dash.filmPublic')}</span>
+                  ) : null}
+                  <div className="tile-actions">
+                    {story && storyDialog ? (
+                      <StoryIcons id={storyDialog.id} t={t} />
+                    ) : story ? (
+                      <Link to={`/create?folder=${folder.id}`} className="btn btn-primary btn-sm">
+                        {t('dash.continue')}
+                      </Link>
+                    ) : (
+                      <span />
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm btn-danger"
-                      onClick={() => deleteFolder(folder)}
-                    >
-                      {t('common.delete')}
-                    </button>
+                    <CardMenu label={t('dash.more')} items={menu} />
                   </div>
-                )}
+                </div>
               </article>
             )
           })}
@@ -869,168 +873,108 @@ export function DashboardPage() {
           {childDialogs.map((d) => {
             const editable = canEditDialog(d)
             const isPersonal = !d.classId
+            const mine = d.userId === user?.id
+            const cover = coverOf(d)
+            const menu: CardMenuEntry[] = editable
+              ? [
+                  { label: t('dashboard.rename'), onClick: () => void renameDialog(d) },
+                  { label: t('dashboard.move'), onClick: () => openMoveDialog(d) },
+                  !inStoryFolder && {
+                    label: wrapBusyId === d.id ? '…' : t('dash.asStory'),
+                    title: t('dash.asStoryTitle'),
+                    disabled: wrapBusyId === d.id,
+                    onClick: () => void wrapDialog(d),
+                  },
+                  isPersonal &&
+                    (mine || isTeacherOrMaster) && {
+                      label:
+                        shareCopiedId === d.id
+                          ? t('dash.linkCopied')
+                          : d.shareToken
+                            ? t('dash.copyLink')
+                            : t('dash.share'),
+                      title: t('dash.shareTitle'),
+                      disabled: shareBusyId === d.id,
+                      onClick: () => void shareDialog(d),
+                    },
+                  isPersonal &&
+                    (mine || isTeacherOrMaster) &&
+                    d.shareToken && {
+                      label: t('editor.stopShare'),
+                      disabled: shareBusyId === d.id,
+                      onClick: () => void stopSharing(d),
+                    },
+                  isPersonal &&
+                    mine &&
+                    d.filmPublish !== 'live' &&
+                    d.filmPublish !== 'pending' && {
+                      label: t('dash.publishFilm'),
+                      disabled: shareBusyId === d.id,
+                      onClick: () => void publishProject(d, 'film'),
+                    },
+                  isPersonal &&
+                    mine &&
+                    d.projectPublish !== 'live' &&
+                    d.projectPublish !== 'pending' && {
+                      label: t('dash.publishProject'),
+                      disabled: shareBusyId === d.id,
+                      onClick: () => void publishProject(d, 'project'),
+                    },
+                  isPersonal &&
+                    hasClassFolders &&
+                    isTeacherOrMaster && { label: t('dash.copyTitle'), onClick: () => openCopyToClass(d) },
+                  { label: t('common.delete'), danger: true, onClick: () => void deleteDialog(d) },
+                ]
+              : []
             return (
-              <article key={d.id} className="library-card dialog-card">
-                <span
-                  className="dialog-lang-flag"
-                  title={languageLabel(d.targetLanguage)}
-                  aria-label={languageLabel(d.targetLanguage)}
-                >
-                  <LanguageFlag code={d.targetLanguage} size="lg" />
-                </span>
-                <h3>
-                  <Link to={`/dialog/${d.id}`} className="library-card-title-link">
-                    {d.title?.trim() ? d.title : t('chrome.untitled')}
-                  </Link>
-                </h3>
-                {d.forkedFromTitle ? (
-                  <p className="dialog-meta">{t('dash.afterTemplate', { name: d.forkedFromTitle })}</p>
-                ) : null}
-                {d.filmPublish === 'live' ? (
-                  <span className="film-shield">{t('dash.filmPublic')}</span>
-                ) : null}
-                {d.projectPublish === 'live' ? (
-                  <span className="film-shield">{t('dash.projectOpen')}</span>
-                ) : null}
-                {d.filmPublish === 'pending' || d.projectPublish === 'pending' ? (
-                  <span className="film-shield">{t('dash.waiting')}</span>
-                ) : null}
-                <p className="dialog-meta">
-                  {languageLabel(d.targetLanguage)} ·{' '}
-                  {d.sections.length === 1
-                    ? t('dash.sectionOne', { n: d.sections.length })
-                    : t('dash.sectionMany', { n: d.sections.length })}
-                  {inStoryFolder ? ` · ${t('dash.inThisStory')}` : ''}
-                </p>
-                <div className="library-card-actions">
-                  {editable ? (
-                    <>
-                      <Link
-                        to={`/dialog/${d.id}`}
-                        className="story-icon-link"
-                        title={t('chrome.text')}
-                        aria-label={t('chrome.text')}
-                      >
-                        <StoryPictogram name="text" />
-                      </Link>
-                      <Link
-                        to={`/dialog/${d.id}/board`}
-                        className="story-icon-link"
-                        title={t('chrome.pictures')}
-                        aria-label={t('chrome.pictures')}
-                      >
-                        <StoryPictogram name="pictures" />
-                      </Link>
-                      <Link
-                        to={`/dialog/${d.id}/slideshow`}
-                        className="story-icon-link"
-                        title={t('chrome.play')}
-                        aria-label={t('chrome.play')}
-                      >
-                        <StoryPictogram name="play" />
-                      </Link>
-                      {!inStoryFolder && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={wrapBusyId === d.id}
-                          onClick={() => void wrapDialog(d)}
-                          title={t('dash.asStoryTitle')}
-                        >
-                          {wrapBusyId === d.id ? '…' : t('dash.asStory')}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => renameDialog(d)}
-                      >
-                        {t('dashboard.rename')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => openMoveDialog(d)}
-                      >
-                        {t('dashboard.move')}
-                      </button>
-                      {isPersonal && d.userId === user?.id && d.filmPublish !== 'live' && d.filmPublish !== 'pending' && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={shareBusyId === d.id}
-                          onClick={() => void publishProject(d, 'film')}
-                        >
-                          {t('dash.publishFilm')}
-                        </button>
-                      )}
-                      {isPersonal && d.userId === user?.id && d.projectPublish !== 'live' && d.projectPublish !== 'pending' && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={shareBusyId === d.id}
-                          onClick={() => void publishProject(d, 'project')}
-                        >
-                          {t('dash.publishProject')}
-                        </button>
-                      )}
-                      {isPersonal && isTeacherOrMaster && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={shareBusyId === d.id}
-                          onClick={() => void shareDialog(d)}
-                          title={t('dash.shareTitle')}
-                        >
-                          {shareBusyId === d.id
-                            ? '…'
-                            : shareCopiedId === d.id
-                              ? t('dash.linkCopied')
-                              : d.shareToken
-                                ? t('dash.copyLink')
-                                : t('dash.share')}
-                        </button>
-                      )}
-                      {isPersonal && isTeacherOrMaster && d.shareToken && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          disabled={shareBusyId === d.id}
-                          onClick={() => void stopSharing(d)}
-                        >
-                          {t('editor.stopShare')}
-                        </button>
-                      )}
-                      {isPersonal && hasClassFolders && isTeacherOrMaster && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => openCopyToClass(d)}
-                        >
-                          {t('dash.copyTitle')}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm btn-danger"
-                        onClick={() => deleteDialog(d)}
-                      >
-                        {t('common.delete')}
-                      </button>
-                    </>
+              <article key={d.id} className="library-card tile-card story-tile">
+                <Link to={`/dialog/${d.id}`} className="tile-cover" aria-label={d.title || t('chrome.untitled')}>
+                  {cover ? (
+                    <SmallImg src={cover} alt="" />
                   ) : (
-                    <>
-                      <Link to={`/dialog/${d.id}`} className="btn btn-secondary btn-sm">
-                        {t('dash.view')}
-                      </Link>
-                      <Link
-                        to={`/dialog/${d.id}/slideshow`}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        {t('dash.slideshow')}
-                      </Link>
-                    </>
+                    <span className="tile-cover-icon" aria-hidden>
+                      🎬
+                    </span>
                   )}
+                </Link>
+                <div className="tile-body">
+                  <h3 className="tile-title">
+                    <Link to={`/dialog/${d.id}`} className="tile-title-link">
+                      {d.title?.trim() ? d.title : t('chrome.untitled')}
+                    </Link>
+                  </h3>
+                  <p className="dialog-meta tile-meta">
+                    <LanguageFlag code={d.targetLanguage} /> {languageLabel(d.targetLanguage)} ·{' '}
+                    {d.sections.length === 1
+                      ? t('dash.sectionOne', { n: d.sections.length })
+                      : t('dash.sectionMany', { n: d.sections.length })}
+                    {inStoryFolder ? ` · ${t('dash.inThisStory')}` : ''}
+                  </p>
+                  {d.forkedFromTitle ? (
+                    <p className="dialog-meta">{t('dash.afterTemplate', { name: d.forkedFromTitle })}</p>
+                  ) : null}
+                  {d.filmPublish === 'live' ? <span className="film-shield">{t('dash.filmPublic')}</span> : null}
+                  {d.projectPublish === 'live' ? (
+                    <span className="film-shield">{t('dash.projectOpen')}</span>
+                  ) : null}
+                  {d.filmPublish === 'pending' || d.projectPublish === 'pending' ? (
+                    <span className="film-shield">{t('dash.waiting')}</span>
+                  ) : null}
+                  <div className="tile-actions">
+                    {editable ? (
+                      <StoryIcons id={d.id} t={t} />
+                    ) : (
+                      <span className="tile-icons">
+                        <Link to={`/dialog/${d.id}`} className="btn btn-secondary btn-sm">
+                          {t('dash.view')}
+                        </Link>
+                        <Link to={`/dialog/${d.id}/slideshow`} className="btn btn-secondary btn-sm">
+                          {t('dash.slideshow')}
+                        </Link>
+                      </span>
+                    )}
+                    <CardMenu label={t('dash.more')} items={menu} />
+                  </div>
                 </div>
               </article>
             )

@@ -61,23 +61,33 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
   return (
     <section className="film-guide" aria-label={t('guide.title')}>
       <div className="film-guide-row">
-        <button
-          type="button"
-          className="film-guide-toggle"
-          aria-expanded={open}
-          onClick={() => setOpen((on) => !on)}
-          title={open ? t('guide.collapse') : t('guide.expand')}
-        >
-          {ORDER.map((id, i) => {
+        {/* Checkliste: jeder Punkt ist ein Link, die Reihenfolge ist frei. */}
+        <nav className="film-guide-checklist" aria-label={t('guide.title')}>
+          {ORDER.map((id) => {
             const step = guide.steps.find((item) => item.id === id)
+            const state = step?.state ?? 'open'
             return (
-              <span key={id} className={`film-guide-chip is-${step?.state ?? 'open'}${current === id ? ' is-here' : ''}`}>
-                {i + 1}
-                {mark(step?.state ?? 'open')}
-              </span>
+              <Link
+                key={id}
+                to={hrefFor(dialog.id, id)}
+                className={`film-guide-chip is-${state}${current === id ? ' is-here' : ''}`}
+                title={step?.reason}
+                aria-current={current === id ? 'step' : undefined}
+              >
+                <span aria-hidden>{mark(state)}</span> {t(`chrome.${id}` as MessageKey)}
+              </Link>
             )
           })}
-        </button>
+          <button
+            type="button"
+            className="film-guide-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen((on) => !on)}
+            title={open ? t('guide.collapse') : t('guide.expand')}
+          >
+            {open ? '▴' : '▾'}
+          </button>
+        </nav>
         {next ? (
           <span className="film-guide-next-wrap">
             {here && nextSlot ? (
@@ -102,10 +112,10 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
       {extra}
       {open ? (
         <ul className="film-guide-list">
-          {guide.steps.map((step, i) => (
+          {guide.steps.map((step) => (
             <li key={step.id}>
               <Link to={hrefFor(dialog.id, step.id)}>
-                {i + 1}. {t(`chrome.${step.id}` as MessageKey)} · {t(`guide.${step.state === 'done' ? 'done' : step.state === 'stale' ? 'stale' : step.state === 'error' ? 'error' : step.state === 'running' ? 'running' : 'open'}` as MessageKey)}
+                {t(`chrome.${step.id}` as MessageKey)} · {t(`guide.${step.state === 'done' ? 'done' : step.state === 'stale' ? 'stale' : step.state === 'error' ? 'error' : step.state === 'running' ? 'running' : 'open'}` as MessageKey)}
               </Link>
               <span className="muted"> {step.reason}</span>
               {step.stale && (step.stale.lines.length || step.stale.pictures.length || step.stale.voices.length) ? (

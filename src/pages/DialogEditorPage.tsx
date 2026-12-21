@@ -12,7 +12,6 @@ import { getIncludeRomanization, setIncludeRomanization } from '../lib/preferenc
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { formatCreationPromptForDisplay } from '../../shared/dialog-image-context'
-import { copyTextToClipboard } from '../utils/clipboard'
 import {
   estimateBirkenbihl,
   estimateFillSource,
@@ -53,8 +52,6 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
   const [targetFeedback, setTargetFeedback] = useState('')
   const [remainingLines, setRemainingLines] = useState<number | null>(null)
   const [includeRomanization, setIncludeRomanizationState] = useState(true)
-  const [shareBusy, setShareBusy] = useState(false)
-  const [shareCopied, setShareCopied] = useState(false)
   const [imageDirectionDraft, setImageDirectionDraft] = useState('')
   const [soundDirectionDraft, setSoundDirectionDraft] = useState('')
   const [speechDirectionDraft, setSpeechDirectionDraft] = useState('')
@@ -260,31 +257,6 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
     )
   }
 
-  const shareUrl =
-    dialog.shareToken && typeof window !== 'undefined'
-      ? `${window.location.origin}/share/${dialog.shareToken}`
-      : ''
-
-  const toggleSharing = async (enabled: boolean) => {
-    setShareBusy(true)
-    setError('')
-    try {
-      const { dialog: d } = await api.dialogs.setSharing(dialog.id, enabled)
-      setDialog(d)
-      setShareCopied(false)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Freigabe fehlgeschlagen.')
-    } finally {
-      setShareBusy(false)
-    }
-  }
-
-  const copyShareLink = async () => {
-    if (!shareUrl) return
-    await copyTextToClipboard(shareUrl)
-    setShareCopied(true)
-    setTimeout(() => setShareCopied(false), 2500)
-  }
 
   const saveLineCue = async (
     sectionId: string,
@@ -746,54 +718,6 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'transla
       ) : null}
       
 
-      {mode === 'story' ? (
-      <section className="panel share-panel">
-        <h2>{t('editor.share')}</h2>
-        <p className="muted share-hint">{t('editor.shareHint')}</p>
-        {dialog.shareToken ? (
-          <div className="share-active">
-            <div className="share-link-row">
-              <input
-                className="share-link-input"
-                readOnly
-                value={shareUrl}
-                onFocus={(e) => e.target.select()}
-              />
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={shareBusy}
-                onClick={() => void copyShareLink()}
-              >
-                {shareCopied ? t('editor.copied') : t('dash.copyLink')}
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn btn-ghost btn-danger"
-              disabled={shareBusy}
-              onClick={() => void toggleSharing(false)}
-            >
-              {t('editor.stopShare')}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={shareBusy || !!dialog.classId}
-            onClick={() => void toggleSharing(true)}
-            title={
-              dialog.classId
-                ? t('editor.classNoShare')
-                : undefined
-            }
-          >
-            {shareBusy ? '…' : t('editor.makeShare')}
-          </button>
-        )}
-      </section>
-      ) : null}
 
       {dialog.sections.map((section) => (
         <section key={section.id} className="panel section-panel">
