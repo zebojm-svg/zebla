@@ -99,6 +99,8 @@ if (newest.get('ramo')?.sheetUrl !== 'https://new') fail('neueste sheetUrl gewin
 
 const attached = cardsToAttach(['Ramo'], [card], [])
 if (attached[0]?.cardUrl !== card.imageUrl) fail('Bibliothek hängt die Karte an')
+const ownSheet = cardsToAttach(['Ramo'], [card], [], [{ name: 'Ramo', sheetUrl: 'https://eigener-bogen' }])
+if (ownSheet.length) fail('eigener Bogen der Geschichte bleibt, keine fremde Karte')
 
 if (PRICE_RAPPEN.upload !== 0) fail('Upload 0 Rappen')
 if (PRICE_RAPPEN.peopleLook !== 1) fail('Personensuche 1 Rappen')

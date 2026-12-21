@@ -254,16 +254,23 @@ export function figureStoryCounts(
   return counts
 }
 
+/**
+ * Karten aus dem Katalog an eine Geschichte hängen.
+ * Hat die Geschichte schon einen eigenen Bogen für diesen Namen, bleibt er:
+ * Julien als Kind und Julien mit 16 sind nicht dieselbe Figur.
+ */
 export function cardsToAttach(
   names: string[],
   assets: StoryLibraryAsset[],
   existing: StageFigureCard[] | null | undefined,
+  ownSheets?: SheetLike[] | null,
 ): StageFigureCard[] {
   let cards = [...(existing ?? [])]
   for (const name of names) {
     const have = figureCardOf(cards, name)
     if (have?.declined) continue
     if (have?.cardUrl?.trim()) continue
+    if (sheetUrlOf(ownSheets, name)) continue
     const asset = newestCardByName(assets, name)
     const url = asset?.imageUrl?.trim() ?? ''
     if (!asset || !url) continue
