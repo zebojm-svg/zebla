@@ -22,6 +22,8 @@ export const PRICE_RAPPEN = {
   voiceGoogle: 0.2,
   /** Stimme ElevenLabs, eine Zeile bzw. eine Chor-Stimme. */
   voiceEleven: 2,
+  /** Eigene Musik für eine Szene (Lyria, 30 s, etwa 4 Cent). */
+  musicOwn: 3.5,
   /** Musik aus der Bibliothek — der Film kostet nichts extra. */
   music: 0,
   /** Kurzer Blick der Regie auf ein fertiges Bild. */

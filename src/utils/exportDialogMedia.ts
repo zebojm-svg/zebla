@@ -21,6 +21,7 @@ import { BOOKEND_END_SEC, BOOKEND_INTRO_SEC } from '../../shared/film-bookend'
 import { thoughtBubbleForWatch } from '../../shared/film-stage-scene'
 import { lineIsThought, type ThoughtBubbleLayout } from '../../shared/thought'
 import { renderSpokenLine } from './mixSpokenLine'
+import { sceneMusicBlob } from '../story/libraryAudio'
 
 const FPS = 30
 const GAP_SEC = 0.4
@@ -60,6 +61,8 @@ export interface ExportSlide {
   mouthUrl?: string
   bubble?: ThoughtBubbleLayout
   sectionTitle: string
+  /** Abschnitt = Szene, für die Musik darunter. */
+  sectionId?: string
   durationSec: number
 }
 
@@ -116,6 +119,7 @@ export function buildExportSlides(dialog: Dialog): ExportSlide[] {
             ? { bubble: thoughtBubbleForWatch(dialog, line, null) ?? undefined }
             : {}),
         sectionTitle: section.title,
+        sectionId: section.id,
         durationSec: 0,
       })
     }
@@ -427,9 +431,92 @@ export async function exportDialogMp3(dialog: Dialog, options: ExportOptions): P
 
   const slides = buildExportSlides(dialog)
   options.onProgress?.('Erstelle MP3 …')
-  const audio = await buildCombinedAudio(dialog.id, slides, options.rate, options.onProgress)
+  const audio = await layMusicUnder(
+    dialog,
+    slides,
+    await buildCombinedAudio(dialog.id, slides, options.rate, options.onProgress),
+    options.onProgress,
+  )
   const mp3 = audioBufferToMp3(audio)
   triggerDownload(mp3, `${safeFilename(dialog.title)}-${options.rate.toFixed(2)}x.mp3`)
+}
+
+const MUSIC_UNDER_VOICE = 0.03
+const MUSIC_BETWEEN = 0.08
+const MUSIC_FADE_SEC = 1.2
+
+/** Musik jeder Szene leise unter die Stimmen: eigenes Stück, sonst Bibliothek. Leiser, solange jemand spricht. */
+async function layMusicUnder(
+  dialog: Dialog,
+  slides: ExportSlide[],
+  speech: AudioBuffer,
+  onProgress?: (message: string) => void,
+): Promise<AudioBuffer> {
+  const board = dialog.filmStoryboard
+  const scenes = board && 'scenes' in board && Array.isArray(board.scenes) ? board.scenes : []
+  if (scenes.length === 0 || slides.length === 0) return speech
+  onProgress?.('Lege Musik darunter …')
+  const rate = speech.sampleRate
+  const gap = Math.floor(GAP_SEC * rate)
+  type Run = { sceneId: string; start: number; end: number }
+  const runs: Run[] = []
+  let at = 0
+  for (let i = 0; i < slides.length; i++) {
+    const slide = slides[i]
+    const len = Math.round(slide.durationSec * rate)
+    const scene =
+      scenes.find((item) => item.id === slide.sectionId) ??
+      scenes.find((item) => item.title === slide.sectionTitle)
+    const sceneId = scene?.id ?? ''
+    const last = runs[runs.length - 1]
+    const end = Math.min(speech.length, at + len + (i < slides.length - 1 ? gap : 0))
+    if (last && last.sceneId === sceneId) last.end = end
+    else runs.push({ sceneId, start: at, end })
+    at = end
+  }
+  const ctx = new AudioContext()
+  try {
+    const out = ctx.createBuffer(1, speech.length, rate)
+    const channel = out.getChannelData(0)
+    channel.set(speech.getChannelData(0))
+    const voice = speech.getChannelData(0)
+    const decoded = new Map<string, AudioBuffer | null>()
+    const fade = Math.floor(MUSIC_FADE_SEC * rate)
+    const attack = 1 - Math.exp(-1 / (0.02 * rate))
+    const release = 1 - Math.exp(-1 / (0.5 * rate))
+    for (const run of runs) {
+      const scene = scenes.find((item) => item.id === run.sceneId)
+      const key = scene?.musicOwnAt ? `own:${scene.id}:${scene.musicOwnAt}` : `lib:${scene?.musicMood ?? ''}:${scene?.title ?? ''}`
+      if (!decoded.has(key)) {
+        let buffer: AudioBuffer | null = null
+        try {
+          const blob = await sceneMusicBlob(dialog.id, scene)
+          if (blob) buffer = await ctx.decodeAudioData(await blob.arrayBuffer())
+        } catch {
+          buffer = null
+        }
+        decoded.set(key, buffer)
+      }
+      const music = decoded.get(key)
+      if (!music || music.length === 0) continue
+      const src = music.getChannelData(0)
+      let env = 0
+      let gain = MUSIC_BETWEEN
+      const runLen = run.end - run.start
+      for (let i = run.start; i < run.end; i++) {
+        const level = Math.abs(voice[i] || 0)
+        env += (level > env ? attack : release) * (level - env)
+        const target = env > 0.02 ? MUSIC_UNDER_VOICE : MUSIC_BETWEEN
+        gain += (target - gain) * 0.0005
+        const k = i - run.start
+        const edge = Math.min(1, k / fade, (runLen - k) / fade)
+        channel[i] += (src[k % src.length] || 0) * gain * Math.max(0, edge)
+      }
+    }
+    return out
+  } finally {
+    await ctx.close()
+  }
 }
 
 async function padBookendAudio(speech: AudioBuffer): Promise<AudioBuffer> {
@@ -533,7 +620,12 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
   }
 
   options.onProgress?.('Bereite Audio vor …')
-  let audioBuffer = await buildCombinedAudio(dialog.id, slides, options.rate, options.onProgress)
+  let audioBuffer = await layMusicUnder(
+    dialog,
+    slides,
+    await buildCombinedAudio(dialog.id, slides, options.rate, options.onProgress),
+    options.onProgress,
+  )
   let logo: ImageBitmap | null = null
   if (options.bookend) {
     audioBuffer = await padBookendAudio(audioBuffer)

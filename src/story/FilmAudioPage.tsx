@@ -7,6 +7,7 @@ import { FilmProjectNav } from './FilmProjectNav'
 import { FilmGuide } from './FilmGuide'
 import { FilmCastVoices } from './FilmCastVoices'
 import { VoiceAlignButton } from './VoiceAlignButton'
+import { FilmMusicPanel } from './FilmMusicPanel'
 import { HelpInfo } from '../components/HelpInfo'
 import { missingVoiceTakes, storyWorkflow } from '../../shared/film-workflow'
 import { formatCostAbout } from '../lib/costEstimates'
@@ -63,6 +64,10 @@ export function FilmAudioPage() {
         </h2>
         <FilmCastVoices dialog={dialog} onDialogUpdated={setDialog} />
         <VoiceAlignButton dialog={dialog} onDialog={setDialog} />
+      </section>
+      <section className="panel">
+        <h2>{t('music.title')}</h2>
+        <FilmMusicPanel dialog={dialog} onUpdated={setDialog} />
       </section>
       <div className="button-row">
         <Link className="btn btn-primary" to={`/dialog/${dialog.id}/slideshow`}>

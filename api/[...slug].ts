@@ -2328,6 +2328,77 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    if (route === 'film-scene-music-file' && req.method === 'GET') {
+      const user = await requireAuth(req)
+      const dialogId = String(req.query.dialogId || '').trim()
+      const sceneId = String(req.query.sceneId || '').trim()
+      if (!dialogId || !sceneId) {
+        res.status(400).json({ error: 'dialogId und sceneId fehlen.' })
+        return
+      }
+      const dialog = await getDialog(dialogId, user.uid)
+      if (!dialog) {
+        res.status(404).json({ error: 'Dialog nicht gefunden.' })
+        return
+      }
+      const { downloadSceneMusic } = await import('../lib/audio-storage.js')
+      const buffer = await downloadSceneMusic(dialogId, sceneId)
+      if (!buffer) {
+        res.status(404).json({ error: 'Keine eigene Musik.' })
+        return
+      }
+      res.setHeader('Content-Type', 'audio/mpeg')
+      res.setHeader('Cache-Control', 'private, max-age=3600')
+      res.send(buffer)
+      return
+    }
+
+    if (
+      (route === 'film-scene-music-make' || route === 'film-scene-music-mood' || route === 'film-scene-music-drop') &&
+      req.method === 'POST'
+    ) {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, sceneId, mood, wish } = (req.body ?? {}) as {
+        dialogId?: string
+        sceneId?: string
+        mood?: unknown
+        wish?: unknown
+      }
+      if (!dialogId?.trim() || !sceneId?.trim()) {
+        res.status(400).json({ error: 'dialogId und sceneId fehlen.' })
+        return
+      }
+      try {
+        const music = await import('../lib/film-scene-music.js')
+        let dialog
+        if (route === 'film-scene-music-make') {
+          await gateAi(user.uid)
+          dialog = await music.makeSceneMusic(
+            dialogId.trim(),
+            user.uid,
+            sceneId.trim(),
+            typeof wish === 'string' ? wish : '',
+            profile,
+          )
+        } else if (route === 'film-scene-music-mood') {
+          dialog = await music.pickSceneMusicMood(
+            dialogId.trim(),
+            user.uid,
+            sceneId.trim(),
+            typeof mood === 'string' ? mood : '',
+            profile,
+          )
+        } else {
+          dialog = await music.dropSceneMusic(dialogId.trim(), user.uid, sceneId.trim(), profile)
+        }
+        res.json({ dialog })
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
     if (route === 'film-scene-music-audio' && req.method === 'GET') {
       const user = await requireAuth(req)
       const dialogId = req.query.dialogId as string | undefined

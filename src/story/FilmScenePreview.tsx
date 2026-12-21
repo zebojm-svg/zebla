@@ -6,7 +6,7 @@ import { quietMusicLabel, type Dialog } from '../types'
 import type { FilmScene, FilmStoryboardPanel } from '../../shared/film-storyboard'
 import { scenePlayBeats } from '../../shared/film-storyboard'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
-import { foleyDurationMs, moodForScene, SCENE_ESTABLISHING_MS } from '../../shared/film-scene-foley'
+import { foleyDurationMs, SCENE_ESTABLISHING_MS } from '../../shared/film-scene-foley'
 import { placeBedFromText } from '../../shared/sound-library'
 import { panelHasStagePicture } from '../../shared/film-still-arrange'
 import { watchPicture } from '../../shared/film-stage-scene'
@@ -14,7 +14,7 @@ import { isFilmStoryboard } from '../../shared/film-storyboard'
 import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
 import { SmallImg } from './SmallImg'
 import { createSceneBedMusic } from './sceneBedMusic'
-import { loadLibraryClip, loadLibraryClips } from './libraryAudio'
+import { loadLibraryClip, loadLibraryClips, loadSceneMusic } from './libraryAudio'
 import { api, FILM_PLAN_TIMEOUT_MS } from '../api/client'
 
 function sleep(ms: number): Promise<void> {
@@ -156,8 +156,7 @@ export function FilmScenePreviewPlayer({
     const bed = getMusic()
     await bed.prepare()
     bed.setMusic(musicOnRef.current)
-    const mood = moodForScene(scene)
-    bed.playMusic(await loadLibraryClip(bed, 'music', mood))
+    bed.playMusic(await loadSceneMusic(bed, dialog.id, scene))
     bed.playRoom(await loadLibraryClip(bed, 'room', placeBedFromText(`${scene.title} ${soundNote}`)))
   }
 
