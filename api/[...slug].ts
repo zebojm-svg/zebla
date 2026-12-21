@@ -3173,7 +3173,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await acceptStageSceneBase(dialogId.trim(), user.uid, panelId.trim(), profile)
-      res.json(result)
+      // Neues Grundbild: die Personen stehen vielleicht anders. Gleich neu suchen, für Mimik und Kamera.
+      try {
+        await gateAi(user.uid)
+        res.json(await findStageScenePeople(dialogId.trim(), user.uid, panelId.trim(), profile))
+      } catch {
+        res.json(result)
+      }
       return
     }
 
