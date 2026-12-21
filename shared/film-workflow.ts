@@ -22,6 +22,7 @@ import {
 } from './film-evening.js'
 import { mimicCostRappen, mimicJobsFromPlan, shotWorldsOf } from './film-kamera-regie.js'
 import { acceptedMimicUrl, livingJobDone, livingJobs, type LivingJob } from './film-mimic.js'
+import { openViewShots } from './film-blickwinkel.js'
 import { countRegieSummary, isRegieReport } from './film-regie-aufsicht.js'
 import { isAnimalFigure, sceneCastMode, sceneBaseUrl, stageSceneGroups } from './film-stage-scene.js'
 import {
@@ -198,6 +199,12 @@ export function mimicJobsOpen(dialog: Dialog, board: FilmStoryboard | null): num
   return n
 }
 
+/** Geplante Blickwinkel, noch nicht gemalt. Freiwillig: der Wegweiser nennt sie nur. */
+export function viewsOpen(board: FilmStoryboard | null): number {
+  if (!board) return 0
+  return board.panels.reduce((n, panel) => n + openViewShots(panel).length, 0)
+}
+
 export function livingJobsOpen(dialog: Dialog, board: FilmStoryboard | null): LivingJob[] {
   if (!board) return []
   const out: LivingJob[] = []
@@ -261,6 +268,7 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
   const mimicN = mimicJobsOpen(dialog, shown)
   const living = livingJobsOpen(dialog, shown)
   const livingCost = livingCostFromJobs(living)
+  const viewsLeft = viewsOpen(shown)
   const targetLeft = countRemainingTargetWork(dialog)
   const nativeLeft = countMissingSourceText(dialog)
   const voiceLeft = missingVoiceTakes(dialog)
@@ -291,11 +299,12 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
       id: 'mimic',
       state: picturesStale ? 'stale' : mimicN < 1 && living.length < 1 ? (hasPics ? 'done' : 'open') : 'open',
       reason:
-        mimicN < 1 && living.length < 1
+        (mimicN < 1 && living.length < 1
           ? hasPics
             ? 'Gesichter sind da, oder nicht nötig.'
             : 'Zuerst die Bilder.'
-          : `${mimicN} Gesichter und ${living.length} lebendige Teile offen.`,
+          : `${mimicN} Gesichter und ${living.length} lebendige Teile offen.`) +
+        (viewsLeft > 0 ? ` ${viewsLeft} neue Blickwinkel geplant, noch nicht gemalt.` : ''),
       stale: picturesStale ? pictureStale : undefined,
     },
     {

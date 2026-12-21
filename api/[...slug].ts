@@ -159,6 +159,7 @@ import {
   paintShoulderShot,
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
+import { paintFilmView, planFilmViews, removeFilmView } from '../lib/film-blickwinkel.js'
 import {
   applyAbsentMimic,
   applyMimicPlan,
@@ -3377,6 +3378,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const result = await applyAbsentMimic(dialogId.trim(), user.uid, profile)
       res.json(result)
+      return
+    }
+
+    if (route === 'film-stage-views-plan' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      await gateAi(user.uid)
+      res.json(await planFilmViews(dialogId.trim(), user.uid, profile))
+      return
+    }
+
+    if (route === 'film-stage-view' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, viewId } = req.body as { dialogId?: string; panelId?: string; viewId?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || !viewId?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und viewId fehlen.' })
+        return
+      }
+      await gateAi(user.uid)
+      res.json(await paintFilmView(dialogId.trim(), user.uid, panelId.trim(), viewId.trim(), profile))
+      return
+    }
+
+    if (route === 'film-stage-view-remove' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, viewId } = req.body as { dialogId?: string; panelId?: string; viewId?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || !viewId?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId und viewId fehlen.' })
+        return
+      }
+      res.json(await removeFilmView(dialogId.trim(), user.uid, panelId.trim(), viewId.trim(), profile))
       return
     }
 

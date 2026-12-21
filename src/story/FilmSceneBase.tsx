@@ -41,6 +41,7 @@ import { formatCostAbout } from '../lib/costEstimates'
 import { readImageFileAsDataUrl } from '../lib/readImageFile'
 import { downloadImageUrl } from '../utils/downloadImage'
 import { SmallImg } from './SmallImg'
+import { FilmSceneViews } from './FilmSceneViews'
 import { RedoFix } from './RedoFix'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { HelpInfo } from '../components/HelpInfo'
@@ -516,6 +517,17 @@ export function FilmSceneBase({
             {busy ? t('board.drawing') : t('board.shoulderShort')}
           </button>
         ) : null}
+        {tools !== 'mimic' && accepted && !pending ? (
+          <FilmSceneViews
+            dialog={dialog}
+            board={board}
+            master={panel}
+            disabled={disabled || busy}
+            compact
+            confirmCost={confirmCost}
+            onUpdated={onUpdated}
+          />
+        ) : null}
         {error ? <p className="redo-fix-error">{error}</p> : null}
         {costPending ? (
           <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />
@@ -812,6 +824,16 @@ export function FilmSceneBase({
                 )
               })}
             </>
+          ) : null}
+          {tools !== 'mimic' && accepted && !pending ? (
+            <FilmSceneViews
+              dialog={dialog}
+              board={board}
+              master={panel}
+              disabled={disabled || busy}
+              confirmCost={confirmCost}
+              onUpdated={onUpdated}
+            />
           ) : null}
         </>
       ) : (

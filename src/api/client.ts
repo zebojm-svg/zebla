@@ -1204,6 +1204,28 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, panelId, name, mood, part }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmStageViewsPlan: (dialogId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        planned: number
+      }>('/film-stage-views-plan', { method: 'POST', body: JSON.stringify({ dialogId }) }),
+    filmStageView: (dialogId: string, panelId: string, viewId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        previewUrl: string
+        ok: boolean
+      }>(
+        '/film-stage-view',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, viewId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageViewRemove: (dialogId: string, panelId: string, viewId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-stage-view-remove', { method: 'POST', body: JSON.stringify({ dialogId, panelId, viewId }) }),
     filmStageMimicPresent: (dialogId: string) =>
       request<{
         dialog: import('../types').Dialog

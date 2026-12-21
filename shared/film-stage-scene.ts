@@ -14,6 +14,7 @@ import {
   type MimicMood,
 } from './film-mimic.js'
 import { figureHasTemplate } from './film-figure-card.js'
+import { viewShotsOf } from './film-blickwinkel.js'
 import { appearanceText } from './film-figure-look.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { panelsBeforeArrival, planLinesFromBoard, scenePlanRows } from './film-stage-plan.js'
@@ -2132,6 +2133,14 @@ export function watchPictureOnLine(
 ): WatchStill {
   const lines = (dialog.sections ?? []).flatMap((section) => section.lines)
   const line = lines.find((item) => item.id === lineId)
+  // Neuer Blickwinkel für genau diese Zeile: ganzes Bild. Von Hand gesetzter Ausschnitt geht vor.
+  if (!frameSetByOwner(panel.stageFrame)) {
+    const holder = watchBase(dialog, board, panel.id)?.holder
+    const view = viewShotsOf(holder).find((item) => item.lineId === lineId && item.url?.trim())
+    if (view?.url) {
+      return { url: view.url.trim(), frame: { kind: 'schulter', name: view.people[0], x: 0, y: 0, w: 1, h: 1 } }
+    }
+  }
   const presentThink = planPeopleOf(dialog, board, panel.id).filter(
     (name) => !isAnimalFigure({ id: dialog.id ?? '', stageLooks: dialog.stageLooks }, name),
   )
@@ -2183,6 +2192,7 @@ export function scenePictureUrls(dialog: SceneDialog, board: FilmStoryboard, sce
       add(shot.eyesUrl)
     }
     for (const mouth of holder.stageBenchMouths ?? []) add(mouth.url)
+    for (const view of viewShotsOf(holder)) add(view.url)
   }
   return [...found]
 }

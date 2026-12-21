@@ -41,6 +41,7 @@ const IMAGE_GEN_PATHS = new Set([
   '/film-stage-shoulder',
   '/film-stage-mimic',
   '/film-stage-living',
+  '/film-stage-view',
   '/film-stage-room',
   '/film-stage-figure',
   '/film-stage-figure-pose',
@@ -60,6 +61,7 @@ export function isImageGenPath(path: string): boolean {
 }
 
 const TEXT_AI_PATHS = new Set([
+  '/film-stage-views-plan',
   '/translate',
   '/birkenbihl',
   '/fill-source',

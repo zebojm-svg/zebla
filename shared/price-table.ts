@@ -6,6 +6,8 @@
 export const PRICE_RAPPEN = {
   /** Gutes Bildmodell, 4K — Grundbild, Ort, Figurenkarte, Mund im weiten Bild. */
   imageGood4k: 15,
+  /** Gutes Bildmodell, 2K — neuer Blickwinkel. */
+  imageGood2k: 12,
   /** Gutes Bildmodell, 1K. */
   imageGood1k: 4,
   /** Lite 1K — Mimik und Lebendig-Gesichter. */
