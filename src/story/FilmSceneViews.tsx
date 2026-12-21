@@ -11,6 +11,8 @@ import {
 import { formatCostAbout } from '../lib/costEstimates'
 import type { CostEstimate } from '../lib/costEstimates'
 import { SmallImg } from './SmallImg'
+import { FilmBriefCard } from './FilmDrehbuch'
+import { briefsOf, viewBriefOf } from '../../shared/film-drehbuch'
 import { useI18n } from '../i18n/I18nContext'
 
 type Props = {
@@ -33,6 +35,8 @@ export function FilmSceneViews({ dialog, board, master, disabled, compact, confi
   const views = viewShotsOf(master)
   const open = openViewShots(master)
   const anyPlanned = board.panels.some((panel) => viewShotsOf(panel).length > 0)
+  // Mit Drehbuch kommen die Blickwinkel von dort, nicht aus einer eigenen Planung.
+  const fromBrief = board.panels.some((panel) => briefsOf(panel).length > 0)
   const btn = compact ? 'btn btn-secondary btn-sm' : 'btn btn-secondary'
 
   const plan = async () => {
@@ -109,7 +113,21 @@ export function FilmSceneViews({ dialog, board, master, disabled, compact, confi
       {anyPlanned && !views.length ? <p className="muted">{t('board.viewsNone')}</p> : null}
       {views.map((view) => (
         <div key={view.id} className="film-shoulder-kept">
-          <p className="muted">{view.label}</p>
+          {(() => {
+            const brief = viewBriefOf(master, view.id)
+            return brief ? (
+              <FilmBriefCard
+                dialog={dialog}
+                master={master}
+                brief={brief}
+                disabled={disabled || busy}
+                confirmCost={confirmCost}
+                onUpdated={onUpdated}
+              />
+            ) : (
+              <p className="muted">{view.label}</p>
+            )
+          })()}
           {view.url ? (
             <SmallImg src={view.url} alt={view.label} />
           ) : (
@@ -138,10 +156,13 @@ export function FilmSceneViews({ dialog, board, master, disabled, compact, confi
             {busy ? t('board.drawing') : t('board.viewsPaint', { n: open.length })}
           </button>
         ) : null}
-        <button type="button" className={btn} disabled={disabled || busy} onClick={() => void plan()}>
-          {busy && !open.length ? t('board.drawing') : anyPlanned ? t('board.viewsReplan') : t('board.viewsPlan')}
-        </button>
+        {fromBrief ? null : (
+          <button type="button" className={btn} disabled={disabled || busy} onClick={() => void plan()}>
+            {busy && !open.length ? t('board.drawing') : anyPlanned ? t('board.viewsReplan') : t('board.viewsPlan')}
+          </button>
+        )}
       </div>
+      {fromBrief ? <p className="muted">{t('board.viewsFromBrief')}</p> : null}
       {note ? <p className="muted">{note}</p> : null}
       {error ? <p className="redo-fix-error">{error}</p> : null}
     </div>

@@ -43,6 +43,8 @@ import { downloadImageUrl } from '../utils/downloadImage'
 import { SmallImg } from './SmallImg'
 import { FilmSceneViews } from './FilmSceneViews'
 import { RedoFix } from './RedoFix'
+import { FilmBriefCard } from './FilmDrehbuch'
+import { groundBriefOf } from '../../shared/film-drehbuch'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { HelpInfo } from '../components/HelpInfo'
 import { useCostConfirm } from '../hooks/useCostConfirm'
@@ -79,6 +81,7 @@ export function FilmSceneBase({
 }: Props) {
   const { t } = useI18n()
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
+  const groundBrief = isMaster ? groundBriefOf(panel) : undefined
   const baseFileRef = useRef<HTMLInputElement | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -461,6 +464,16 @@ export function FilmSceneBase({
     if (tools === 'mimic' && (!accepted || pending)) return null
     return (
       <div className="film-scene-master-tools">
+        {tools !== 'mimic' && groundBrief ? (
+          <FilmBriefCard
+            dialog={dialog}
+            master={panel}
+            brief={groundBrief}
+            disabled={disabled || busy}
+            confirmCost={confirmCost}
+            onUpdated={onUpdated}
+          />
+        ) : null}
         {tools !== 'mimic' && pending ? (
           <div className="film-beautify-proposal">
             <p className="muted">{t('board.suggest')}</p>
@@ -649,6 +662,16 @@ export function FilmSceneBase({
       ) : null}
       {isMaster && !hideMasterTools ? (
         <>
+          {groundBrief ? (
+            <FilmBriefCard
+            dialog={dialog}
+            master={panel}
+            brief={groundBrief}
+            disabled={disabled || busy}
+            confirmCost={confirmCost}
+            onUpdated={onUpdated}
+          />
+          ) : null}
           <button type="button" className="btn btn-primary" disabled={disabled || busy} onClick={paintBase}>
             {busy ? t('board.drawing') : t('board.base')}
           </button>

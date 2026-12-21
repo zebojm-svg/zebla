@@ -32,6 +32,7 @@ import {
   type StageViewShot,
 } from '../shared/film-blickwinkel.js'
 import { shotWorldsOf, storyTextForShots } from '../shared/film-kamera-regie.js'
+import { briefWantsFigure, viewBriefOf } from '../shared/film-drehbuch.js'
 import { shoulderParts, placeOrderLine } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { watchBase } from '../shared/film-stage-scene.js'
@@ -48,7 +49,7 @@ import type { Dialog } from '../shared/types.js'
 const SYSTEM = [VIEW_RULES, 'Antworte nur als JSON:', VIEW_JSON_SHAPE].join('\n')
 
 /** Szene (sceneKey der Kamera-Regie) → erstes Bild der Szene mit Grundbild. */
-function mastersByScene(
+export function mastersByScene(
   dialog: Dialog,
   board: FilmStoryboard,
 ): Map<string, { master: FilmStoryboardPanel; lineIds: string[] }> {
@@ -68,7 +69,7 @@ function mastersByScene(
   return out
 }
 
-function planText(dialog: Dialog, board: FilmStoryboard): string {
+export function planText(dialog: Dialog, board: FilmStoryboard): string {
   const rows = scenePlanRows(dialog, board).rows
   const told = storyTextForShots(dialog, board)
   const poses = rows
@@ -176,7 +177,8 @@ export async function paintFilmView(
   ]
   const cards = peopleOnThisStage(holder, dialog).people
   // Höchstens 4 Vorlagen: Grundbild und drei Figurenkarten.
-  for (const name of view.people.slice(0, 3)) {
+  const brief = viewBriefOf(holder, view.id)
+  for (const name of view.people.filter((person) => briefWantsFigure(brief, person)).slice(0, 3)) {
     const card = cards.find((person) => person.name.toLowerCase() === name.toLowerCase())
     if (!card?.url) continue
     const got = await fetchImageBuffer(card.url, 15_000)

@@ -1204,6 +1204,23 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, panelId, name, mood, part }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmDrehbuchWrite: (dialogId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+        count: number
+        needLook: number
+        overallDe: string
+      }>(
+        '/film-drehbuch-write',
+        { method: 'POST', body: JSON.stringify({ dialogId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmDrehbuchFix: (dialogId: string, panelId: string, briefId: string, note: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-drehbuch-fix', { method: 'POST', body: JSON.stringify({ dialogId, panelId, briefId, note }) }),
     filmStageViewsPlan: (dialogId: string) =>
       request<{
         dialog: import('../types').Dialog
