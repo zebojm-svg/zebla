@@ -15,8 +15,13 @@ export function storyProjectName(title: string | undefined | null): string {
   return trimmed.slice(0, 80)
 }
 
+/** Schilder auf den Kacheln, wie bei Bookbox nach Niveau. */
+export const STORY_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Kinder'] as const
+
 export function normalizeStoryMeta(meta: StoryMeta | null | undefined): StoryMeta {
+  const level = meta?.level?.trim() ?? ''
   return {
+    ...(level ? { level } : {}),
     castNote: meta?.castNote?.trim() ?? '',
     roomsNote: meta?.roomsNote?.trim() ?? '',
     voicesNote: meta?.voicesNote?.trim() ?? '',
