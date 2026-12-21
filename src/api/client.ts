@@ -646,6 +646,26 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, sceneId, musicLine }),
       }),
+    sceneMusicFile: (dialogId: string, sceneId: string) =>
+      requestBlob(
+        `/film-scene-music-file?dialogId=${encodeURIComponent(dialogId)}&sceneId=${encodeURIComponent(sceneId)}`,
+      ),
+    sceneMusicMake: (dialogId: string, sceneId: string, wish: string) =>
+      request<{ dialog: import('../types').Dialog }>(
+        '/film-scene-music-make',
+        { method: 'POST', body: JSON.stringify({ dialogId, sceneId, wish }) },
+        FILM_PLAN_TIMEOUT_MS,
+      ),
+    sceneMusicMood: (dialogId: string, sceneId: string, mood: string) =>
+      request<{ dialog: import('../types').Dialog }>('/film-scene-music-mood', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, sceneId, mood }),
+      }),
+    sceneMusicDrop: (dialogId: string, sceneId: string) =>
+      request<{ dialog: import('../types').Dialog }>('/film-scene-music-drop', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, sceneId }),
+      }),
     filmSceneNote: (dialogId: string, sceneId: string, noteDe: string) =>
       request<{
         dialog: import('../types').Dialog

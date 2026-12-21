@@ -208,6 +208,12 @@ export interface FilmScene {
   musicLine?: string
   /** Stimmung aus der Bibliothek. Der Plan setzt sie aus Titel, Notiz und Ort. */
   musicMood?: MusicMood
+  /** true: Stimmung von Hand gewählt, ein neuer Plan überschreibt sie nicht. */
+  musicPicked?: boolean
+  /** Wann die eigene Musik dieser Szene gemacht wurde. Fehlt = Bibliothek. */
+  musicOwnAt?: string
+  /** Wunsch für die eigene Musik. */
+  musicOwnWish?: string
 }
 
 export interface FilmStoryboard {
@@ -1135,7 +1141,13 @@ export function scenesFromPanels(
       title: old?.title || section?.title || `Szene ${i + 1}`,
       noteDe: old?.noteDe ?? '',
       musicLine: old?.musicLine,
-      musicMood: sceneMusicMood(old?.title || section?.title, old?.noteDe, old?.musicLine),
+      musicMood:
+        old?.musicPicked && old.musicMood
+          ? old.musicMood
+          : sceneMusicMood(old?.title || section?.title, old?.noteDe, old?.musicLine),
+      ...(old?.musicPicked ? { musicPicked: true } : {}),
+      ...(old?.musicOwnAt ? { musicOwnAt: old.musicOwnAt } : {}),
+      ...(old?.musicOwnWish ? { musicOwnWish: old.musicOwnWish } : {}),
     }
   })
 }
@@ -1667,7 +1679,13 @@ export function filmScenesFromDialog(
       title: old?.title || section.title || `Szene ${i + 1}`,
       noteDe: old?.noteDe ?? '',
       musicLine: old?.musicLine,
-      musicMood: sceneMusicMood(old?.title || section.title, old?.noteDe, old?.musicLine),
+      musicMood:
+        old?.musicPicked && old.musicMood
+          ? old.musicMood
+          : sceneMusicMood(old?.title || section.title, old?.noteDe, old?.musicLine),
+      ...(old?.musicPicked ? { musicPicked: true } : {}),
+      ...(old?.musicOwnAt ? { musicOwnAt: old.musicOwnAt } : {}),
+      ...(old?.musicOwnWish ? { musicOwnWish: old.musicOwnWish } : {}),
     }
   })
 }

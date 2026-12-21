@@ -43,7 +43,7 @@ import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
 import { genderFromStageLooks, lookupSpeakerRecord } from '../../shared/speakers'
 import { createSceneBedMusic } from '../story/sceneBedMusic'
-import { loadLibraryClip, loadLibraryClips } from '../story/libraryAudio'
+import { loadLibraryClip, loadLibraryClips, loadSceneMusic } from '../story/libraryAudio'
 import { useQuietStoryOpen } from '../story/quietStoryOpen'
 import { useI18n } from '../i18n/I18nContext'
 import { shownError } from '../i18n/shownError'
@@ -873,7 +873,7 @@ export function SlideshowPage() {
           if (sceneId !== lastScene) {
             lastScene = sceneId
             if (sceneId) await warmPlayImages(scenePictureUrls(dialog, board, sceneId))
-            bed.playMusic(await loadLibraryClip(bed, 'music', moodForScene(scene)))
+            bed.playMusic(await loadSceneMusic(bed, dialog.id, scene))
           }
           const roomId = placeBedFromText(heard)
           if (roomId !== lastRoom) {

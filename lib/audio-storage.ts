@@ -100,3 +100,25 @@ export async function downloadLibraryClip(
   const [meta] = await file.getMetadata()
   return { buffer, mime: meta.contentType || 'audio/mpeg' }
 }
+
+export function sceneMusicPath(dialogId: string, sceneId: string): string {
+  return `dialog-audio/${dialogId}/music-${sceneId.replace(/[^\w-]+/g, '_')}.mp3`
+}
+
+export async function uploadSceneMusic(audioBase64: string, dialogId: string, sceneId: string): Promise<string> {
+  return uploadMp3(sceneMusicPath(dialogId, sceneId), audioBase64)
+}
+
+export async function downloadSceneMusic(dialogId: string, sceneId: string): Promise<Buffer | null> {
+  const bucket = adminStorage().bucket()
+  const file = bucket.file(sceneMusicPath(dialogId, sceneId))
+  const [exists] = await file.exists()
+  if (!exists) return null
+  const [buf] = await file.download()
+  return buf
+}
+
+export async function deleteSceneMusic(dialogId: string, sceneId: string): Promise<void> {
+  const bucket = adminStorage().bucket()
+  await bucket.file(sceneMusicPath(dialogId, sceneId)).delete({ ignoreNotFound: true })
+}
