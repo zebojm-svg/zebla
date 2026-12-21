@@ -162,6 +162,8 @@ export interface FilmStoryboardPanel {
   stageMimicShots?: StageMimicShot[]
   /** Neue Blickwinkel derselben Szene, gemalt. Liegt auf dem ersten Bild der Szene. */
   stageViewShots?: import('./film-blickwinkel.js').StageViewShot[]
+  /** Drehbuch: ein Auftrag pro Bild dieser Szene (Grundbild und Blickwinkel). */
+  stageBriefs?: import('./film-drehbuch.js').PictureBrief[]
   /** Beide halbnah: der Mund nur dieser Person, dasselbe Grundbild. */
   stageBenchMouths?: Array<{ name: string; url?: string }>
   /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
@@ -994,6 +996,7 @@ export function buildBoardFromDrafts(
       stageShoulderShots: prev?.stageShoulderShots,
       stageMimicShots: prev?.stageMimicShots,
       stageViewShots: prev?.stageViewShots,
+      stageBriefs: prev?.stageBriefs,
       stageBenchMouths: prev?.stageBenchMouths,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,

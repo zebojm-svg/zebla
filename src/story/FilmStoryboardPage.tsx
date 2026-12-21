@@ -35,6 +35,7 @@ import { musicMoodLabel } from '../../shared/sound-library'
 import { FilmDetails } from './FilmDetails'
 import { FilmStillPicture, FilmWatchStill } from './FilmStillArrange'
 import { SmallImg } from './SmallImg'
+import { FilmDrehbuch } from './FilmDrehbuch'
 import { FilmSceneBase, FilmScenePeopleButton } from './FilmSceneBase'
 import { FilmStageBeautify } from './FilmStageBeautify'
 import { frameForPanel, frameViewPercents, sceneBaseUrl, stageSceneGroups, stageSceneOf, watchPicture } from '../../shared/film-stage-scene'
@@ -691,7 +692,10 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
       {board ? (
         <>
           {view === 'pictures' ? (
-            <FilmScenePlan dialog={dialog} board={board} disabled={locked} onUpdated={apply} />
+            <>
+              <FilmScenePlan dialog={dialog} board={board} disabled={locked} onUpdated={apply} />
+              <FilmDrehbuch dialog={dialog} board={board} disabled={locked} confirmCost={confirmCost} onUpdated={apply} />
+            </>
           ) : null}
           <div id="film-scenes" className="film-scene-list">
             {scenes.map((scene, sceneIndex) => {

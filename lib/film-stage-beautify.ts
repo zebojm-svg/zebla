@@ -40,6 +40,7 @@ import { wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '..
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
 import { watchBase } from '../shared/film-stage-scene.js'
+import { briefPaintLine, briefWantsFigure, briefWantsStyle, groundBriefOf } from '../shared/film-drehbuch.js'
 import {
   livingClosedPrompt,
   livingMouthPrompt,
@@ -466,17 +467,21 @@ export async function beautifyFilmStage(
       : base
   const withGuests = sceneCast(staged)
   const onStage = peopleOnThisStage(withGuests, dialog)
+  // Drehbuch: der Auftrag dieses Grundbilds und welche Vorlagen mitgehen. Ohne Drehbuch wie bisher.
+  const brief = sceneBase ? groundBriefOf(watchBase(dialog, board, panel.id)?.holder ?? master) : undefined
   const stage = await renderStageMockup(withGuests, dialog, board)
   const refs = await loadPlannedRefs(
     planBeautifyRefs({
       roomUrl: room.url,
       roomIsStamm: room.isStamm,
-      people: onStage.people,
-      styleUrl: dialog.stageStyleImageUrl ?? undefined,
+      people: onStage.people.filter((person) => briefWantsFigure(brief, person.name)),
+      styleUrl: briefWantsStyle(brief) ? (dialog.stageStyleImageUrl ?? undefined) : undefined,
     }),
   )
+  const briefLine = briefPaintLine(brief)
+  const basePrompt = promptForPanel(dialog, board, withGuests, place.label)
   const parts = stageBeautifyParts({
-    prompt: leadWithFix(note, promptForPanel(dialog, board, withGuests, place.label)),
+    prompt: leadWithFix(note, briefLine ? `${basePrompt} ${briefLine}` : basePrompt),
     refs,
     stage: { mimeType: 'image/png', data: stage.toString('base64') },
   })

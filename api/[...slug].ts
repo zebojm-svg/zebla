@@ -171,6 +171,7 @@ import {
 import { benchMouthUrlForLine, watchPictureForLine } from '../shared/film-stage-scene.js'
 import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
+import { fixFilmBrief, noteIntoGroundBrief, writeFilmDrehbuch } from '../lib/film-drehbuch.js'
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
@@ -3143,6 +3144,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       await assertStagePlaceDrawn(dialogId.trim(), user.uid, panelId.trim(), profile)
       await gateAi(user.uid)
+      // Mit Drehbuch: der Hinweis geht zuerst an die Regie, die den Auftrag neu schreibt.
+      await noteIntoGroundBrief(
+        dialogId.trim(),
+        user.uid,
+        panelId.trim(),
+        typeof note === 'string' ? note : undefined,
+        profile,
+      ).catch(() => false)
       const result = await beautifyFilmStage(
         dialogId.trim(),
         user.uid,
@@ -3378,6 +3387,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const result = await applyAbsentMimic(dialogId.trim(), user.uid, profile)
       res.json(result)
+      return
+    }
+
+    if (route === 'film-drehbuch-write' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      await gateAi(user.uid)
+      res.json(await writeFilmDrehbuch(dialogId.trim(), user.uid, profile))
+      return
+    }
+
+    if (route === 'film-drehbuch-fix' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, briefId, note } = req.body as {
+        dialogId?: string
+        panelId?: string
+        briefId?: string
+        note?: string
+      }
+      if (!dialogId?.trim() || !panelId?.trim() || !briefId?.trim() || !note?.trim()) {
+        res.status(400).json({ error: 'dialogId, panelId, briefId und note fehlen.' })
+        return
+      }
+      await gateAi(user.uid)
+      res.json(await fixFilmBrief(dialogId.trim(), user.uid, panelId.trim(), briefId.trim(), note, profile))
       return
     }
 
