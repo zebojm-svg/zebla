@@ -479,28 +479,43 @@ Antworte IMMER als JSON mit diesem Schema:
 }
 Zwei Sprecher wechseln sich ab. Keine Markdown-Formatierung.`
 
-/** Zweiter Durchgang: klingt das wie echte Muttersprachler im Alltag? */
+/**
+ * Zweiter Durchgang: klingt das wie echte Muttersprachler im Alltag?
+ * Mit Hinweis (`instruction`) korrigiert die KI nach diesem Wunsch, auch Erzähler- und Handlungszeilen.
+ */
 export async function naturalizeDialogSpeech(
   sections: DialogSection[],
   sourceLanguage: string,
+  instruction = '',
 ): Promise<DialogSection[]> {
+  const wish = instruction.trim().slice(0, 1200)
   const spoken = sections.flatMap((section) =>
     section.lines.filter((line) => {
       const kind = inferDialogLineKind(line)
-      return kind !== 'action' && kind !== 'narrator' && Boolean((line.nativeText || line.text || '').trim())
+      if (!(line.nativeText || line.text || '').trim()) return false
+      return wish ? true : kind !== 'action' && kind !== 'narrator'
     }),
   )
-  if (spoken.length < 2) return sections
-  const result = await regieJson<{ lines?: Array<{ id?: string; text?: string }> }>(
-    `Du hörst Muttersprachler im Alltag. Klingen diese Sätze so?
+  if (spoken.length < (wish ? 1 : 2)) return sections
+  const rules = wish
+    ? `Du bist Drehbuch-Autor und überarbeitest diesen Dialog nach dem Wunsch der Lehrperson:
+«${wish}»
+Ändere nur, was der Wunsch verlangt; alles andere bleibt wörtlich gleich. Gesprochene Zeilen klingen wie echte Muttersprachler im Alltag.
+Erzähler- und Handlungszeilen dürfen sich ändern, wenn der Wunsch es verlangt. Keine Zeilen hinzufügen oder löschen, Namen bleiben.
+JSON: {"lines":[{"id":"…","text":"…"}]} für jede Zeile, auch wenn sie gleich bleibt.
+Sprache: ${languageName(sourceLanguage)}.`
+    : `Du hörst Muttersprachler im Alltag. Klingen diese Sätze so?
 Kurze Antworten, Füllwörter, Umgangssprache passend zur Situation.
 Keine Lehrbuchsätze. Wiederhole nicht, was gerade gesagt wurde.
 Namen bleiben. Nur gesprochene Zeilen.
 JSON: {"lines":[{"id":"…","text":"…"}]} für jede gesprochene Zeile, auch wenn sie gleich bleibt.
-Sprache: ${languageName(sourceLanguage)}.`,
+Sprache: ${languageName(sourceLanguage)}.`
+  const result = await regieJson<{ lines?: Array<{ id?: string; text?: string }> }>(
+    rules,
     JSON.stringify(
       spoken.map((line) => ({
         id: line.id,
+        kind: inferDialogLineKind(line),
         speaker: line.speaker,
         text: (line.nativeText || line.text || '').trim(),
       })),
@@ -520,7 +535,7 @@ Sprache: ${languageName(sourceLanguage)}.`,
       const current = (line.nativeText || line.text || '').trim()
       if (!next || next === current) return line
       const kind = inferDialogLineKind(line)
-      if (kind === 'action' || kind === 'narrator') return line
+      if (!wish && (kind === 'action' || kind === 'narrator')) return line
       return {
         ...line,
         nativeText: next,

@@ -98,6 +98,14 @@ function AppRoutes() {
           }
         />
         <Route
+          path="/dialog/:id/dialog"
+          element={
+            <Layout>
+              <DialogEditorPage mode="dialog" />
+            </Layout>
+          }
+        />
+        <Route
           path="/dialog/:id/translate"
           element={
             <Layout>

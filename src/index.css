@@ -7068,3 +7068,129 @@ html[dir='rtl'] .slideshow-topbar {
 .film-guide-checklist .film-guide-chip:hover {
   filter: brightness(0.96);
 }
+
+/* Sieben Reiter: Geschichte, Dialog, Bilder, Mimik, Übersetzung, Audio, Bibliothek */
+.story-workflow.is-pictogram.film-project-nav {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+/* Modus «Dialog daraus machen» kompakt: drei Knöpfe in einer Reihe, darunter nur der gewählte Hinweis */
+.film-draft-modes.is-compact {
+  gap: 0.4rem;
+}
+
+.film-draft-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.film-draft-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.film-draft-pill input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.film-draft-pill.is-on {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.film-draft-mode-hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* Tab «Dialog» */
+.film-dialog-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.film-dialog-link p {
+  margin: 0;
+}
+
+.film-dialog-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.film-dialog-tool h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.film-dialog-tool textarea {
+  width: 100%;
+  margin-bottom: 0.4rem;
+}
+
+.film-dialog-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+.film-dialog-scene {
+  margin: 0.9rem 0 0.35rem;
+  padding: 0.45rem 0.7rem;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-bg);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.dialog-line.is-reading {
+  outline: 2px solid var(--accent);
+}
+
+.dialog-line-edit {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+
+.film-dialog-regie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.film-dialog-regie label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.film-dialog-regie select {
+  max-width: 18rem;
+}
+
+.film-dialog-view {
+  margin: 0;
+}
+
+.section-panel .dialog-line .line-thumb {
+  width: 150px;
+  height: 84px;
+}
