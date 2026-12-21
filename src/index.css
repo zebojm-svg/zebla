@@ -6895,3 +6895,176 @@ html[dir='rtl'] .slideshow-topbar {
   }
 }
 
+
+/* Kacheln in «Meine Geschichten»: Titelbild, Titel, Knöpfe, ⋯-Menü */
+.library-card.tile-card {
+  padding: 0;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+}
+
+.tile-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  overflow: hidden;
+  background: #e2e8f0;
+  cursor: pointer;
+}
+
+.story-tile .tile-cover {
+  background: #ccfbf1;
+}
+
+.tile-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tile-cover-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 3rem;
+}
+
+.tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.85rem 0.7rem;
+  flex: 1;
+}
+
+.tile-title {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.tile-title-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tile-title-link:hover {
+  text-decoration: underline;
+}
+
+.tile-meta {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.tile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}
+
+.tile-icons {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.card-menu {
+  position: relative;
+}
+
+.card-menu-toggle {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+}
+
+.card-menu-toggle:hover,
+.card-menu-toggle[aria-expanded='true'] {
+  background: var(--bg);
+}
+
+.card-menu-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.3rem);
+  z-index: 30;
+  min-width: 13rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+
+.card-menu-item {
+  text-align: left;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: calc(var(--radius) - 2px);
+  background: none;
+  font: inherit;
+  font-size: 0.92rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+.card-menu-item:hover:not(:disabled) {
+  background: var(--bg);
+}
+
+.card-menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.card-menu-item.is-danger {
+  color: #b91c1c;
+}
+
+/* Wegweiser als Checkliste: Häkchen mit Namen, jeder Punkt ist ein Link */
+.film-guide-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.film-guide-checklist .film-guide-chip {
+  gap: 0.3rem;
+  padding: 0 0.65rem;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.film-guide-checklist .film-guide-chip:hover {
+  filter: brightness(0.96);
+}

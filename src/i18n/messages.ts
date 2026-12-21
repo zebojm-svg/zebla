@@ -456,6 +456,8 @@ const de = {
   'board.shoulderShort': 'Blickwinkel über die Schulter malen',
   'board.shoulderOne': 'Über die Schulter: {name} malen (1 KI-Bild)',
   'board.briefsTitle': 'Drehbuch',
+  'dash.more': 'Mehr: umbenennen, verschieben, teilen, löschen',
+  'dash.folder': 'Ordner',
   'board.briefsNone': 'Noch kein Drehbuch. Der Autor schreibt für jedes Bild (Grundbild und Blickwinkel) einen klaren Auftrag, die Regie prüft ihn mit den Vorlagen vor Augen. Danach wird nach diesem Auftrag gemalt.',
   'board.briefsHave': '{n} Bilder im Drehbuch, bei {look} hat die Regie einen Hinweis für dich.',
   'board.briefsWrite': 'Drehbuch schreiben',
