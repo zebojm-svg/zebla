@@ -7,7 +7,7 @@ import { LanguageFlag } from '../components/LanguageFlag'
 import type { ClassRoom, Dialog, DialogFolder } from '../types'
 import { languageLabel } from '../types'
 import { useI18n } from '../i18n/I18nContext'
-import { isStoryFolder } from '../../shared/story-project'
+import { isStoryFolder, normalizeStoryMeta, STORY_LEVELS } from '../../shared/story-project'
 import { StoryPictogram } from '../story/StoryPictogram'
 import { SmallImg } from '../story/SmallImg'
 import { CardMenu, type CardMenuEntry } from '../components/CardMenu'
@@ -137,6 +137,8 @@ export function DashboardPage() {
   const [copyBusy, setCopyBusy] = useState(false)
   const [shareBusyId, setShareBusyId] = useState<string | null>(null)
   const [shareCopiedId, setShareCopiedId] = useState<string | null>(null)
+  const [levelFilter, setLevelFilter] = useState('')
+  const [levelEditId, setLevelEditId] = useState<string | null>(null)
   const [wrapBusyId, setWrapBusyId] = useState<string | null>(null)
   const [films, setFilms] = useState<
     Array<{
@@ -220,7 +222,10 @@ export function DashboardPage() {
 
   const hasClassFolders = classFoldersForCopy.length > 0
 
-  const childFolders = useMemo(
+  const levelOfFolder = (folder: DialogFolder): string =>
+    isStoryFolder(folder) ? (dialogs.find((d) => d.folderId === folder.id)?.storyMeta?.level ?? '') : ''
+
+  const allChildFolders = useMemo(
     () =>
       folders
         .filter((f) => (f.parentId ?? null) === (currentFolderId ?? null))
@@ -228,13 +233,59 @@ export function DashboardPage() {
     [folders, currentFolderId],
   )
 
-  const childDialogs = useMemo(
+  const allChildDialogs = useMemo(
     () =>
       dialogs
         .filter((d) => (d.folderId ?? null) === (currentFolderId ?? null))
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [dialogs, currentFolderId],
   )
+
+  /** Niveaus, die hier vorkommen: nur dann zeigt die Seite den Filter. */
+  const levelsHere = STORY_LEVELS.filter(
+    (level) =>
+      allChildDialogs.some((d) => d.storyMeta?.level === level) ||
+      allChildFolders.some((f) => levelOfFolder(f) === level),
+  )
+  const activeLevel = levelsHere.some((level) => level === levelFilter) ? levelFilter : ''
+  const childFolders = activeLevel
+    ? allChildFolders.filter((f) => !isStoryFolder(f) || levelOfFolder(f) === activeLevel)
+    : allChildFolders
+  const childDialogs = activeLevel
+    ? allChildDialogs.filter((d) => d.storyMeta?.level === activeLevel)
+    : allChildDialogs
+
+  const saveLevel = async (dialog: Dialog, level: string) => {
+    setLevelEditId(null)
+    setError('')
+    try {
+      const { dialog: updated } = await api.dialogs.update(dialog.id, {
+        storyMeta: normalizeStoryMeta({ ...dialog.storyMeta, level }),
+      })
+      setDialogs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('dash.levelError'))
+    }
+  }
+
+  const levelPicker = (dialog: Dialog) =>
+    levelEditId === dialog.id ? (
+      <select
+        className="input tile-level-select"
+        autoFocus
+        aria-label={t('dash.setLevel')}
+        value={dialog.storyMeta?.level ?? ''}
+        onChange={(e) => void saveLevel(dialog, e.target.value)}
+        onBlur={() => setLevelEditId(null)}
+      >
+        <option value="">{t('dash.levelNone')}</option>
+        {STORY_LEVELS.map((level) => (
+          <option key={level} value={level}>
+            {level}
+          </option>
+        ))}
+      </select>
+    ) : null
 
   const openFolder = (folderId: string) => {
     setSearchParams({ folder: folderId })
@@ -771,6 +822,28 @@ export function DashboardPage() {
           </div>
         </div>
       ) : (
+        <>
+        {levelsHere.length ? (
+          <div className="level-filter" role="group" aria-label={t('dash.levelFilter')}>
+            <button
+              type="button"
+              className={`level-filter-chip${activeLevel ? '' : ' is-on'}`}
+              onClick={() => setLevelFilter('')}
+            >
+              {t('dash.levelAll')}
+            </button>
+            {levelsHere.map((level) => (
+              <button
+                key={level}
+                type="button"
+                className={`level-filter-chip${activeLevel === level ? ' is-on' : ''}`}
+                onClick={() => setLevelFilter(level)}
+              >
+                {level}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="library-grid">
           {childFolders.map((folder) => {
             const isClassRoot =
@@ -786,6 +859,10 @@ export function DashboardPage() {
               ? [
                   { label: t('dashboard.rename'), onClick: () => void renameFolder(folder) },
                   { label: t('dashboard.move'), onClick: () => openMoveFolder(folder) },
+                  story && storyDialog && canEditDialog(storyDialog) && {
+                    label: t('dash.setLevel'),
+                    onClick: () => setLevelEditId(storyDialog.id),
+                  },
                   story && storyDialog && storyDialog.userId === user?.id && !storyDialog.classId
                     ? {
                         label:
@@ -841,6 +918,9 @@ export function DashboardPage() {
                   </h3>
                   {story && storyDialog ? (
                     <p className="dialog-meta tile-meta">
+                      {storyDialog.storyMeta?.level ? (
+                        <span className="level-chip">{storyDialog.storyMeta.level}</span>
+                      ) : null}
                       <LanguageFlag code={storyDialog.targetLanguage} />{' '}
                       {languageLabel(storyDialog.targetLanguage)} ·{' '}
                       {storyDialog.sections.length === 1
@@ -850,6 +930,7 @@ export function DashboardPage() {
                   ) : (
                     <p className="dialog-meta tile-meta">{story ? t('dash.story') : t('dash.folder')}</p>
                   )}
+                  {storyDialog ? levelPicker(storyDialog) : null}
                   {storyDialog?.filmPublish === 'live' ? (
                     <span className="film-shield">{t('dash.filmPublic')}</span>
                   ) : null}
@@ -879,6 +960,7 @@ export function DashboardPage() {
               ? [
                   { label: t('dashboard.rename'), onClick: () => void renameDialog(d) },
                   { label: t('dashboard.move'), onClick: () => openMoveDialog(d) },
+                  { label: t('dash.setLevel'), onClick: () => setLevelEditId(d.id) },
                   !inStoryFolder && {
                     label: wrapBusyId === d.id ? '…' : t('dash.asStory'),
                     title: t('dash.asStoryTitle'),
@@ -944,12 +1026,14 @@ export function DashboardPage() {
                     </Link>
                   </h3>
                   <p className="dialog-meta tile-meta">
+                    {d.storyMeta?.level ? <span className="level-chip">{d.storyMeta.level}</span> : null}
                     <LanguageFlag code={d.targetLanguage} /> {languageLabel(d.targetLanguage)} ·{' '}
                     {d.sections.length === 1
                       ? t('dash.sectionOne', { n: d.sections.length })
                       : t('dash.sectionMany', { n: d.sections.length })}
                     {inStoryFolder ? ` · ${t('dash.inThisStory')}` : ''}
                   </p>
+                  {levelPicker(d)}
                   {d.forkedFromTitle ? (
                     <p className="dialog-meta">{t('dash.afterTemplate', { name: d.forkedFromTitle })}</p>
                   ) : null}
@@ -980,6 +1064,7 @@ export function DashboardPage() {
             )
           })}
         </div>
+        </>
       )}
 
       {moveItem && (

@@ -441,6 +441,8 @@ export interface FilmRefNeeds {
 
 /** Wer, wo, wie — damit Szenen nicht auseinanderlaufen. */
 export interface StoryMeta {
+  /** Niveau für «Meine Geschichten»: A1 … C2 oder «Kinder». Leer = keins. */
+  level?: string
   castNote?: string
   roomsNote?: string
   voicesNote?: string
