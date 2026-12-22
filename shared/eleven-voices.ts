@@ -71,11 +71,15 @@ export function isDariLanguage(languageCode: string): boolean {
   return languageCode.toLowerCase() === 'fa-af'
 }
 
-/** Nur eleven_v3, wenn das ältere Modell die Sprache nicht kann. */
+/**
+ * Zuerst das ältere Modell: Es lässt den Satz natürlich ausklingen.
+ * eleven_v3 hörte im Test (Dezember 2026) bei etwa jedem dritten Satz mitten im letzten Laut auf.
+ * eleven_v3 nur, wenn das ältere Modell die Sprache nicht kann, oder als Ersatz.
+ */
 export function elevenModelsFor(languageCode: string): string[] {
   const key = elevenLanguageCode(languageCode)
   if (!V2_LANGS.has(key)) return ['eleven_v3']
-  return ['eleven_v3', 'eleven_multilingual_v2']
+  return ['eleven_multilingual_v2', 'eleven_v3']
 }
 
 export type LibraryVoiceRow = {

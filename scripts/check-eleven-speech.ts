@@ -15,7 +15,7 @@ import { geminiTtsLocale } from '../shared/tts-routing.ts'
 
 assert.deepEqual(elevenModelsFor('fa'), ['eleven_v3'])
 assert.deepEqual(elevenModelsFor('fa-AF'), ['eleven_v3'])
-assert.deepEqual(elevenModelsFor('de'), ['eleven_v3', 'eleven_multilingual_v2'])
+assert.deepEqual(elevenModelsFor('de'), ['eleven_multilingual_v2', 'eleven_v3'])
 
 const table = pickLibraryVoices([
   { voice_id: 'f1', name: 'Sara', gender: 'female', accent: 'Tehran', usage_character_count_1y: 9, free_users_allowed: true },
