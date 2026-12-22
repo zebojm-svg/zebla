@@ -259,18 +259,35 @@ function SceneZoom({
     return () => observer.disconnect()
   }, [])
   const [liveFrame, setLiveFrame] = useState(frame)
+  // Die Seite rechnet Bild und Fahrt bei jedem Neuzeichnen neu (z. B. pro markiertem Wort).
+  // Nur wenn sich die Werte wirklich ändern, beginnt die Fahrt neu. Sonst springt sie zurück.
+  const frameKey = `${url}|${frame.x}|${frame.y}|${frame.w}|${frame.h}`
+  const motionKey = motion && playing ? `${JSON.stringify(motion.from)}>${JSON.stringify(motion.to)}` : ''
+  const latest = useRef({ frame, motion, url })
   useLayoutEffect(() => {
-    if (!motion || !playing) {
-      setLiveFrame(frame)
+    latest.current = { frame, motion, url }
+  })
+  const rodeUrl = useRef('')
+  useLayoutEffect(() => {
+    const { frame: nowFrame, motion: nowMotion, url: nowUrl } = latest.current
+    if (!motionKey || !nowMotion) {
+      rodeUrl.current = ''
+      setLiveFrame(nowFrame)
       return
     }
-    setLiveFrame({ ...frame, ...motion.from })
-    let frameId = 0
-    frameId = window.requestAnimationFrame(() => {
-      setLiveFrame({ ...frame, ...motion.to })
+    // Gleiches Bild: von der jetzigen Stelle weiterfahren statt zum Startpunkt zu springen.
+    const continues = rodeUrl.current === nowUrl
+    rodeUrl.current = nowUrl
+    if (continues) {
+      setLiveFrame({ ...nowFrame, ...nowMotion.to })
+      return
+    }
+    setLiveFrame({ ...nowFrame, ...nowMotion.from })
+    const frameId = window.requestAnimationFrame(() => {
+      setLiveFrame({ ...nowFrame, ...nowMotion.to })
     })
     return () => window.cancelAnimationFrame(frameId)
-  }, [motion, playing, frame, motion?.from.x, motion?.from.y, motion?.to.x, motion?.to.y, durationMs])
+  }, [frameKey, motionKey])
   const box = frameViewBox(liveFrame, viewAspect)
   const prevShot = useRef<{ url: string; frame: typeof frame } | null>(null)
   const [step, setStep] = useState<'ride' | 'fade' | 'still' | 'cut'>('cut')
@@ -392,7 +409,7 @@ function SceneZoom({
     setGhost(prev)
     const timer = window.setTimeout(() => setGhost(null), WATCH_FADE_MS)
     return () => window.clearTimeout(timer)
-  }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
+  }, [url, frame.x, frame.y, frame.w, frame.h, playing])
   const mouthFlips = useRef(0)
   const blinks = useRef(0)
   useEffect(() => {
@@ -520,6 +537,8 @@ export function SlideshowPage() {
   const [pictureIndex, setPictureIndex] = useState(0)
   const [playingPictures, setPlayingPictures] = useState(false)
   const [spokenLineId, setSpokenLineId] = useState<string | null>(null)
+  /** Vorausschau: In der Pause schaut die Kamera schon auf die nächste Zeile. */
+  const [aimLineId, setAimLineId] = useState<string | null>(null)
   const playRun = useRef(0)
   const bedRef = useRef<ReturnType<typeof createSceneBedMusic> | null>(null)
   const getBed = () => {
@@ -749,7 +768,12 @@ export function SlideshowPage() {
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
-  const shotLineId = playingPictures && spokenLineId ? spokenLineId : shownLines[0]?.id
+  const shotLineId =
+    playingPictures && aimLineId && shownLines.some((line) => line.id === aimLineId)
+      ? aimLineId
+      : playingPictures && spokenLineId
+        ? spokenLineId
+        : shownLines[0]?.id
   const shownPicture: WatchStill | null =
     dialog && board && picture
       ? shotLineId
@@ -832,6 +856,7 @@ export function SlideshowPage() {
   const endPictures = () => {
     playRun.current += 1
     setPlayingPictures(false)
+    setAimLineId(null)
     setSpokenLineId(null)
     stop()
     bedRef.current?.pause()
@@ -881,6 +906,7 @@ export function SlideshowPage() {
           else continue
         }
         if (pictureAt >= 0) setPictureIndex(pictureAt)
+        setAimLineId(null)
         setSpokenLineId(line.id)
         const panel = pictures[pictureAt]
         const sceneTitle = panel ? board.scenes.find((scene) => scene.id === panel.sceneId)?.title : ''
@@ -958,6 +984,7 @@ export function SlideshowPage() {
           bed.duck(false)
           if (stopped || playRun.current !== run) return
           const after = allLines[allLines.indexOf(line) + 1]
+          if (after && pictureIndexForLine(pictures, after.id, board, dialog) === pictureAt) setAimLineId(after.id)
           const paused = await waitMs(linePauseMs(line, after, rate), () => playRun.current !== run)
           if (paused) return
       }
@@ -971,6 +998,7 @@ export function SlideshowPage() {
       getBed().pause()
       if (playRun.current === run) {
         setPlayingPictures(false)
+        setAimLineId(null)
         setSpokenLineId(null)
       }
     }
