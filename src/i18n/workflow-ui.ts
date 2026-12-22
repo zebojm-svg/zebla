@@ -59,6 +59,7 @@ export const workflowUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string
   en: {
     'chrome.story': 'Story',
     'chrome.mimic': 'Faces',
+    'chrome.cast': 'Cast & places',
     'chrome.translate': 'Translation',
     'chrome.audio': 'Audio',
     'guide.title': 'Guide',
@@ -103,6 +104,7 @@ export const workflowUi: Record<Exclude<UiLanguage, 'de'>, Record<string, string
   fr: {
     'chrome.story': 'Histoire',
     'chrome.mimic': 'Visages',
+    'chrome.cast': 'Personnages et lieux',
     'chrome.translate': 'Traduction',
     'chrome.audio': 'Audio',
     'guide.title': 'Guide',

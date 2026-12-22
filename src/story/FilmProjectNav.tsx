@@ -6,7 +6,7 @@ import { languageName } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 
-type Step = 'story' | 'dialog' | 'pictures' | 'mimic' | 'translate' | 'audio'
+type Step = 'story' | 'dialog' | 'cast' | 'pictures' | 'mimic' | 'translate' | 'audio'
 
 function editionLabel(source: string, target: string): string {
   const from = languageName((source || 'de').slice(0, 2))
@@ -134,6 +134,8 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
     ? null
     : path.includes('/mimik')
       ? 'mimic'
+      : path.includes('/figuren')
+        ? 'cast'
       : /^\/dialog\/[^/]+\/dialog\/?$/.test(path)
         ? 'dialog'
       : path.includes('/translate')
@@ -151,6 +153,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
       return `/dialog/${dialogId}`
     }
     if (id === 'dialog') return `/dialog/${dialogId}/dialog`
+    if (id === 'cast') return `/dialog/${dialogId}/figuren`
     if (id === 'pictures') return `/dialog/${dialogId}/board`
     if (id === 'mimic') return `/dialog/${dialogId}/mimik`
     if (id === 'translate') return `/dialog/${dialogId}/translate`
@@ -183,6 +186,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
   const steps: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
     { id: 'story', title: t('chrome.story'), icon: 'text' },
     { id: 'dialog', title: t('chrome.dialog'), icon: 'dialog' },
+    { id: 'cast', title: t('chrome.cast'), icon: 'person' },
     { id: 'pictures', title: t('chrome.pictures'), icon: 'pictures' },
     { id: 'mimic', title: t('chrome.mimic'), icon: 'mimic' },
     { id: 'translate', title: t('chrome.translate'), icon: 'translate' },

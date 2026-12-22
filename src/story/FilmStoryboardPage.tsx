@@ -46,11 +46,6 @@ import { FilmGuide } from './FilmGuide'
 import { StoryMetaSheet } from './StoryMetaSheet'
 import { scenePictureStatus } from '../../shared/film-workflow'
 import { normalizeStoryMeta } from '../../shared/story-project'
-import { StripRedo } from './RedoFix'
-import { createRedoQueue } from './redo-queue'
-import { eveningFigureNames } from '../../shared/film-evening'
-import { roomPlateFor } from '../../shared/film-stage-rooms'
-import { sameFigureName } from '../../shared/film-figure-sheet'
 import { useSceneStills } from './generateSceneStills'
 import type { Dialog } from '../types'
 import type { FilmPlan, FilmStoryboard, FilmStoryboardPanel } from '../../shared/film-storyboard'
@@ -359,7 +354,7 @@ function PanelCard({
   )
 }
 
-export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 'mimic' }) {
+export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 'mimic' | 'cast' }) {
   const { t } = useI18n()
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   const { id } = useParams<{ id: string }>()
@@ -411,18 +406,16 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
       })
   }, [id, board])
 
-  const redoQueue = useRef(createRedoQueue())
-  const enqueueRedo = (
-    run: () => Promise<{ dialog: Dialog; board: FilmStoryboard }>,
-    onStart: () => void,
-  ) =>
-    redoQueue.current.push({
-      start: onStart,
-      run: async () => {
-        const drawn = await run()
-        apply(drawn.dialog, drawn.board)
-      },
-    })
+  const boardLoaded = Boolean(board)
+  useEffect(() => {
+    if (view !== 'cast' || !boardLoaded) return
+    const hash = window.location.hash.slice(1)
+    if (!hash) return
+    const timer = window.setTimeout(() => {
+      document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 100)
+    return () => window.clearTimeout(timer)
+  }, [view, boardLoaded])
 
   const apply = (d: Dialog, b: FilmStoryboard) => {
     setDialog(d)
@@ -602,8 +595,9 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
         prompt={dialog.filmPrompt || dialog.creationPrompt || ''}
       />
       <div className="page-header film-board-head">
-        <h1>{view === 'mimic' ? t('chrome.mimic') : t('board.title')}</h1>
+        <h1>{view === 'mimic' ? t('chrome.mimic') : view === 'cast' ? t('chrome.cast') : t('board.title')}</h1>
       </div>
+      {view === 'cast' ? null : (
       <FilmGuide
         dialog={dialog}
         board={board}
@@ -634,7 +628,14 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
           ) : null
         }
       />
+      )}
       {view === 'pictures' ? (
+        <p className="muted film-cast-hint">
+          {t('board.castHint')}{' '}
+          <Link to={`/dialog/${dialog.id}/figuren`}>{t('chrome.cast')}</Link>
+        </p>
+      ) : null}
+      {view === 'cast' ? (
         <StoryMetaSheet
           hideVoices
           disabled={locked}
@@ -697,6 +698,20 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
               <FilmDrehbuch dialog={dialog} board={board} disabled={locked} confirmCost={confirmCost} onUpdated={apply} />
             </>
           ) : null}
+          {view === 'cast' ? (
+            <>
+              <FilmStageSetup
+                dialog={dialog}
+                board={board}
+                disabled={locked}
+                onDialog={setDialog}
+                onBoard={apply}
+              />
+              <FilmDetails className="film-more-settings" summary={t('board.styleChoice')}>
+                <FilmStyleTabs value={activeStyle} disabled={locked} onChange={(next) => chooseStyle(next)} />
+              </FilmDetails>
+            </>
+          ) : (
           <div id="film-scenes" className="film-scene-list">
             {scenes.map((scene, sceneIndex) => {
               const panels = panelsForDialogScene(board, dialog, scene.id)
@@ -847,59 +862,11 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
             })}
           </div>
 
+          )}
+
           {view === 'pictures' ? (
           <>
-          <section className="film-strip-block" aria-label={t('board.figures')}>
-            <h2>{t('board.figures')}</h2>
-            <div className="film-strip">
-              {eveningFigureNames(dialog, board).map((name) => {
-                const sheet = (dialog.stageFigures ?? []).find((item) => sameFigureName(item.name, name))
-                const url = sheet?.sheetUrl?.trim()
-                return (
-                  <figure key={name}>
-                    {url ? <SmallImg src={url} alt="" /> : <span className="film-strip-empty">{t('board.empty')}</span>}
-                    <figcaption>{name}</figcaption>
-                    {url ? (
-                      <StripRedo
-                        disabled={nativeBusy || stills.busySceneId !== null}
-                        onRedo={(note, onStart) =>
-                          enqueueRedo(() => api.ai.filmStageFigure(dialog.id, name, undefined, note), onStart)
-                        }
-                      />
-                    ) : null}
-                  </figure>
-                )
-              })}
-            </div>
-          </section>
-
-          <section className="film-strip-block" aria-label={t('board.places')}>
-            <h2>{t('board.places')}</h2>
-            <div className="film-strip">
-              {stageCatalog(dialog)
-                .filter((place) => place.label !== 'Ort')
-                .map((place) => {
-                  const url = roomPlateFor(dialog.stageRooms, place.key)?.imageUrl
-                  return (
-                    <figure key={place.key}>
-                      {url ? <SmallImg src={url} alt="" /> : <span className="film-strip-empty">{t('board.empty')}</span>}
-                      <figcaption>{place.label}</figcaption>
-                      {url ? (
-                        <StripRedo
-                          disabled={nativeBusy || stills.busySceneId !== null}
-                          onRedo={(note, onStart) =>
-                            enqueueRedo(() => api.ai.filmStageRoom(dialog.id, place.key, note), onStart)
-                          }
-                        />
-                      ) : null}
-                    </figure>
-                  )
-                })}
-            </div>
-          </section>
-
           <FilmDetails className="film-more-settings" summary={t('board.moreSettings')}>
-            <FilmStyleTabs value={activeStyle} disabled={locked} onChange={(next) => chooseStyle(next)} />
             <div className="film-more-actions">
               <Link className="btn btn-ghost" to={`/dialog/${dialog.id}/board/druck`} title="Alle Bilder mit Regie zum Ausdruck">
                 Druckansicht
@@ -914,14 +881,6 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
                 {busy ? '…' : t('board.planPictures')}
               </button>
             </div>
-          <FilmStageSetup
-            dialog={dialog}
-            board={board}
-            disabled={locked}
-            onDialog={setDialog}
-            onBoard={apply}
-          />
-
           {scenes.map((scene) => {
             const panels = panelsForDialogScene(board, dialog, scene.id)
             const checked = picked.includes(scene.id)
