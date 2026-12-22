@@ -215,8 +215,8 @@ export async function elevenSpeakWithTimes(
         text: sent,
         model_id: model,
         language_code: elevenLanguageCode(languageCode),
-        // eleven_v3 lehnt previous_text ab; nur das ältere Modell bekommt die Regie.
-        ...(model === 'eleven_v3' ? {} : { previous_text: direction }),
+        // Kein previous_text: Die Regie ist deutsch und gehört nicht in den Satzfluss.
+        // So getestet: Das ältere Modell klingt ohne sie sauber aus.
         voice_settings: { stability: 0.4, similarity_boost: 0.75 },
       }),
     })
