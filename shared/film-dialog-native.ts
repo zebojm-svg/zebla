@@ -123,8 +123,8 @@ const FRENCH_WORD = new Set([
   'vers',
 ])
 
-/** Stehen in beiden Sprachen. «Ja», «hallo» und … sind kein Beweis für Deutsch. */
-const FRENCH_SHARED = new Set(['es', 'du', 'des'])
+/** Stehen in beiden Sprachen. «Ja», «hallo» und … sind kein Beweis für Deutsch. «ans»: quinze ans. */
+const FRENCH_SHARED = new Set(['es', 'du', 'des', 'ans'])
 
 function letterWords(text: string): string[] {
   return text.toLowerCase().match(/\p{L}+/gu) ?? []

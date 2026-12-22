@@ -444,6 +444,10 @@ const germanOnlyInText = {
 }
 if (!looksLikeGerman('Setz dich bitte.')) fail('setz dich bitte ist Deutsch')
 if (!looksLikeGerman('Ramo hat Freunde eingeladen.')) fail('Erzähler-Satz ist Deutsch')
+if (looksLikeGerman("Leyla a quinze ans. Aujourd'hui, c'est son premier jour.", 'fr')) {
+  fail('«quinze ans» ist Französisch, nicht Deutsch')
+}
+if (!looksLikeGerman('Er geht ans Fenster.', 'fr')) fail('«ans Fenster» bleibt Deutsch')
 const opaGerman = 'Hier ist es wunderschön. Genau der richtige Platz für unser Frühstück.'
 const opaSpanish = 'Es precioso aquí. Justo el lugar adecuado para nuestro desayuno.'
 const opaMixed = 'Es precioso aquí. El lugar justo para nuestro Frühstück.'
