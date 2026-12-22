@@ -130,6 +130,16 @@ function letterWords(text: string): string[] {
   return text.toLowerCase().match(/\p{L}+/gu) ?? []
 }
 
+/**
+ * «K.», «14», «…»: nur einzelne Buchstaben, Zahlen, Satzzeichen.
+ * Übersetzt sieht das gleich aus wie das Original und ist trotzdem fertig.
+ */
+export function isLanguageNeutralText(text: string): boolean {
+  const t = text.trim()
+  if (!t) return false
+  return letterWords(t).every((word) => word.length === 1)
+}
+
 function isGermanWord(word: string): boolean {
   return GERMAN_WORD_RE.test(` ${word} `)
 }
@@ -173,6 +183,7 @@ export function spokenLooksLikeSourceLanguage(
 ): boolean {
   const text = spoken.trim()
   if (!text) return false
+  if (isLanguageNeutralText(text)) return false
   const src = (sourceLanguage || 'de').slice(0, 2).toLowerCase()
   const tgt = (targetLanguage || '').slice(0, 2).toLowerCase()
   if (tgt && src === tgt) return false
@@ -251,6 +262,7 @@ export function lineNeedsTargetTranslation(
   const spoken = (line.text || '').trim()
   const source = native || spoken
   if (!source) return false
+  if (spoken && spoken === source && isLanguageNeutralText(spoken)) return false
   if (
     spoken &&
     spoken !== native &&
@@ -418,7 +430,7 @@ export function prepareLinesForTargetTranslation(
     const spoken = (line.text || '').trim()
     const targetStillSource =
       !spoken ||
-      spoken === native ||
+      (spoken === native && !isLanguageNeutralText(spoken)) ||
       spokenLooksLikeSourceLanguage(spoken, sourceLanguage, targetLanguage)
     return {
       ...line,

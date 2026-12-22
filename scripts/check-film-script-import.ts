@@ -113,3 +113,36 @@ expect(parts.sections[0].lines[0].newPicture === true, 'Bild-Marke bleibt')
 expect(parts.filmInventory.people.some((p) => p.name === 'Leyla'), 'Inventar kennt Leyla')
 
 console.log('OK check-film-script-import')
+
+// «K.» auf dem Display: übersetzt sieht es gleich aus und ist trotzdem fertig.
+import {
+  isLanguageNeutralText,
+  lineNeedsTargetTranslation,
+  mergeTranslatedTargetLines,
+  pickTargetTranslateChunk,
+  prepareLinesForTargetTranslation,
+} from '../shared/film-dialog-native.ts'
+expect(isLanguageNeutralText('K.') && isLanguageNeutralText('14') && isLanguageNeutralText('…'), 'K., 14, … sind neutral')
+expect(!isLanguageNeutralText('Ja!') && !isLanguageNeutralText('Oh.'), 'Ja! und Oh. sind Sprache')
+for (const lang of ['fr', 'fa']) {
+  const k = { id: 'k', kind: 'narrator' as const, speaker: 'Erzähler', nativeText: 'K.', text: '' }
+  const next = { id: 'n', kind: 'narrator' as const, speaker: 'Erzähler', nativeText: 'Zehn Uhr.', text: '' }
+  const sections = [
+    { id: 's4', title: 'Küche', lines: [k] },
+    { id: 's5', title: 'Nacht', lines: [next] },
+  ]
+  expect(pickTargetTranslateChunk(sections, lang, 'de')[0]?.id === 'k', `${lang}: zuerst K.`)
+  const prepared = prepareLinesForTargetTranslation([k, next], lang, 'de')
+  const merged = mergeTranslatedTargetLines(prepared, [{ text: 'K.' }], lang, 'de')
+  expect(merged[0].text === 'K.', `${lang}: K. wird gespeichert`)
+  expect(!lineNeedsTargetTranslation(merged[0], lang, 'de'), `${lang}: K. ist danach fertig`)
+  const again = prepareLinesForTargetTranslation(merged, lang, 'de')
+  expect(again[0].text === 'K.', `${lang}: K. wird nicht wieder geleert`)
+  const after = [
+    { id: 's4', title: 'Küche', lines: [again[0]] },
+    { id: 's5', title: 'Nacht', lines: [again[1]] },
+  ]
+  expect(pickTargetTranslateChunk(after, lang, 'de')[0]?.id === 'n', `${lang}: danach kommt Szene 5`)
+}
+expect(lineNeedsTargetTranslation({ id: 'h', speaker: 'Erzähler', kind: 'narrator', nativeText: 'Hilfe.', text: 'Hilfe.' }, 'fr', 'de'), 'Deutsch bleibt offen')
+console.log('OK K. auf dem Display')
