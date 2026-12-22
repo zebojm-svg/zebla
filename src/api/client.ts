@@ -433,6 +433,7 @@ export const api = {
         skipped: number
         failedIds: string[]
         freshIds?: string[]
+        leftIds?: string[]
         capped?: boolean
       }>(
         '/dialog-ensure-audio',

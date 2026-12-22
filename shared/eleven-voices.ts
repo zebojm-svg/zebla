@@ -53,6 +53,8 @@ export type VoiceCast = {
   slot: number
   narrator: boolean
   child: boolean
+  /** Von Hand gewählte Stimmen anderer Figuren (Bibliotheks-id). Die Automatik nimmt sie nicht. */
+  avoid?: string[]
 }
 
 /** Vom älteren Modell gesprochen. Persisch und Dari stehen nicht darin. */
@@ -212,12 +214,28 @@ export function voiceForCast(table: ElevenVoiceTable, cast: VoiceCast): ElevenNa
   if (!list.length) return null
   const young = (voice: ElevenNativeVoice) => voice.age === 'young'
   const fitting = list.filter((voice) => (cast.child ? young(voice) : !young(voice)))
-  const pool = fitting.length ? fitting : list
-  const narratorVoice = pool.find((voice) => voice.narrator) ?? pool[pool.length - 1]
-  if (cast.narrator) return narratorVoice ?? null
+  const fit = fitting.length ? fitting : list
+  const narratorVoice = fit.find((voice) => voice.narrator) ?? fit[fit.length - 1]
+  // Erst die passenden Stimmen, dann die übrigen: lieber eine andere Altersstufe als dieselbe Stimme zweimal.
+  const pool = [...fit, ...list.filter((voice) => !fit.includes(voice))]
+  const avoid = new Set(cast.avoid ?? [])
+  const taken = (voice: ElevenNativeVoice) => avoid.has(voiceChoiceId(voice)) || avoid.has(voice.id)
+  /** Ab dieser Stelle die erste Stimme, die keine andere Figur von Hand hat. Sonst die Stelle selbst. */
+  const free = (items: ElevenNativeVoice[], start: number): ElevenNativeVoice | null => {
+    if (!items.length) return null
+    for (let step = 0; step < items.length; step++) {
+      const voice = items[(start + step) % items.length]!
+      if (!taken(voice)) return voice
+    }
+    return items[start % items.length] ?? null
+  }
+  if (cast.narrator) {
+    if (narratorVoice && !taken(narratorVoice)) return narratorVoice
+    return free(pool, Math.max(0, pool.indexOf(narratorVoice!)))
+  }
   const others = pool.length > 1 ? pool.filter((voice) => voice.id !== narratorVoice?.id) : pool
   const index = ((cast.slot % others.length) + others.length) % others.length
-  return others[index] ?? null
+  return free(others, index)
 }
 
 export function voiceFromTable(

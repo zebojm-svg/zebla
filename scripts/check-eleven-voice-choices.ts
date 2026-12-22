@@ -62,3 +62,28 @@ if (findVoiceChoice(moved, voiceChoiceId(extra))?.id !== 'konto-1') fail('Wahl b
 if (findVoiceChoice(moved, 'gibt-es-nicht') !== null) fail('Unbekannte Wahl: null, dann Automatik')
 
 console.log('OK check-eleven-voice-choices')
+
+// Automatik: ohne Wahl wie bisher; eine von Hand gewählte Stimme wird übersprungen.
+{
+  const cast = { gender: 'female' as const, narrator: false, child: false }
+  const plain = [0, 1, 2].map((slot) => voiceForCast(next, { ...cast, slot })?.id)
+  const avoidId = voiceChoiceId(voiceForCast(next, { ...cast, slot: 1 })!)
+  const withAvoid = [0, 1, 2].map((slot) => voiceForCast(next, { ...cast, slot, avoid: [avoidId] })?.id)
+  if (withAvoid[0] !== plain[0] || withAvoid[2] !== plain[2]) fail('Andere Plätze bleiben gleich')
+  if (withAvoid[1] === plain[1]) fail('Gewählte Stimme wird nicht doppelt vergeben')
+  const narr = voiceForCast(next, { ...cast, slot: 0, narrator: true })!
+  const narr2 = voiceForCast(next, { ...cast, slot: 0, narrator: true, avoid: [voiceChoiceId(narr)] })!
+  if (narr2.id === narr.id) fail('Erzähler weicht aus, wenn seine Stimme gewählt ist')
+  console.log('OK Automatik weicht gewählten Stimmen aus')
+}
+
+// Nur zwei erwachsene Frauen, eine davon fürs Erzählen: zwei Mädchen bekommen trotzdem verschiedene Stimmen.
+{
+  const v = (id: string, age: string, narrator = false) => ({ id, name: id, gender: 'female' as const, age, narrator })
+  const few = { ...next, female: [v('a', 'young'), v('b', 'middle_aged'), v('c', 'middle_aged'), v('d', 'young', true)] }
+  const cast = { gender: 'female' as const, narrator: false, child: false }
+  const picks = [0, 1, 2].map((slot) => voiceForCast(few as never, { ...cast, slot })?.id)
+  if (new Set(picks).size !== 3) fail(`Drei Frauen, drei Stimmen: ${picks.join(',')}`)
+  if (picks[0] !== 'b') fail('Erste Figur behält die passende Stimme')
+  console.log('OK Wenige passende Stimmen: keine doppelt')
+}
