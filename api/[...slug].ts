@@ -1592,6 +1592,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    if (route === 'eleven-voices' && req.method === 'GET') {
+      await requireAuth(req)
+      const language = String(req.query.language || '').trim()
+      if (!language) {
+        res.status(400).json({ error: 'Sprache fehlt.' })
+        return
+      }
+      try {
+        const { elevenSpeechReady, elevenVoiceChoices } = await import('../lib/eleven-speech.js')
+        const { voiceChoiceId } = await import('../shared/eleven-voices.js')
+        if (!elevenSpeechReady()) {
+          res.json({ ready: false, voices: [] })
+          return
+        }
+        const voices = await elevenVoiceChoices(language)
+        res.json({
+          ready: true,
+          voices: voices.map((voice) => ({
+            id: voiceChoiceId(voice),
+            name: voice.name,
+            gender: voice.gender,
+            age: voice.age || '',
+            accent: voice.accent || '',
+            descriptive: voice.descriptive || '',
+            previewUrl: voice.previewUrl || '',
+            narrator: Boolean(voice.narrator),
+          })),
+        })
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
     if (route === 'tts-preview' && req.method === 'POST') {
       const user = await requireAuth(req)
       await gateAi(user.uid)

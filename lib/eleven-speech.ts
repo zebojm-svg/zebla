@@ -2,8 +2,12 @@ import { elevenLabsConfigured } from './sound-library.js'
 import { wordStartsFromAlignment } from '../shared/word-glow.js'
 import { elevenLineTags } from '../shared/eleven-tags.js'
 import {
+  allVoiceChoices,
   elevenLanguageCode,
   elevenModelsFor,
+  findVoiceChoice,
+  voiceChoiceId,
+  withVoiceChoices,
   pickLibraryVoices,
   voiceForCast,
   voiceHasDariAccent,
@@ -33,6 +37,8 @@ async function readStoredTable(language: string): Promise<ElevenVoiceTable | nul
       female: data.female ?? [],
       dariAccent: Boolean(data.dariAccent),
       version: VOICE_TABLE_VERSION,
+      ...(data.extraMale ? { extraMale: data.extraMale } : {}),
+      ...(data.extraFemale ? { extraFemale: data.extraFemale } : {}),
     }
   } catch {
     return null
@@ -95,6 +101,33 @@ export async function elevenNativeVoice(
   return ensureInAccount(elevenLanguageCode(languageCode), table, voice)
 }
 
+/** Alle Stimmen zum Wählen, mit Hörprobe. Die Bibliothek wird einmal gelesen, dann gespeichert. */
+export async function elevenVoiceChoices(languageCode: string): Promise<ElevenNativeVoice[]> {
+  const language = elevenLanguageCode(languageCode)
+  const table = await elevenVoiceTable(languageCode)
+  if (table.extraMale || table.extraFemale) return allVoiceChoices(table)
+  const rows = await searchLibrary(language)
+  if (!rows.length) return allVoiceChoices(table)
+  const current = memory.get(language) ?? table
+  const next = withVoiceChoices(current, rows)
+  memory.set(language, next)
+  await writeStoredTable(language, next)
+  return allVoiceChoices(next)
+}
+
+/** Die von Hand gewählte Stimme, bereit zum Sprechen. null: nicht mehr in der Liste. */
+export async function elevenChosenVoice(
+  languageCode: string,
+  choiceId: string,
+): Promise<ElevenNativeVoice | null> {
+  await elevenVoiceChoices(languageCode)
+  const language = elevenLanguageCode(languageCode)
+  const table = memory.get(language) ?? (await elevenVoiceTable(languageCode))
+  const voice = findVoiceChoice(table, choiceId)
+  if (!voice || voice.inAccount) return voice
+  return ensureInAccount(language, table, voice)
+}
+
 /**
  * Eine Stimme aus der Bibliothek spricht über die Schnittstelle erst,
  * wenn sie im eigenen Konto liegt. Einmal holen, dann in der Tabelle merken.
@@ -107,10 +140,16 @@ async function ensureInAccount(
   const key = process.env.ELEVENLABS_API_KEY?.trim()
   if (!key) return voice
   const remember = async (id: string): Promise<ElevenNativeVoice> => {
-    const next: ElevenNativeVoice = { ...voice, id, inAccount: true }
+    const next: ElevenNativeVoice = { ...voice, id, libraryId: voiceChoiceId(voice), inAccount: true }
     const swap = (list: ElevenNativeVoice[]) => list.map((item) => (item.id === voice.id ? next : item))
     const current = memory.get(language) ?? table
-    const updated: ElevenVoiceTable = { ...current, male: swap(current.male), female: swap(current.female) }
+    const updated: ElevenVoiceTable = {
+      ...current,
+      male: swap(current.male),
+      female: swap(current.female),
+      ...(current.extraMale ? { extraMale: swap(current.extraMale) } : {}),
+      ...(current.extraFemale ? { extraFemale: swap(current.extraFemale) } : {}),
+    }
     memory.set(language, updated)
     await writeStoredTable(language, updated)
     return next

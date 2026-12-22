@@ -16,6 +16,17 @@ export type ElevenNativeVoice = {
   age?: string
   /** true, wenn die Stimme zum Erzählen gedacht ist. */
   narrator?: boolean
+  /** id in der Bibliothek. Bleibt gleich, auch wenn die Stimme im Konto eine neue id bekommt. */
+  libraryId?: string
+  /** Hörprobe von ElevenLabs, gratis abspielbar. */
+  previewUrl?: string
+  /** Kurz, wie sie klingt (z. B. calm, warm). */
+  descriptive?: string
+}
+
+/** Die id, unter der eine Stimme von Hand gewählt wird. */
+export function voiceChoiceId(voice: Pick<ElevenNativeVoice, 'id' | 'libraryId'>): string {
+  return voice.libraryId || voice.id
 }
 
 export type ElevenVoiceTable = {
@@ -23,6 +34,12 @@ export type ElevenVoiceTable = {
   female: ElevenNativeVoice[]
   /** true, wenn eine Stimme selbst Dari-Akzent hat. */
   dariAccent: boolean
+  /**
+   * Weitere Stimmen nur zum Auswählen von Hand. Die Automatik nimmt nur male/female,
+   * damit schon gesprochene Geschichten ihre Stimmen behalten.
+   */
+  extraMale?: ElevenNativeVoice[]
+  extraFemale?: ElevenNativeVoice[]
   /** Fassung der Tabelle. Ältere Tabellen werden neu gesucht. */
   version?: number
 }
@@ -72,6 +89,8 @@ export type LibraryVoiceRow = {
   language?: string | null
   locale?: string | null
   usage_character_count_1y?: number
+  /** Hörprobe der Stimme. */
+  preview_url?: string
   free_users_allowed?: boolean
 }
 
@@ -84,6 +103,82 @@ export function voiceHasDariAccent(voice: { name?: string; accent?: string; loca
 const NARRATOR_HINT = /narrat|storytell|audiobook|erzähl/i
 const CHILD_HINT = /\b(child|kid|boy|girl|teen)\b|kinder/i
 
+function rowToVoice(row: LibraryVoiceRow, gender: 'male' | 'female'): ElevenNativeVoice {
+  const id = row.voice_id!.trim()
+  return {
+    id,
+    libraryId: id,
+    name: (row.name || id).trim(),
+    gender,
+    accent: (row.accent || '').trim(),
+    ...(row.public_owner_id?.trim() ? { ownerId: row.public_owner_id.trim() } : {}),
+    age: CHILD_HINT.test(`${row.name || ''} ${row.description || ''} ${row.descriptive || ''}`)
+      ? 'young'
+      : (row.age || '').trim(),
+    narrator: NARRATOR_HINT.test(`${row.use_case || ''} ${row.name || ''} ${row.description || ''}`),
+    ...(row.preview_url?.trim() ? { previewUrl: row.preview_url.trim() } : {}),
+    ...(row.descriptive?.trim() ? { descriptive: row.descriptive.trim() } : {}),
+  }
+}
+
+/** So viele Stimmen je Geschlecht stehen zur Wahl. */
+export const VOICE_CHOICES_PER_GENDER = 14
+
+/**
+ * Stimmen zum Wählen: die Automatik-Stimmen (mit Hörprobe ergänzt) und weitere aus der Bibliothek.
+ * male/female bleiben in derselben Reihenfolge, damit die Automatik niemandem die Stimme wechselt.
+ */
+export function withVoiceChoices(table: ElevenVoiceTable, rows: LibraryVoiceRow[]): ElevenVoiceTable {
+  const usable = rows.filter((row) => row.voice_id?.trim() && row.free_users_allowed !== false)
+  const ranked = [...usable].sort(
+    (a, b) => (b.usage_character_count_1y ?? 0) - (a.usage_character_count_1y ?? 0),
+  )
+  const fill = (list: ElevenNativeVoice[]) =>
+    list.map((voice) => {
+      // Im Konto hat die Stimme oft eine neue id; dann am Namen erkennen.
+      const row =
+        ranked.find((item) => item.voice_id?.trim() === voiceChoiceId(voice)) ??
+        ranked.find((item) => (item.name || '').trim() === voice.name && (item.gender || '').toLowerCase() === voice.gender)
+      if (!row) return voice
+      const fresh = rowToVoice(row, voice.gender)
+      return {
+        ...voice,
+        libraryId: voice.libraryId || fresh.libraryId,
+        previewUrl: voice.previewUrl || fresh.previewUrl,
+        descriptive: voice.descriptive || fresh.descriptive,
+      }
+    })
+  const male = fill(table.male)
+  const female = fill(table.female)
+  const extra = (gender: 'male' | 'female', base: ElevenNativeVoice[]) => {
+    const out: ElevenNativeVoice[] = []
+    for (const row of ranked) {
+      if ((row.gender || '').toLowerCase() !== gender) continue
+      const voice = rowToVoice(row, gender)
+      const taken = [...base, ...out].some(
+        (item) => voiceChoiceId(item) === voice.libraryId || item.name === voice.name,
+      )
+      if (taken) continue
+      out.push(voice)
+      if (base.length + out.length >= VOICE_CHOICES_PER_GENDER) break
+    }
+    return out
+  }
+  return { ...table, male, female, extraMale: extra('male', male), extraFemale: extra('female', female) }
+}
+
+/** Alle wählbaren Stimmen, zuerst die der Automatik. */
+export function allVoiceChoices(table: ElevenVoiceTable): ElevenNativeVoice[] {
+  return [...table.female, ...(table.extraFemale ?? []), ...table.male, ...(table.extraMale ?? [])]
+}
+
+/** Die von Hand gewählte Stimme in der Tabelle. */
+export function findVoiceChoice(table: ElevenVoiceTable, choiceId: string): ElevenNativeVoice | null {
+  const id = choiceId.trim()
+  if (!id) return null
+  return allVoiceChoices(table).find((voice) => voiceChoiceId(voice) === id || voice.id === id) ?? null
+}
+
 /** Bis zu sechs Frauen und sechs Männer, die am häufigsten genutzt werden. */
 export function pickLibraryVoices(rows: LibraryVoiceRow[]): ElevenVoiceTable {
   const usable = rows.filter((row) => row.voice_id?.trim() && row.free_users_allowed !== false)
@@ -93,21 +188,10 @@ export function pickLibraryVoices(rows: LibraryVoiceRow[]): ElevenVoiceTable {
   const take = (gender: 'male' | 'female'): ElevenNativeVoice[] => {
     const out: ElevenNativeVoice[] = []
     for (const row of ranked) {
-      const kind = (row.gender || '').toLowerCase()
-      if (kind !== gender) continue
-      const id = row.voice_id!.trim()
-      if (out.some((item) => item.id === id)) continue
-      out.push({
-        id,
-        name: (row.name || id).trim(),
-        gender,
-        accent: (row.accent || '').trim(),
-        ...(row.public_owner_id?.trim() ? { ownerId: row.public_owner_id.trim() } : {}),
-        age: CHILD_HINT.test(`${row.name || ''} ${row.description || ''} ${row.descriptive || ''}`)
-          ? 'young'
-          : (row.age || '').trim(),
-        narrator: NARRATOR_HINT.test(`${row.use_case || ''} ${row.name || ''} ${row.description || ''}`),
-      })
+      if ((row.gender || '').toLowerCase() !== gender) continue
+      const voice = rowToVoice(row, gender)
+      if (out.some((item) => item.id === voice.id)) continue
+      out.push(voice)
       if (out.length === 6) break
     }
     return out
