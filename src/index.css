@@ -4906,12 +4906,18 @@ html[dir='rtl'] .slideshow-topbar {
 
 .film-cast-voice-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.45rem;
   align-items: center;
 }
 
+/* Lange Stimmennamen: Feld bleibt in der Karte, Knöpfe rutschen darunter. */
 .film-cast-voice-row select {
-  flex: 1;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
 }
 
 .film-cast-voices-status {
@@ -4930,6 +4936,7 @@ html[dir='rtl'] .slideshow-topbar {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0.75rem;
+  min-width: 0;
 }
 
 .film-cast-voice-card h3 {
