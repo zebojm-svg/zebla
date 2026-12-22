@@ -495,6 +495,8 @@ function playSpoken(audioBase64: string): Promise<void> {
   })
 }
 
+const SCENE_PAUSE_MS = 1200
+
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
   const isPublic = Boolean(shareToken)
@@ -809,6 +811,8 @@ export function SlideshowPage() {
         : sec.lines
       const stopped = await speakFrom(lines, map, startLi, rate, highlightWords, setLineIndex)
       if (stopped) break
+      // Szenenwechsel: etwas länger durchatmen.
+      if (si < dialog.sections.length - 1) await new Promise((done) => window.setTimeout(done, SCENE_PAUSE_MS))
     }
   }
 
@@ -873,6 +877,10 @@ export function SlideshowPage() {
           const scene = panel ? board.scenes.find((item) => item.id === panel.sceneId) : undefined
           const sceneId = scene?.id ?? ''
           if (sceneId !== lastScene) {
+            if (lastScene) {
+              const skipped = await waitMs(SCENE_PAUSE_MS, () => playRun.current !== run)
+              if (skipped) return
+            }
             lastScene = sceneId
             if (sceneId) await warmPlayImages(scenePictureUrls(dialog, board, sceneId))
             bed.playMusic(await loadSceneMusic(bed, dialog.id, scene))
