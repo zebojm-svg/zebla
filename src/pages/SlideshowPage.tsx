@@ -193,6 +193,21 @@ function pictureShot(
 const WATCH_RIDE_MS = 2600
 const WATCH_FADE_MS = 800
 
+/**
+ * Ausschnitt als Verschiebung und Vergrösserung. Das Bild bleibt gleich gross im Rahmen,
+ * die Grafikkarte fährt es. Grösse und Lage zu ändern ruckelt bei grossen Bildern.
+ */
+function boxTransformStyle(box: { left: number; top: number; width: number; height: number }) {
+  return {
+    left: 0,
+    top: 0,
+    width: '100%',
+    height: '100%',
+    transformOrigin: '0 0',
+    transform: `translate3d(${box.left}%, ${box.top}%, 0) scale(${box.width / 100}, ${box.height / 100})`,
+  }
+}
+
 function SceneZoom({
   url,
   frame,
@@ -413,18 +428,13 @@ function SceneZoom({
   const ghostBox = ghost ? frameViewBox(ghost.frame, viewAspect) : null
   const rideMs = motion && playing ? Math.max(400, durationMs || motion.durationMs || 2500) : WATCH_RIDE_MS
   const pictureStyle = {
-    left: `${box.left}%`,
-    top: `${box.top}%`,
-    width: `${box.width}%`,
-    height: `${box.height}%`,
+    ...boxTransformStyle(box),
     transition:
-      motion && playing
-        ? `left ${rideMs}ms ease-in-out, top ${rideMs}ms ease-in-out, width ${rideMs}ms ease-in-out, height ${rideMs}ms ease-in-out`
-        : step === 'ride' && playing
-          ? `left ${rideMs}ms ease-in-out, top ${rideMs}ms ease-in-out, width ${rideMs}ms ease-in-out, height ${rideMs}ms ease-in-out`
-          : step === 'ride'
-            ? undefined
-            : 'opacity 80ms linear',
+      (motion && playing) || (step === 'ride' && playing)
+        ? `transform ${rideMs}ms ease-in-out`
+        : step === 'ride'
+          ? undefined
+          : 'opacity 80ms linear',
   }
   return (
     <div
@@ -439,10 +449,7 @@ function SceneZoom({
           src={playUrlFrom(ghost.url)}
           alt=""
           style={{
-            left: `${ghostBox.left}%`,
-            top: `${ghostBox.top}%`,
-            width: `${ghostBox.width}%`,
-            height: `${ghostBox.height}%`,
+            ...boxTransformStyle(ghostBox),
             transition: 'none',
           }}
         />
