@@ -537,6 +537,8 @@ export function SlideshowPage() {
   const [pictureIndex, setPictureIndex] = useState(0)
   const [playingPictures, setPlayingPictures] = useState(false)
   const [spokenLineId, setSpokenLineId] = useState<string | null>(null)
+  /** Vorausschau: In der Pause schaut die Kamera schon auf die nächste Zeile. */
+  const [aimLineId, setAimLineId] = useState<string | null>(null)
   const playRun = useRef(0)
   const bedRef = useRef<ReturnType<typeof createSceneBedMusic> | null>(null)
   const getBed = () => {
@@ -766,7 +768,12 @@ export function SlideshowPage() {
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
-  const shotLineId = playingPictures && spokenLineId ? spokenLineId : shownLines[0]?.id
+  const shotLineId =
+    playingPictures && aimLineId && shownLines.some((line) => line.id === aimLineId)
+      ? aimLineId
+      : playingPictures && spokenLineId
+        ? spokenLineId
+        : shownLines[0]?.id
   const shownPicture: WatchStill | null =
     dialog && board && picture
       ? shotLineId
@@ -849,6 +856,7 @@ export function SlideshowPage() {
   const endPictures = () => {
     playRun.current += 1
     setPlayingPictures(false)
+    setAimLineId(null)
     setSpokenLineId(null)
     stop()
     bedRef.current?.pause()
@@ -898,6 +906,7 @@ export function SlideshowPage() {
           else continue
         }
         if (pictureAt >= 0) setPictureIndex(pictureAt)
+        setAimLineId(null)
         setSpokenLineId(line.id)
         const panel = pictures[pictureAt]
         const sceneTitle = panel ? board.scenes.find((scene) => scene.id === panel.sceneId)?.title : ''
@@ -975,6 +984,7 @@ export function SlideshowPage() {
           bed.duck(false)
           if (stopped || playRun.current !== run) return
           const after = allLines[allLines.indexOf(line) + 1]
+          if (after && pictureIndexForLine(pictures, after.id, board, dialog) === pictureAt) setAimLineId(after.id)
           const paused = await waitMs(linePauseMs(line, after, rate), () => playRun.current !== run)
           if (paused) return
       }
@@ -988,6 +998,7 @@ export function SlideshowPage() {
       getBed().pause()
       if (playRun.current === run) {
         setPlayingPictures(false)
+        setAimLineId(null)
         setSpokenLineId(null)
       }
     }
