@@ -123,6 +123,14 @@ function AppRoutes() {
           }
         />
         <Route
+          path="/dialog/:id/figuren"
+          element={
+            <Layout>
+              <FilmStoryboardPage view="cast" />
+            </Layout>
+          }
+        />
+        <Route
           path="/dialog/:id/mimik"
           element={
             <Layout>

@@ -47,8 +47,16 @@ type Props = {
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
 }
 
-function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+function jumpTo(id: string, dialogId?: string) {
+  const target = document.getElementById(id)
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    return
+  }
+  // Figuren und Orte stehen im Tab «Figuren & Räume».
+  if (dialogId && (id.startsWith('zebla-ort-') || id.startsWith('zebla-figur-'))) {
+    window.location.assign(`/dialog/${dialogId}/figuren#${id}`)
+  }
 }
 
 function costLine(count: number): string {
@@ -423,7 +431,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
               const url = roomPlateFor(dialog.stageRooms, place.key)?.imageUrl
               return (
                 <div key={place.key} className="film-evening-card">
-                  <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('ort', place.key))}>
+                  <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('ort', place.key), dialog.id)}>
                     {url ? <SmallImg src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
                     <span>{place.label}</span>
                   </button>
@@ -449,7 +457,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
               const url = figureTemplateUrl(dialog, name)
               return (
                 <div key={name} className="film-evening-card">
-                  <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('figur', name))}>
+                  <button type="button" className="film-figure-zoom" onClick={() => jumpTo(eveningAnchor('figur', name), dialog.id)}>
                     {url ? <SmallImg src={url} alt="" /> : <span className="film-stage-room-empty">Noch leer</span>}
                     <span>{name}</span>
                   </button>

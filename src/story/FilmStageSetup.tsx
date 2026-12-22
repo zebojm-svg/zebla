@@ -278,13 +278,17 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .finally(() => setBusy(''))
   }
 
+  const [figureNotes, setFigureNotes] = useState<Record<string, string>>({})
   const drawFigureRef = useRef<(name: string) => Promise<void>>(async () => {})
   drawFigureRef.current = async (name: string) => {
     setBusy(`figur:${name}`)
     setError('')
     const { dialog: saved, board: next } = await api.ai
       .filmStageLookSave(dialog.id, name, lookFor(name))
-      .then(() => api.ai.filmStageFigure(dialog.id, name, linesFor(name)))
+      .then(() =>
+        api.ai.filmStageFigure(dialog.id, name, linesFor(name), figureNotes[name]?.trim() || undefined),
+      )
+    setFigureNotes((prev) => ({ ...prev, [name]: '' }))
     onBoard(saved, next)
   }
 
@@ -387,6 +391,152 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
 
   return (
     <section className="film-stage-setup">
+      <h2>{t('board.figures')}</h2>
+      <p className="muted">
+        Eine Karte pro Figur: Gesicht und die ganze Figur, stehend. Dieselbe Karte gilt in jeder Geschichte.
+        Die Pose steht im Bildauftrag, zum Beispiel «sitzt auf der Bank».
+      </p>
+      <input
+        ref={cardFileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (cardUploadName) uploadCard(cardUploadName, file)
+        }}
+      />
+      <div className="film-stage-rooms">
+        {figures.map((name) => {
+          const card = figureCardOf(dialog.stageFigureCards, name)
+          const url = figureTemplateUrl(dialog, name)
+          const fromLibrary = Boolean(card?.assetId && !card.declined)
+          const drawing = busy === `figur:${name}`
+          return (
+            <div key={name} id={eveningAnchor('figur', name)} className="film-stage-room">
+              {url ? (
+                <button
+                  type="button"
+                  className="film-figure-zoom"
+                  title={`${name}, Figurenkarte gross ansehen`}
+                  onClick={() => setZoom({ url, title: `${name}, Figurenkarte` })}
+                >
+                  <SmallImg src={url} alt="" />
+                </button>
+              ) : (
+                <div className="film-stage-room-empty">{t('board.cardEmpty')}</div>
+              )}
+              <div>
+                <strong>{name}</strong>
+                {fromLibrary || card?.declined ? (
+                  <label className="film-look">
+                    <input
+                      type="checkbox"
+                      checked={fromLibrary}
+                      disabled={disabled || busy !== ''}
+                      onChange={() => {
+                        setBusy(`figur:${name}`)
+                        void api.ai
+                          .filmStageFigureUse(dialog.id, name, !fromLibrary)
+                          .then(({ dialog: saved, board: next }) => onBoard(saved, next))
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : 'Die Wahl konnte nicht gespeichert werden.'),
+                          )
+                          .finally(() => setBusy(''))
+                      }}
+                    />{' '}
+                    {t('board.cardFromLibrary', { name })}
+                  </label>
+                ) : null}
+                <label className="film-look">
+                  Aussehen
+                  <textarea
+                    value={lookFor(name)}
+                    aria-label={`Aussehen von ${name}`}
+                    placeholder="Zum Beispiel: kurze schwarze Locken, olivgrüner Pulli"
+                    rows={3}
+                    disabled={disabled || busy !== ''}
+                    onChange={(event) => {
+                      const appearance = event.target.value
+                      setLookDrafts((prev) => ({ ...prev, [name]: appearance }))
+                    }}
+                    onBlur={(event) => saveLook(name, event.target.value)}
+                  />
+                </label>
+                <label className="film-look">
+                  {t('board.cardClothes')}
+                  <textarea
+                    value={clothingFor(name)}
+                    aria-label={`${t('board.cardClothes')} ${name}`}
+                    placeholder={t('board.cardClothesPh')}
+                    rows={2}
+                    disabled={disabled || busy !== ''}
+                    onChange={(event) => {
+                      const clothing = event.target.value
+                      setClothingDrafts((prev) => ({ ...prev, [name]: clothing }))
+                    }}
+                    onBlur={(event) => saveClothing(name, event.target.value)}
+                  />
+                </label>
+                {url ? (
+                  <label className="film-look">
+                    Was stimmt nicht? (optional)
+                    <input
+                      value={figureNotes[name] ?? ''}
+                      placeholder="Zum Beispiel: älter, etwa 15"
+                      disabled={disabled || busy !== ''}
+                      onChange={(event) => {
+                        const note = event.target.value
+                        setFigureNotes((prev) => ({ ...prev, [name]: note }))
+                      }}
+                    />
+                  </label>
+                ) : null}
+                <div className="film-figure-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={disabled || (busy !== '' && !busy.startsWith('figur:'))}
+                    onClick={() => enqueueFigure(name)}
+                  >
+                    {drawing
+                      ? 'Zeichne …'
+                      : figureWait.includes(name)
+                        ? 'Wartet …'
+                        : url
+                          ? t('board.cardPaintAgain')
+                          : t('board.cardPaint')}
+                  </button>
+                  <HelpInfo topic="figureCard" vars={{ cost: formatCostAbout(timesPrice(1, 'imageGood4k'), t) }} />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={disabled || busy !== ''}
+                    onClick={() => {
+                      setCardUploadName(name)
+                      cardFileRef.current?.click()
+                    }}
+                  >
+                    {t('board.cardUpload')}
+                  </button>
+                  {url ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={busy !== ''}
+                      onClick={() => void downloadImageUrl(url, `${name}-karte.png`)}
+                    >
+                      {t('board.download')}
+                    </button>
+                  ) : null}
+                </div>
+                {/* Ausgeblendet: Posen aus der Geschichte, Pose dazu, Ausschnitte neu schneiden. */}
+              </div>
+            </div>
+          )
+        })}
+      </div>
       <h2>{t('board.stylePlaces')}</h2>
       <p className="muted">
         Ein Satz und ein Beispielbild gelten für die ganze Geschichte. Die Orte kommen aus der Geschichte.
@@ -628,138 +778,6 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       >
         {busy === 'vorschlag' ? 'Stelle …' : 'Vorschlag für alle Zeilen'}
       </button>
-      <h2>{t('board.figures')}</h2>
-      <p className="muted">
-        Eine Karte pro Figur: Gesicht und die ganze Figur, stehend. Dieselbe Karte gilt in jeder Geschichte.
-        Die Pose steht im Bildauftrag, zum Beispiel «sitzt auf der Bank».
-      </p>
-      <input
-        ref={cardFileRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (cardUploadName) uploadCard(cardUploadName, file)
-        }}
-      />
-      <div className="film-stage-rooms">
-        {figures.map((name) => {
-          const card = figureCardOf(dialog.stageFigureCards, name)
-          const url = figureTemplateUrl(dialog, name)
-          const fromLibrary = Boolean(card?.assetId && !card.declined)
-          const drawing = busy === `figur:${name}`
-          return (
-            <div key={name} id={eveningAnchor('figur', name)} className="film-stage-room">
-              {url ? (
-                <button
-                  type="button"
-                  className="film-figure-zoom"
-                  title={`${name}, Figurenkarte gross ansehen`}
-                  onClick={() => setZoom({ url, title: `${name}, Figurenkarte` })}
-                >
-                  <SmallImg src={url} alt="" />
-                </button>
-              ) : (
-                <div className="film-stage-room-empty">{t('board.cardEmpty')}</div>
-              )}
-              <div>
-                <strong>{name}</strong>
-                {fromLibrary || card?.declined ? (
-                  <label className="film-look">
-                    <input
-                      type="checkbox"
-                      checked={fromLibrary}
-                      disabled={disabled || busy !== ''}
-                      onChange={() => {
-                        setBusy(`figur:${name}`)
-                        void api.ai
-                          .filmStageFigureUse(dialog.id, name, !fromLibrary)
-                          .then(({ dialog: saved, board: next }) => onBoard(saved, next))
-                          .catch((err) =>
-                            setError(err instanceof Error ? err.message : 'Die Wahl konnte nicht gespeichert werden.'),
-                          )
-                          .finally(() => setBusy(''))
-                      }}
-                    />{' '}
-                    {t('board.cardFromLibrary', { name })}
-                  </label>
-                ) : null}
-                <label className="film-look">
-                  Aussehen
-                  <textarea
-                    value={lookFor(name)}
-                    aria-label={`Aussehen von ${name}`}
-                    placeholder="Zum Beispiel: kurze schwarze Locken, olivgrüner Pulli"
-                    rows={3}
-                    disabled={disabled || busy !== ''}
-                    onChange={(event) => {
-                      const appearance = event.target.value
-                      setLookDrafts((prev) => ({ ...prev, [name]: appearance }))
-                    }}
-                    onBlur={(event) => saveLook(name, event.target.value)}
-                  />
-                </label>
-                <label className="film-look">
-                  {t('board.cardClothes')}
-                  <textarea
-                    value={clothingFor(name)}
-                    aria-label={`${t('board.cardClothes')} ${name}`}
-                    placeholder={t('board.cardClothesPh')}
-                    rows={2}
-                    disabled={disabled || busy !== ''}
-                    onChange={(event) => {
-                      const clothing = event.target.value
-                      setClothingDrafts((prev) => ({ ...prev, [name]: clothing }))
-                    }}
-                    onBlur={(event) => saveClothing(name, event.target.value)}
-                  />
-                </label>
-                <div className="film-figure-actions">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    disabled={disabled || (busy !== '' && !busy.startsWith('figur:'))}
-                    onClick={() => enqueueFigure(name)}
-                  >
-                    {drawing
-                      ? 'Zeichne …'
-                      : figureWait.includes(name)
-                        ? 'Wartet …'
-                        : url
-                          ? t('board.cardPaintAgain')
-                          : t('board.cardPaint')}
-                  </button>
-                  <HelpInfo topic="figureCard" vars={{ cost: formatCostAbout(timesPrice(1, 'imageGood4k'), t) }} />
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    disabled={disabled || busy !== ''}
-                    onClick={() => {
-                      setCardUploadName(name)
-                      cardFileRef.current?.click()
-                    }}
-                  >
-                    {t('board.cardUpload')}
-                  </button>
-                  {url ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={busy !== ''}
-                      onClick={() => void downloadImageUrl(url, `${name}-karte.png`)}
-                    >
-                      {t('board.download')}
-                    </button>
-                  ) : null}
-                </div>
-                {/* Ausgeblendet: Posen aus der Geschichte, Pose dazu, Ausschnitte neu schneiden. */}
-              </div>
-            </div>
-          )
-        })}
-      </div>
       {zoom ? (
         <div className="modal-backdrop" role="presentation" onClick={() => setZoom(null)}>
           <h2 id="film-figure-zoom-title" className="visually-hidden">
