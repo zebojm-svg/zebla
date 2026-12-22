@@ -2547,11 +2547,11 @@ html[dir='rtl'] .slideshow-topbar {
 }
 
 .slideshow-watch-fade-in {
-  animation: watch-fade-in 300ms ease;
+  animation: watch-fade-in 800ms ease-in-out;
 }
 
 .slideshow-watch-fade-out {
-  animation: watch-fade-out 300ms ease forwards;
+  animation: watch-fade-out 800ms ease-in-out forwards;
   pointer-events: none;
 }
 

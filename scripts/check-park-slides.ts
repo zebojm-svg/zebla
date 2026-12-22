@@ -256,8 +256,8 @@ function example() {
   if (!page.includes('watchMove') || !page.includes("transition: 'none'") || !page.includes('playing={playingPictures}')) {
     fail('ein anderes Bild schneidet, Weiter zeigt den Ausschnitt sofort')
   }
-  if (!page.includes('slideshow-watch-fade-in') || !css.includes('watch-fade-in 300ms')) {
-    fail('zwischen zwei Ausschnitten eine Überblendung von 300 ms')
+  if (!page.includes('slideshow-watch-fade-in') || !css.includes('watch-fade-in 800ms')) {
+    fail('zwischen zwei Ausschnitten eine Überblendung von 800 ms')
   }
   console.log('Beispiel in Ordnung: 1–8 Park oder Schulter, 9–14 Küche, Schulter dann Nah ist der Ausschnitt.')
 }

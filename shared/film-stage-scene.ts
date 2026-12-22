@@ -2220,7 +2220,7 @@ function isWideBox(box: WatchBox): boolean {
 /**
  * Schwenk nur von der Totale in einen Ausschnitt, und nur beim Abspielen.
  * Zwei verschiedene Ausschnitte überblenden. Derselbe Ausschnitt bleibt stehen.
- * Ein anderes Bild, Weiter und Zurück schneiden hart.
+ * Beim Abspielen blendet auch ein anderes Bild über. Weiter und Zurück schneiden hart.
  */
 export function watchMove<T extends { url: string; frame?: WatchBox }>(
   prev: { url: string; frame?: WatchBox } | null,
@@ -2228,9 +2228,10 @@ export function watchMove<T extends { url: string; frame?: WatchBox }>(
   paging: boolean,
 ): T & { ride: boolean; step: 'ride' | 'fade' | 'still' | 'cut' } {
   const same = Boolean(prev?.url && prev.url === next.url)
-  if (!same || paging || !prev?.frame || !next.frame) {
+  if (paging || !prev?.url || !prev.frame || !next.frame) {
     return { ...next, ride: false, step: 'cut' }
   }
+  if (!same) return { ...next, ride: false, step: 'fade' }
   if (boxesClose(prev.frame, next.frame)) return { ...next, ride: false, step: 'still' }
   if (isWideBox(prev.frame) && !isWideBox(next.frame)) return { ...next, ride: true, step: 'ride' }
   return { ...next, ride: false, step: 'fade' }
