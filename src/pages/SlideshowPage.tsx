@@ -189,6 +189,10 @@ function pictureShot(
   return watchPicture(dialog, board, panel)
 }
 
+/** Ruhige Kamera: langsam hineinfahren, weich überblenden (wie in index.css). */
+const WATCH_RIDE_MS = 2600
+const WATCH_FADE_MS = 800
+
 function SceneZoom({
   url,
   frame,
@@ -371,7 +375,7 @@ function SceneZoom({
       return
     }
     setGhost(prev)
-    const timer = window.setTimeout(() => setGhost(null), 300)
+    const timer = window.setTimeout(() => setGhost(null), WATCH_FADE_MS)
     return () => window.clearTimeout(timer)
   }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
   const mouthFlips = useRef(0)
@@ -407,7 +411,7 @@ function SceneZoom({
     frameRef.current?.setAttribute('data-blinks', String(blinks.current))
   }, [pose, decoded])
   const ghostBox = ghost ? frameViewBox(ghost.frame, viewAspect) : null
-  const rideMs = motion && playing ? Math.max(400, durationMs || motion.durationMs || 2500) : 1100
+  const rideMs = motion && playing ? Math.max(400, durationMs || motion.durationMs || 2500) : WATCH_RIDE_MS
   const pictureStyle = {
     left: `${box.left}%`,
     top: `${box.top}%`,
@@ -415,10 +419,12 @@ function SceneZoom({
     height: `${box.height}%`,
     transition:
       motion && playing
-        ? `left ${rideMs}ms ease, top ${rideMs}ms ease, width ${rideMs}ms ease, height ${rideMs}ms ease`
-        : step === 'ride'
-          ? undefined
-          : 'opacity 80ms linear',
+        ? `left ${rideMs}ms ease-in-out, top ${rideMs}ms ease-in-out, width ${rideMs}ms ease-in-out, height ${rideMs}ms ease-in-out`
+        : step === 'ride' && playing
+          ? `left ${rideMs}ms ease-in-out, top ${rideMs}ms ease-in-out, width ${rideMs}ms ease-in-out, height ${rideMs}ms ease-in-out`
+          : step === 'ride'
+            ? undefined
+            : 'opacity 80ms linear',
   }
   return (
     <div
