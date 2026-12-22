@@ -639,7 +639,8 @@ export function SlideshowPage() {
 
   useEffect(() => {
     if (!dialog) return
-    setUseCloudTtsState(getUseCloudTts(dialog.targetLanguage))
+    const recorded = dialog.sections.some((section) => section.lines.some((line) => Boolean(line.audioUrl)))
+    setUseCloudTtsState(getUseCloudTts(dialog.targetLanguage, recorded))
     setShowTargetTextState(getShowTargetText())
     setShowRomanizationState(getIncludeRomanization())
     setShowTranslationState(getShowTranslation())

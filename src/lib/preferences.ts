@@ -64,7 +64,12 @@ export function defaultUseCloudTts(languageCode: string): boolean {
   return p === 'fa' || p === 'ar' || p === 'ko' || p === 'ja' || p === 'zh'
 }
 
-export function getUseCloudTts(languageCode: string): boolean {
+/**
+ * Hat die Geschichte schon Aufnahmen (ElevenLabs, Google), werden sie gespielt:
+ * Sonst liest die Browserstimme, und die gewählten Stimmen hört man nie.
+ */
+export function getUseCloudTts(languageCode: string, hasRecordings = false): boolean {
+  if (hasRecordings) return true
   const v = localStorage.getItem(KEY_CLOUD_TTS)
   if (v === null) return defaultUseCloudTts(languageCode)
   return v === '1'
