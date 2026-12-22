@@ -14,8 +14,8 @@ function normSpeech(s: string): string {
  * 0 heisst: die Stimme bestimmt die Dauer.
  */
 /**
- * Atempause nach einer gesprochenen Zeile. Wechselt die Person, etwas länger,
- * damit die nächste Stimme nicht in das Ende der letzten fällt.
+ * Atempause nach einer gesprochenen Zeile. Lernende brauchen Zeit, den Satz zu verarbeiten:
+ * dieselbe Person 0,5 s, Personenwechsel 0,9 s, langsamer abgespielt entsprechend länger.
  */
 export function linePauseMs(
   line: { speaker?: string },
@@ -24,7 +24,7 @@ export function linePauseMs(
 ): number {
   if (!next) return 0
   const same = (line.speaker ?? '').trim().toLowerCase() === (next.speaker ?? '').trim().toLowerCase()
-  const base = same ? 300 : 550
+  const base = same ? 500 : 900
   return Math.round(base / Math.max(0.5, Math.min(1.5, rate)))
 }
 
