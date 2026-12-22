@@ -48,7 +48,8 @@ export function scheduleSpokenMix(
     wet.gain.value = 0.45
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
-    filter.frequency.value = 1800
+    // Nicht zu dunkel: bei 1800 Hz klang eine Frauenstimme wie ein Mann.
+    filter.frequency.value = 4200
     const quieter = ctx.createGain()
     quieter.gain.value = 0.72
     const conv = ctx.createConvolver()
