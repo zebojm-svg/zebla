@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { LanguageFlag } from '../components/LanguageFlag'
@@ -8,6 +8,10 @@ import { useI18n } from '../i18n/I18nContext'
 import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../story/FilmProjectNav'
 import { FILM_DRAFT_MODES, EMPTY_FILM_TITLE, resolvedFilmTitle } from '../../shared/film-draft'
 import { createFilmDraft, patchFilmDraft } from '../lib/filmDraftSave'
+import { parseScript, scriptToDialogParts } from '../../shared/film-script-import'
+
+/** Die drei KI-Wege und «Mein Drehbuch, wörtlich» ohne KI. */
+type CreateMode = FilmDraftMode | 'script'
 
 const SAVE_WAIT_MS = 1000
 
@@ -22,7 +26,7 @@ export function CreateDialogPage() {
   const [title, setTitle] = useState('')
   const [filmPrompt, setFilmPrompt] = useState('')
   const [dialogId, setDialogId] = useState<string | null>(urlId)
-  const [draftMode, setDraftMode] = useState<FilmDraftMode>('lucky')
+  const [draftMode, setDraftMode] = useState<CreateMode>('lucky')
   const [infoOpen, setInfoOpen] = useState(false)
   const [questions, setQuestions] = useState<string[]>([])
   const [answers, setAnswers] = useState<string[]>([])
@@ -196,12 +200,28 @@ export function CreateDialogPage() {
     .filter(Boolean)
     .join('\n\n')
 
+  const script = useMemo(
+    () => (draftMode === 'script' && filmPrompt.trim() ? parseScript(filmPrompt) : null),
+    [draftMode, filmPrompt],
+  )
+
   const handleGo = async () => {
     if (!filmPrompt.trim()) return
     setLoading(true)
     setError('')
     try {
       await persist()
+      if (draftMode === 'script') {
+        const parsed = parseScript(promptRef.current)
+        if (!parsed.stats.lines) throw new Error('Im Drehbuch ist keine Szene mit Zeilen. Eine Szene beginnt mit «## Szene …».')
+        const parts = scriptToDialogParts(parsed.sections)
+        await saveFromResult({
+          title: parsed.title || resolvedFilmTitle(titleRef.current, promptRef.current),
+          sections: parts.sections,
+          filmInventory: parts.filmInventory,
+        })
+        return
+      }
       const asking = draftMode === 'ask' && questions.length === 0
       const result = await api.ai.filmFromPrompt(
         filmPrompt.trim(),
@@ -338,7 +358,50 @@ export function CreateDialogPage() {
               </span>
             </label>
           ))}
+          <label className={`film-draft-mode${draftMode === 'script' ? ' is-on' : ''}`}>
+            <input
+              type="radio"
+              name="film-draft-mode"
+              checked={draftMode === 'script'}
+              onChange={() => {
+                setDraftMode('script')
+                setQuestions([])
+                setAnswers([])
+              }}
+            />
+            <span>
+              <strong>{t('editor.modeScript')}</strong>
+              <span className="muted">{t('editor.modeScriptHint')}</span>
+            </span>
+          </label>
         </fieldset>
+
+        {script && (
+          <div className="script-preview">
+            <p>
+              <strong>
+                {script.stats.scenes} Szenen · {script.stats.lines} Zeilen · {script.stats.pictures} Bilder ·{' '}
+                {script.stats.narrator} Erzähler-Zeilen
+              </strong>
+            </p>
+            <p className="muted">
+              Figuren: {script.stats.figures.length ? script.stats.figures.join(', ') : 'noch keine'}
+              {script.ignored > 0 && ` · ${script.ignored} Zeilen ausserhalb der Szenen werden nicht übernommen`}
+            </p>
+            {script.issues.length > 0 && (
+              <div className="alert alert-error">
+                <p>Diese Zeilen kommen nicht hinein:</p>
+                <ul>
+                  {script.issues.map((issue, i) => (
+                    <li key={`${issue.lineNo}-${i}`}>
+                      {issue.lineNo > 0 && `Zeile ${issue.lineNo}: `}«{issue.text}» – {issue.why}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
 
         {questions.length > 0 && (
           <div className="film-questions">
@@ -365,11 +428,13 @@ export function CreateDialogPage() {
             type="button"
             className="btn btn-primary"
             onClick={() => void handleGo()}
-            disabled={loading || booting || !filmPrompt.trim()}
+            disabled={loading || booting || !filmPrompt.trim() || (script !== null && !script.stats.lines)}
           >
             {loading
               ? 'Denke nach …'
-              : questions.length
+              : draftMode === 'script'
+                ? 'Drehbuch übernehmen'
+                : questions.length
                 ? 'Mit Antworten weiter'
                 : draftMode === 'ask'
                   ? 'Rückfragen stellen'

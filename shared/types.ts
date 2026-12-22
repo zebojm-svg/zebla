@@ -137,6 +137,10 @@ export interface DialogLine {
   cueSpeech?: string
   /** Wiederkehrende Gegenstände aus dem Inventar (gleiche id über Szenen: Blumen, Kanne, Mantel, …). */
   propIds?: string[]
+  /** Eingefügtes Drehbuch: hier beginnt ein neues Bild (Bild-Marke). Was man sieht, steht in cueImage. */
+  newPicture?: boolean
+  /** Eingefügtes Drehbuch: Text auf einem Bildschirm (Handy). Der Erzähler liest ihn vor. */
+  onScreen?: boolean
 }
 
 export interface LineImageBeat {
