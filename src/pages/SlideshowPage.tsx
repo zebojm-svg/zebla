@@ -259,18 +259,35 @@ function SceneZoom({
     return () => observer.disconnect()
   }, [])
   const [liveFrame, setLiveFrame] = useState(frame)
+  // Die Seite rechnet Bild und Fahrt bei jedem Neuzeichnen neu (z. B. pro markiertem Wort).
+  // Nur wenn sich die Werte wirklich ändern, beginnt die Fahrt neu. Sonst springt sie zurück.
+  const frameKey = `${url}|${frame.x}|${frame.y}|${frame.w}|${frame.h}`
+  const motionKey = motion && playing ? `${JSON.stringify(motion.from)}>${JSON.stringify(motion.to)}` : ''
+  const latest = useRef({ frame, motion, url })
   useLayoutEffect(() => {
-    if (!motion || !playing) {
-      setLiveFrame(frame)
+    latest.current = { frame, motion, url }
+  })
+  const rodeUrl = useRef('')
+  useLayoutEffect(() => {
+    const { frame: nowFrame, motion: nowMotion, url: nowUrl } = latest.current
+    if (!motionKey || !nowMotion) {
+      rodeUrl.current = ''
+      setLiveFrame(nowFrame)
       return
     }
-    setLiveFrame({ ...frame, ...motion.from })
-    let frameId = 0
-    frameId = window.requestAnimationFrame(() => {
-      setLiveFrame({ ...frame, ...motion.to })
+    // Gleiches Bild: von der jetzigen Stelle weiterfahren statt zum Startpunkt zu springen.
+    const continues = rodeUrl.current === nowUrl
+    rodeUrl.current = nowUrl
+    if (continues) {
+      setLiveFrame({ ...nowFrame, ...nowMotion.to })
+      return
+    }
+    setLiveFrame({ ...nowFrame, ...nowMotion.from })
+    const frameId = window.requestAnimationFrame(() => {
+      setLiveFrame({ ...nowFrame, ...nowMotion.to })
     })
     return () => window.cancelAnimationFrame(frameId)
-  }, [motion, playing, frame, motion?.from.x, motion?.from.y, motion?.to.x, motion?.to.y, durationMs])
+  }, [frameKey, motionKey])
   const box = frameViewBox(liveFrame, viewAspect)
   const prevShot = useRef<{ url: string; frame: typeof frame } | null>(null)
   const [step, setStep] = useState<'ride' | 'fade' | 'still' | 'cut'>('cut')
@@ -392,7 +409,7 @@ function SceneZoom({
     setGhost(prev)
     const timer = window.setTimeout(() => setGhost(null), WATCH_FADE_MS)
     return () => window.clearTimeout(timer)
-  }, [url, frame, frame.x, frame.y, frame.w, frame.h, playing])
+  }, [url, frame.x, frame.y, frame.w, frame.h, playing])
   const mouthFlips = useRef(0)
   const blinks = useRef(0)
   useEffect(() => {
