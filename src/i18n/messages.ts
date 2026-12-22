@@ -203,6 +203,9 @@ const de = {
   'editor.modeAskHint': 'Die KI fragt nach, bevor sie Dialog und Szenen plant.',
   'editor.modeLucky': 'Auf gut Glück',
   'editor.modeLuckyHint': 'Kein Nachfragen. Sie nimmt den Text und macht daraus die Dialog-Szenen.',
+  'editor.modeScript': 'Mein Drehbuch, wörtlich',
+  'editor.modeScriptHint':
+    'Ohne KI und gratis. Jede Zeile bleibt genau so: «Name: Text», «Erzähler: …», «## Szene …», «[Bild] was man sieht».',
   'editor.makeHint':
     'Der Dialog bleibt in der Ursprungssprache. Die KI schreibt die Zielsprache und Birkenbihl als eigene Zeilen dazu.',
   'editor.underHint':
