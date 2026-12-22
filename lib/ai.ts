@@ -1094,7 +1094,12 @@ Antwortformat als JSON:
 const TRANSLATE_CHUNK = TARGET_TRANSLATE_CHUNK
 
 function jsonLineRows<T>(result: { lines?: T[] } | T[] | null | undefined): T[] {
-  if (Array.isArray(result)) return result
+  if (Array.isArray(result)) {
+    // Manchmal kommt [{ "lines": [...] }] statt { "lines": [...] }.
+    const only = result.length === 1 ? (result[0] as { lines?: unknown } | undefined) : undefined
+    if (only && Array.isArray(only.lines)) return only.lines as T[]
+    return result
+  }
   if (result && Array.isArray(result.lines)) return result.lines
   return []
 }
@@ -1320,7 +1325,8 @@ Personennamen immer in lateinischer Schrift, genau wie der Sprechername
 ${nativePart}
 
 ${wordsPart}
-Teile zusammengesetzte Wörter sinnvoll. Interpunktion bleibt am Wort.${rtlHint}${romanHint}
+Teile zusammengesetzte Wörter sinnvoll. Interpunktion bleibt am Wort.
+Genau ein Eintrag in "lines" pro Eingabezeile, dieselbe Reihenfolge. Hat eine Zeile mehrere Sätze, bleibt sie EIN Eintrag mit allen Wörtern.${rtlHint}${romanHint}
 Antworte als JSON:
 {
   "lines": [
@@ -1337,8 +1343,20 @@ Antworte als JSON:
   )
 
   const rows = jsonLineRows(result)
+  if (rows.length !== lines.length && lines.length > 1) {
+    // Die KI hat Zeilen zerlegt oder zusammengelegt: jede Zeile einzeln, dann passt es sicher.
+    const one: DialogLine[] = []
+    for (const line of lines) {
+      one.push(...(await applyBirkenbihl([line], nativeLanguage, targetLanguage, includeRomanization)))
+    }
+    return one
+  }
   return lines.map((line, i) => {
-    const row = rows[i]
+    // Eine einzelne Zeile, in Sätze zerlegt: alle Wörter gehören zu ihr.
+    const row =
+      lines.length === 1 && rows.length > 1
+        ? { ...rows[0]!, words: rows.flatMap((r) => r?.words ?? []) }
+        : rows[i]
     const birkenbihl: BirkenbihlWord[] =
       row?.words?.map((w) => ({
         text: w.text,
