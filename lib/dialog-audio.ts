@@ -1,4 +1,10 @@
-import { inferDialogLineKind, type Dialog, type DialogLine, type DialogSection } from '../shared/types.js'
+import {
+  inferDialogLineKind,
+  isGroupSpeaker,
+  type Dialog,
+  type DialogLine,
+  type DialogSection,
+} from '../shared/types.js'
 import { chorusSpeakers, chorusTakesReady } from '../shared/chorus.js'
 import { lineIsThought, thoughtSpeechDirection } from '../shared/thought.js'
 import {
@@ -64,16 +70,31 @@ const CHILD_LOOK =
  * Erzähler für sich, junge Stimmen nur, wenn ihr Aussehen ein Kind oder
  * Jugendliche unter 18 beschreibt.
  */
+function chosenElevenId(dialog: Dialog, name: string): string {
+  return lookupSpeakerRecord(dialog.speakerProfiles, name)?.elevenVoiceId?.trim() || ''
+}
+
 function voiceCast(dialog: Dialog, speaker: string, gender: 'male' | 'female'): VoiceCast {
   const narrator = NARRATOR_NAME.test(speaker.trim())
+  // Gruppen («Beide») belegen keinen Platz: Den Chor sprechen die Figuren selbst.
+  // Figuren mit eigener Wahl behalten ihren Platz, damit die anderen nicht nachrutschen.
   const same = uniqueSpeakersInDialog(dialog).filter(
-    (name) => !NARRATOR_NAME.test(name.trim()) && getSpeakerVoice(dialog, name).gender === gender,
+    (name) =>
+      !NARRATOR_NAME.test(name.trim()) &&
+      !isGroupSpeaker(name) &&
+      getSpeakerVoice(dialog, name).gender === gender,
   )
-  const slot = Math.max(0, same.findIndex((name) => matchSpeakerName(name, speaker)))
+  const found = same.findIndex((name) => matchSpeakerName(name, speaker))
+  // Nicht in der Liste (z. B. Geschlecht gerade erst geändert): eigener Platz am Ende, nie Platz 0 doppelt.
+  const slot = found >= 0 ? found : same.length
+  const avoid = uniqueSpeakersInDialog(dialog)
+    .filter((name) => !matchSpeakerName(name, speaker))
+    .map((name) => chosenElevenId(dialog, name))
+    .filter(Boolean)
   const look = (dialog.stageLooks ?? []).find((item) => matchSpeakerName(item.name, speaker))?.appearance ?? ''
   const young = look.match(/(\d{1,2})\s*-?\s*(jährig|jahre|years)/i)
   const child = narrator ? false : CHILD_LOOK.test(look) && (!young || Number(young[1]) < 18)
-  return { gender, slot, narrator, child }
+  return { gender, slot, narrator, child, ...(avoid.length ? { avoid } : {}) }
 }
 
 function voiceSpeaker(
@@ -422,6 +443,8 @@ export async function ensureDialogAudio(
   skipped: number
   failedIds: string[]
   freshIds: string[]
+  /** Gewünscht, aber in diesem Aufruf nicht mehr gesprochen (z. B. ein Chor, der drei Stimmen braucht). */
+  leftIds: string[]
   capped: boolean
 }> {
   const force = options?.force === true
@@ -433,7 +456,7 @@ export async function ensureDialogAudio(
   const allowed = audioEnsureCallCap(speechCount)
   const callIndex = options?.callIndex
   if (callIndex != null && allowed > 0 && callIndex > allowed) {
-    return { dialog, generated: 0, skipped: 0, failedIds: [], freshIds: [], capped: true }
+    return { dialog, generated: 0, skipped: 0, failedIds: [], freshIds: [], leftIds: [], capped: true }
   }
 
   if (!dialog.regieReport?.voiceLookAt) {
@@ -484,13 +507,19 @@ export async function ensureDialogAudio(
       }))
       const updated = await updateDialog(dialogId, userId, { sections })
       if (updated) dialog = updated
-    } catch {
+    } catch (err) {
+      console.error(
+        `Ton für Zeile ${line.id} (${line.speaker}) nicht gemacht:`,
+        err instanceof Error ? err.message : err,
+      )
       failedIds.push(line.id)
     }
   }
 
+  const spokenNow = new Set(picked.batch.map((line) => line.id))
+  const leftIds = picked.pending.map((line) => line.id).filter((id) => !spokenNow.has(id))
   const reportedFailed = passId ? failedIds : [...new Set([...failedIds, ...freshIds])]
-  return { dialog, generated, skipped: picked.skipped, failedIds: reportedFailed, freshIds, capped: false }
+  return { dialog, generated, skipped: picked.skipped, failedIds: reportedFailed, freshIds, leftIds, capped: false }
 }
 
 /** Ersetzt Audio nur für einen Sprecher (z. B. nach Stimm-/Geschlechtsänderung). */

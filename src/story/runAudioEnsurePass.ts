@@ -85,7 +85,10 @@ export async function runAudioEnsurePass(args: {
       }
       const failed = new Set(result.failedIds ?? [])
       const fresh = new Set(result.freshIds ?? [])
+      // Nicht mehr drangekommen (Chor braucht mehrere Stimmen): im nächsten Aufruf, kein Fehler.
+      const left = new Set(result.leftIds ?? [])
       for (const id of batch) {
+        if (left.has(id) && !fresh.has(id)) continue
         if (fresh.has(id) || !failed.has(id)) {
           done.add(id)
           continue
