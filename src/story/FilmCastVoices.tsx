@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Dialog } from '../types'
 import {
+  genderFromKnownName,
   lookupSpeakerRecord,
   matchSpeakerName,
   speakerGender,
@@ -211,8 +212,9 @@ export function FilmCastVoices({ dialog, disabled, onDialogUpdated }: Props) {
           const chosen = lookupSpeakerRecord(dialog.speakerProfiles, speaker)
           const gender = speakerGender(dialog, speaker) ?? assigned?.gender ?? 'male'
           const current = chosen?.voiceName || assigned?.voiceName || ''
+          // Nur sichere Jungennamen sind auf Männerstimmen fest. Sonst darf man jede Stimme wählen.
           const shown =
-            gender === 'male' ? voices.filter((v) => v.gender === 'male') : voices
+            genderFromKnownName(speaker) === 'male' ? voices.filter((v) => v.gender === 'male') : voices
           const options = shown.length > 0 ? shown : voices
           const selected = options.find((v) => v.name === current) ?? options[0]
           return (
@@ -231,11 +233,19 @@ export function FilmCastVoices({ dialog, disabled, onDialogUpdated }: Props) {
                     if (voice) void saveVoice(speaker, voice.name, voice.gender)
                   }}
                 >
-                  {options.map((v) => (
-                    <option key={v.name} value={v.name}>
-                      {v.label}
-                    </option>
-                  ))}
+                  {(['female', 'male'] as const).map((g) => {
+                    const group = options.filter((v) => v.gender === g)
+                    if (!group.length) return null
+                    return (
+                      <optgroup key={g} label={g === 'female' ? 'Frauenstimmen' : 'Männerstimmen'}>
+                        {group.map((v) => (
+                          <option key={v.name} value={v.name}>
+                            {v.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )
+                  })}
                 </select>
                 <button
                   type="button"

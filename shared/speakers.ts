@@ -51,7 +51,7 @@ export function lookupSpeakerRecord<T>(
 const MALE_NAMES =
   /\b(ben|max|tom|john|james|paul|mark|hans|peter|mike|david|alex|luke|tim|sam|chris|dan|jun|jin|hyun|joon|ho|seo|minho|taehyung|ramo|reza|ali|hassan|amir|mehdi|khan|ubai|ubaid|schome|schoeme|shome|kellner|waiter|garcon|julien|leo|noah|luca|lucas|louis|hugo|felix|jonas|elias|samir|omar|karim|papa|papi|vater|dad|daddy|pere|opa|grosspapa|grossvater|onkel|bruder|sohn|herr|monsieur|verkaufer|lehrer|baba|pedar)\b/
 const FEMALE_NAMES =
-  /\b(anna|maria|sarah|lisa|emma|julia|sophie|elena|kate|amy|linda|laura|nina|sara|yuna|hee|su|young|mi|zahra|maryam|fatemeh|kellnerin|soojin|mina|tara|lina|mia|lea|chloe|camille|manon|ines|zoe|clara|lena|hannah|mila|sofia|leonie|minka|mama|mami|maman|mutter|mom|mum|mommy|mere|oma|grossmama|grossmutter|tante|schwester|tochter|frau|madame|verkauferin|lehrerin|madar)\b/
+  /\b(anna|maria|sarah|lisa|emma|julia|sophie|elena|kate|amy|linda|laura|nina|sara|yuna|hee|su|young|mi|zahra|maryam|fatemeh|kellnerin|soojin|mina|tara|lina|mia|lea|chloe|camille|manon|ines|zoe|clara|lena|hannah|mila|sofia|leonie|minka|mama|mami|maman|mutter|mom|mum|mommy|mere|oma|grossmama|grossmutter|tante|schwester|tochter|frau|madame|verkauferin|lehrerin|madar|leyla|layla|leila|mira|amira|yasmin|yasmina|nour|noor|sana|lara|eva|ella|nora|alina|elif|aylin|selin|jana|maya|maja|lucie|alice|marie|jeanne|louise|ava|olivia|isabel|carla|paula|rosa|lucia|daria|shirin|parisa|nazanin|roya|soraya|farah|layal|hana|aisha|aicha)\b/
 const FEMALE_LOOK =
   /\b(frau|dame|madchen|mutter|mama|tochter|schwester|oma|grossmutter|tante|jugendliche|schulerin|lehrerin|studentin|woman|girl|lady|mother|femme|fille)\b/
 const MALE_LOOK =
