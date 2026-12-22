@@ -14,7 +14,7 @@ import {
   type MimicMood,
 } from './film-mimic.js'
 import { figureHasTemplate } from './film-figure-card.js'
-import { viewShotsOf } from './film-blickwinkel.js'
+import { heldViewForLine, viewShotsOf } from './film-blickwinkel.js'
 import { appearanceText } from './film-figure-look.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel } from './film-still-arrange.js'
 import { panelsBeforeArrival, planLinesFromBoard, scenePlanRows } from './film-stage-plan.js'
@@ -2139,6 +2139,11 @@ export function watchPictureOnLine(
     const view = viewShotsOf(holder).find((item) => item.lineId === lineId && item.url?.trim())
     if (view?.url) {
       return { url: view.url.trim(), frame: { kind: 'schulter', name: view.people[0], x: 0, y: 0, w: 1, h: 1 } }
+    }
+    // Bild-Marke aus dem Drehbuch: Das Bild bleibt stehen, bis die nächste Marke kommt.
+    const held = heldViewForLine(holder, lines.map((item) => item.id), lineId)
+    if (held?.url?.trim()) {
+      return { url: held.url.trim(), frame: { kind: 'schulter', name: held.people[0], x: 0, y: 0, w: 1, h: 1 } }
     }
   }
   const presentThink = planPeopleOf(dialog, board, panel.id).filter(

@@ -28,6 +28,8 @@ export type StageViewShot = {
   url?: string
   /** Die Prüfung hat zweimal abgelehnt. Der Film zeigt dann die Kamera-Regie. */
   failed?: boolean
+  /** Aus einer Bild-Marke im Drehbuch: gilt ab dieser Zeile bis zur nächsten Marke. */
+  hold?: boolean
 }
 
 /** Höchstens so viele neue Blickwinkel pro Szene. */
@@ -124,6 +126,96 @@ function defaultLabel(art: ViewArt, people: string[]): string {
   return `Von oben: ${who}`
 }
 
+/** Höchstens so viele Bild-Marken pro Szene werden zu Blickwinkeln (die erste ist das Grundbild). */
+export const SCRIPT_VIEWS_PER_SCENE = 5
+
+type MarkerLine = { id: string; newPicture?: boolean; cueImage?: string }
+
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean)
+}
+
+function markerArt(desc: string, people: string[]): ViewArt {
+  const t = desc.toLowerCase()
+  const words = wordsOf(desc)
+  if (t.includes('von hinten')) return 'hinten'
+  if (t.includes('von oben')) return 'oben'
+  if (words.some((w) => w === 'hand' || w === 'hände' || w === 'finger')) return 'haende'
+  if (!people.length || words.some((w) => w === 'nahaufnahme' || w === 'display' || w === 'bildschirm')) return 'ding'
+  return 'schulter'
+}
+
+function markerPeople(desc: string, world: ShotWorld): string[] {
+  const t = desc.toLowerCase()
+  const words = wordsOf(desc)
+  if (/die (drei|beiden)|zu (dritt|zweit)/.test(t) || words.includes('alle') || words.includes('beide')) {
+    return [...world.people]
+  }
+  // «Jonas», auch «Leylas Schal»; bei «Herr Brunner» genügt «Brunner».
+  return world.people.filter((name) => {
+    const parts = wordsOf(name).filter((w) => w !== 'herr' && w !== 'frau')
+    return parts.some((part) => words.includes(part) || words.includes(`${part}s`))
+  })
+}
+
+/**
+ * Bild-Marken aus dem eingefügten Drehbuch ([Bild …]) als Blickwinkel, ohne KI.
+ * Die erste Marke einer Szene ist das Grundbild, jede weitere ein Blickwinkel,
+ * der ab ihrer Zeile gilt, bis die nächste Marke kommt.
+ */
+export function viewsFromScriptMarkers(
+  dialogLines: MarkerLine[],
+  lines: ShotLineInfo[],
+  worlds: ShotWorld[],
+  perScene = SCRIPT_VIEWS_PER_SCENE,
+): Map<string, StageViewShot[]> {
+  const byId = new Map(dialogLines.map((line) => [line.id, line]))
+  const out = new Map<string, StageViewShot[]>()
+  const seenScene = new Set<string>()
+  for (const line of lines) {
+    const source = byId.get(line.id)
+    if (!source?.newPicture) continue
+    if (!seenScene.has(line.sceneKey)) {
+      seenScene.add(line.sceneKey)
+      continue
+    }
+    const world = worlds.find((entry) => entry.sceneKey === line.sceneKey)
+    if (!world) continue
+    const have = out.get(line.sceneKey) ?? []
+    if (have.length >= perScene) continue
+    const desc = (source.cueImage ?? '').trim()
+    const people = markerPeople(desc, world)
+    const art = markerArt(desc, people)
+    const label = (desc || defaultLabel(art, people)).slice(0, 80)
+    const camera = desc
+      ? `Picture described in the script (German): "${desc.slice(0, 600)}". Paint exactly this moment and framing.`
+      : `New camera position on ${people.join(' and ') || 'the scene'}.`
+    have.push({ id: viewId(line.id), lineId: line.id, art, people, label, camera, hold: true })
+    out.set(line.sceneKey, have)
+  }
+  return out
+}
+
+/** Gemalter Blickwinkel aus einer Bild-Marke, der für diese Zeile noch gilt. */
+export function heldViewForLine(
+  holder: Pick<FilmStoryboardPanel, 'stageViewShots'> | undefined,
+  orderedLineIds: string[],
+  lineId: string,
+): StageViewShot | undefined {
+  const at = orderedLineIds.indexOf(lineId)
+  if (at < 0) return undefined
+  let best: StageViewShot | undefined
+  let bestAt = -1
+  for (const view of viewShotsOf(holder)) {
+    if (!view.hold) continue
+    const from = orderedLineIds.indexOf(view.lineId)
+    if (from < 0 || from > at || from <= bestAt) continue
+    best = view
+    bestAt = from
+  }
+  return best
+}
+
 /** Neuer Plan für eine Szene: gemalte Bilder bleiben, wenn ihre Zeile noch da ist. */
 export function mergeViewShots(
   previous: StageViewShot[] | undefined,
@@ -190,7 +282,9 @@ export function viewPaintPrompt(view: StageViewShot, place: string, story: strin
     VIEW_PAINT_COMMON,
     place ? `Place: ${place}.` : '',
     story ? `What happens in this scene (story language): ${story}` : '',
-    `People in this picture: ${view.people.join(', ')}. Nobody else.`,
+    view.people.length
+      ? `People in this picture: ${view.people.join(', ')}. Nobody else.`
+      : 'Close-up of the object. No faces, at most a hand at the edge.',
     `NEW CAMERA: ${view.camera}`,
   ]
     .filter(Boolean)
@@ -216,7 +310,9 @@ export const VIEW_CHECK_SYSTEM =
 
 export function viewCheckQuestion(view: StageViewShot): string {
   return [
-    `Gewünscht: ${view.label}. Zu sehen sein sollen: ${view.people.join(', ')}.`,
+    view.people.length
+      ? `Gewünscht: ${view.label}. Zu sehen sein sollen: ${view.people.join(', ')}.`
+      : `Gewünscht: ${view.label}. Eine Nahaufnahme eines Dings, Personen höchstens angeschnitten (dann gilt personenPassen als erfüllt).`,
     'Ist es derselbe Ort mit denselben Dingen und demselben Licht? Sehen die Personen aus wie im Grundbild (Gesicht, Haare, Kleidung)?',
     'Ist es wirklich ein anderer Blickwinkel als das Grundbild? Kommt eine Person doppelt vor? Gibt es Schrift oder Sprechblasen? Besteht das Bild aus mehreren Feldern?',
     'Antworte {"gleicherOrt":true,"personenPassen":true,"neuerBlick":true,"doppelt":false,"text":false,"felder":false}. Setze die Werte so, wie es wirklich ist.',
