@@ -30,7 +30,7 @@ import {
 } from './speaker-voice.js'
 import { voicePromptHash } from '../shared/voice-stamp.js'
 import { lineSpeechDirection } from '../shared/line-direction.js'
-import { elevenNativeVoice, elevenSpeakWithTimes, elevenSpeechReady } from './eleven-speech.js'
+import { elevenChosenVoice, elevenNativeVoice, elevenSpeakWithTimes, elevenSpeechReady } from './eleven-speech.js'
 import { isDariLanguage, type VoiceCast } from '../shared/eleven-voices.js'
 import { TTS_STORAGE_SPEAKING_RATE } from './tts-storage.js'
 import { isGeminiTtsVoiceName, usesGeminiTts } from '../shared/tts-routing.js'
@@ -167,7 +167,10 @@ async function speakLine(
   const useEleven = engine ? engine === 'elevenlabs' : wantsEleven(dialog)
   if (useEleven) {
     const who = asSpeaker || (line ? voiceSpeaker(line) : '')
-    const native = await elevenNativeVoice(dialog.targetLanguage, voiceCast(dialog, who, voice.gender))
+    const chosenId = lookupSpeakerRecord(dialog.speakerProfiles, who)?.elevenVoiceId?.trim() || ''
+    const chosen = chosenId ? await elevenChosenVoice(dialog.targetLanguage, chosenId) : null
+    const native =
+      chosen ?? (await elevenNativeVoice(dialog.targetLanguage, voiceCast(dialog, who, voice.gender)))
     if (native) {
       try {
         const spoken = await elevenSpeakWithTimes(

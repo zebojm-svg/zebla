@@ -465,6 +465,21 @@ export const api = {
           speaker ? `&speaker=${encodeURIComponent(speaker)}` : ''
         }`,
       ),
+    /** ElevenLabs-Stimmen dieser Sprache zum Wählen, mit Hörprobe. */
+    elevenVoices: (language: string) =>
+      request<{
+        ready: boolean
+        voices: Array<{
+          id: string
+          name: string
+          gender: 'male' | 'female'
+          age: string
+          accent: string
+          descriptive: string
+          previewUrl: string
+          narrator: boolean
+        }>
+      }>(`/eleven-voices?language=${encodeURIComponent(language)}`, {}, FILM_PLAN_TIMEOUT_MS),
     preview: (data: {
       dialogId: string
       speaker: string

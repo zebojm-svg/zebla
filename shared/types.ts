@@ -392,7 +392,15 @@ export interface Dialog {
   /** Geschlecht pro Sprecher (wenn nicht aus Namen erkennbar). */
   speakerProfiles?: Record<
     string,
-    { gender?: 'male' | 'female'; voiceName?: string; voicePrompt?: string }
+    {
+      gender?: 'male' | 'female'
+      voiceName?: string
+      voicePrompt?: string
+      /** Von Hand gewählte ElevenLabs-Stimme (Bibliotheks-id). Fehlt sie, wählt Zebla selbst. */
+      elevenVoiceId?: string
+      /** Name dieser Stimme, nur zum Anzeigen. */
+      elevenVoiceName?: string
+    }
   >
   /** Einmalig aus dem ganzen Dialog geplant – gleiche Personen auf allen Bildern. */
   characterBible?: CharacterVisual[]
