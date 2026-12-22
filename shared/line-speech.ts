@@ -13,6 +13,21 @@ function normSpeech(s: string): string {
  * Wie lange die Folie bleibt, wenn nichts gesprochen wird.
  * 0 heisst: die Stimme bestimmt die Dauer.
  */
+/**
+ * Atempause nach einer gesprochenen Zeile. Wechselt die Person, etwas länger,
+ * damit die nächste Stimme nicht in das Ende der letzten fällt.
+ */
+export function linePauseMs(
+  line: { speaker?: string },
+  next: { speaker?: string } | undefined,
+  rate = 1,
+): number {
+  if (!next) return 0
+  const same = (line.speaker ?? '').trim().toLowerCase() === (next.speaker ?? '').trim().toLowerCase()
+  const base = same ? 300 : 550
+  return Math.round(base / Math.max(0.5, Math.min(1.5, rate)))
+}
+
 export function slideHoldMs(
   line: Pick<DialogLine, 'text' | 'nativeText' | 'birkenbihl' | 'kind' | 'speaker' | 'cueImage'>,
   rate = 1,

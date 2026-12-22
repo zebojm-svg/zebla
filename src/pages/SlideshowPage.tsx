@@ -28,6 +28,7 @@ import { exportDialogJson, exportDialogText } from '../utils/exportDialog'
 import {
   lineGermanPlayback,
   linePlaybackSpeech,
+  linePauseMs,
   lineSpeechText,
   slideHoldMs,
   speechTextDiffersFromLineText,
@@ -935,6 +936,9 @@ export function SlideshowPage() {
           )
           bed.duck(false)
           if (stopped || playRun.current !== run) return
+          const after = allLines[allLines.indexOf(line) + 1]
+          const paused = await waitMs(linePauseMs(line, after, rate), () => playRun.current !== run)
+          if (paused) return
       }
       if (playRun.current === run && filmShowsBookends(dialog.filmBookends)) {
         getBed().pause()

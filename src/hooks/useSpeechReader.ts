@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { scheduleSpokenMix } from '../utils/mixSpokenLine'
-import { lineSpeechText, slideHoldMs } from '../../shared/line-speech'
+import { linePauseMs, lineSpeechText, slideHoldMs } from '../../shared/line-speech'
 import {
   columnPhonetics,
   glowIndexAt,
@@ -1003,6 +1003,9 @@ export function useSpeechReader(
         const line = lines[i]
         await speakText(line, speakerIndexMap, rate, highlightWords, lines)
         if (!stoppedRef.current) onLineChange?.(i + 1)
+        const spoke = Boolean(line.playbackText?.trim() || lineSpeechText(line, languageCode, sourceLanguage).trim())
+        const pause = spoke ? linePauseMs(line, lines[i + 1], rate) : 0
+        if (pause > 0 && !stoppedRef.current) await sleep(pause)
       }
 
       setSpeaking(false)
@@ -1010,7 +1013,7 @@ export function useSpeechReader(
       setHighlightIndex(null)
       return stoppedRef.current
     },
-    [ensureSpeakerVoices, speakText],
+    [ensureSpeakerVoices, languageCode, sourceLanguage, speakText],
   )
 
   return {
