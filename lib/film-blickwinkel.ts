@@ -21,6 +21,8 @@ import { TEXT_AI_TIMEOUT_MS } from '../shared/api-timeout.js'
 import {
   mergeViewShots,
   parseViewPlan,
+  SCRIPT_VIEWS_PER_SCENE,
+  viewsFromScriptMarkers,
   VIEW_CHECK_SYSTEM,
   VIEW_JSON_SHAPE,
   VIEW_RULES,
@@ -89,9 +91,12 @@ export async function planFilmViews(
   if (!lines.length) throw new Error('Die Geschichte hat keine Zeilen für die Kamera.')
   const masters = mastersByScene(dialog, board)
   if (!masters.size) throw new Error('Zuerst die Grundbilder malen.')
+  // Eingefügtes Drehbuch mit Bild-Marken: Die Marken sind der Plan, keine KI.
+  const dialogLines = dialog.sections.flatMap((section) => section.lines)
+  const fromScript = dialogLines.some((line) => line.newPicture)
   let raw: unknown
   let reason = ''
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < (fromScript ? 0 : 2); attempt += 1) {
     try {
       raw = await regieJson<unknown>(SYSTEM, planText(dialog, board), [], {
         temperature: 0.3,
@@ -103,14 +108,27 @@ export async function planFilmViews(
       reason = err instanceof Error && err.message.trim() ? err.message : 'Die Regie liess sich nicht lesen.'
     }
   }
-  const planned = parseViewPlan(raw, lines, worlds)
-  if (!planned.size) throw new Error(`Keine Blickwinkel geplant. ${reason}`.trim())
+  const planned = fromScript
+    ? viewsFromScriptMarkers(dialogLines, lines, worlds)
+    : parseViewPlan(raw, lines, worlds)
+  if (!planned.size) {
+    throw new Error(
+      fromScript
+        ? 'Das Drehbuch hat pro Szene nur eine Bild-Marke. Das Grundbild genügt.'
+        : `Keine Blickwinkel geplant. ${reason}`.trim(),
+    )
+  }
   let next = board
   let count = 0
   for (const [sceneKey, found] of masters) {
     const fresh = next.panels.find((panel) => panel.id === found.master.id)
     if (!fresh) continue
-    const merged = mergeViewShots(viewShotsOf(fresh), planned.get(sceneKey) ?? [], found.lineIds)
+    const merged = mergeViewShots(
+      viewShotsOf(fresh),
+      planned.get(sceneKey) ?? [],
+      found.lineIds,
+      fromScript ? SCRIPT_VIEWS_PER_SCENE : undefined,
+    )
     count += merged.filter((view) => !view.url).length
     next = {
       ...next,
