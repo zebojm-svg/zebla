@@ -7525,3 +7525,90 @@ html[dir='rtl'] .slideshow-topbar {
   padding: 0.2rem 0;
   border-bottom: 1px solid var(--border, #e5e7eb);
 }
+
+/* Handy-Einblendung: «Display:»-Zeilen als Nachrichten auf einem Handy über dem Bild */
+.slideshow-phone-frame {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: min(100cqh, calc(100cqw * 9 / 16));
+  pointer-events: none;
+  container-type: size;
+  z-index: 3;
+}
+.slideshow-phone {
+  position: absolute;
+  right: 5%;
+  top: 50%;
+  height: 82%;
+  aspect-ratio: 9 / 17;
+  transform: translateY(-50%);
+  padding: 2.2cqh 1.4cqh;
+  border-radius: 5cqh;
+  background: #15171c;
+  box-shadow: 0 1.5cqh 5cqh rgba(0, 0, 0, 0.55), inset 0 0 0 0.35cqh #3a3f4a;
+  animation: phone-in 0.45s ease-out;
+}
+.slideshow-phone-screen {
+  position: relative;
+  height: 100%;
+  border-radius: 3cqh;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eef1f6, #dfe5ee);
+  display: flex;
+  flex-direction: column;
+}
+.slideshow-phone-bar {
+  flex: none;
+  height: 4cqh;
+  background: #c9d1dd;
+}
+.slideshow-phone-messages {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1.6cqh;
+  padding: 2.4cqh 2cqh;
+  overflow: hidden;
+}
+.slideshow-phone-msg {
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 1.4cqh 2cqh;
+  border-radius: 2.2cqh 2.2cqh 2.2cqh 0.6cqh;
+  background: #fff;
+  color: #111;
+  font-size: 3.6cqh;
+  line-height: 1.25;
+  box-shadow: 0 0.3cqh 0.8cqh rgba(0, 0, 0, 0.12);
+  opacity: 0.72;
+}
+.slideshow-phone-msg.is-new {
+  opacity: 1;
+  animation: phone-msg-in 0.35s ease-out;
+}
+.slideshow-phone-msg small {
+  display: block;
+  margin-top: 0.6cqh;
+  font-size: 2.6cqh;
+  color: #555;
+}
+@keyframes phone-in {
+  from { opacity: 0; transform: translateY(-44%); }
+  to { opacity: 1; transform: translateY(-50%); }
+}
+@keyframes phone-msg-in {
+  from { opacity: 0; transform: translateY(1.5cqh) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slideshow-phone, .slideshow-phone-msg.is-new { animation: none; }
+}
+/* Kleines Bild (Handy hochkant): Handy grösser, Schrift nicht unter 10px. Der Untertitel zeigt den Text ohnehin. */
+@container (max-height: 320px) {
+  .slideshow-phone { height: 94%; right: 3%; }
+  .slideshow-phone-msg { font-size: max(4.4cqh, 10px); }
+  .slideshow-phone-msg small { font-size: max(3.2cqh, 9px); }
+}
