@@ -48,6 +48,14 @@ function save() {
   }, 400)
 }
 
+/** Fenster, Browser-Zoom und Fingerzoom: erklärt abgeschnittene Seiten. */
+export function screenInfo(): string {
+  const view = window.visualViewport
+  const pinch = view ? ` · Fingerzoom ${Math.round(view.scale * 100)}%` : ''
+  const wide = document.documentElement.scrollWidth > window.innerWidth + 1 ? ` · Seite breiter (${document.documentElement.scrollWidth}px)` : ''
+  return `Fenster ${window.innerWidth}×${window.innerHeight}, Zoom ${Math.round(window.devicePixelRatio * 100)}%${pinch}${wide}`
+}
+
 export function protokollOn(): boolean {
   try {
     return window.localStorage.getItem(ON_KEY) === '1'
@@ -87,7 +95,7 @@ export function setProtokollOn(on: boolean) {
   }
   if (on) {
     installProtokoll()
-    logProtokoll('start', `Protokoll an · ${navigator.userAgent} · Fenster ${window.innerWidth}×${window.innerHeight}, Zoom ${Math.round(window.devicePixelRatio * 100)}%`)
+    logProtokoll('start', `Protokoll an · ${navigator.userAgent} · ${screenInfo()}`)
     logProtokoll('seite', location.pathname)
   }
   changed()
@@ -190,6 +198,7 @@ function onPage() {
   if (location.pathname === lastPath) return
   lastPath = location.pathname
   logProtokoll('seite', location.pathname)
+  window.setTimeout(() => logProtokoll('seite', screenInfo()), 800)
 }
 
 /** Einmal beim Start: hört nur zu, wenn das Protokoll an ist. */
