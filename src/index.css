@@ -7308,3 +7308,26 @@ html[dir='rtl'] .slideshow-topbar {
   margin: 0 0 0.75rem;
   color: var(--text-muted, inherit);
 }
+
+/* Protokoll zur Fehlersuche */
+.protokoll-bar {
+  position: fixed;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 0.8rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
+}
+.protokoll-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #dc2626;
+}

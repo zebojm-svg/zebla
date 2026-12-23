@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useI18n } from '../i18n/I18nContext'
 import { LanguageSwitcher } from './LanguageSwitcher'
+import { protokollOn, setProtokollOn } from '../lib/protokoll'
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth()
@@ -98,6 +99,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         <div style={{ fontWeight: 600 }}>{roleLabel}</div>
                       </div>
                       <hr className="zebo-user-menu__separator" />
+                      <button
+                        type="button"
+                        className="zebo-user-menu__item"
+                        role="menuitem"
+                        title={t('protokoll.hint')}
+                        onClick={() => {
+                          setMenuOpen(false)
+                          setProtokollOn(!protokollOn())
+                        }}
+                      >
+                        {protokollOn() ? t('protokoll.menuOff') : t('protokoll.menuOn')}
+                      </button>
                       <button
                         type="button"
                         className="zebo-user-menu__item"
