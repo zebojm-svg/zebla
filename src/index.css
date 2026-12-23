@@ -7496,3 +7496,12 @@ html[dir='rtl'] .slideshow-topbar {
     width: auto;
   }
 }
+
+/* ▶ in der Tab-Leiste: spielt ab, was schon gebaut ist */
+.film-project-nav .film-nav-play {
+  color: var(--accent, #2563eb);
+}
+.film-project-nav .film-nav-play.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
