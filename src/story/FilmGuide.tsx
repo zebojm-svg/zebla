@@ -103,6 +103,12 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
               </Link>
             )}
             {help ? <HelpInfo topic={help} vars={{ cost: formatCostAbout(next.rappen, t) }} /> : null}
+            {next.action === 'play' ? (
+              // Alles gemacht: als Letztes schaut die Regie den Film an.
+              <Link className="btn btn-secondary" to={`/dialog/${dialog.id}/abnahme`}>
+                {t('guide.review')}
+              </Link>
+            ) : null}
           </span>
         ) : null}
         {current === 'mimic' ? (

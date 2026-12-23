@@ -6,6 +6,9 @@ import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
 import { paintSceneMimic, scenesNeedingMimic } from './filmMimicRun'
+import { api } from '../api/client'
+import { livingCostFromJobs, livingJobsByScene } from '../../shared/film-workflow'
+import { formatCostAbout } from '../lib/costEstimates'
 
 type Props = {
   dialog: Dialog
@@ -23,6 +26,42 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
   const [notes, setNotes] = useState<string[]>([])
   const scenes = scenesNeedingMimic(dialog, board)
   const n = scenes.reduce((sum, scene) => sum + scene.jobs.length, 0)
+  const living = n ? [] : livingJobsByScene(dialog, board)
+  const livingJobs = living.flatMap((scene) => scene.jobs)
+  const livingN = livingJobs.length + livingJobs.filter((job) => job.part === 'mouth').length
+
+  // Sind die Gesichter da, macht derselbe Knopf alle Szenen lebendig. Eine Kostenfrage für alle.
+  const livingAll = async () => {
+    if (!livingN) return
+    const cost = livingCostFromJobs(livingJobs)
+    const ok = await confirmCost({
+      title: t('board.livingAll', { n: livingN }),
+      description: t('help.living.cost', { cost: formatCostAbout(cost.rappen, t) }),
+      items: [{ label: t('board.livingAll', { n: livingN }), amount: formatCostAbout(cost.rappen, t) }],
+      totalHint: formatCostAbout(cost.rappen, t),
+    })
+    if (!ok) return
+    onBusy?.(true)
+    setNotes([])
+    const found: string[] = []
+    try {
+      for (let i = 0; i < living.length; i += 1) {
+        setProgress(t('board.livingAllRunning', { i: i + 1, n: living.length }))
+        for (const job of living[i]!.jobs) {
+          try {
+            const result = await api.ai.filmStageLiving(dialog.id, living[i]!.panelId, job.name, job.mood, job.part)
+            onUpdated(result.dialog, result.board)
+          } catch (err) {
+            found.push(err instanceof Error ? err.message : 'Die lebendige Nahaufnahme ist fehlgeschlagen.')
+          }
+        }
+      }
+      setProgress(found.length ? '' : t('board.mimicAllDone'))
+      setNotes([...new Set(found)])
+    } finally {
+      onBusy?.(false)
+    }
+  }
 
   const paintAll = async () => {
     if (!n) return
@@ -72,6 +111,15 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
           onClick={() => void paintAll()}
         >
           {running ? progress : t('board.mimicAll', { n })}
+        </button>
+      ) : livingN > 0 ? (
+        <button
+          type="button"
+          className="btn btn-primary film-next-btn"
+          disabled={disabled || Boolean(running)}
+          onClick={() => void livingAll()}
+        >
+          {running ? progress : `${t('board.livingAll', { n: livingN })} · ${formatCostAbout(livingCostFromJobs(livingJobs).rappen, t)}`}
         </button>
       ) : progress ? (
         <span className="muted">{progress}</span>

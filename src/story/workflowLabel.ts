@@ -19,5 +19,6 @@ export function nextButtonLabel(
   if (next.action === 'translate') return `${t('editor.makeTarget')} · ${cost}`
   if (next.action === 'voices') return `${t('guide.voices')} · ${cost}`
   if (next.action === 'play') return t('guide.play')
+  if (next.action === 'views') return `${t('guide.views', { n: next.count })} · ${cost}`
   return next.labelDe
 }
