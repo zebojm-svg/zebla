@@ -2,6 +2,7 @@ import type { StageFigureCard } from './film-figure-card.js'
 import type { StageFigurePosePlan, StageFigureSheet } from './film-figure-sheet.js'
 import type { FilmPlan, FilmStoryboard } from './film-storyboard.js'
 import type { RegieReport } from './film-regie-aufsicht.js'
+import type { SpeechDelivery } from './speech-delivery.js'
 
 export type DialogLength = 'short' | 'medium' | 'long'
 
@@ -116,6 +117,8 @@ export interface DialogLine {
   wordTimes?: number[]
   /** Nur gedacht, nicht laut gesagt. Dieselbe Stimme, weicher, mit Gedankenblase. */
   thought?: boolean
+  /** Sprechweise aus der Sprech-Regie («murmelt beiläufig»), wird zu Stimmeinstellungen. */
+  speechDelivery?: SpeechDelivery
   /**
    * Chor: jede Person der Szene spricht denselben Satz mit ihrer Stimme.
    * audioUrl und wordTimes bleiben die der ersten Stimme.

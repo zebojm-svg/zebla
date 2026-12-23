@@ -195,6 +195,10 @@ export async function elevenSpeakWithTimes(
   voiceId: string,
   languageCode: string,
   thought = false,
+  voiceSettings: { stability: number; similarity_boost: number; style?: number; speed?: number; use_speaker_boost?: boolean } = {
+    stability: 0.4,
+    similarity_boost: 0.75,
+  },
 ): Promise<{ audioBase64: string; wordTimes: number[]; model: string }> {
   const key = process.env.ELEVENLABS_API_KEY?.trim()
   if (!key) throw new Error('Der Schlüssel für die Stimmen fehlt.')
@@ -217,7 +221,8 @@ export async function elevenSpeakWithTimes(
         language_code: elevenLanguageCode(languageCode),
         // Kein previous_text: Die Regie ist deutsch und gehört nicht in den Satzfluss.
         // So getestet: Das ältere Modell klingt ohne sie sauber aus.
-        voice_settings: { stability: 0.4, similarity_boost: 0.75 },
+        // Sprechweise aus der Sprech-Regie (Ruhe, Ausdruck, Tempo).
+        voice_settings: voiceSettings,
       }),
     })
     const data = (await res.json()) as {

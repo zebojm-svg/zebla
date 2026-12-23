@@ -36,6 +36,7 @@ import {
 } from './speaker-voice.js'
 import { voicePromptHash } from '../shared/voice-stamp.js'
 import { lineSpeechDirection } from '../shared/line-direction.js'
+import { deliveryVoiceSettings } from '../shared/speech-delivery.js'
 import { elevenChosenVoice, elevenNativeVoice, elevenSpeakWithTimes, elevenSpeechReady } from './eleven-speech.js'
 import { isDariLanguage, type VoiceCast } from '../shared/eleven-voices.js'
 import { TTS_STORAGE_SPEAKING_RATE } from './tts-storage.js'
@@ -200,6 +201,7 @@ async function speakLine(
           native.id,
           dialog.targetLanguage,
           thought,
+          deliveryVoiceSettings({ speechDelivery: line?.speechDelivery, thought }),
         )
         const seconds = mp3DurationSeconds(Uint8Array.from(Buffer.from(spoken.audioBase64, 'base64')))
         const accent = native.accent ? `, ${native.accent}` : ''

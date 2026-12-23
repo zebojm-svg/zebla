@@ -7505,3 +7505,23 @@ html[dir='rtl'] .slideshow-topbar {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Sprech-Regie im Tab Audio */
+.speech-regie-note {
+  width: 100%;
+  margin: 0.4rem 0;
+}
+.speech-regie-summary {
+  font-style: italic;
+}
+.speech-regie-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  max-height: 22rem;
+  overflow: auto;
+}
+.speech-regie-list li {
+  padding: 0.2rem 0;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
