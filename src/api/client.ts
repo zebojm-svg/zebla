@@ -1558,6 +1558,18 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, target, note }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmAbnahme: (dialogId: string) =>
+      request<{ report: import('../../shared/film-abnahme').AbnahmeReport }>(
+        '/film-abnahme',
+        { method: 'POST', body: JSON.stringify({ dialogId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmAbnahmeText: (dialogId: string, lineId: string, fix: string) =>
+      request<{ dialog: import('../types').Dialog; respeakIds: string[] }>(
+        '/film-abnahme-text',
+        { method: 'POST', body: JSON.stringify({ dialogId, lineId, fix }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmRegieFixStep: (dialogId: string, step: import('../../shared/film-regie-fix').RegieFixStep) =>
       request<{
         dialog: import('../types').Dialog

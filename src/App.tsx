@@ -13,6 +13,7 @@ import { ShareImportPage } from './pages/ShareImportPage'
 import { StoryPlayerPage } from './story/StoryPlayerPage'
 import { FilmStoryboardPage } from './story/FilmStoryboardPage'
 import { FilmAudioPage } from './story/FilmAudioPage'
+import { FilmAbnahmePage } from './story/FilmAbnahmePage'
 import { FilmStoryboardPrintPage } from './story/FilmStoryboardPrintPage'
 import { FilmLibraryPage } from './story/FilmLibraryPage'
 import { ClassesPage } from './pages/ClassesPage'
@@ -144,6 +145,14 @@ function AppRoutes() {
           element={
             <Layout>
               <FilmAudioPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/dialog/:id/abnahme"
+          element={
+            <Layout>
+              <FilmAbnahmePage />
             </Layout>
           }
         />

@@ -7618,3 +7618,24 @@ html[dir='rtl'] .slideshow-topbar {
   pointer-events: none;
   opacity: 1;
 }
+
+/* Tab «Abnahme» */
+.abnahme-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0.75rem 0; }
+.abnahme-summary { padding: 0.6rem 0.8rem; border-left: 3px solid var(--accent, #6d28d9); background: var(--surface-2, #f6f5fb); }
+.abnahme-clean { font-weight: 600; color: #15803d; }
+.abnahme-list { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.75rem; }
+.abnahme-card { border: 1px solid var(--border, #e5e7eb); border-radius: 0.6rem; padding: 0.7rem 0.85rem; background: var(--surface, #fff); }
+.abnahme-card.is-important { border-left: 4px solid #dc2626; }
+.abnahme-card-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+.abnahme-kind { font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; font-size: 0.75rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: #ede9fe; color: #5b21b6; }
+.abnahme-card.is-bild .abnahme-kind { background: #e0f2fe; color: #075985; }
+.abnahme-card.is-drehbuch .abnahme-kind { background: #fef3c7; color: #92400e; }
+.abnahme-card.is-ton .abnahme-kind { background: #dcfce7; color: #166534; }
+.abnahme-important { font-size: 0.75rem; font-weight: 700; color: #dc2626; }
+.abnahme-card-body { display: flex; gap: 0.75rem; align-items: flex-start; margin-top: 0.4rem; }
+.abnahme-card-body p { margin: 0.2rem 0; }
+.abnahme-thumb { width: 180px; max-width: 40%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.4rem; flex: none; }
+.abnahme-before { color: #b91c1c; }
+.abnahme-fix label { display: flex; gap: 0.5rem; align-items: center; }
+.abnahme-fix .input { flex: 1; min-width: 12rem; }
+.abnahme-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
