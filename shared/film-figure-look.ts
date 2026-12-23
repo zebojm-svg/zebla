@@ -136,12 +136,14 @@ export function appearanceFromLookFields(row: LookFields): string {
 }
 
 export function wearColorsFor(
-  dialog: { id: string; stageLooks?: StageLook[] | null },
+  dialog: { id: string; stageLooks?: StageLook[] | null; stageFigureCards?: Array<{ name: string; clothing?: string }> | null },
   names: string[],
 ): Array<{ name: string; color: string }> {
   const out: Array<{ name: string; color: string }> = []
   for (const name of names) {
-    const color = mainWearColor(appearanceText(dialog, name))
+    // Die Kleidung dieser Geschichte gilt vor den Kleidern im Aussehen.
+    const clothing = (dialog.stageFigureCards ?? []).find((card) => sameFigureName(card.name, name))?.clothing?.trim() ?? ''
+    const color = (clothing ? mainWearColor(clothing) : '') || mainWearColor(appearanceText(dialog, name))
     if (color) out.push({ name, color })
   }
   return out
