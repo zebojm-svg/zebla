@@ -1,11 +1,12 @@
 import { chorusVoiceMix } from '../../shared/chorus'
 
-function thoughtImpulse(ctx: BaseAudioContext, seconds = 2): AudioBuffer {
+/** Kurzer, leichter Raum: Gedanken klingen «innen», aber nicht schwer. */
+function thoughtImpulse(ctx: BaseAudioContext, seconds = 1.1): AudioBuffer {
   const length = Math.max(1, Math.floor(ctx.sampleRate * seconds))
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
   const data = buffer.getChannelData(0)
   for (let i = 0; i < length; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.4)
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3.2)
   }
   return buffer
 }
@@ -23,7 +24,7 @@ export function scheduleSpokenMix(
     const plan = mix[index]!
     return Math.max(max, (buf.duration + plan.delaySec) / rate)
   }, 0.4)
-  const duration = opts?.thought ? voiceDur + 0.6 : voiceDur
+  const duration = opts?.thought ? voiceDur + 0.35 : voiceDur
   const nodes: Array<AudioBufferSourceNode | ConvolverNode | BiquadFilterNode | GainNode> = []
   const stop = () => {
     for (const node of nodes) {
@@ -43,15 +44,16 @@ export function scheduleSpokenMix(
   let voiceDest: AudioNode = dest
   if (opts?.thought) {
     const dry = ctx.createGain()
-    dry.gain.value = 0.55
+    // Wenig Hall: leise vor sich hin, nicht tiefschürfend.
+    dry.gain.value = 0.82
     const wet = ctx.createGain()
-    wet.gain.value = 0.45
+    wet.gain.value = 0.2
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
     // Nicht zu dunkel: bei 1800 Hz klang eine Frauenstimme wie ein Mann.
     filter.frequency.value = 4200
     const quieter = ctx.createGain()
-    quieter.gain.value = 0.72
+    quieter.gain.value = 0.85
     const conv = ctx.createConvolver()
     conv.buffer = thoughtImpulse(ctx)
     filter.connect(quieter)
@@ -82,7 +84,7 @@ export function scheduleSpokenMix(
     padSrc.buffer = opts.pad
     padSrc.loop = true
     const padGain = ctx.createGain()
-    padGain.gain.value = 0.12
+    padGain.gain.value = 0.05
     padSrc.connect(padGain)
     padGain.connect(dest)
     padSrc.start(startAt)
@@ -103,7 +105,7 @@ export async function renderSpokenLine(
     const plan = mix[index]!
     return Math.max(max, (buf.duration + plan.delaySec) / rate)
   }, 0.4)
-  const duration = opts?.thought ? voiceDur + 0.6 : voiceDur
+  const duration = opts?.thought ? voiceDur + 0.35 : voiceDur
   const sampleRate = voices[0]?.sampleRate ?? 24000
   const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(duration * sampleRate)), sampleRate)
   scheduleSpokenMix(offline, offline.destination, voices, { ...opts, startAt: 0, rate })

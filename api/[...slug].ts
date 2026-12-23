@@ -175,6 +175,7 @@ import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib
 import { fixFilmBrief, noteIntoGroundBrief, writeFilmDrehbuch } from '../lib/film-drehbuch.js'
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { markRegieFindingDone, planRegieFix, runRegieStep } from '../lib/film-regie-fix.js'
+import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
@@ -3224,6 +3225,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const result = await applyFilmRegie(dialogId.trim(), user.uid, profile, correctionId.trim())
       res.json(result)
+      return
+    }
+
+    if (route === 'speech-regie-plan' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await gateAi(user.uid)
+      const { dialogId, note } = req.body as { dialogId?: string; note?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      try {
+        res.json(await planSpeechRegie(dialogId.trim(), user.uid, typeof note === 'string' ? note : ''))
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'speech-regie-apply' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const { dialogId, items } = req.body as { dialogId?: string; items?: unknown }
+      if (!dialogId?.trim() || !Array.isArray(items)) {
+        res.status(400).json({ error: 'dialogId und Zeilen fehlen.' })
+        return
+      }
+      try {
+        res.json(await applySpeechRegie(dialogId.trim(), user.uid, items as Array<{ lineId?: unknown; delivery?: unknown }>))
+      } catch (err) {
+        sendError(res, err)
+      }
       return
     }
 

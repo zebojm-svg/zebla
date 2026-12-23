@@ -484,6 +484,18 @@ export const api = {
         },
         50_000,
       ),
+    speechRegiePlan: (dialogId: string, note = '') =>
+      request<{ plan: import('../../shared/speech-delivery').SpeechRegiePlan }>(
+        '/speech-regie-plan',
+        { method: 'POST', body: JSON.stringify({ dialogId, note }) },
+        180_000,
+      ),
+    speechRegieApply: (dialogId: string, items: Array<{ lineId: string; delivery: import('../../shared/speech-delivery').SpeechDelivery }>) =>
+      request<{ dialog: import('../types').Dialog; respeakIds: string[] }>(
+        '/speech-regie-apply',
+        { method: 'POST', body: JSON.stringify({ dialogId, items }) },
+        60_000,
+      ),
     regenerateSpeaker: (dialogId: string, speaker: string) =>
       request<{ dialog: import('../types').Dialog; generated: number }>(
         '/dialog-regenerate-speaker-audio',

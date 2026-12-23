@@ -8,6 +8,7 @@ import { FilmGuide } from './FilmGuide'
 import { FilmCastVoices } from './FilmCastVoices'
 import { VoiceAlignButton } from './VoiceAlignButton'
 import { FilmMusicPanel } from './FilmMusicPanel'
+import { FilmSpeechRegie } from './FilmSpeechRegie'
 import { HelpInfo } from '../components/HelpInfo'
 import { missingVoiceTakes, storyWorkflow } from '../../shared/film-workflow'
 import { formatCostAbout } from '../lib/costEstimates'
@@ -64,6 +65,10 @@ export function FilmAudioPage() {
         </h2>
         <FilmCastVoices dialog={dialog} onDialogUpdated={setDialog} />
         <VoiceAlignButton dialog={dialog} onDialog={setDialog} />
+      </section>
+      <section className="panel">
+        <h2>{t('speechRegie.title')}</h2>
+        <FilmSpeechRegie dialog={dialog} onDialog={setDialog} />
       </section>
       <section className="panel">
         <h2>{t('music.title')}</h2>
