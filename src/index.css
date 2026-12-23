@@ -7331,3 +7331,164 @@ html[dir='rtl'] .slideshow-topbar {
   border-radius: 50%;
   background: #dc2626;
 }
+
+/* ===== Abspielen: Bild und Untertitel füllen den Bildschirm, die Bedienung legt sich darüber ===== */
+.slideshow-page.slideshow-v2 {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #000;
+}
+.slideshow-v2.is-ui-hidden {
+  cursor: none;
+}
+.slideshow-v2 .slideshow-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: linear-gradient(rgba(2, 6, 23, 0.9), rgba(2, 6, 23, 0.55) 70%, transparent);
+  transition: opacity 0.35s ease;
+}
+.slideshow-v2 .slideshow-top .slideshow-tts-hint,
+.slideshow-v2 .slideshow-top .slideshow-setting {
+  margin: 0.25rem 0.75rem;
+}
+.slideshow-v2 .slideshow-tools {
+  position: absolute;
+  top: 44px;
+  right: 6.75rem;
+  z-index: 40;
+  width: min(440px, calc(100vw - 8rem));
+  max-height: calc(100dvh - 56px);
+  overflow: auto;
+}
+.slideshow-v2 .slideshow-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+}
+.slideshow-v2 .slideshow-stage,
+.slideshow-v2.slideshow-page .slideshow-body .slideshow-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  overflow: hidden;
+}
+/* Höhe aus der Breite (16:9); wird es zu hoch, schrumpft das Bild. Hochkant rücken Bild und Untertitel zusammen. */
+.slideshow-v2 .slideshow-body .slideshow-image-wrap {
+  flex: 0 1 calc(100vw * 9 / 16);
+  min-height: 0;
+  max-height: none;
+  width: 100%;
+  padding: 0;
+  background: #000;
+  container-type: size;
+  position: relative;
+}
+/* 16:9, so gross wie möglich, nie abgeschnitten */
+.slideshow-v2 .slideshow-body .slideshow-image-zoom {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: min(100cqh, calc(100cqw * 9 / 16));
+}
+.slideshow-v2 .slideshow-sub {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 0.3rem 0.75rem 0.55rem;
+  background: #000;
+}
+.slideshow-v2 .slideshow-sub .slideshow-preview {
+  zoom: var(--sub-scale, 1);
+  max-height: 34dvh;
+  overflow: auto;
+  flex: none;
+  min-height: 0;
+  height: auto;
+}
+.slideshow-v2 .slideshow-sub .slideshow-preview-line {
+  margin: 0 auto;
+}
+.slideshow-v2 .slideshow-sub-tools {
+  position: absolute;
+  right: 0.6rem;
+  top: -2.1rem;
+  z-index: 15;
+  display: flex;
+  gap: 0.25rem;
+  transition: opacity 0.35s ease;
+}
+.slideshow-v2 .slideshow-sub-tools button,
+.slideshow-v2 .slideshow-sub-show {
+  min-width: 2rem;
+  height: 1.9rem;
+  padding: 0 0.5rem;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.slideshow-v2 .slideshow-sub-show {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 15;
+  font-size: 0.8rem;
+  transition: opacity 0.35s ease;
+}
+.slideshow-v2 .slideshow-body .slideshow-controls.slideshow-controls--dock {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  bottom: auto;
+  left: auto;
+  width: 6.25rem;
+  max-height: calc(100% - 44px - 0.5rem);
+  overflow: auto;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  z-index: 25;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #334155;
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.slideshow-v2.is-ui-hidden .slideshow-top,
+.slideshow-v2.is-ui-hidden .slideshow-sub-tools,
+.slideshow-v2.is-ui-hidden .slideshow-sub-show {
+  opacity: 0;
+  pointer-events: none;
+}
+.slideshow-v2.is-ui-hidden .slideshow-body .slideshow-controls.slideshow-controls--dock {
+  opacity: 0;
+  transform: translateX(100%);
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .slideshow-v2.slideshow-page {
+    padding-bottom: 0;
+  }
+  .slideshow-v2 .slideshow-tools {
+    right: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+  }
+}
