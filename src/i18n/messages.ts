@@ -454,6 +454,7 @@ const de = {
   'editor.lineAction': 'Handlung',
   'board.collapse': 'Alle zuklappen',
   'board.again': 'Nochmals',
+  'board.repaint': 'Nochmals malen (ohne Änderung)',
   'board.drawing': 'Zeichne …',
   'board.mimic': 'Mimik malen ({n} KI-Bilder)',
   'board.living': 'Lebendig machen ({n} KI-Bilder)',

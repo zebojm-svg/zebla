@@ -120,7 +120,9 @@ export function lineNeedsWordPhonetic(
 
 /** Gewicht aus der Lautschrift dieses einen Wortes. Satzzeichen halten kurz an. */
 export function wordWeight(word: { romanization?: string; text?: string }): number {
-  const phonetic = word.romanization?.trim() ?? ''
+  const text = word.text?.trim() ?? ''
+  // Ohne Lautschrift: Bei lateinischer Schrift zählt das Wort selbst.
+  const phonetic = word.romanization?.trim() || (/[a-zà-ÿ]/i.test(text) ? text : '')
   let syllables = 1
   if (phonetic) {
     const vowels = phonetic.match(/[aeiouyäöüáéíóúàèìòùâêîôûœ]+/gi)

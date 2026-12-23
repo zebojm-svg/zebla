@@ -36,7 +36,7 @@ import { buildVisualBrief, neededVisualQuestions, testImagePrompt } from './visu
 import { reviewRecentBeats } from './visual-critic.js'
 import { formatCharacterBibleForPrompt } from './visual-script.js'
 import type { ChatMessage, Dialog, DialogLength, DialogSection } from '../shared/types.js'
-import { inferDialogLineKind, languageName } from '../shared/types.js'
+import { inferDialogLineKind, languageName, needsRomanization } from '../shared/types.js'
 import { lineNeedsWordPhonetic } from '../shared/word-glow.js'
 import { titleNeedsShortening } from '../shared/film-draft.js'
 import { lineHasTargetSpeech } from '../shared/film-dialog-native.js'
@@ -513,9 +513,9 @@ export async function handleWordPhonetic(req: VercelRequest, res: VercelResponse
     }
     const allLines = dialog.sections.flatMap((section) => section.lines)
     const spread = allLines.map(spreadPhoneticsOntoLine)
-    const needsAi = spread.some(
-      (line) => inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
-    )
+    const needsAi =
+      needsRomanization(dialog.targetLanguage || '') &&
+      spread.some((line) => inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl))
     const processed = needsAi
       ? await (async () => {
           await assertCanUseAi(profile)
