@@ -1503,6 +1503,33 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, correctionId }),
       }),
+    filmRegieFixPlan: (
+      dialogId: string,
+      target: import('../../shared/film-regie-fix').RegieFixTarget,
+      note: string,
+    ) =>
+      request<{ plan: import('../../shared/film-regie-fix').RegieFixPlan }>(
+        '/film-regie-fix-plan',
+        { method: 'POST', body: JSON.stringify({ dialogId, target, note }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmRegieFixStep: (dialogId: string, step: import('../../shared/film-regie-fix').RegieFixStep) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>(
+        '/film-regie-fix-step',
+        { method: 'POST', body: JSON.stringify({ dialogId, step }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmRegieFixDone: (dialogId: string, findingId: string) =>
+      request<{
+        dialog: import('../types').Dialog
+        board: import('../../shared/film-storyboard').FilmStoryboard
+      }>('/film-regie-fix-done', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, findingId }),
+      }),
     filmRegieApply: (dialogId: string, correctionId: string) =>
       request<{
         dialog: import('../types').Dialog

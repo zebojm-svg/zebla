@@ -49,6 +49,7 @@ import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { HelpInfo } from '../components/HelpInfo'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
+import { FilmRegieFix } from './FilmRegieFix'
 
 type Props = {
   dialog: Dialog
@@ -183,6 +184,28 @@ export function FilmSceneBase({
       setBusy(false)
     }
   }
+
+  // Mit Kritik überlegt zuerst die Regie. Ohne Kritik: einfach nochmals malen.
+  const [regieAsk, setRegieAsk] = useState('')
+  const redoBase = () => {
+    const note = baseNote.trim()
+    if (note) {
+      setRegieAsk(note)
+      setBaseNote('')
+      return
+    }
+    void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, ''))
+  }
+  const regieCard = regieAsk ? (
+    <FilmRegieFix
+      dialog={dialog}
+      board={board}
+      target={{ kind: 'grundbild', panelId: panel.id }}
+      note={regieAsk}
+      onUpdated={onUpdated}
+      onClose={() => setRegieAsk('')}
+    />
+  ) : null
 
   const saveFrame = (next: StageFrame) => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
@@ -487,7 +510,7 @@ export function FilmSceneBase({
                   type="button"
                   className="btn btn-secondary"
                   disabled={disabled || busy}
-                  onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
+                  onClick={redoBase}
                 >
                   {t('board.again')}
                 </button>
@@ -504,7 +527,7 @@ export function FilmSceneBase({
               type="button"
               className="btn btn-secondary"
               disabled={disabled || busy}
-              onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
+              onClick={redoBase}
             >
               {t('board.again')}
             </button>
@@ -541,6 +564,7 @@ export function FilmSceneBase({
             onUpdated={onUpdated}
           />
         ) : null}
+        {regieCard}
         {error ? <p className="redo-fix-error">{error}</p> : null}
         {costPending ? (
           <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />
@@ -686,7 +710,7 @@ export function FilmSceneBase({
                   {t('board.take')}
                 </button>
                 <div className="redo-fix">
-                  <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}>
+                  <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={redoBase}>
                     {t('board.again')}
                   </button>
                   <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
@@ -705,7 +729,7 @@ export function FilmSceneBase({
                   type="button"
                   className="btn btn-secondary"
                   disabled={disabled || busy}
-                  onClick={() => void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, baseNote)).then((ok) => { if (ok) setBaseNote('') })}
+                  onClick={redoBase}
                 >
                   {t('board.again')}
                 </button>
@@ -862,6 +886,7 @@ export function FilmSceneBase({
       ) : (
         <p className="muted">{t('board.baseAll')}</p>
       )}
+      {regieCard}
       {error ? <p className="alert alert-error">{error}</p> : null}
       {costPending ? (
         <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />

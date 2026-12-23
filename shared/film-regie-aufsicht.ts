@@ -85,6 +85,8 @@ export type RegieCorrection = {
   round: number
   applied: boolean
   reverted?: boolean
+  /** Die Regie hat den Befund mit ihren Werkzeugen erledigt. */
+  done?: boolean
   skipped?: string
   lineId?: string
   afterLineId?: string

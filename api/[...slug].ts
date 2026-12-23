@@ -173,6 +173,8 @@ import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
 import { fixFilmBrief, noteIntoGroundBrief, writeFilmDrehbuch } from '../lib/film-drehbuch.js'
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
+import { markRegieFindingDone, planRegieFix, runRegieStep } from '../lib/film-regie-fix.js'
+import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
   applyFilmRegie,
@@ -3201,6 +3203,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       const result = await applyFilmRegie(dialogId.trim(), user.uid, profile, correctionId.trim())
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-regie-fix-plan' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, target, note } = req.body as { dialogId?: string; target?: RegieFixTarget; note?: string }
+      if (!dialogId?.trim() || !target || typeof target !== 'object') {
+        res.status(400).json({ error: 'dialogId und Ziel fehlen.' })
+        return
+      }
+      const result = await planRegieFix(dialogId.trim(), user.uid, profile, target, typeof note === 'string' ? note : '')
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-regie-fix-step' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      await gateAi(user.uid)
+      const { dialogId, step } = req.body as { dialogId?: string; step?: RegieFixStep }
+      if (!dialogId?.trim() || !step || typeof step !== 'object') {
+        res.status(400).json({ error: 'dialogId und Schritt fehlen.' })
+        return
+      }
+      const result = await runRegieStep(dialogId.trim(), user.uid, profile, step)
+      res.json(result)
+      return
+    }
+
+    if (route === 'film-regie-fix-done' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, findingId } = req.body as { dialogId?: string; findingId?: string }
+      if (!dialogId?.trim() || !findingId?.trim()) {
+        res.status(400).json({ error: 'dialogId und Befund fehlen.' })
+        return
+      }
+      const result = await markRegieFindingDone(dialogId.trim(), user.uid, profile, findingId.trim())
       res.json(result)
       return
     }
