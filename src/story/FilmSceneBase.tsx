@@ -8,9 +8,7 @@ import {
   sceneCastMode,
   frameForPanel,
   frameViewPercents,
-  boxesForMimic,
   boxesForShoulder,
-  sceneMaster,
   isAnimalFigure,
   namesOnStage,
   panFrame,
@@ -30,10 +28,7 @@ import { STAGE_PLACE_MISSING, stagePlaceForPanel, type StagePlaceRef } from '../
 import { drawnRoomRef } from '../../shared/film-stage-rooms'
 import { acceptedMimicUrl, livingJobDone, livingJobs, MIMIC_MOODS } from '../../shared/film-mimic'
 import {
-  lineIdOnPanel,
   mimicCostRappen,
-  mimicJobsFromPlan,
-  shotWorldsOf,
 } from '../../shared/film-kamera-regie'
 import { livingCostFromJobs } from '../../shared/film-workflow'
 import { timesPrice } from '../../shared/price-table'
@@ -50,6 +45,7 @@ import { HelpInfo } from '../components/HelpInfo'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmRegieFix } from './FilmRegieFix'
+import { paintSceneMimic, sceneMimicPending } from './filmMimicRun'
 
 type Props = {
   dialog: Dialog
@@ -114,15 +110,7 @@ export function FilmSceneBase({
     planPeople.length > 0
       ? cast.speakers.filter((name) => planPeople.some((person) => sameFigureName(person, name)))
       : cast.speakers
-  const shotSceneKey = (() => {
-    const { lines } = shotWorldsOf(dialog, board)
-    const lineId = lineIdOnPanel(dialog, panel)
-    return lines.find((item) => item.id === lineId)?.sceneKey ?? '1'
-  })()
-  const mimicJobs = mimicJobsFromPlan(dialog.stageShotPlan, shotSceneKey, mimicNames)
-  const mimicPending = mimicJobs.filter(
-    (job) => !acceptedMimicUrl(master?.stageMimicShots, job.name, job.mood, sameFigureName),
-  )
+  const mimicPending = sceneMimicPending(dialog, board, panel)
   const mimicN = mimicPending.length
   const shotUrl =
     frame.kind === 'schulter' && frame.name ? acceptedShoulderUrl(master?.stageShoulderShots, frame.name) : ''
@@ -365,45 +353,11 @@ export function FilmSceneBase({
       totalHint: t('board.mimicCost', { n: mimicN, cents }),
     })
     if (!ok) return
-    const wanted = mimicPending
     setBusy(true)
     setError('')
     try {
-      let peopleBoxes = master?.stagePeopleBoxes ?? []
-      const names = [...new Set(wanted.map((job) => job.name))]
-      const stillMissing = (boxes: typeof peopleBoxes) =>
-        names.filter((name) => !boxesForMimic(boxes, [name]).length)
-      let missing = stillMissing(peopleBoxes)
-      if (missing.length) {
-        try {
-          const found = await api.ai.filmStageScenePeople(dialog.id, panel.id)
-          onUpdated(found.dialog, found.board)
-          const holder =
-            sceneMaster(dialog, found.board, panel.id) ??
-            found.board.panels.find((item) => item.id === panel.id)
-          peopleBoxes = holder?.stagePeopleBoxes ?? []
-          missing = stillMissing(peopleBoxes)
-        } catch (err) {
-          if (!boxesForMimic(peopleBoxes, names).length) throw err
-        }
-      }
-      const ready = wanted.filter((job) => boxesForMimic(peopleBoxes, [job.name]).length)
-      if (!ready.length) {
-        const who = (missing.length ? missing : names).join(', ')
-        const verb = (missing.length ? missing : names).length === 1 ? 'wurde' : 'wurden'
-        setError(`${who} ${verb} im Grundbild nicht gefunden.`)
-        return
-      }
-      for (const job of ready) {
-        const result = await api.ai.filmStageMimic(dialog.id, panel.id, job.name, job.mood)
-        onUpdated(result.dialog, result.board)
-      }
-      const laid = await api.ai.filmStageMimicPlan(dialog.id, panel.id)
-      onUpdated(laid.dialog, laid.board)
-      if (missing.length) {
-        const verb = missing.length === 1 ? 'wurde' : 'wurden'
-        setError(`${missing.join(', ')} ${verb} im Grundbild nicht gefunden. Die anderen sind gemalt.`)
-      }
+      const note = await paintSceneMimic(dialog, board, panel, mimicPending, onUpdated)
+      if (note) setError(note)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Die Mimik ist fehlgeschlagen.')
     } finally {
