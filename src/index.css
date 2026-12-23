@@ -7346,6 +7346,10 @@ html[dir='rtl'] .slideshow-topbar {
 .slideshow-v2.is-ui-hidden {
   cursor: none;
 }
+/* Kein Hineinzoomen der ganzen Seite per Fingern; das Bild hat sein eigenes Zoomen. */
+.slideshow-page.slideshow-v2 {
+  touch-action: pan-x pan-y;
+}
 .slideshow-v2 .slideshow-top {
   position: absolute;
   top: 0;

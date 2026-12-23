@@ -1227,9 +1227,63 @@ export function SlideshowPage() {
   const [subScale, setSubScale] = useState(() => clampSubScale(Number(readLocal(SUB_SCALE_KEY)) || 1))
   useEffect(() => writeLocal(SUB_OFF_KEY, subOff ? '1' : ''), [subOff])
   useEffect(() => writeLocal(SUB_SCALE_KEY, String(subScale)), [subScale])
-  const keys = useRef({ play: () => {}, prev: () => {}, next: () => {}, show: () => {} })
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+
+  // Beim Abspielen bleibt der Bildschirm an (Handy, Tablet, Laptop).
+  const isPlaying = playingPictures || speaking
   useEffect(() => {
-    keys.current = { play: togglePlay, prev: goPrev, next: goNext, show: showUi }
+    if (!isPlaying || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | null = null
+    let gone = false
+    const grab = () => {
+      if (gone || document.visibilityState !== 'visible') return
+      navigator.wakeLock
+        .request('screen')
+        .then((next) => {
+          if (gone) void next.release()
+          else lock = next
+        })
+        .catch(() => {})
+    }
+    grab()
+    // Nach dem Wechsel in einen anderen Tab gibt der Browser die Sperre frei: zurück holen.
+    document.addEventListener('visibilitychange', grab)
+    return () => {
+      gone = true
+      document.removeEventListener('visibilitychange', grab)
+      void lock?.release().catch(() => {})
+    }
+  }, [isPlaying])
+
+  // Die Seite passt immer ins Fenster: kein Hineinzoomen des Browsers (das Bild selbst lässt sich zoomen).
+  const [zoomedIn, setZoomedIn] = useState(false)
+  useEffect(() => {
+    const blockZoom = (event: WheelEvent) => {
+      if (event.ctrlKey) event.preventDefault()
+    }
+    window.addEventListener('wheel', blockZoom, { passive: false })
+    const view = window.visualViewport
+    const check = () => setZoomedIn(Boolean(view && view.scale > 1.02))
+    check()
+    view?.addEventListener('resize', check)
+    return () => {
+      window.removeEventListener('wheel', blockZoom)
+      view?.removeEventListener('resize', check)
+    }
+  }, [])
+  const [fullscreen, setFullscreen] = useState(false)
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    else void document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+  const keys = useRef({ play: () => {}, prev: () => {}, next: () => {}, show: () => {}, full: () => {} })
+  useEffect(() => {
+    keys.current = { play: togglePlay, prev: goPrev, next: goNext, show: showUi, full: toggleFullscreen }
   })
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -1238,14 +1292,14 @@ export function SlideshowPage() {
       if (event.key === ' ' || event.key === 'k') {
         event.preventDefault()
         keys.current.play()
-      } else if (event.key === 'ArrowRight') keys.current.next()
+      } else if (event.key === 'f' || event.key === 'F') keys.current.full()
+      else if (event.key === 'ArrowRight') keys.current.next()
       else if (event.key === 'ArrowLeft') keys.current.prev()
       keys.current.show()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  const swipe = useRef<{ x: number; y: number } | null>(null)
 
   if (loading) {
     return (
@@ -1302,6 +1356,17 @@ export function SlideshowPage() {
                 total: dialog.sections.length,
               })}
         </span>
+        {document.fullscreenEnabled ? (
+          <button
+            type="button"
+            className="slideshow-gear"
+            aria-label={fullscreen ? t('slideshow.fullscreenOff') : t('slideshow.fullscreen')}
+            title={`${fullscreen ? t('slideshow.fullscreenOff') : t('slideshow.fullscreen')} (F)`}
+            onClick={toggleFullscreen}
+          >
+            {fullscreen ? '🗗' : '⛶'}
+          </button>
+        ) : null}
         <button
           type="button"
           className="slideshow-gear"
@@ -1321,6 +1386,7 @@ export function SlideshowPage() {
 
       {ttsHint && <div className="alert alert-warn slideshow-tts-hint">{ttsHint}</div>}
       {playNote ? <p className="muted slideshow-setting">{playNote}</p> : null}
+      {zoomedIn ? <div className="alert alert-warn slideshow-tts-hint">{t('slideshow.zoomedIn')}</div> : null}
       </div>
 
       {toolsOpen ? (
