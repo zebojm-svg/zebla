@@ -45,6 +45,7 @@ import { HelpInfo } from '../components/HelpInfo'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmRegieFix } from './FilmRegieFix'
+import { REGIE_FIX_PLAN_RAPPEN } from '../../shared/film-regie-fix'
 import { paintSceneMimic, sceneMimicPending } from './filmMimicRun'
 
 type Props = {
@@ -184,6 +185,8 @@ export function FilmSceneBase({
     }
     void run(() => api.ai.filmStageSceneBeautify(dialog.id, panel.id, ''))
   }
+  // Ein Knopf, eine Bedeutung: mit Text fragt er die Regie, ohne Text malt er nur nochmals.
+  const redoLabel = baseNote.trim() ? t('regieFix.ask', { n: REGIE_FIX_PLAN_RAPPEN }) : t('board.repaint')
   const regieCard = regieAsk ? (
     <FilmRegieFix
       dialog={dialog}
@@ -463,10 +466,10 @@ export function FilmSceneBase({
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  disabled={disabled || busy}
+                  disabled={disabled || busy || Boolean(regieAsk)}
                   onClick={redoBase}
                 >
-                  {t('board.again')}
+                  {redoLabel}
                 </button>
                 <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
               </div>
@@ -480,10 +483,10 @@ export function FilmSceneBase({
             <button
               type="button"
               className="btn btn-secondary"
-              disabled={disabled || busy}
+              disabled={disabled || busy || Boolean(regieAsk)}
               onClick={redoBase}
             >
-              {t('board.again')}
+              {redoLabel}
             </button>
             <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
           </div>
@@ -664,8 +667,8 @@ export function FilmSceneBase({
                   {t('board.take')}
                 </button>
                 <div className="redo-fix">
-                  <button type="button" className="btn btn-secondary" disabled={disabled || busy} onClick={redoBase}>
-                    {t('board.again')}
+                  <button type="button" className="btn btn-secondary" disabled={disabled || busy || Boolean(regieAsk)} onClick={redoBase}>
+                    {redoLabel}
                   </button>
                   <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
                 </div>
@@ -682,10 +685,10 @@ export function FilmSceneBase({
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  disabled={disabled || busy}
+                  disabled={disabled || busy || Boolean(regieAsk)}
                   onClick={redoBase}
                 >
-                  {t('board.again')}
+                  {redoLabel}
                 </button>
                 <RedoFix value={baseNote} disabled={disabled || busy} onChange={setBaseNote} />
               </div>

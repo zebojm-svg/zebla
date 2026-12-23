@@ -3,7 +3,7 @@ import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { titleNeedsShortening } from '../../shared/film-draft'
 import { lineNeedsWordPhonetic } from '../../shared/word-glow'
-import { inferDialogLineKind, type Dialog } from '../types'
+import { inferDialogLineKind, needsRomanization, type Dialog } from '../types'
 
 /** Alte Geschichte: Lautschrift und kurzer Titel einmal, ohne Knopf. */
 export function useQuietStoryOpen(
@@ -17,7 +17,8 @@ export function useQuietStoryOpen(
   useEffect(() => {
     if (!enabled || !dialog || !user || dialog.userId !== user.id) return
     if (started.current === dialog.id) return
-    const needsPhone = dialog.sections.some((section) =>
+    // Lateinische Schrift (z. B. Französisch): Die Wörter sind ihre eigene Lautschrift.
+    const needsPhone = needsRomanization(dialog.targetLanguage || '') && dialog.sections.some((section) =>
       section.lines.some(
         (line) => inferDialogLineKind(line) !== 'action' && lineNeedsWordPhonetic(line.birkenbihl),
       ),
