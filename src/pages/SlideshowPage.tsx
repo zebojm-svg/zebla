@@ -76,6 +76,29 @@ import {
 import { displayFilmTitle } from '../../shared/film-draft'
 import type { DialogLine } from '../../shared/types'
 
+/** Bedienung blendet sich nach so langer Ruhe aus. */
+const UI_HIDE_MS = 3500
+const SUB_OFF_KEY = 'zebla.subtitle.off'
+const SUB_SCALE_KEY = 'zebla.subtitle.scale'
+function clampSubScale(value: number): number {
+  return Math.min(2.2, Math.max(0.6, Math.round(value * 100) / 100))
+}
+function readLocal(key: string): string {
+  try {
+    return window.localStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+function writeLocal(key: string, value: string) {
+  try {
+    if (value) window.localStorage.setItem(key, value)
+    else window.localStorage.removeItem(key)
+  } catch {
+    /* ohne Speicher eben nur für diesmal */
+  }
+}
+
 function actionSentence(line: DialogLine): string {
   return (line.nativeText || line.text || '').trim()
 }
@@ -1162,6 +1185,68 @@ export function SlideshowPage() {
     setMusicOn(getPlayMusic())
   }, [])
 
+  /** Ein Knopf für Abspielen und Anhalten, auch für Leertaste und Tippen. */
+  const togglePlay = () => {
+    if (!dialog) return
+    if (pictures.length) {
+      if (playingPictures || speaking) endPictures()
+      else void playPictures(safePicture)
+      return
+    }
+    if (speaking) {
+      stop()
+      return
+    }
+    if (atSectionEnd && slideIndex >= dialog.sections.length - 1) return
+    if (atSectionEnd && slideIndex < dialog.sections.length - 1) {
+      setSlideIndex((i) => i + 1)
+      setLineIndex(0)
+      void playContinuous(slideIndex + 1, 0)
+    } else {
+      void playContinuous(slideIndex, lineIndex)
+    }
+  }
+
+  // Bedienung blendet sich aus, Bild und Untertitel bleiben.
+  const [uiShown, setUiShown] = useState(true)
+  const hideTimer = useRef<number | undefined>(undefined)
+  const showUi = () => {
+    setUiShown(true)
+    window.clearTimeout(hideTimer.current)
+    hideTimer.current = window.setTimeout(() => setUiShown(false), UI_HIDE_MS)
+  }
+  const hideUi = () => {
+    window.clearTimeout(hideTimer.current)
+    setUiShown(false)
+  }
+  useEffect(() => {
+    hideTimer.current = window.setTimeout(() => setUiShown(false), UI_HIDE_MS)
+    return () => window.clearTimeout(hideTimer.current)
+  }, [])
+  const [subOff, setSubOff] = useState(() => readLocal(SUB_OFF_KEY) === '1')
+  const [subScale, setSubScale] = useState(() => clampSubScale(Number(readLocal(SUB_SCALE_KEY)) || 1))
+  useEffect(() => writeLocal(SUB_OFF_KEY, subOff ? '1' : ''), [subOff])
+  useEffect(() => writeLocal(SUB_SCALE_KEY, String(subScale)), [subScale])
+  const keys = useRef({ play: () => {}, prev: () => {}, next: () => {}, show: () => {} })
+  useEffect(() => {
+    keys.current = { play: togglePlay, prev: goPrev, next: goNext, show: showUi }
+  })
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const el = event.target as HTMLElement | null
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
+      if (event.key === ' ' || event.key === 'k') {
+        event.preventDefault()
+        keys.current.play()
+      } else if (event.key === 'ArrowRight') keys.current.next()
+      else if (event.key === 'ArrowLeft') keys.current.prev()
+      keys.current.show()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+
   if (loading) {
     return (
       <div className="slideshow-page page-center">
@@ -1183,8 +1268,27 @@ export function SlideshowPage() {
     ? `/share/${encodeURIComponent(shareToken!)}`
     : `/dialog/${dialog.id}`
 
+  const uiVisible = uiShown || toolsOpen
   return (
-    <div className="slideshow-page">
+    <div
+      className={`slideshow-page slideshow-v2${uiVisible ? '' : ' is-ui-hidden'}`}
+      onMouseMove={showUi}
+      onTouchStart={(event) => {
+        const touch = event.touches[0]
+        swipe.current = touch ? { x: touch.clientX, y: touch.clientY } : null
+      }}
+      onTouchMove={(event) => {
+        const touch = event.touches[0]
+        const start = swipe.current
+        if (!touch || !start) return
+        // Von rechts hereinwischen: Bedienung zeigen.
+        if (start.x > window.innerWidth - 48 && start.x - touch.clientX > 30) {
+          swipe.current = null
+          showUi()
+        }
+      }}
+    >
+      <div className="slideshow-top">
       <div className="slideshow-topbar">
         <Link to={backHref} className="btn btn-ghost slideshow-back">
           {isPublic ? t('slideshow.backPublic') : t('nav.edit')}
@@ -1217,6 +1321,7 @@ export function SlideshowPage() {
 
       {ttsHint && <div className="alert alert-warn slideshow-tts-hint">{ttsHint}</div>}
       {playNote ? <p className="muted slideshow-setting">{playNote}</p> : null}
+      </div>
 
       {toolsOpen ? (
       <div className="slideshow-tools panel">
@@ -1307,53 +1412,6 @@ export function SlideshowPage() {
             {musicMoodLabel(moodForScene(board.scenes.find((item) => item.id === picture.sceneId)))}
           </p>
         ) : null}
-        <fieldset className="slideshow-script-toggles">
-          <legend>{t('slideshow.displayScripts')}</legend>
-          <label className="checkbox-label slideshow-setting">
-            <input
-              type="checkbox"
-              checked={showTargetText}
-              onChange={(e) => {
-                const on = e.target.checked
-                setShowTargetTextState(on)
-                setShowTargetText(on)
-              }}
-            />
-            <span>
-              {t('slideshow.showTarget', { lang: languageName(dialog.targetLanguage) })}
-            </span>
-          </label>
-          {needsRomanization(dialog.targetLanguage) && (
-            <label className="checkbox-label slideshow-setting">
-              <input
-                type="checkbox"
-                checked={showRomanization}
-                onChange={(e) => {
-                  const on = e.target.checked
-                  setShowRomanizationState(on)
-                  setIncludeRomanization(on)
-                }}
-              />
-              <span>{t('slideshow.showRomanization')}</span>
-            </label>
-          )}
-          <label className="checkbox-label slideshow-setting">
-            <input
-              type="checkbox"
-              checked={showTranslation}
-              onChange={(e) => {
-                const on = e.target.checked
-                setShowTranslationState(on)
-                setShowTranslation(on)
-              }}
-            />
-            <span>
-              {t('slideshow.showTranslation', {
-                lang: languageName(dialog.sourceLanguage),
-              })}
-            </span>
-          </label>
-        </fieldset>
         {!useCloudTts && (
           <p className="muted slideshow-setting-note">{t('slideshow.windowsTts')}</p>
         )}
@@ -1568,7 +1626,10 @@ export function SlideshowPage() {
             )}
           </div>
         ) : null}
-        <div className="slideshow-image-wrap">
+        <div
+          className="slideshow-image-wrap"
+          onClick={() => (uiShown ? hideUi() : showUi())}
+        >
           <PinchZoomSurface className="slideshow-image-zoom">
             {shownPicture?.url ? (
               <SceneZoom
@@ -1650,6 +1711,17 @@ export function SlideshowPage() {
           </PinchZoomSurface>
         </div>
 
+        {subOff ? (
+          <button type="button" className="slideshow-sub-show" onClick={() => setSubOff(false)} title={t('slideshow.subShow')}>
+            {t('slideshow.subShow')}
+          </button>
+        ) : (
+        <div className="slideshow-sub" style={{ ['--sub-scale' as string]: String(subScale) }}>
+        <div className="slideshow-sub-tools" role="group" aria-label={t('slideshow.subTools')}>
+          <button type="button" onClick={() => setSubScale((v) => clampSubScale(v - 0.15))} aria-label={t('slideshow.subSmaller')} title={t('slideshow.subSmaller')}>−</button>
+          <button type="button" onClick={() => setSubScale((v) => clampSubScale(v + 0.15))} aria-label={t('slideshow.subBigger')} title={t('slideshow.subBigger')}>+</button>
+          <button type="button" onClick={() => setSubOff(true)} aria-label={t('slideshow.subHide')} title={t('slideshow.subHide')}>_</button>
+        </div>
         <PinchZoomSurface className="slideshow-preview">
           {speaksGerman ? (
             <p className="slideshow-german-fallback">
@@ -1665,7 +1737,8 @@ export function SlideshowPage() {
           ) : null}
           {pictures.length ? (
             textLines.length > 0 ? (
-              textLines.map((line) => (
+              // Untertitel: nur die Zeile, die gerade dran ist.
+              textLines.slice(0, 1).map((line) => (
                 <div
                   key={line.id}
                   className={`slideshow-preview-line ${
@@ -1707,6 +1780,8 @@ export function SlideshowPage() {
             ))
           ) : null}
         </PinchZoomSurface>
+        </div>
+        )}
       </div>
 
       <div className="slideshow-controls slideshow-controls--dock slideshow-rail">
@@ -1729,54 +1804,16 @@ export function SlideshowPage() {
           >
             ←
           </button>
-          {pictures.length ? (
-            playingPictures || speaking ? (
-              <button
-                type="button"
-                className="btn btn-primary slideshow-play-btn"
-                onClick={endPictures}
-                aria-label={t('slideshow.pause')}
-              >
-                ⏸
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary slideshow-play-btn"
-                onClick={() => void playPictures(safePicture)}
-                aria-label={t('slideshow.play')}
-              >
-                ▶
-              </button>
-            )
-          ) : speaking ? (
-            <button
-              type="button"
-              className="btn btn-primary slideshow-play-btn"
-              onClick={stop}
-              aria-label={t('slideshow.pause')}
-            >
-              ⏸
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-primary slideshow-play-btn"
-              onClick={() => {
-                if (atSectionEnd && slideIndex < dialog.sections.length - 1) {
-                  setSlideIndex((i) => i + 1)
-                  setLineIndex(0)
-                  void playContinuous(slideIndex + 1, 0)
-                } else {
-                  void playContinuous(slideIndex, lineIndex)
-                }
-              }}
-              disabled={atSectionEnd && slideIndex >= dialog.sections.length - 1}
-              aria-label={t('slideshow.play')}
-            >
-              ▶
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-primary slideshow-play-btn"
+            onClick={togglePlay}
+            disabled={!pictures.length && !speaking && atSectionEnd && slideIndex >= dialog.sections.length - 1}
+            aria-label={playingPictures || speaking ? t('slideshow.pause') : t('slideshow.play')}
+            title={`${playingPictures || speaking ? t('slideshow.pause') : t('slideshow.play')} (Leertaste)`}
+          >
+            {playingPictures || speaking ? '⏸' : '▶'}
+          </button>
           <button
             type="button"
             className="btn btn-secondary slideshow-nav-btn"
@@ -1788,6 +1825,41 @@ export function SlideshowPage() {
           </button>
         </div>
         <div className="slideshow-playback-row">
+          <label className="checkbox-label slideshow-checkbox">
+            <input
+              type="checkbox"
+              checked={showTargetText}
+              onChange={(e) => {
+                setShowTargetTextState(e.target.checked)
+                setShowTargetText(e.target.checked)
+              }}
+            />
+            {languageName(dialog.targetLanguage)}
+          </label>
+          {needsRomanization(dialog.targetLanguage) ? (
+            <label className="checkbox-label slideshow-checkbox">
+              <input
+                type="checkbox"
+                checked={showRomanization}
+                onChange={(e) => {
+                  setShowRomanizationState(e.target.checked)
+                  setIncludeRomanization(e.target.checked)
+                }}
+              />
+              {t('slideshow.showRomanization')}
+            </label>
+          ) : null}
+          <label className="checkbox-label slideshow-checkbox">
+            <input
+              type="checkbox"
+              checked={showTranslation}
+              onChange={(e) => {
+                setShowTranslationState(e.target.checked)
+                setShowTranslation(e.target.checked)
+              }}
+            />
+            {t('slideshow.birkenbihlShort', { lang: languageName(dialog.sourceLanguage) })}
+          </label>
           <label className="slideshow-rate">
             <span>🐢</span>
             <input
