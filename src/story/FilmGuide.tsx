@@ -92,6 +92,11 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
           <span className="film-guide-next-wrap">
             {here && nextSlot ? (
               nextSlot
+            ) : here ? (
+              // Schon auf der richtigen Seite: zu den Knöpfen der Szenen springen statt auf sich selbst zu zeigen.
+              <a className="btn btn-primary film-next-btn" href="#film-scenes">
+                {nextButtonLabel(t, next)}
+              </a>
             ) : (
               <Link className="btn btn-primary film-next-btn" to={nextHref}>
                 {nextButtonLabel(t, next)}
