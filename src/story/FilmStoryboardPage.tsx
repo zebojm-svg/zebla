@@ -30,6 +30,8 @@ import { FilmScenePreviewPlayer } from './FilmScenePreview'
 import { stageCatalog } from '../../shared/film-stage-places'
 import { scenePlanRows, type ScenePlanRow } from '../../shared/film-stage-plan'
 import { FilmScenePlan } from './FilmScenePlan'
+import { FilmMimicAll } from './FilmMimicAll'
+import { scenesNeedingMimic } from './filmMimicRun'
 import { moodForScene } from '../../shared/film-scene-foley'
 import { musicMoodLabel } from '../../shared/sound-library'
 import { FilmDetails } from './FilmDetails'
@@ -613,6 +615,8 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
               onBusy={setBusy}
               onUpdated={apply}
             />
+          ) : view === 'mimic' && board && scenesNeedingMimic(dialog, board).length ? (
+            <FilmMimicAll dialog={dialog} board={board} disabled={locked} onBusy={setBusy} onUpdated={apply} />
           ) : null
         }
         extra={
