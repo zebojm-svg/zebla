@@ -22,7 +22,7 @@ import {
 } from './film-evening.js'
 import { mimicCostRappen, mimicJobsFromPlan, shotWorldsOf } from './film-kamera-regie.js'
 import { acceptedMimicUrl, livingJobDone, livingJobs, type LivingJob } from './film-mimic.js'
-import { openViewShots } from './film-blickwinkel.js'
+import { openViewShots, viewCostRappen, viewShotsOf } from './film-blickwinkel.js'
 import { countRegieSummary, isRegieReport } from './film-regie-aufsicht.js'
 import { isAnimalFigure, sceneCastMode, sceneBaseUrl, stageSceneGroups } from './film-stage-scene.js'
 import {
@@ -51,6 +51,7 @@ export type WorkflowActionId =
   | 'translate'
   | 'voices'
   | 'play'
+  | 'views'
   | 'skipMimic'
 
 export type StaleBits = {
@@ -205,9 +206,24 @@ export function viewsOpen(board: FilmStoryboard | null): number {
   return board.panels.reduce((n, panel) => n + openViewShots(panel).length, 0)
 }
 
-export function livingJobsOpen(dialog: Dialog, board: FilmStoryboard | null): LivingJob[] {
+/**
+ * Bild-Marken aus einem eingefügten Drehbuch, für die noch kein Blickwinkel geplant ist.
+ * Die erste Marke einer Szene ist das Grundbild, jede weitere ein Blickwinkel.
+ */
+export function scriptViewsUnplanned(dialog: Dialog, board: FilmStoryboard | null): number {
+  if (!board || board.panels.some((panel) => viewShotsOf(panel).length > 0)) return 0
+  let n = 0
+  for (const section of dialog.sections ?? []) {
+    const marks = (section.lines ?? []).filter((line) => line.newPicture).length
+    n += Math.max(0, marks - 1)
+  }
+  return n
+}
+
+/** Was «Lebendig machen» pro Szene noch malen müsste: Grundbild-Panel und Aufträge. */
+export function livingJobsByScene(dialog: Dialog, board: FilmStoryboard | null): Array<{ panelId: string; jobs: LivingJob[] }> {
   if (!board) return []
-  const out: LivingJob[] = []
+  const out: Array<{ panelId: string; jobs: LivingJob[] }> = []
   for (const group of stageSceneGroups(dialog, board)) {
     const master = board.panels.find((item) => item.id === group.panelIds[0])
     if (!master?.stageMimicShots?.length) continue
@@ -216,14 +232,14 @@ export function livingJobsOpen(dialog: Dialog, board: FilmStoryboard | null): Li
       ...sceneCastMode(dialog, board, master.id)
         .speakers.filter((name) => !isAnimalFigure(dialog, name))
         .map((name) => ({ name, mood: 'spricht' as const, part: 'mouth' as const })),
-    ]
-    for (const job of jobs) {
-      if (!livingJobDone(job, master.stageMimicShots, master.stageBenchMouths, sameFigureName)) {
-        out.push(job)
-      }
-    }
+    ].filter((job) => !livingJobDone(job, master.stageMimicShots, master.stageBenchMouths, sameFigureName))
+    if (jobs.length) out.push({ panelId: master.id, jobs })
   }
   return out
+}
+
+export function livingJobsOpen(dialog: Dialog, board: FilmStoryboard | null): LivingJob[] {
+  return livingJobsByScene(dialog, board).flatMap((scene) => scene.jobs)
 }
 
 export function prepareCostItems(dialog: Dialog, board: FilmStoryboard | null): WorkflowCostItem[] {
@@ -269,6 +285,7 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
   const living = livingJobsOpen(dialog, shown)
   const livingCost = livingCostFromJobs(living)
   const viewsLeft = viewsOpen(shown)
+  const viewsTodo = viewsLeft + scriptViewsUnplanned(dialog, shown)
   const targetLeft = countRemainingTargetWork(dialog)
   const nativeLeft = countMissingSourceText(dialog)
   const voiceLeft = missingVoiceTakes(dialog)
@@ -304,7 +321,7 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
             ? 'Gesichter sind da, oder nicht nötig.'
             : 'Zuerst die Bilder.'
           : `${mimicN} Gesichter und ${living.length} lebendige Teile offen.`) +
-        (viewsLeft > 0 ? ` ${viewsLeft} neue Blickwinkel geplant, noch nicht gemalt.` : ''),
+        (viewsTodo > 0 ? ` ${viewsTodo} Blickwinkel aus dem Drehbuch noch nicht gemalt.` : ''),
       stale: picturesStale ? pictureStale : undefined,
     },
     {
@@ -370,6 +387,15 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
       `Grundbilder malen · ${n} Bilder · ${formatRappenDe(timesPrice(n, 'imageGood4k'))}`,
       [{ label: 'Grundbilder', count: n, rappen: timesPrice(n, 'imageGood4k') }],
       n,
+    )
+  } else if (hasPics && viewsTodo > 0) {
+    const rappen = viewCostRappen(viewsTodo)
+    next = nextFromItems(
+      'pictures',
+      'views',
+      `Blickwinkel malen · ${viewsTodo} Bilder · ${formatRappenDe(rappen)}`,
+      [{ label: 'Blickwinkel', count: viewsTodo, rappen }],
+      viewsTodo,
     )
   } else if (mimicN > 0) {
     const rappen = mimicCostRappen(mimicN)

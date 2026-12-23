@@ -45,6 +45,8 @@ import { FilmStageSetup } from './FilmStageSetup'
 import { FilmEvening } from './FilmEvening'
 import { FilmRegieReport } from './FilmRegieReport'
 import { FilmGuide } from './FilmGuide'
+import { FilmViewsAll } from './FilmViewsAll'
+import { livingJobsOpen, storyWorkflow } from '../../shared/film-workflow'
 import { StoryMetaSheet } from './StoryMetaSheet'
 import { scenePictureStatus } from '../../shared/film-workflow'
 import { normalizeStoryMeta } from '../../shared/story-project'
@@ -605,7 +607,9 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
         board={board}
         current={view === 'mimic' ? 'mimic' : 'pictures'}
         nextSlot={
-          view === 'pictures' ? (
+          view === 'pictures' && board && storyWorkflow(dialog, board).next?.action === 'views' ? (
+            <FilmViewsAll dialog={dialog} board={board} disabled={locked} onBusy={setBusy} onUpdated={apply} />
+          ) : view === 'pictures' ? (
             <FilmEvening
               quiet
               dialog={dialog}
@@ -615,7 +619,7 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
               onBusy={setBusy}
               onUpdated={apply}
             />
-          ) : view === 'mimic' && board && scenesNeedingMimic(dialog, board).length ? (
+          ) : view === 'mimic' && board && (scenesNeedingMimic(dialog, board).length || livingJobsOpen(dialog, board).length) ? (
             <FilmMimicAll dialog={dialog} board={board} disabled={locked} onBusy={setBusy} onUpdated={apply} />
           ) : null
         }
