@@ -38,6 +38,7 @@ import {
   deleteStoryProject,
   deleteEmptyStoryFolder,
   syncStoryFolderName,
+  createEpisodeFrom,
 } from '../lib/story-project.js'
 import {
   createClass,
@@ -1261,6 +1262,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } catch (err) {
         res.status(400).json({
           error: err instanceof Error ? err.message : 'Geschichte konnte nicht angelegt werden.',
+        })
+      }
+      return
+    }
+
+    if (route === 'story-episode' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { sourceId } = req.body as { sourceId?: string }
+      if (!sourceId) {
+        res.status(400).json({ error: 'Welche Geschichte?' })
+        return
+      }
+      await consumeQuota(profile, 'dialogCreates')
+      try {
+        res.status(201).json(await createEpisodeFrom(user.uid, sourceId, profile))
+      } catch (err) {
+        res.status(400).json({
+          error: err instanceof Error ? err.message : 'Die neue Folge konnte nicht angelegt werden.',
         })
       }
       return

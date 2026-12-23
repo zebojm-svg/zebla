@@ -10,6 +10,7 @@ import {
 } from './firestore.js'
 import { placeholderDraftSection, resolvedFilmTitle } from '../shared/film-draft.js'
 import { isStoryFolder, storyProjectName } from '../shared/story-project.js'
+import { roomBaseName } from '../shared/film-stage-rooms.js'
 import type { Dialog, DialogFolder } from '../shared/types.js'
 
 function newId(): string {
@@ -111,4 +112,66 @@ export async function deleteStoryProject(
     await deleteDialog(doc.id, userId, profile)
   }
   return deleteFolder(folderId)
+}
+
+/** Räume einer Serie: je Ort einer, der neuere gewinnt, ein Stammbild geht vor. */
+export function episodeRooms(rooms: Dialog['stageRooms']): Dialog['stageRooms'] {
+  const byName = new Map<string, NonNullable<Dialog['stageRooms']>[number]>()
+  for (const room of rooms ?? []) {
+    if (!room?.imageUrl?.trim()) continue
+    const name = roomBaseName(room.label || '')
+    if (!name) continue
+    const have = byName.get(name)
+    if (have?.stammUrl?.trim() && !room.stammUrl?.trim()) continue
+    byName.set(name, room)
+  }
+  return [...byName.values()].map((room) => ({ ...room }))
+}
+
+/**
+ * Neue Folge: eine neue Geschichte neben der alten, mit denselben Figuren (Karten, Aussehen,
+ * Stimmen), demselben Zeichenstil und allen gezeichneten Räumen. Dialog und Bilder sind leer.
+ */
+export async function createEpisodeFrom(
+  userId: string,
+  sourceId: string,
+  profile?: UserProfile | null,
+): Promise<{ folder: DialogFolder; dialog: Dialog }> {
+  const source = await getDialog(sourceId, userId, profile)
+  if (!source) throw new Error('Geschichte nicht gefunden.')
+  if (source.userId !== userId) throw new Error('Eine neue Folge geht nur aus deiner eigenen Geschichte.')
+  const home = source.folderId ? await getFolder(source.folderId) : null
+  const parentId = isStoryFolder(home) ? (home?.parentId ?? null) : (source.folderId ?? null)
+  const created = await createStoryProject(userId, {
+    title: `${source.title} – neue Folge`,
+    filmPrompt: '',
+    targetLanguage: source.targetLanguage,
+    parentId,
+  })
+  const copy = <T>(value: T): T => (value == null ? value : (JSON.parse(JSON.stringify(value)) as T))
+  const dialog = await updateDialog(
+    created.dialog.id,
+    userId,
+    {
+      sourceLanguage: source.sourceLanguage,
+      speechEngine: source.speechEngine,
+      filmBookends: source.filmBookends,
+      speakerProfiles: copy(source.speakerProfiles),
+      speakerVoices: copy(source.speakerVoices),
+      characterBible: copy(source.characterBible) ?? undefined,
+      storyMeta: copy(source.storyMeta),
+      catalogCast: copy(source.catalogCast),
+      paintStyleId: source.paintStyleId,
+      stageStyleSentence: source.stageStyleSentence,
+      stageStyleImageUrl: source.stageStyleImageUrl,
+      stageRooms: episodeRooms(source.stageRooms),
+      stageFigures: copy(source.stageFigures),
+      stageFigureCards: copy(source.stageFigureCards),
+      stageFigurePoses: copy(source.stageFigurePoses),
+      stageLooks: copy(source.stageLooks),
+    },
+    profile,
+  )
+  if (!dialog) throw new Error('Die neue Folge konnte nicht angelegt werden.')
+  return { folder: created.folder, dialog }
 }

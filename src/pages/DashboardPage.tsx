@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { copyTextToClipboard } from '../utils/clipboard'
@@ -117,6 +117,7 @@ function StoryIcons({ id, t }: { id: string; t: ReturnType<typeof useI18n>['t'] 
 export function DashboardPage() {
   const { user } = useAuth()
   const { t } = useI18n()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const currentFolderId = searchParams.get('folder')
 
@@ -463,6 +464,20 @@ export function DashboardPage() {
       setError(err instanceof Error ? err.message : t('dash.shareStopError'))
     } finally {
       setShareBusyId(null)
+    }
+  }
+
+  const [episodeBusyId, setEpisodeBusyId] = useState<string | null>(null)
+  const newEpisode = async (dialog: Dialog) => {
+    setError('')
+    setEpisodeBusyId(dialog.id)
+    try {
+      const { folder, dialog: created } = await api.storyProjects.episode(dialog.id)
+      navigate(`/create?${new URLSearchParams({ id: created.id, folder: folder.id, mode: 'script' }).toString()}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('dash.episodeError'))
+    } finally {
+      setEpisodeBusyId(null)
     }
   }
 
@@ -863,6 +878,12 @@ export function DashboardPage() {
                     label: t('dash.setLevel'),
                     onClick: () => setLevelEditId(storyDialog.id),
                   },
+                  story && storyDialog && storyDialog.userId === user?.id && {
+                    label: episodeBusyId === storyDialog.id ? '…' : t('dash.newEpisode'),
+                    title: t('dash.newEpisodeTitle'),
+                    disabled: episodeBusyId === storyDialog.id,
+                    onClick: () => void newEpisode(storyDialog),
+                  },
                   story && storyDialog && storyDialog.userId === user?.id && !storyDialog.classId
                     ? {
                         label:
@@ -961,6 +982,12 @@ export function DashboardPage() {
                   { label: t('dashboard.rename'), onClick: () => void renameDialog(d) },
                   { label: t('dashboard.move'), onClick: () => openMoveDialog(d) },
                   { label: t('dash.setLevel'), onClick: () => setLevelEditId(d.id) },
+                  mine && {
+                    label: episodeBusyId === d.id ? '…' : t('dash.newEpisode'),
+                    title: t('dash.newEpisodeTitle'),
+                    disabled: episodeBusyId === d.id,
+                    onClick: () => void newEpisode(d),
+                  },
                   !inStoryFolder && {
                     label: wrapBusyId === d.id ? '…' : t('dash.asStory'),
                     title: t('dash.asStoryTitle'),
