@@ -392,6 +392,7 @@ const de = {
   'foley.dog': 'Hund',
   'foley.cat': 'Katze',
   'foley.phone': 'Telefon',
+  'foley.buzz': 'Handy vibriert',
   'foley.keys': 'Schlüssel',
   'foley.shopBell': 'Ladenglocke',
   'foley.car': 'Auto',

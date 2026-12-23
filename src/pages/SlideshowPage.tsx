@@ -466,7 +466,7 @@ function SceneZoom({
       return
     }
     setGhost(prev)
-    const timer = window.setTimeout(() => setGhost(null), WATCH_FADE_MS)
+    const timer = window.setTimeout(() => setGhost(null), WATCH_FADE_MS + 150)
     return () => window.clearTimeout(timer)
   }, [url, frame.x, frame.y, frame.w, frame.h, playing])
   const mouthFlips = useRef(0)
@@ -521,7 +521,7 @@ function SceneZoom({
     >
       {ghost && ghostBox ? (
         <img
-          className="slideshow-watch-picture slideshow-watch-fade-out"
+          className="slideshow-watch-picture slideshow-watch-ghost"
           src={playUrlFrom(ghost.url)}
           alt=""
           style={{
@@ -584,7 +584,7 @@ function playSpoken(audioBase64: string): Promise<void> {
   })
 }
 
-const SCENE_PAUSE_MS = 1200
+const SCENE_PAUSE_MS = 750
 
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
@@ -991,6 +991,12 @@ export function SlideshowPage() {
             lastScene = sceneId
             if (sceneId) await warmPlayImages(scenePictureUrls(dialog, board, sceneId))
             bed.playMusic(await loadSceneMusic(bed, dialog.id, scene))
+            // Nächste Szene schon jetzt laden, damit der Wechsel nicht wartet.
+            const nextScene = board.scenes[board.scenes.findIndex((item) => item.id === sceneId) + 1]
+            if (nextScene) {
+              void warmPlayImages(scenePictureUrls(dialog, board, nextScene.id))
+              void loadSceneMusic(bed, dialog.id, nextScene)
+            }
           }
           const roomId = placeBedFromText(heard)
           if (roomId !== lastRoom) {

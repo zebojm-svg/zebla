@@ -608,7 +608,8 @@ export function useSpeechReader(
         }
         audio.loop = false
         audio.muted = false
-        audio.volume = 1
+        // Erst leise: Rest der vorigen Zeile (nach Pause) darf nicht kurz aufblitzen. Laut, sobald die neue spielt.
+        audio.volume = 0
         applyRate()
         setActiveLineId(lineId)
         setHighlightIndex(glowOnRef.current ? 0 : null)
@@ -653,6 +654,7 @@ export function useSpeechReader(
         audio.addEventListener('playing', applyRate)
         audio.onplaying = () => {
           started = true
+          audio.volume = 1
           applyRate()
         }
         audio.onended = () => finishIfDone(true)

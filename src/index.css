@@ -7612,3 +7612,9 @@ html[dir='rtl'] .slideshow-topbar {
   .slideshow-phone-msg { font-size: max(4.4cqh, 10px); }
   .slideshow-phone-msg small { font-size: max(3.2cqh, 9px); }
 }
+
+/* Bildwechsel: das alte Bild bleibt voll stehen, das neue blendet darüber ein. Kein Schwarz dazwischen. */
+.slideshow-watch-ghost {
+  pointer-events: none;
+  opacity: 1;
+}

@@ -19,6 +19,7 @@ const FOLEY_KEY: Record<FoleyKind, MessageKey> = {
   dog: 'foley.dog',
   cat: 'foley.cat',
   phone: 'foley.phone',
+  buzz: 'foley.buzz',
   keys: 'foley.keys',
   shopBell: 'foley.shopBell',
   car: 'foley.car',
