@@ -261,3 +261,38 @@ export function panelsWithRoomPlates<T extends PanelWithPlace>(
     }
   })
 }
+
+/** Gleicher Ort ohne Tageszeit: «Küche bei Leyla, Abend» → «küche bei leyla». */
+export function roomBaseName(label: string): string {
+  return label.split(',')[0].replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+/**
+ * Neue Folge: Szenen an einem Ort, den die Serie schon gezeichnet hat, bekommen diesen Raum.
+ * Die übrigen Räume bleiben für spätere Folgen.
+ */
+export function roomsForPlaces(
+  rooms: StageRoomPlate[] | null | undefined,
+  places: { key: string; label: string }[],
+): StageRoomPlate[] {
+  const next = [...(rooms ?? [])]
+  for (const place of places) {
+    if (next.some((room) => room.key === place.key)) continue
+    const name = roomBaseName(place.label)
+    if (!name) continue
+    const match =
+      next.find((room) => roomBaseName(room.label) === name) ??
+      next.find((room) => {
+        const have = roomBaseName(room.label)
+        return have.length > 3 && (name.startsWith(have) || have.startsWith(name))
+      })
+    if (!match?.imageUrl?.trim()) continue
+    next.push({
+      key: place.key,
+      label: place.label,
+      imageUrl: match.imageUrl,
+      ...(match.stammUrl?.trim() ? { stammUrl: match.stammUrl } : {}),
+    })
+  }
+  return next
+}

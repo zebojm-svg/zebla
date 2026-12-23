@@ -9,6 +9,11 @@ import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../stor
 import { FILM_DRAFT_MODES, EMPTY_FILM_TITLE, resolvedFilmTitle } from '../../shared/film-draft'
 import { createFilmDraft, patchFilmDraft } from '../lib/filmDraftSave'
 import { parseScript, scriptToDialogParts } from '../../shared/film-script-import'
+import { placesFromSections } from '../../shared/film-stage-places'
+import { roomsForPlaces } from '../../shared/film-stage-rooms'
+
+/** Titel einer frisch angelegten Folge: das Drehbuch darf ihn ersetzen. */
+const EPISODE_TITLE_END = /\s–\s*neue Folge$/
 
 /** Die drei KI-Wege und «Mein Drehbuch, wörtlich» ohne KI. */
 type CreateMode = FilmDraftMode | 'script'
@@ -26,7 +31,7 @@ export function CreateDialogPage() {
   const [title, setTitle] = useState('')
   const [filmPrompt, setFilmPrompt] = useState('')
   const [dialogId, setDialogId] = useState<string | null>(urlId)
-  const [draftMode, setDraftMode] = useState<CreateMode>('lucky')
+  const [draftMode, setDraftMode] = useState<CreateMode>(searchParams.get('mode') === 'script' ? 'script' : 'lucky')
   const [infoOpen, setInfoOpen] = useState(false)
   const [questions, setQuestions] = useState<string[]>([])
   const [answers, setAnswers] = useState<string[]>([])
@@ -150,6 +155,7 @@ export function CreateDialogPage() {
     soundDirection?: string
     speechDirection?: string
     filmInventory?: import('../types').FilmInventory | null
+    stageRooms?: import('../types').Dialog['stageRooms']
   }) => {
     if (!result.title || !result.sections?.length) {
       throw new Error(t('create.noDialog'))
@@ -184,6 +190,7 @@ export function CreateDialogPage() {
         filmInventory: result.filmInventory ?? null,
         filmStoryboard: null,
         filmPlan: null,
+        ...(result.stageRooms ? { stageRooms: result.stageRooms } : {}),
       })
       navigate(`/dialog/${dialog.id}`)
       return
@@ -215,7 +222,15 @@ export function CreateDialogPage() {
         const parsed = parseScript(promptRef.current)
         if (!parsed.stats.lines) throw new Error('Im Drehbuch ist keine Szene mit Zeilen. Eine Szene beginnt mit «## Szene …».')
         const parts = scriptToDialogParts(parsed.sections)
+        // Neue Folge: Räume, die die Serie schon hat, gehen an die Szenen am gleichen Ort.
+        let stageRooms: import('../types').Dialog['stageRooms'] | undefined
+        if (dialogIdRef.current) {
+          const { dialog: draft } = await api.dialogs.get(dialogIdRef.current)
+          if (draft.stageRooms?.length) stageRooms = roomsForPlaces(draft.stageRooms, placesFromSections(parts.sections))
+        }
+        if (parsed.title && EPISODE_TITLE_END.test(titleRef.current)) titleRef.current = ''
         await saveFromResult({
+          stageRooms,
           title: parsed.title || resolvedFilmTitle(titleRef.current, promptRef.current),
           sections: parts.sections,
           filmInventory: parts.filmInventory,

@@ -311,6 +311,15 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+    /** Neue Folge: gleiche Figuren, Stimmen, Stil und Räume, leerer Dialog. */
+    episode: (sourceId: string) =>
+      request<{
+        folder: import('../types').DialogFolder
+        dialog: import('../types').Dialog
+      }>('/story-episode', {
+        method: 'POST',
+        body: JSON.stringify({ sourceId }),
+      }),
     wrap: (dialogId: string) =>
       request<{
         folder: import('../types').DialogFolder
