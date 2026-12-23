@@ -17,6 +17,7 @@ export type FoleyKind =
   | 'dog'
   | 'cat'
   | 'phone'
+  | 'buzz'
   | 'keys'
   | 'shopBell'
   | 'car'
@@ -44,6 +45,7 @@ const FOLEY_LABEL_DE: Record<FoleyKind, string> = {
   dog: 'Hund',
   cat: 'Katze',
   phone: 'Telefon',
+  buzz: 'Handy vibriert',
   keys: 'Schlüssel',
   shopBell: 'Ladenglocke',
   car: 'Auto',
@@ -81,7 +83,10 @@ export function foleyEventsFromText(...parts: Array<string | undefined>): FoleyK
   const add = (kind: FoleyKind) => {
     if (!out.includes(kind)) out.push(kind)
   }
-  if (/telefon|handy/.test(t)) add('phone')
+  // Klingeln nur, wenn der Text es sagt. Vibrieren ist ein eigenes, leises Summen.
+  if (/vibrier|summt|brummt/.test(t) && /telefon|handy|portable|phone/.test(t)) add('buzz')
+  else if (/telefon|handy/.test(t) && phoneRings(t)) add('phone')
+  else if (/^telefon$/.test(t.trim())) add('phone')
   if (/ladenglocke|türglocke|klingel/.test(t) && !/telefon|handy/.test(t)) add('shopBell')
   if (/tür zu|tuer zu|schliesst die tür|schließt die tür|macht die tür zu/.test(t)) add('doorClose')
   if (/tür auf|tuer auf|tür geht auf|tuer geht auf|öffnet die tür|offnet die tür|geht die tür/.test(t)) add('doorOpen')
@@ -131,7 +136,13 @@ function storyKettleWhistles(text: string): boolean {
   return /pfeif|whistle|dampf steigt|kessel beginnt|kessel pfeift/.test(text.toLowerCase())
 }
 
+function phoneRings(t: string): boolean {
+  return /klingel|läutet|laeutet|ruft .{0,30}an|anruf|ringt|ring\b/.test(t.toLowerCase())
+}
+
 const TEA_FITS: Partial<Record<FoleyKind, (story: string) => boolean>> = {
+  // Ein gespeichertes «Telefon» klingelt nur, wenn der Satz ein Klingeln nennt.
+  phone: (story) => phoneRings(story) || !/handy|telefon|portable|phone/i.test(story),
   pour: storyPoursTea,
   fill: storyFillsKettle,
   whistle: storyKettleWhistles,
@@ -332,7 +343,7 @@ export function foleyDurationMs(events: FoleyKind[]): number {
   for (const e of events) {
     if (e === 'whistle') ms += 2000
     else if (e === 'pour' || e === 'fill' || e === 'water' || e === 'rain' || e === 'wind') ms += 2100
-    else if (e === 'knock' || e === 'phone' || e === 'steps') ms += 1200
+    else if (e === 'knock' || e === 'phone' || e === 'steps' || e === 'buzz') ms += 1200
     else if (e === 'birds' || e === 'children' || e === 'car') ms += 1800
     else ms += 700
   }

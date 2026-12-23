@@ -46,6 +46,7 @@ export const FOLEY_CLIPS: Record<FoleyKind, { prompt: string; seconds: number }>
   dog: { prompt: 'A dog bark, one or two, realistic, no music, no voices.', seconds: 2 },
   cat: { prompt: 'A cat meow, realistic, no music, no voices.', seconds: 2 },
   phone: { prompt: 'A phone ringing, realistic, no music, no voices.', seconds: 3 },
+  buzz: { prompt: 'A mobile phone vibrating on a table, two short buzzes, realistic, no ringtone, no music, no voices.', seconds: 2 },
   keys: { prompt: 'Keys jingling, realistic, no music, no voices.', seconds: 2 },
   shopBell: { prompt: 'A small shop door bell, realistic, no music, no voices.', seconds: 2 },
   car: { prompt: 'A car passing at a distance, realistic, no music, no voices.', seconds: 4 },
