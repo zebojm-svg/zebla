@@ -1,3 +1,4 @@
+import { describeBody, logProtokoll, protokollOn } from '../lib/protokoll'
 import {
   clientTimeoutMessage,
   DEFAULT_API_TIMEOUT_MS,
@@ -28,7 +29,30 @@ export function setAuthTokenGetter(getter: () => Promise<string | null>) {
 
 type RequestExtra = { signal?: AbortSignal }
 
+/** Jeder Server-Aufruf landet im Protokoll (wenn es an ist): Route, sichere Kennungen, Dauer, Ergebnis. */
 async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  timeoutMs = DEFAULT_API_TIMEOUT_MS,
+  extra?: RequestExtra,
+): Promise<T> {
+  if (!protokollOn()) return requestRaw<T>(path, options, timeoutMs, extra)
+  const route = `${options.method ?? 'GET'} ${path.split('?')[0]}`
+  const what = describeBody(options.body)
+  const started = Date.now()
+  logProtokoll('aufruf', what ? `${route} · ${what}` : route)
+  try {
+    const result = await requestRaw<T>(path, options, timeoutMs, extra)
+    logProtokoll('antwort', `${route} · ok · ${((Date.now() - started) / 1000).toFixed(1)} s`)
+    return result
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    logProtokoll('fehler', `${route} · nach ${((Date.now() - started) / 1000).toFixed(1)} s · ${message}`)
+    throw err
+  }
+}
+
+async function requestRaw<T>(
   path: string,
   options: RequestInit = {},
   timeoutMs = DEFAULT_API_TIMEOUT_MS,

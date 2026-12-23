@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { ProtokollBar } from './components/ProtokollBar'
 import { AuthProvider } from './context/AuthContext'
 import { I18nProvider } from './i18n/I18nContext'
 import { Layout } from './components/Layout'
@@ -183,6 +184,7 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter>
           <AppRoutes />
+          <ProtokollBar />
         </BrowserRouter>
       </AuthProvider>
     </I18nProvider>
