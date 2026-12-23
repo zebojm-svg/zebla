@@ -684,6 +684,7 @@ const de = {
   'board.styleChoice': 'Zeichenstil wählen',
   'chrome.translate': 'Übersetzung',
   'chrome.audio': 'Audio',
+  'chrome.review': 'Abnahme',
   'guide.title': 'Wegweiser',
   'guide.next': 'Nächster Schritt',
   'guide.open': 'offen',

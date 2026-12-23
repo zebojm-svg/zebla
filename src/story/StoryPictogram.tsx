@@ -11,8 +11,13 @@ export type StoryPictogramName =
   | 'mimic'
   | 'translate'
   | 'dialog'
+  | 'check'
 
 const ICONS: Record<StoryPictogramName, { label: string; path: string }> = {
+  check: {
+    label: 'Abnahme',
+    path: 'M5 12.5l4.5 4.5L19 7.5',
+  },
   text: {
     label: 'Text',
     path: 'M5 6h14M5 12h10M5 18h12',

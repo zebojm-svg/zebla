@@ -7,7 +7,7 @@ import { useI18n } from '../i18n/I18nContext'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 import { filmPlayState, type FilmPlayState } from './filmPlayState'
 
-type Step = 'story' | 'dialog' | 'cast' | 'pictures' | 'mimic' | 'translate' | 'audio'
+type Step = 'story' | 'dialog' | 'cast' | 'pictures' | 'mimic' | 'translate' | 'audio' | 'review'
 
 function editionLabel(source: string, target: string): string {
   const from = languageName((source || 'de').slice(0, 2))
@@ -135,6 +135,8 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
   const worldActive = path.startsWith('/library') || path.startsWith('/story')
   const active: Step | null = worldActive
     ? null
+    : path.includes('/abnahme')
+      ? 'review'
     : path.includes('/mimik')
       ? 'mimic'
       : path.includes('/figuren')
@@ -160,6 +162,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
     if (id === 'pictures') return `/dialog/${dialogId}/board`
     if (id === 'mimic') return `/dialog/${dialogId}/mimik`
     if (id === 'translate') return `/dialog/${dialogId}/translate`
+    if (id === 'review') return `/dialog/${dialogId}/abnahme`
     return `/dialog/${dialogId}/audio`
   }
 
@@ -208,6 +211,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
     { id: 'mimic', title: t('chrome.mimic'), icon: 'mimic' },
     { id: 'translate', title: t('chrome.translate'), icon: 'translate' },
     { id: 'audio', title: t('chrome.audio'), icon: 'sound' },
+    { id: 'review', title: t('chrome.review'), icon: 'check' },
   ]
 
   return (
