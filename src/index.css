@@ -7263,3 +7263,48 @@ html[dir='rtl'] .slideshow-topbar {
   margin: 0.25rem 0 0;
   padding-left: 1.25rem;
 }
+
+.film-regie-fix {
+  margin: 0.5rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--accent, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.film-regie-fix p {
+  margin: 0;
+}
+
+.film-regie-fix-said {
+  color: var(--text-h);
+}
+
+.film-regie-fix-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.film-regie-fix-steps .is-now {
+  font-weight: 600;
+}
+
+.film-regie-fix-also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.film-regie-details > summary {
+  cursor: pointer;
+  margin: 0 0 0.75rem;
+  color: var(--text-muted, inherit);
+}

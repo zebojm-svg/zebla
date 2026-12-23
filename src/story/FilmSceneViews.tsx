@@ -14,6 +14,7 @@ import { SmallImg } from './SmallImg'
 import { FilmBriefCard } from './FilmDrehbuch'
 import { briefsOf, viewBriefOf } from '../../shared/film-drehbuch'
 import { useI18n } from '../i18n/I18nContext'
+import { RegieFixField } from './FilmRegieFix'
 
 type Props = {
   dialog: Dialog
@@ -143,6 +144,15 @@ export function FilmSceneViews({ dialog, board, master, disabled, compact, confi
               {t('board.remove')}
             </button>
           </div>
+          {view.url ? (
+            <RegieFixField
+              dialog={dialog}
+              board={board}
+              target={{ kind: 'blickwinkel', panelId: master.id, viewId: view.id }}
+              disabled={disabled || busy}
+              onUpdated={onUpdated}
+            />
+          ) : null}
         </div>
       ))}
       <div className="film-beautify-actions">

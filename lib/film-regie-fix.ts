@@ -1,0 +1,327 @@
+/**
+ * Regie mit Werkzeugkiste: planen (ein Text-Aufruf mit Blick auf die Bilder) und Schritt für Schritt ausführen.
+ */
+
+import { randomUUID } from 'crypto'
+import sharp from 'sharp'
+import { regieJsonWithModel } from './ai.js'
+import { fetchImageBuffer } from './film-image-parts.js'
+import { paintGeminiParts } from './film-stills.js'
+import { updateDialog, type UserProfile } from './firestore.js'
+import {
+  beautifyFilmStage,
+  clearFilmStageStamm,
+  loadOwnedBoard,
+  placeOf,
+  savePanelPatch,
+  sceneMasterOf,
+  uploadPng,
+} from './film-stage-beautify.js'
+import { paintFilmView } from './film-blickwinkel.js'
+import { drawFigureCard } from './film-figure-card.js'
+import { drawStageRoom } from './film-stage-rooms.js'
+import { storyFigureNames } from './film-figure-sheet.js'
+import { TEXT_AI_TIMEOUT_MS } from '../shared/api-timeout.js'
+import { appearanceText } from '../shared/film-figure-look.js'
+import { figureCardOf } from '../shared/film-figure-card.js'
+import { sameFigureName } from '../shared/film-figure-sheet.js'
+import { lineStoryText } from '../shared/film-dialog-native.js'
+import { stageCatalog } from '../shared/film-stage-places.js'
+import { drawnRoomRef, roomStammUrl } from '../shared/film-stage-rooms.js'
+import { stageSceneGroups, watchBase } from '../shared/film-stage-scene.js'
+import { scenePlanRows } from '../shared/film-stage-plan.js'
+import { viewShotsOf, writeViewShot } from '../shared/film-blickwinkel.js'
+import { shoulderParts } from '../shared/film-stage-beautify.js'
+import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
+import { isRegieReport } from '../shared/film-regie-aufsicht.js'
+import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.js'
+import type { Dialog } from '../shared/types.js'
+import {
+  parseRegieFixAnswer,
+  REGIE_FIX_PLAN_RAPPEN,
+  REGIE_FIX_SYSTEM,
+  type RegieFixPlan,
+  type RegieFixStep,
+  type RegieFixTarget,
+  type RegieFixWorld,
+} from '../shared/film-regie-fix.js'
+
+type Img = { mimeType: string; data: string }
+
+function holderOf(dialog: Dialog, board: FilmStoryboard, panelId: string): FilmStoryboardPanel | undefined {
+  const master = sceneMasterOf(dialog, board, panelId)
+  if (!master) return undefined
+  return watchBase(dialog, board, master.id)?.holder ?? master
+}
+
+/** Was im Moment als Grundbild zu sehen ist: der Vorschlag, sonst das übernommene. */
+function shownBaseUrl(holder: FilmStoryboardPanel | undefined): string {
+  return holder?.stageSceneBasePendingUrl?.trim() || holder?.stageSceneBaseUrl?.trim() || ''
+}
+
+function cardUrl(dialog: Dialog, name: string): string {
+  return figureCardOf(dialog.stageFigureCards, name)?.cardUrl?.trim() ?? ''
+}
+
+async function small(url: string, width = 768): Promise<Img | null> {
+  if (!url) return null
+  const got = await fetchImageBuffer(url, 15_000)
+  if (!got) return null
+  const buffer = await sharp(got.buffer).resize({ width, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()
+  return { mimeType: 'image/jpeg', data: buffer.toString('base64') }
+}
+
+function worldOf(dialog: Dialog, board: FilmStoryboard): RegieFixWorld {
+  const pictures = new Map<string, Set<string>>()
+  for (const group of stageSceneGroups(dialog, board)) {
+    const masterId = group.panelIds[0]
+    if (!masterId) continue
+    const holder = holderOf(dialog, board, masterId)
+    pictures.set(masterId, new Set(viewShotsOf(holder).map((view) => view.id)))
+  }
+  return {
+    figures: storyFigureNames(dialog, board),
+    placeKeys: stageCatalog(dialog).map((place) => place.key),
+    pictures,
+  }
+}
+
+/** Übersicht für die Regie: Drehbuch, Figuren, Orte, Bilder. */
+function overview(dialog: Dialog, board: FilmStoryboard): string {
+  const script = (dialog.sections ?? [])
+    .map((section, index) => {
+      const lines = section.lines
+        .map((line) => {
+          const said = lineStoryText(line)
+          return said ? `${line.speaker ? `${line.speaker}: ` : ''}${said}` : ''
+        })
+        .filter(Boolean)
+        .join('\n')
+      return `## Szene ${index + 1}${section.title ? `: ${section.title}` : ''}\n${lines}`
+    })
+    .join('\n\n')
+    .slice(0, 9000)
+  const figures = storyFigureNames(dialog, board)
+    .map((name) => {
+      const look = appearanceText(dialog, name).trim() || '(kein Aussehen)'
+      return `- ${name}: ${look} · Karte: ${cardUrl(dialog, name) ? 'ja' : 'nein'}`
+    })
+    .join('\n')
+  const places = stageCatalog(dialog)
+    .map((place) => {
+      const room = drawnRoomRef(dialog.stageRooms, place.key)
+      return `- ${place.key}: ${place.label} · gezeichnet: ${room.url ? (room.isStamm ? 'ja, Stammbild aus einem Grundbild' : 'ja') : 'nein'}`
+    })
+    .join('\n')
+  const rows = scenePlanRows(dialog, board).rows
+  const pictures = stageSceneGroups(dialog, board)
+    .map((group, index) => {
+      const masterId = group.panelIds[0] ?? ''
+      const holder = holderOf(dialog, board, masterId)
+      if (!holder) return ''
+      const row = rows.find((item) => item.panelId === masterId)
+      const who = row?.people.map((person) => person.name).join(', ') || '–'
+      const views = viewShotsOf(holder)
+        .map((view) => `  - Blickwinkel viewId=${view.id}: ${view.label} · Personen: ${view.people.join(', ') || '–'} · gemalt: ${view.url ? 'ja' : 'nein'}`)
+        .join('\n')
+      return `- Bild ${index + 1} panelId=${masterId}: Ort ${placeOf(dialog, board, holder).label} · Personen: ${who} · Grundbild: ${shownBaseUrl(holder) ? 'ja' : 'nein'}${views ? `\n${views}` : ''}`
+    })
+    .filter(Boolean)
+    .join('\n')
+  const brief = (dialog.creationPrompt || dialog.filmPrompt || '').trim().slice(0, 1200)
+  return [
+    brief ? `Auftrag der Geschichte:\n${brief}` : '',
+    `Drehbuch:\n${script}`,
+    `Figuren:\n${figures || '–'}`,
+    `Orte:\n${places || '–'}`,
+    `Bilder:\n${pictures || '–'}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/** Ziel, Kritik und die Bilder, die die Regie anschauen soll. */
+async function targetPart(
+  dialog: Dialog,
+  board: FilmStoryboard,
+  target: RegieFixTarget,
+): Promise<{ line: string; images: Img[]; labels: string[] }> {
+  const images: Img[] = []
+  const labels: string[] = []
+  const add = async (url: string, label: string, width?: number) => {
+    if (images.length >= 6) return
+    const img = await small(url, width)
+    if (!img) return
+    images.push(img)
+    labels.push(`Bild ${images.length}: ${label}`)
+  }
+  const addCards = async (people: string[]) => {
+    for (const name of people) {
+      const url = cardUrl(dialog, name)
+      if (url) await add(url, `Figurenkarte von ${name}`, 512)
+    }
+  }
+  if (target.kind === 'grundbild' || target.kind === 'blickwinkel') {
+    const holder = holderOf(dialog, board, target.panelId)
+    const masterId = sceneMasterOf(dialog, board, target.panelId)?.id ?? target.panelId
+    const row = scenePlanRows(dialog, board).rows.find((item) => item.panelId === masterId)
+    const people = row?.people.map((person) => person.name) ?? []
+    if (target.kind === 'grundbild') {
+      await add(shownBaseUrl(holder), `das Grundbild panelId=${masterId}, um das es geht`, 1024)
+      await addCards(people)
+      return { line: `Es geht um das Grundbild panelId=${masterId}.`, images, labels }
+    }
+    const view = viewShotsOf(holder).find((item) => item.id === target.viewId)
+    await add(view?.url ?? '', `der Blickwinkel viewId=${target.viewId}, um den es geht`, 1024)
+    await add(shownBaseUrl(holder), `das Grundbild derselben Szene`, 768)
+    await addCards(view?.people.length ? view.people : people)
+    return { line: `Es geht um den Blickwinkel viewId=${target.viewId} in Bild panelId=${masterId}.`, images, labels }
+  }
+  if (target.kind === 'figur') {
+    await addCards([target.name])
+    return { line: `Es geht um die Figur ${target.name}.`, images, labels }
+  }
+  if (target.kind === 'raum') {
+    await add(drawnRoomRef(dialog.stageRooms, target.placeKey).url, `der Raum ${target.placeKey}`, 1024)
+    return { line: `Es geht um den Raum placeKey=${target.placeKey}.`, images, labels }
+  }
+  await addCards(storyFigureNames(dialog, board).slice(0, 5))
+  return { line: 'Es geht um einen Befund der Regie (unten).', images, labels }
+}
+
+function findingText(dialog: Dialog, findingId: string): string {
+  const report = isRegieReport(dialog.regieReport) ? dialog.regieReport : null
+  const item = report?.corrections.find((entry) => entry.id === findingId)
+  if (!item) throw new Error('Diesen Befund gibt es nicht mehr.')
+  return item.warum
+}
+
+export async function planRegieFix(
+  dialogId: string,
+  userId: string,
+  profile: UserProfile | null | undefined,
+  target: RegieFixTarget,
+  note: string,
+): Promise<{ plan: RegieFixPlan }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const critique =
+    target.kind === 'befund'
+      ? `Dein eigener Befund: ${findingText(dialog, target.findingId)}${note.trim() ? `\nDazu die Person: ${note.trim()}` : ''}`
+      : `Die Person sagt: ${note.trim()}`
+  if (!critique.trim()) throw new Error('Schreib, was nicht stimmt.')
+  const part = await targetPart(dialog, board, target)
+  const user = [
+    overview(dialog, board),
+    `---\n${part.line}`,
+    part.labels.length ? `Angehängt:\n${part.labels.join('\n')}` : 'Keine Bilder angehängt.',
+    critique.slice(0, 1500),
+  ].join('\n\n')
+  const { value } = await regieJsonWithModel<unknown>(REGIE_FIX_SYSTEM, user, part.images, {
+    temperature: 0.3,
+    timeoutMs: TEXT_AI_TIMEOUT_MS,
+    timeoutMessage: 'Die Regie hat zu lange überlegt. Bitte noch einmal.',
+  })
+  const parsed = parseRegieFixAnswer(value, worldOf(dialog, board))
+  return { plan: { ...parsed, planRappen: REGIE_FIX_PLAN_RAPPEN } }
+}
+
+/** Das gezeigte Bild nur ändern: altes Bild als Vorlage, Karten der genannten Personen dazu. */
+async function editPicture(
+  dialog: Dialog,
+  board: FilmStoryboard,
+  step: Extract<RegieFixStep, { tool: 'bild_aendern' }>,
+): Promise<Buffer> {
+  const holder = holderOf(dialog, board, step.panelId)
+  const view = step.viewId ? viewShotsOf(holder).find((item) => item.id === step.viewId) : undefined
+  const sourceUrl = step.viewId ? view?.url?.trim() ?? '' : shownBaseUrl(holder)
+  if (!sourceUrl) throw new Error('Dieses Bild ist noch nicht gemalt. Die Regie kann es nur neu malen.')
+  const source = await fetchImageBuffer(sourceUrl, 15_000)
+  if (!source) throw new Error('Das alte Bild lässt sich nicht lesen.')
+  const width = (await sharp(source.buffer).metadata().catch(() => ({ width: 0 }))).width ?? 0
+  const sourceSmall = await sharp(source.buffer).resize({ width: 2048, withoutEnlargement: true }).png().toBuffer()
+  const images: Array<{ preface: string; mimeType: string; data: string }> = [
+    {
+      preface: 'PICTURE TO EDIT. Keep its layout, camera, place, light, style and where everyone stands. Change only what the instruction says.',
+      mimeType: 'image/png',
+      data: sourceSmall.toString('base64'),
+    },
+  ]
+  for (const name of step.figuren.slice(0, 3)) {
+    const url = cardUrl(dialog, name)
+    if (!url) continue
+    const got = await fetchImageBuffer(url, 15_000)
+    if (!got) continue
+    const card = await sharp(got.buffer).resize({ width: 1024, withoutEnlargement: true }).png().toBuffer()
+    images.push({
+      preface: `FIGURE CARD of ${name}: how ${name} looks now (face, hair, age, body). ${name} in the picture must match this card. Keep the pose and clothes of the picture unless the instruction says otherwise.`,
+      mimeType: 'image/png',
+      data: card.toString('base64'),
+    })
+  }
+  const prompt = `Edit the first picture. ${step.auftrag} Change nothing else.`
+  try {
+    return await paintGeminiParts(shoulderParts({ prompt, images }), width > 1600 ? '4K' : '2K')
+  } catch (err) {
+    throw new Error(stillEditImageErrorDe(err), { cause: err })
+  }
+}
+
+export async function runRegieStep(
+  dialogId: string,
+  userId: string,
+  profile: UserProfile | null | undefined,
+  step: RegieFixStep,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  if (step.tool === 'aussehen') {
+    const { dialog } = await loadOwnedBoard(dialogId, userId, profile)
+    const looks = (dialog.stageLooks ?? []).map((item) => ({ ...item }))
+    const index = looks.findIndex((item) => sameFigureName(item.name, step.name))
+    if (index >= 0) looks[index] = { name: looks[index]!.name, appearance: step.appearance }
+    else looks.push({ name: step.name, appearance: step.appearance })
+    await updateDialog(dialogId, userId, { stageLooks: looks }, profile)
+    return loadOwnedBoard(dialogId, userId, profile)
+  }
+  if (step.tool === 'figur') return drawFigureCard(dialogId, userId, step.name, profile, step.auftrag || undefined)
+  if (step.tool === 'raum') {
+    const drawn = await drawStageRoom(dialogId, userId, step.placeKey, profile, step.auftrag || undefined)
+    // Ein Stammbild ginge sonst weiter vor: der neue Raum soll gelten.
+    if (!roomStammUrl(drawn.dialog.stageRooms, step.placeKey)) return drawn
+    return clearFilmStageStamm(dialogId, userId, step.placeKey, profile)
+  }
+  if (step.tool === 'bild_neu') {
+    if (step.viewId) {
+      const done = await paintFilmView(dialogId, userId, step.panelId, step.viewId, profile, step.auftrag)
+      return { dialog: done.dialog, board: done.board }
+    }
+    const done = await beautifyFilmStage(dialogId, userId, step.panelId, profile, true, step.auftrag)
+    return { dialog: done.dialog, board: done.board }
+  }
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const holder = holderOf(dialog, board, step.panelId)
+  if (!holder) throw new Error('Dieses Bild gibt es nicht.')
+  const painted = await editPicture(dialog, board, step)
+  const url = await uploadPng(painted, `film-stills/${dialogId}/regie-${randomUUID()}.png`)
+  if (step.viewId) {
+    const viewId = step.viewId
+    return savePanelPatch(dialogId, userId, holder.id, profile, (fresh) => ({
+      stageViewShots: writeViewShot(viewShotsOf(fresh), viewId, { url, failed: false }),
+    }))
+  }
+  // Grundbild: als Vorschlag, die Person übernimmt oder verwirft wie gewohnt.
+  return savePanelPatch(dialogId, userId, holder.id, profile, () => ({ stageSceneBasePendingUrl: url }))
+}
+
+/** Befund ist erledigt: keine Knöpfe mehr dazu. */
+export async function markRegieFindingDone(
+  dialogId: string,
+  userId: string,
+  profile: UserProfile | null | undefined,
+  findingId: string,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog } = await loadOwnedBoard(dialogId, userId, profile)
+  const report = isRegieReport(dialog.regieReport) ? dialog.regieReport : null
+  if (!report) return loadOwnedBoard(dialogId, userId, profile)
+  const corrections = report.corrections.map((item) => (item.id === findingId ? { ...item, done: true } : item))
+  await updateDialog(dialogId, userId, { regieReport: { ...report, corrections } }, profile)
+  return loadOwnedBoard(dialogId, userId, profile)
+}

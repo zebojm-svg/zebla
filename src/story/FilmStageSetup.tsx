@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { SmallImg } from './SmallImg'
 import { api } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
+import { RegieFixField } from './FilmRegieFix'
 import { uniqueNames } from '../../shared/film-stage-beautify'
 import { newPlaceKey, stageCatalog, type StagePlaceRef } from '../../shared/film-stage-places'
 import { stageRoomFor } from '../../shared/film-stage-rooms'
@@ -278,7 +279,6 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
       .finally(() => setBusy(''))
   }
 
-  const [figureNotes, setFigureNotes] = useState<Record<string, string>>({})
   const drawFigureRef = useRef<(name: string) => Promise<void>>(async () => {})
   drawFigureRef.current = async (name: string) => {
     setBusy(`figur:${name}`)
@@ -286,9 +286,8 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
     const { dialog: saved, board: next } = await api.ai
       .filmStageLookSave(dialog.id, name, lookFor(name))
       .then(() =>
-        api.ai.filmStageFigure(dialog.id, name, linesFor(name), figureNotes[name]?.trim() || undefined),
+        api.ai.filmStageFigure(dialog.id, name, linesFor(name)),
       )
-    setFigureNotes((prev) => ({ ...prev, [name]: '' }))
     onBoard(saved, next)
   }
 
@@ -480,18 +479,13 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                   />
                 </label>
                 {url ? (
-                  <label className="film-look">
-                    Was stimmt nicht? (optional)
-                    <input
-                      value={figureNotes[name] ?? ''}
-                      placeholder="Zum Beispiel: älter, etwa 15"
-                      disabled={disabled || busy !== ''}
-                      onChange={(event) => {
-                        const note = event.target.value
-                        setFigureNotes((prev) => ({ ...prev, [name]: note }))
-                      }}
-                    />
-                  </label>
+                  <RegieFixField
+                    dialog={dialog}
+                    board={board}
+                    target={{ kind: 'figur', name }}
+                    disabled={disabled || busy !== ''}
+                    onUpdated={onBoard}
+                  />
                 ) : null}
                 <div className="film-figure-actions">
                   <button
@@ -760,6 +754,15 @@ export function FilmStageSetup({ dialog, board, disabled, onDialog, onBoard }: P
                     {drawing ? 'Zeichne …' : plateUrl ? 'Ort nochmals zeichnen' : 'Ort leer zeichnen'}
                   </button>
                 </div>
+                {plateUrl || stammUrl ? (
+                  <RegieFixField
+                    dialog={dialog}
+                    board={board}
+                    target={{ kind: 'raum', placeKey: place.key }}
+                    disabled={disabled || busy !== ''}
+                    onUpdated={onBoard}
+                  />
+                ) : null}
               </div>
             </div>
           )

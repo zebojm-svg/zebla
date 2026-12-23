@@ -694,7 +694,10 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
         <>
           {view === 'pictures' ? (
             <>
-              <FilmScenePlan dialog={dialog} board={board} disabled={locked} onUpdated={apply} />
+              <details className="film-regie-details">
+                <summary>{t('board.scenePlanFold')}</summary>
+                <FilmScenePlan dialog={dialog} board={board} disabled={locked} onUpdated={apply} />
+              </details>
               <FilmDrehbuch dialog={dialog} board={board} disabled={locked} confirmCost={confirmCost} onUpdated={apply} />
             </>
           ) : null}

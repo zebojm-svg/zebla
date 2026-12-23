@@ -220,6 +220,12 @@ async function commitSheet(
 }
 
 /** Ein Text-Aufruf für diese eine Figur. Der Satz aus «Was stimmt nicht?» gilt zuerst. */
+/** Auftrag der Geschichte, falls es einen gibt. */
+function briefOf(dialog: Dialog): string {
+  const brief = (dialog.creationPrompt || dialog.filmPrompt || '').trim().slice(0, 1500)
+  return brief ? `\nAuftrag der Geschichte:\n${brief}\n` : ''
+}
+
 export async function suggestOneLook(
   dialogId: string,
   userId: string,
@@ -244,8 +250,8 @@ export async function suggestOneLook(
   let rows: LookFields[] = []
   try {
     const raw = await chatJson<{ looks?: unknown }>(
-      'Du beschreibst das Aussehen einer Figur. Antworte nur als JSON: {"looks":[{"name":"Name","age":"Kind, etwa 8 Jahre","sex":"Junge","hair":"kurze braune Haare","skin":"helle Haut","mark":"Sommersprossen","top":"blauer Pullover","bottom":"braune Hose","shoes":"graue Turnschuhe"}]}. Ein Tier: {"name":"Minka","animal":"Katze","fur":"oranges Fell","size":"klein"}. Alle Felder, Kleidung mit Farben. Alter aus der Geschichte: Grossmutter oder Oma ist alt, Schule oder Schulhof bedeutet Kind, etwa 8 bis 10 Jahre. Steht ein Hinweis der Person dabei, gilt der zuerst, zum Beispiel «Kind, etwa 9». Tiere bekommen Tierart, Fellfarbe und Grösse, keine Kleidung. Nur dieser Name. Keine Erklärung.',
-      `Figur:\n- ${canonical}\n${hint ? `Hinweis der Person: ${hint}\n` : ''}\nGeschichte:\n${story}`,
+      'Du beschreibst das Aussehen einer Figur. Antworte nur als JSON: {"looks":[{"name":"Name","age":"Junge, etwa 12 Jahre","sex":"Junge","hair":"kurze braune Haare","skin":"helle Haut","mark":"Sommersprossen","top":"blauer Pullover","bottom":"braune Hose","shoes":"graue Turnschuhe"}]}. Ein Tier: {"name":"Minka","animal":"Katze","fur":"oranges Fell","size":"klein"}. Alle Felder, Kleidung mit Farben. Das Alter schliesst du aus der ganzen Geschichte: wer wie alt genannt wird, wer mit wem in die Klasse geht, wer wen wie anspricht. Steht ein Hinweis der Person dabei, gilt der zuerst. Tiere bekommen Tierart, Fellfarbe und Grösse, keine Kleidung. Nur dieser Name. Keine Erklärung.',
+      `Figur:\n- ${canonical}\n${hint ? `Hinweis der Person: ${hint}\n` : ''}${briefOf(loaded)}\nGeschichte:\n${story}`,
       { temperature: 0.2 },
     )
     rows = Array.isArray(raw.looks)
@@ -607,8 +613,8 @@ export async function suggestEmptyLooks(
   let rows: LookFields[] = []
   try {
     const raw = await chatJson<{ looks?: unknown }>(
-      'Du beschreibst das Aussehen der Figuren einer Bildergeschichte. Ein Aufruf für alle. Antworte nur als JSON: {"looks":[{"name":"Name","age":"Kind, etwa 8 Jahre","sex":"Junge","hair":"kurze braune Haare","skin":"helle Haut","mark":"Sommersprossen","top":"blauer Pullover","bottom":"braune Hose","shoes":"graue Turnschuhe"}]}. Ein Tier: {"name":"Minka","animal":"Katze","fur":"oranges Fell","size":"klein"}. Jede Person braucht alle Felder, Kleidung mit Farben: Kind, Jugendlicher oder Erwachsener mit ungefährer Zahl; Geschlecht; Haare mit Farbe und Länge; Haut; ein Merkmal; Oberteil mit Farbe; Hose oder Rock mit Farbe; Schuhe mit Farbe. Alter aus der Geschichte: Grossmutter oder Oma besuchen, Schule oder Schulhof bedeutet Kind, etwa 8 bis 10 Jahre, nicht ein Erwachsener. Tiere bekommen Tierart, Fellfarbe und Grösse, keine Kleidung. Nur die genannten Namen. Keine andere Figur. Keine Erklärung.',
-      `Figuren:\n${names.map((name) => `- ${name}`).join('\n')}\n\nGeschichte:\n${story}`,
+      'Du beschreibst das Aussehen der Figuren einer Bildergeschichte. Ein Aufruf für alle. Antworte nur als JSON: {"looks":[{"name":"Name","age":"Junge, etwa 12 Jahre","sex":"Junge","hair":"kurze braune Haare","skin":"helle Haut","mark":"Sommersprossen","top":"blauer Pullover","bottom":"braune Hose","shoes":"graue Turnschuhe"}]}. Ein Tier: {"name":"Minka","animal":"Katze","fur":"oranges Fell","size":"klein"}. Jede Person braucht alle Felder, Kleidung mit Farben: Kind, Jugendlicher oder Erwachsener mit ungefährer Zahl; Geschlecht; Haare mit Farbe und Länge; Haut; ein Merkmal; Oberteil mit Farbe; Hose oder Rock mit Farbe; Schuhe mit Farbe. Das Alter schliesst du aus der ganzen Geschichte: wer wie alt genannt wird, wer mit wem in die Klasse geht, wer wen wie anspricht. Tiere bekommen Tierart, Fellfarbe und Grösse, keine Kleidung. Nur die genannten Namen. Keine andere Figur. Keine Erklärung.',
+      `Figuren:\n${names.map((name) => `- ${name}`).join('\n')}\n${briefOf(loaded)}\nGeschichte:\n${story}`,
       { temperature: 0.2 },
     )
     rows = Array.isArray(raw.looks)

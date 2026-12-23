@@ -35,7 +35,7 @@ import {
 } from '../shared/film-blickwinkel.js'
 import { shotWorldsOf, storyTextForShots } from '../shared/film-kamera-regie.js'
 import { briefWantsFigure, viewBriefOf } from '../shared/film-drehbuch.js'
-import { shoulderParts, placeOrderLine } from '../shared/film-stage-beautify.js'
+import { leadWithFix, shoulderParts, placeOrderLine } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { watchBase } from '../shared/film-stage-scene.js'
 import {
@@ -174,6 +174,7 @@ export async function paintFilmView(
   panelId: string,
   viewId: string,
   profile?: UserProfile | null,
+  note?: string,
 ): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string; ok: boolean }> {
   const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
   const master = sceneMasterOf(dialog, board, panelId)
@@ -209,7 +210,7 @@ export async function paintFilmView(
     })
   }
   const place = placeOrderLine(placeOf(dialog, board, holder).label, holder.stageThings)
-  const prompt = viewPaintPrompt(view, place, planSeatText(dialog, board, holder))
+  const prompt = leadWithFix(note, viewPaintPrompt(view, place, planSeatText(dialog, board, holder)))
   const paintOnce = async () => paintGeminiParts(shoulderParts({ prompt, images }), '2K')
   let painted: Buffer | undefined
   try {
