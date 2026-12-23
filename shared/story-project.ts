@@ -15,6 +15,19 @@ export function storyProjectName(title: string | undefined | null): string {
   return trimmed.slice(0, 80)
 }
 
+/** Endung, die eine neue Folge im Titel trägt, bis das Drehbuch einen eigenen Titel bringt. */
+export const EPISODE_TITLE_END = /\s[–-]\s*(neue Folge|Folge \d+)$/
+
+/**
+ * Name der Serie aus dem Titel einer Folge: «Raum 14 - Das alte Handy» → «Raum 14».
+ * Ohne Trennstrich ist der ganze Titel der Serienname.
+ */
+export function seriesNameOf(title: string | undefined | null): string {
+  const clean = (title ?? '').trim().replace(EPISODE_TITLE_END, '').trim()
+  const head = clean.split(/\s[–-]\s/)[0]?.trim() ?? ''
+  return (head || clean || 'Serie').slice(0, 80)
+}
+
 /** Schilder auf den Kacheln, wie bei Bookbox nach Niveau. */
 export const STORY_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Kinder'] as const
 

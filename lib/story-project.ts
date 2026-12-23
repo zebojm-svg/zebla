@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import { adminDb } from './firebase-admin.js'
-import { createFolder, deleteFolder, getFolder, updateFolder } from './folders.js'
+import { createFolder, deleteFolder, getFolder, listFolders, updateFolder } from './folders.js'
 import {
   createDialog,
   deleteDialog,
@@ -9,7 +9,7 @@ import {
   type UserProfile,
 } from './firestore.js'
 import { placeholderDraftSection, resolvedFilmTitle } from '../shared/film-draft.js'
-import { isStoryFolder, storyProjectName } from '../shared/story-project.js'
+import { isStoryFolder, seriesNameOf, storyProjectName } from '../shared/story-project.js'
 import { roomBaseName } from '../shared/film-stage-rooms.js'
 import type { Dialog, DialogFolder } from '../shared/types.js'
 
@@ -141,9 +141,27 @@ export async function createEpisodeFrom(
   if (!source) throw new Error('Geschichte nicht gefunden.')
   if (source.userId !== userId) throw new Error('Eine neue Folge geht nur aus deiner eigenen Geschichte.')
   const home = source.folderId ? await getFolder(source.folderId) : null
-  const parentId = isStoryFolder(home) ? (home?.parentId ?? null) : (source.folderId ?? null)
+  const series = seriesNameOf(source.title)
+  let parentId = isStoryFolder(home) ? (home?.parentId ?? null) : (source.folderId ?? null)
+  let episodes = 1
+  if (isStoryFolder(home) && home) {
+    // Serien-Ordner: Alle Folgen derselben Serie liegen zusammen in einem Ordner mit ihrem Namen.
+    const parent = parentId ? await getFolder(parentId) : null
+    const all = await listFolders(userId)
+    if (!parent || isStoryFolder(parent) || parent.name !== series) {
+      const siblings = all.filter(
+        (folder) => isStoryFolder(folder) && (folder.parentId ?? null) === parentId && seriesNameOf(folder.name) === series,
+      )
+      const made = await createFolder(userId, series, parentId)
+      for (const folder of siblings) await updateFolder(folder.id, { parentId: made.id })
+      parentId = made.id
+      episodes = Math.max(1, siblings.length)
+    } else {
+      episodes = Math.max(1, all.filter((folder) => isStoryFolder(folder) && folder.parentId === parent.id).length)
+    }
+  }
   const created = await createStoryProject(userId, {
-    title: `${source.title} – neue Folge`,
+    title: `${series} – Folge ${episodes + 1}`,
     filmPrompt: '',
     targetLanguage: source.targetLanguage,
     parentId,
