@@ -5,6 +5,7 @@ import { displayFilmTitle, EMPTY_FILM_TITLE, resolvedFilmTitle } from '../../sha
 import { languageName } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
+import { filmPlayState, type FilmPlayState } from './filmPlayState'
 
 type Step = 'story' | 'dialog' | 'cast' | 'pictures' | 'mimic' | 'translate' | 'audio'
 
@@ -68,6 +69,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
   const [busyDelete, setBusyDelete] = useState(false)
   const [titleReady, setTitleReady] = useState(controlled)
   const [edition, setEdition] = useState<{ source: string; target: string } | null>(null)
+  const [playState, setPlayState] = useState<FilmPlayState | null>(null)
   const loadedTitleRef = useRef(title ?? '')
 
   useEffect(() => {
@@ -93,6 +95,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
           source: dialog.sourceLanguage || 'de',
           target: dialog.targetLanguage || '',
         })
+        setPlayState(filmPlayState(dialog))
         if (controlled) return
         const shown = fieldTitle(dialog.title, dialog.filmPrompt || dialog.creationPrompt || prompt)
         setLocalTitle(shown)
@@ -159,6 +162,20 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
     if (id === 'translate') return `/dialog/${dialogId}/translate`
     return `/dialog/${dialogId}/audio`
   }
+
+  // ▶ spielt ab, was schon gebaut ist; der Hinweis sagt, was noch fehlt.
+  const playParts: string[] = []
+  if (playState && playState.lines > 0) {
+    playParts.push(t('chrome.playText'))
+    playParts.push(
+      playState.spoken > 0
+        ? t('chrome.playAudio', { n: String(playState.spoken), m: String(playState.lines) })
+        : t('chrome.playNoAudio'),
+    )
+    playParts.push(playState.pictures > 0 ? t('chrome.playPictures', { n: String(playState.pictures) }) : t('chrome.playNoPictures'))
+  }
+  const canPlay = Boolean(dialogId) && (playState ? playState.lines > 0 : true)
+  const playTitle = !canPlay ? t('chrome.playNothing') : playParts.length ? `${t('chrome.play')}: ${playParts.join(' · ')}` : t('chrome.play')
 
   const onTitleInput = (value: string) => {
     if (controlled) onTitleChange?.(value)
@@ -246,6 +263,24 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
             </Link>
           )
         })}
+        {dialogId ? (
+          canPlay ? (
+            <Link
+              to={`/dialog/${dialogId}/slideshow`}
+              className="story-workflow-step film-nav-play"
+              title={playTitle}
+              aria-label={playTitle}
+            >
+              <StoryPictogram name="play" />
+              <span className="story-workflow-caption">{t('chrome.play')}</span>
+            </Link>
+          ) : (
+            <span className="story-workflow-step film-nav-play is-disabled" title={playTitle} aria-disabled="true">
+              <StoryPictogram name="play" />
+              <span className="story-workflow-caption">{t('chrome.play')}</span>
+            </span>
+          )
+        ) : null}
         <Link
           to={dialogId ? `/library?dialog=${dialogId}` : '/library'}
           className={`story-workflow-step film-nav-library${worldActive ? ' is-active' : ''}`}
