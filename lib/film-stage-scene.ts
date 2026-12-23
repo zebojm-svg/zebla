@@ -8,7 +8,7 @@ import { chatJsonWithImages } from './ai.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { applyPanelLayout, type ArrangeLayerUpdate } from '../shared/film-still-arrange.js'
-import { appearanceText } from '../shared/film-figure-look.js'
+import { appearanceForPaint } from '../shared/film-figure-card.js'
 import { sameFigureName } from '../shared/film-figure-sheet.js'
 import { scenePlanRows } from '../shared/film-stage-plan.js'
 import {
@@ -272,7 +272,7 @@ export async function findStageScenePeople(
     .toBuffer()
   const who = names
     .map((name) => {
-      const look = appearanceText(dialog, name)
+      const look = appearanceForPaint(dialog, name)
       return look ? `- ${name}: ${look}` : `- ${name}`
     })
     .join('\n')

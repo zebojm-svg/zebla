@@ -5,6 +5,7 @@
 
 import { PRICE_RAPPEN } from './price-table.js'
 import { appearanceText } from './film-figure-look.js'
+import { appearanceForPaint } from './film-figure-card.js'
 import { sameFigureName } from './film-figure-sheet.js'
 import { lineStoryText } from './film-dialog-native.js'
 import {
@@ -960,7 +961,7 @@ export function paintBriefsForRegie(dialog: Dialog): string[] {
       roomDescription: place?.label,
       peopleNames: people,
       actions: row?.people.map((person) => ({ name: person.name, action: person.action })),
-      appearances: people.map((name) => ({ name, appearance: appearanceText(dialog, name) })),
+      appearances: people.map((name) => ({ name, appearance: appearanceForPaint(dialog, name) })),
     })
     const base = master ? sceneBaseUrl(dialog, board, master.id) : ''
     return [

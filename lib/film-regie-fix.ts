@@ -104,7 +104,9 @@ function overview(dialog: Dialog, board: FilmStoryboard): string {
   const figures = storyFigureNames(dialog, board)
     .map((name) => {
       const look = appearanceText(dialog, name).trim() || '(kein Aussehen)'
-      return `- ${name}: ${look} · Karte: ${cardUrl(dialog, name) ? 'ja' : 'nein'}`
+      const clothing = figureCardOf(dialog.stageFigureCards, name)?.clothing?.trim()
+      const wear = clothing ? ` · Kleidung in dieser Folge (gilt vor den Kleidern im Aussehen): ${clothing}` : ''
+      return `- ${name}: ${look}${wear} · Karte: ${cardUrl(dialog, name) ? 'ja' : 'nein'}`
     })
     .join('\n')
   const places = stageCatalog(dialog)

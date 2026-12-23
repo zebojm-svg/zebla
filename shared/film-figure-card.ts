@@ -121,7 +121,7 @@ export function figureCardPrompt(input: {
   const appearance = input.appearance?.trim()
   if (appearance) lines.push(`Appearance of ${who}: ${appearance}`)
   const clothing = input.clothing?.trim()
-  if (clothing) lines.push(`Clothes in this story (use these, not any other outfit): ${clothing}`)
+  if (clothing) lines.push(`Clothes in this story (use these, not any other outfit; they replace any clothes named in the appearance): ${clothing}`)
   const style = input.styleSentence?.trim()
   if (style) lines.push(`Drawing style: ${style}`)
   return lines.join('\n')
@@ -130,7 +130,7 @@ export function figureCardPrompt(input: {
 export function appearanceForPaint(dialog: CardDialog, name: string): string {
   const look = appearanceText({ id: dialog.id ?? '', stageLooks: dialog.stageLooks }, name).trim()
   const clothing = figureCardOf(dialog.stageFigureCards, name)?.clothing?.trim() ?? ''
-  if (look && clothing) return `${look}. Clothes in this story: ${clothing}`
+  if (look && clothing) return `${look}. Clothes in this story (they replace any clothes named before): ${clothing}`
   if (clothing) return `Clothes in this story: ${clothing}`
   return look
 }
