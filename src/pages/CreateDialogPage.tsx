@@ -10,10 +10,10 @@ import { FILM_DRAFT_MODES, EMPTY_FILM_TITLE, resolvedFilmTitle } from '../../sha
 import { createFilmDraft, patchFilmDraft } from '../lib/filmDraftSave'
 import { parseScript, scriptToDialogParts } from '../../shared/film-script-import'
 import { placesFromSections } from '../../shared/film-stage-places'
+import { EPISODE_TITLE_END } from '../../shared/story-project'
 import { roomsForPlaces } from '../../shared/film-stage-rooms'
 
 /** Titel einer frisch angelegten Folge: das Drehbuch darf ihn ersetzen. */
-const EPISODE_TITLE_END = /\s–\s*neue Folge$/
 
 /** Die drei KI-Wege und «Mein Drehbuch, wörtlich» ohne KI. */
 type CreateMode = FilmDraftMode | 'script'
