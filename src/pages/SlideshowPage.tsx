@@ -231,6 +231,42 @@ function boxTransformStyle(box: { left: number; top: number; width: number; heig
   }
 }
 
+/** Handy über dem Bild: die Nachrichten dieser Szene bis jetzt, die neueste unten. */
+function PhoneOverlay({
+  messages,
+  currentId,
+  showTranslation,
+}: {
+  messages: DialogLine[]
+  currentId?: string
+  showTranslation: boolean
+}) {
+  return (
+    <div className="slideshow-phone-frame" aria-hidden="false">
+      <div className="slideshow-phone" role="img" aria-label="Handy">
+        <div className="slideshow-phone-screen">
+          <div className="slideshow-phone-bar" />
+          <div className="slideshow-phone-messages">
+            {messages.map((line) => {
+              const text = (line.text || line.nativeText || '').trim()
+              const native = (line.nativeText || '').trim()
+              return (
+                <div
+                  key={line.id}
+                  className={`slideshow-phone-msg${line.id === currentId ? ' is-new' : ''}`}
+                >
+                  <span>{text}</span>
+                  {showTranslation && native && native !== text ? <small>{native}</small> : null}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function SceneZoom({
   url,
   frame,
@@ -828,6 +864,15 @@ export function SlideshowPage() {
     dialog && thoughtLine && lineIsThought(thoughtLine)
       ? thoughtBubbleForWatch(dialog, thoughtLine, shownPicture)
       : null
+  // Handy-Einblendung: «Display:»-Zeilen erscheinen als Nachrichten auf einem Handy über dem Bild.
+  const screenLine = textLines.length === 1 && textLines[0]?.onScreen ? textLines[0] : undefined
+  const phoneMessages = (() => {
+    if (!dialog || !screenLine) return []
+    const sec = dialog.sections.find((item) => item.lines.some((line) => line.id === screenLine.id))
+    if (!sec) return []
+    const upTo = sec.lines.slice(0, sec.lines.findIndex((line) => line.id === screenLine.id) + 1)
+    return upTo.filter((line) => line.onScreen).slice(-4)
+  })()
   const speaksGerman = dialog
     ? storySpeaksGerman(
         dialog.sections.flatMap((section) => section.lines),
@@ -1775,6 +1820,14 @@ export function SlideshowPage() {
               </div>
             )}
           </PinchZoomSurface>
+          {phoneMessages.length ? (
+            <PhoneOverlay
+              key={phoneMessages[0]?.id}
+              messages={phoneMessages}
+              currentId={screenLine?.id}
+              showTranslation={showTranslation}
+            />
+          ) : null}
         </div>
 
         {subOff ? (
