@@ -258,3 +258,69 @@ export function wordStartsFromAlignment(text: string, characters: string[], star
   }
   return times
 }
+
+/**
+ * Gespeicherte Wortzeiten zählen manchmal ein frei stehendes Satzzeichen mit
+ * («salle 14 ?» → 9 Zeiten für 8 Wörter). Solche Zeiten fallen weg, wenn es dann aufgeht.
+ */
+export function alignWordStarts(
+  text: string,
+  starts: number[] | undefined,
+  wordCount: number,
+  words?: Array<{ text?: string }>,
+): number[] | null {
+  if (!starts?.length || wordCount <= 0) return null
+  if (starts.length === wordCount) return starts
+  const tokens = text.trim().split(/\s+/).filter(Boolean)
+  if (tokens.length !== starts.length) return null
+  const norm = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  if (words && words.length === wordCount) {
+    // Wort für Wort dem Satz zuordnen: jedes Wort nimmt die Zeit des nächsten gleichen Stücks.
+    const out: number[] = []
+    let j = 0
+    for (const word of words) {
+      const want = norm(word.text ?? '')
+      while (j < tokens.length && norm(tokens[j]!) !== want) j++
+      if (j >= tokens.length) break
+      out.push(starts[j]!)
+      j++
+    }
+    if (out.length === wordCount) return out
+  }
+  const kept = starts.filter((_, i) => /[\p{L}\p{N}]/u.test(tokens[i] ?? ''))
+  return kept.length === wordCount ? kept : null
+}
+
+/**
+ * Wie weit der Balken über jedes Wort gestrichen ist (0 bis 1), für die Zeit t.
+ * Mit Startzeiten: jedes Wort füllt sich bis zum Start des nächsten, so schnell, wie es gesprochen wird.
+ * Ohne: nach Länge der Wörter über die ganze Aufnahme verteilt.
+ */
+export function karaokeFills(
+  t: number,
+  duration: number,
+  wordCount: number,
+  starts: number[] | null,
+  weights: number[],
+): number[] {
+  const out = new Array<number>(wordCount).fill(0)
+  if (wordCount <= 0 || !(duration > 0)) return out
+  const tail = Math.min(0.25, duration * 0.08)
+  const end = Math.max(0.1, duration - tail)
+  let bounds: number[]
+  if (starts && starts.length === wordCount) {
+    bounds = [...starts, end]
+  } else {
+    const edge = Math.min(0.15, duration * 0.08)
+    const span = Math.max(0.1, end - edge)
+    const total = weights.reduce((sum, n) => sum + Math.max(1, n), 0) || wordCount
+    bounds = [edge]
+    for (let i = 0; i < wordCount; i++) bounds.push(bounds[i]! + (Math.max(1, weights[i] ?? 1) / total) * span)
+  }
+  for (let i = 0; i < wordCount; i++) {
+    const a = bounds[i]!
+    const b = Math.max(a + 0.05, bounds[i + 1] ?? end)
+    out[i] = t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a)
+  }
+  return out
+}

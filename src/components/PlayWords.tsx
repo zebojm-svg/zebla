@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react'
 import type { DialogLine } from '../types'
 import { isRtlLanguage, needsRomanization } from '../types'
-import { columnPhonetics, playWords } from '../../shared/word-glow'
+import { alignWordStarts, columnPhonetics, karaokeFills, playWords, wordWeights } from '../../shared/word-glow'
+import { speechClock } from '../story/speechClock'
 
 type Props = {
   line: DialogLine
@@ -10,6 +12,8 @@ type Props = {
   showTarget?: boolean
   showGerman?: boolean
   speaker?: string
+  /** Gelber Balken, der im Takt der Aufnahme über die Wörter streicht (statt Wort für Wort aufleuchten). */
+  karaoke?: boolean
 }
 
 /** Lautschrift oben, deutsches Birkenbihl direkt darunter. Pro Wort aus der Wortliste. */
@@ -21,9 +25,52 @@ export function PlayWords({
   showTarget,
   showGerman,
   speaker,
+  karaoke,
 }: Props) {
   const words = playWords(line.birkenbihl)
   const phonetics = columnPhonetics(line.birkenbihl)
+  const wordRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const wordCount = words.length
+  const lineText = line.text || ''
+  const wordTimes = line.wordTimes
+  const birkenbihl = line.birkenbihl
+
+  useEffect(() => {
+    const els = wordRefs.current
+    const paint = (fills: number[]) => {
+      for (let i = 0; i < wordCount; i++) {
+        const el = els[i]
+        if (!el) continue
+        const v = (Math.round((fills[i] ?? 0) * 200) / 200).toString()
+        if (el.style.getPropertyValue('--k') !== v) el.style.setProperty('--k', v)
+      }
+    }
+    if (!karaoke || !wordCount) {
+      paint([])
+      return
+    }
+    const starts = alignWordStarts(lineText, wordTimes, wordCount, playWords(birkenbihl))
+    const visible = playWords(birkenbihl)
+    const weights = wordWeights(visible.map((word, index) => ({ ...word, romanization: columnPhonetics(birkenbihl)[index] || word.romanization })))
+    let raf = 0
+    let done = false
+    const tick = () => {
+      const clock = speechClock()
+      if (clock && clock.lineId === line.id) {
+        const fills = karaokeFills(clock.now(), clock.duration(), wordCount, starts, weights)
+        paint(fills)
+        done = fills[wordCount - 1] === 1
+      } else if (done) {
+        paint(new Array<number>(wordCount).fill(1))
+      }
+      raf = window.requestAnimationFrame(tick)
+    }
+    raf = window.requestAnimationFrame(tick)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      paint([])
+    }
+  }, [karaoke, wordCount, lineText, wordTimes, birkenbihl, line.id])
   const latinScript = targetLanguage ? !needsRomanization(targetLanguage) : false
   const targetRtl = targetLanguage ? isRtlLanguage(targetLanguage) : false
   const german = (line.nativeText || '').trim()
@@ -33,9 +80,15 @@ export function PlayWords({
     <div className="play-line">
       {speaker ? <p className="play-speaker">{speaker}</p> : null}
       {words.length ? (
-        <div className="play-words" dir="ltr">
+        <div className={`play-words${karaoke ? ' play-words--karaoke' : ''}`} dir="ltr">
           {words.map((word, index) => (
-            <span key={index} className={`play-word ${highlightIndex === index ? 'play-word--lit' : ''}`}>
+            <span
+              key={index}
+              ref={(el) => {
+                wordRefs.current[index] = el
+              }}
+              className={`play-word ${!karaoke && highlightIndex === index ? 'play-word--lit' : ''}`}
+            >
               <span className="play-word-phonetic" lang={latinScript ? targetLanguage : 'de'} dir="ltr">
                 {latinScript ? word.text?.trim() || '' : phonetics[index] || ''}
               </span>

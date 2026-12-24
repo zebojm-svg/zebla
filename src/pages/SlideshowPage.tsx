@@ -131,6 +131,7 @@ function PlayBeat({
   highlightIndex,
   showTarget,
   showGerman,
+  karaoke,
 }: {
   line: DialogLine
   speaker?: string
@@ -139,6 +140,7 @@ function PlayBeat({
   highlightIndex?: number | null
   showTarget?: boolean
   showGerman?: boolean
+  karaoke?: boolean
 }) {
   const { t } = useI18n()
   const who = shownSpeaker(speaker, t('chrome.narrator'))
@@ -156,6 +158,7 @@ function PlayBeat({
       highlightIndex={highlightIndex}
       showTarget={showTarget}
       showGerman={showGerman}
+      karaoke={karaoke}
     />
   )
 }
@@ -914,7 +917,8 @@ export function SlideshowPage() {
             }
           })
         : sec.lines
-      const stopped = await speakFrom(lines, map, startLi, rate, highlightWords, setLineIndex)
+      // Mit Aufnahmen streicht der Karaoke-Balken selbst; das Wort-für-Wort-Leuchten würde die Seite nur ständig neu zeichnen.
+      const stopped = await speakFrom(lines, map, startLi, rate, highlightWords && !(useCloudTts && cloudTtsReady), setLineIndex)
       if (stopped) break
       // Szenenwechsel: etwas länger durchatmen.
       if (si < dialog.sections.length - 1) await new Promise((done) => window.setTimeout(done, SCENE_PAUSE_MS))
@@ -1053,7 +1057,7 @@ export function SlideshowPage() {
             speakerMap,
             0,
             rate,
-            highlightWords,
+            highlightWords && !(useCloudTts && cloudTtsReady),
           )
           bed.duck(false)
           if (stopped || playRun.current !== run) return
@@ -1876,6 +1880,7 @@ export function SlideshowPage() {
                     targetLanguage={dialog.targetLanguage}
                     sourceLanguage={dialog.sourceLanguage}
                     highlightIndex={speaking && activeLineId === line.id ? highlightIndex : null}
+                    karaoke={highlightWords && useCloudTts && cloudTtsReady}
                     showTarget={showTargetText}
                     showGerman={showTranslation}
                   />
@@ -1896,6 +1901,7 @@ export function SlideshowPage() {
                   line={line}
                   speaker={line.speaker}
                   highlightIndex={speaking && activeLineId === line.id ? highlightIndex : null}
+                  karaoke={highlightWords && useCloudTts && cloudTtsReady}
                   targetLanguage={dialog.targetLanguage}
                   sourceLanguage={dialog.sourceLanguage}
                   showTarget={showTargetText}
