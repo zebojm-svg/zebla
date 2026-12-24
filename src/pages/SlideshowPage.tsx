@@ -820,13 +820,23 @@ export function SlideshowPage() {
       setHearBusy(false)
     }
   }
-  const board = dialog && isFilmStoryboard(dialog.filmStoryboard) ? normalizeFilmStoryboard(dialog.filmStoryboard) : null
-  const pictures =
-    dialog && board
-      ? board.panels.filter(
-          (panel) => pictureShot(panel, board, dialog).url || panelHasStagePicture(panel),
-        )
-      : []
+  // Einmal pro Geschichte rechnen, nicht bei jedem Neuzeichnen: alle Bilder zusammen brauchen sonst über eine Sekunde.
+  const board = useMemo(
+    () => (dialog && isFilmStoryboard(dialog.filmStoryboard) ? normalizeFilmStoryboard(dialog.filmStoryboard) : null),
+    [dialog],
+  )
+  const shots = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof pictureShot>>()
+    if (dialog && board) for (const panel of board.panels) map.set(panel.id, pictureShot(panel, board, dialog))
+    return map
+  }, [dialog, board])
+  const pictures = useMemo(
+    () =>
+      dialog && board
+        ? board.panels.filter((panel) => shots.get(panel.id)?.url || panelHasStagePicture(panel))
+        : [],
+    [dialog, board, shots],
+  )
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
@@ -840,7 +850,7 @@ export function SlideshowPage() {
     dialog && board && picture
       ? shotLineId
         ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), shotLineId)
-        : pictureShot(picture, board, dialog)
+        : (shots.get(picture.id) ?? pictureShot(picture, board, dialog))
       : null
   const mimicFace =
     shownPicture?.frame.kind === 'mimik'
