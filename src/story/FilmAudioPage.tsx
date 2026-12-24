@@ -8,6 +8,7 @@ import { FilmGuide } from './FilmGuide'
 import { FilmCastVoices } from './FilmCastVoices'
 import { VoiceAlignButton } from './VoiceAlignButton'
 import { FilmMusicPanel } from './FilmMusicPanel'
+import { FilmHoerprobe } from './FilmHoerprobe'
 import { FilmSpeechRegie } from './FilmSpeechRegie'
 import { HelpInfo } from '../components/HelpInfo'
 import { missingVoiceTakes, storyWorkflow } from '../../shared/film-workflow'
@@ -69,6 +70,10 @@ export function FilmAudioPage() {
       <section className="panel">
         <h2>{t('speechRegie.title')}</h2>
         <FilmSpeechRegie dialog={dialog} onDialog={setDialog} />
+      </section>
+      <section className="panel">
+        <h2>Hörprobe</h2>
+        <FilmHoerprobe dialog={dialog} onDialog={setDialog} />
       </section>
       <section className="panel">
         <h2>{t('music.title')}</h2>

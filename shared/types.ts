@@ -132,6 +132,8 @@ export interface DialogLine {
   audioRegenPass?: string
   /** Zeitpunkt der letzten Neu-Aufnahme, in Millisekunden. */
   audioRegenAt?: number
+  /** Hörprobe: eine KI hat die Aufnahme angehört und mit der Zeile verglichen. */
+  audioCheck?: import('./hoerprobe').AudioCheck
   /** Regie Bild (Pose, Ort, wo die Figur steht). */
   cueImage?: string
   /** Regie Ton (Geräusch, Musik, Stille). */

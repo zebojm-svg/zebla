@@ -1846,6 +1846,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    if (route === 'dialog-audio-check' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const { dialogId, lineIds } = (req.body ?? {}) as { dialogId?: string; lineIds?: string[] }
+      if (!dialogId) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const profile = await requireProfile(user.uid)
+      await assertCanUseAi(profile)
+      try {
+        const { checkDialogAudio } = await import('../lib/hoerprobe.js')
+        const ids = Array.isArray(lineIds) ? lineIds.map(String).filter(Boolean).slice(0, 12) : undefined
+        res.json(await checkDialogAudio(dialogId, user.uid, ids))
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
     if (route === 'dialog-hear-both' && req.method === 'POST') {
       const user = await requireAuth(req)
       await gateAi(user.uid)

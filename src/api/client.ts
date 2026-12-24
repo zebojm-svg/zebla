@@ -484,6 +484,13 @@ export const api = {
         },
         50_000,
       ),
+    /** Hörprobe: eine KI hört bestehende Aufnahmen an (ein Stück pro Aufruf). */
+    audioCheck: (dialogId: string, lineIds?: string[]) =>
+      request<{ dialog: import('../types').Dialog; checked: number; bad: number; left: number }>(
+        '/dialog-audio-check',
+        { method: 'POST', body: JSON.stringify({ dialogId, lineIds }) },
+        120_000,
+      ),
     speechRegiePlan: (dialogId: string, note = '') =>
       request<{ plan: import('../../shared/speech-delivery').SpeechRegiePlan }>(
         '/speech-regie-plan',
