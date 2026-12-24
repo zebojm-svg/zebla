@@ -8,11 +8,19 @@ import { formatCostAbout } from '../lib/costEstimates'
 import { FilmProjectNav } from './FilmProjectNav'
 import { FilmGuide } from './FilmGuide'
 import { FilmRegieFix } from './FilmRegieFix'
+import { RegiePendingChoice, ZoomablePicture } from './RegiePendingChoice'
 import { filmPlayState } from './filmPlayState'
 import { runAudioEnsurePass } from './runAudioEnsurePass'
 import { PRICE_RAPPEN } from '../../shared/price-table'
-import { REGIE_FIX_PLAN_RAPPEN } from '../../shared/film-regie-fix'
-import { abnahmeRappen, type AbnahmeFinding, type AbnahmeKind, type AbnahmeReport } from '../../shared/film-abnahme'
+import { REGIE_FIX_PLAN_RAPPEN, regiePendingOf, regieStepRappen } from '../../shared/film-regie-fix'
+import {
+  ABNAHME_REPLY_RAPPEN,
+  abnahmeRappen,
+  type AbnahmeFinding,
+  type AbnahmeKind,
+  type AbnahmeReply,
+  type AbnahmeReport,
+} from '../../shared/film-abnahme'
 import { normalizeFilmStoryboard, type FilmStoryboard } from '../../shared/film-storyboard'
 import type { Dialog } from '../types'
 
@@ -142,7 +150,8 @@ export function FilmAbnahmePage() {
         <p className="muted">
           Die Regie schaut den fertigen Film an wie ein Zuschauer mit Drehbuch: Sprachfehler in der Übersetzung,
           Bilder, die nicht zu ihren Zeilen passen, fehlende Bild-Marken und zu schnelles Sprechen. Bei jedem Befund
-          entscheidest du: <strong>Erledigen</strong> oder <strong>Passt so</strong>.
+          entscheidest du: <strong>Erledigen</strong>, <strong>Passt so</strong> oder du schreibst der Regie zurück. Neu
+          gemalte Bilder siehst du vorher und nachher gross: <strong>Übernehmen</strong> oder <strong>Verwerfen</strong>.
         </p>
         <div className="abnahme-actions">
           <button type="button" className="btn btn-primary" disabled={Boolean(busy) || play.lines === 0} onClick={() => void runReview()}>
@@ -197,7 +206,10 @@ function AbnahmeCard({
   const [fix, setFix] = useState(finding.fix ?? '')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
-  const [regie, setRegie] = useState(false)
+  /** Text für die Regie mit Werkzeugkiste; leer = zu. */
+  const [regieNote, setRegieNote] = useState('')
+  const [comment, setComment] = useState('')
+  const [reply, setReply] = useState<AbnahmeReply | null>(null)
   const lines = finding.lineNos.length
     ? `Zeile${finding.lineNos.length > 1 ? 'n' : ''} ${finding.lineNos.slice(0, 6).join(', ')}${finding.lineNos.length > 6 ? ' …' : ''}`
     : ''
@@ -209,6 +221,9 @@ function AbnahmeCard({
           ? { href: `/dialog/${dialog.id}/board`, label: 'Zum Tab «Bilder»' }
           : { href: `/dialog/${dialog.id}/dialog`, label: 'Zum Tab «Dialog»' }
         : null
+  const isPicture = finding.kind === 'bild' && Boolean(finding.target) && Boolean(board)
+  const pending = isPicture && board && finding.target ? regiePendingOf(dialog, board, finding.target) : null
+  const step = finding.step
 
   const applyText = async () => {
     const lineId = finding.lineIds[0]
@@ -228,6 +243,52 @@ function AbnahmeCard({
     }
   }
 
+  /** Den Vorschlag der Abnahme direkt malen: keine zweite Überlegung. */
+  const paintNow = async () => {
+    if (!step) return
+    setBusy('Malt das Bild … (etwa eine halbe Minute)')
+    setError('')
+    try {
+      const result = await api.ai.filmRegieFixStep(dialog.id, step)
+      onDialog(result.dialog)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  /** Nicht einverstanden: bei Bildern denkt die Regie mit allen Bildern und Karten neu, sonst antwortet sie kurz. */
+  const sendComment = async (text: string) => {
+    const note = text.trim()
+    if (!note) return
+    if (isPicture) {
+      const proposal = finding.plan ? `\nDein Vorschlag war: ${finding.plan}` : ''
+      const shown = pending ? '\nDas neue Bild ist schon gemalt und steht als Vorschlag da.' : ''
+      setRegieNote(`Befund der Abnahme: ${finding.problem}${proposal}${shown}\nRückmeldung der Person: ${note}`)
+      setComment('')
+      return
+    }
+    setBusy('Die Regie liest deine Rückmeldung …')
+    setError('')
+    try {
+      const result = await api.ai.filmAbnahmeReply(
+        dialog.id,
+        { kind: finding.kind, problem: finding.problem, lineIds: finding.lineIds, fix: fix || finding.fix, before: finding.before },
+        note,
+      )
+      setReply(result.reply)
+      if (result.reply.fix) setFix(result.reply.fix)
+      setComment('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const stepCost = step ? regieStepRappen(step) : 0
+
   return (
     <li className={`abnahme-card is-${finding.kind}${finding.important ? ' is-important' : ''}`}>
       <div className="abnahme-card-head">
@@ -239,10 +300,15 @@ function AbnahmeCard({
           {lines}
         </span>
       </div>
-      <div className="abnahme-card-body">
-        {finding.pictureUrl ? <img className="abnahme-thumb" src={finding.pictureUrl} alt="" loading="lazy" /> : null}
+      <div className={`abnahme-card-body${finding.pictureUrl && !pending ? ' has-picture' : ''}`}>
+        {finding.pictureUrl && !pending ? <ZoomablePicture url={finding.pictureUrl} className="abnahme-picture" /> : null}
         <div>
           <p>{finding.problem}</p>
+          {isPicture && finding.plan && !pending ? (
+            <p className="abnahme-plan">
+              <strong>Die Regie würde:</strong> {finding.plan}
+            </p>
+          ) : null}
           {finding.kind === 'sprache' ? (
             <div className="abnahme-fix">
               {finding.before ? <p className="abnahme-before">Jetzt: {finding.before}</p> : null}
@@ -252,40 +318,94 @@ function AbnahmeCard({
               </label>
             </div>
           ) : null}
+          {reply ? (
+            <p className="abnahme-reply">
+              <strong>Regie:</strong> {reply.antwort}
+            </p>
+          ) : null}
         </div>
       </div>
-      {regie && finding.target && board ? (
-        <FilmRegieFix
+      {pending && board && finding.target ? (
+        <RegiePendingChoice
           dialog={dialog}
           board={board}
           target={finding.target}
-          note={finding.problem}
           onUpdated={(next) => onDialog(next)}
-          onClose={() => setRegie(false)}
+          onKept={onDone}
+          onFeedback={(text) => void sendComment(text)}
         />
       ) : null}
-      <div className="abnahme-card-actions">
-        {finding.kind === 'sprache' ? (
-          <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(busy) || !fix.trim()} onClick={() => void applyText()}>
-            Erledigen: so ändern und neu sprechen · {formatCostAbout(PRICE_RAPPEN.voiceEleven + 1, t)}
+      {regieNote && finding.target && board ? (
+        <FilmRegieFix
+          key={regieNote}
+          dialog={dialog}
+          board={board}
+          target={finding.target}
+          note={regieNote}
+          showChoice={false}
+          onUpdated={(next) => onDialog(next)}
+          onClose={() => setRegieNote('')}
+        />
+      ) : null}
+      {!pending ? (
+        <div className="abnahme-card-actions">
+          {finding.kind === 'sprache' ? (
+            <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(busy) || !fix.trim()} onClick={() => void applyText()}>
+              Erledigen: so ändern und neu sprechen · {formatCostAbout(PRICE_RAPPEN.voiceEleven + 1, t)}
+            </button>
+          ) : null}
+          {isPicture && step && !regieNote ? (
+            <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void paintNow()}>
+              Erledigen: so malen · {formatCostAbout(stepCost, t)}
+            </button>
+          ) : null}
+          {isPicture && !step && !regieNote ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={Boolean(busy)}
+              onClick={() => setRegieNote(finding.problem)}
+            >
+              Erledigen: Regie fragen · {formatCostAbout(REGIE_FIX_PLAN_RAPPEN, t)}
+            </button>
+          ) : null}
+          {goTo ? (
+            <Link className="btn btn-secondary btn-sm" to={goTo.href}>
+              {goTo.label}
+            </Link>
+          ) : null}
+          <button type="button" className={`btn btn-sm ${reply?.passt ? 'btn-primary' : 'btn-ghost'}`} disabled={Boolean(busy)} onClick={onDone}>
+            Passt so
           </button>
-        ) : null}
-        {finding.kind === 'bild' && finding.target && board && !regie ? (
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setRegie(true)}>
-            Erledigen: Regie fragen · {formatCostAbout(REGIE_FIX_PLAN_RAPPEN, t)}
+          {busy ? <span className="muted">{busy}</span> : null}
+          {error ? <span className="error">{error}</span> : null}
+        </div>
+      ) : null}
+      {!pending && !regieNote ? (
+        <div className="redo-fix abnahme-comment">
+          <input
+            className="input redo-fix-input"
+            type="text"
+            value={comment}
+            maxLength={400}
+            disabled={Boolean(busy)}
+            placeholder={isPicture ? 'Nicht einverstanden? Schreib der Regie, was du anders willst …' : 'Rückmeldung an die Regie …'}
+            aria-label="Rückmeldung an die Regie"
+            onChange={(event) => setComment(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void sendComment(comment)
+            }}
+          />
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={Boolean(busy) || !comment.trim()}
+            onClick={() => void sendComment(comment)}
+          >
+            {isPicture ? `Regie fragen · ${formatCostAbout(REGIE_FIX_PLAN_RAPPEN, t)}` : `Antworten · ${formatCostAbout(ABNAHME_REPLY_RAPPEN, t)}`}
           </button>
-        ) : null}
-        {goTo ? (
-          <Link className="btn btn-secondary btn-sm" to={goTo.href}>
-            {goTo.label}
-          </Link>
-        ) : null}
-        <button type="button" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={onDone}>
-          {finding.kind === 'bild' && regie ? 'Erledigt' : 'Passt so'}
-        </button>
-        {busy ? <span className="muted">{busy}</span> : null}
-        {error ? <span className="error">{error}</span> : null}
-      </div>
+        </div>
+      ) : null}
     </li>
   )
 }

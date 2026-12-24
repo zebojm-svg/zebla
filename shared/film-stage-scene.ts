@@ -81,7 +81,7 @@ export type StageSceneGroup = {
   panelIds: string[]
 }
 
-type SceneDialog = Pick<
+export type SceneDialog = Pick<
   Dialog,
   'sections' | 'filmInventory' | 'stageFigures' | 'stagePlaces' | 'stageScenePlan' | 'stageRooms' | 'stageShotPlan'
 >

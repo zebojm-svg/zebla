@@ -4,7 +4,7 @@
  * und misst das Tempo. Jeder Befund hat «Erledigen» oder «Passt so».
  */
 import { PRICE_RAPPEN } from './price-table.js'
-import type { RegieFixTarget } from './film-regie-fix.js'
+import type { RegieFixStep, RegieFixTarget } from './film-regie-fix.js'
 
 export type AbnahmeKind = 'sprache' | 'bild' | 'drehbuch' | 'ton'
 
@@ -25,7 +25,23 @@ export type AbnahmeFinding = {
   /** Nur bei Bildern: welches Bild, und wo die Regie es ändern kann. */
   pictureUrl?: string
   target?: RegieFixTarget
+  /** Nur bei Bildern: was die Regie gleich malen würde. «Erledigen» führt das aus, ohne nochmals zu fragen. */
+  step?: RegieFixStep
+  /** Der Vorschlag in einem Satz, für die Person. */
+  plan?: string
 }
+
+/** Antwort der Regie auf eine Rückmeldung zu einem Befund. */
+export type AbnahmeReply = {
+  antwort: string
+  /** Sprache: neuer Vorschlag für den Satz. */
+  fix?: string
+  /** Die Regie gibt der Person recht: nichts zu tun. */
+  passt?: boolean
+}
+
+/** Rückmeldung zu Sprache, Drehbuch oder Ton: ein kurzer Durchgang mit dem schnellen Modell. */
+export const ABNAHME_REPLY_RAPPEN = PRICE_RAPPEN.textFlash
 
 export type AbnahmeReport = {
   summary: string

@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'crypto'
 import sharp from 'sharp'
-import { applyBirkenbihlDialog, regieJsonWithModel } from './ai.js'
+import { applyBirkenbihlDialog, chatJson, regieJsonWithModel } from './ai.js'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { getDialog, updateDialog } from './firestore.js'
 import { TEXT_AI_TIMEOUT_MS } from '../shared/api-timeout.js'
@@ -23,9 +23,10 @@ import {
   abnahmeRappen,
   type AbnahmeFinding,
   type AbnahmeKind,
+  type AbnahmeReply,
   type AbnahmeReport,
 } from '../shared/film-abnahme.js'
-import type { RegieFixTarget } from '../shared/film-regie-fix.js'
+import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import type { Dialog, DialogLine } from '../shared/types.js'
 
 const TEXT_SYSTEM = `Du bist die Regie eines kurzen Films für Sprachlernende (Niveau A1–A2). Bilder mit Untertiteln, die Figuren sprechen die Zielsprache.
@@ -47,7 +48,14 @@ Prüfe jedes Bild gegen seine Zeilen und die Figuren:
 - Passt das Aussehen zur Figurenbeschreibung (Alter, Kleidung, Haare)? Passt die Mimik zur Stimmung?
 - Bildfehler: verdrehte Hände, doppelte Personen, Schrift im Bild, falscher Ort, Tageszeit.
 Melde nur klare Probleme, die ein Zuschauer bemerkt. Lieber wenige, sichere Befunde.
-Antworte nur mit JSON: {"findings": [{"bild": "B3", "n": [14, 15], "wichtig": true, "problem": "kurz und deutsch: was nicht stimmt, und was das Bild zeigen sollte"}]}.`
+Zu jedem Befund planst du gleich die Reparatur, so genau, dass sie ohne weitere Rückfrage ausgeführt werden kann:
+- art "aendern": Das Bild ist sonst gut. Das alte Bild geht als Vorlage mit, Anordnung, Kamera und Ort bleiben, nur das Falsche wird geändert.
+- art "neu": Das Bild stimmt als Ganzes nicht (falsche Personen, falscher Moment) und wird neu gemalt.
+- figuren: Personen, deren Figurenkarte mitgehen soll, weil sie im Bild anders aussehen müssen (Kleidung, Alter, Haare). Sonst leer.
+- auftrag: Auftrag an die Bild-KI auf Englisch, konkret und kurz: was sich ändert und was ausdrücklich gleich bleibt.
+- was: ein Satz auf Deutsch für die Person: was du am Bild änderst.
+Liegt die Ursache nicht im Bild selbst (z. B. eine Figurenbeschreibung ist falsch), lass loesung weg.
+Antworte nur mit JSON: {"findings": [{"bild": "B3", "n": [14, 15], "wichtig": true, "problem": "kurz und deutsch: was nicht stimmt, und was das Bild zeigen sollte", "loesung": {"art": "aendern", "figuren": ["Jonas"], "auftrag": "", "was": ""}}]}.`
 
 type Row = { n: number; line: DialogLine; scene: string }
 
@@ -133,6 +141,24 @@ function text(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
 }
 
+/** Die Reparatur aus der Abnahme als fertiger Regie-Schritt: nur bekannte Figuren, nur das gezeigte Bild. */
+function pictureStep(raw: unknown, target: RegieFixTarget, cast: string[]): { step: RegieFixStep; plan: string } | null {
+  if (!raw || typeof raw !== 'object') return null
+  if (target.kind !== 'grundbild' && target.kind !== 'blickwinkel') return null
+  const row = raw as Record<string, unknown>
+  const auftrag = text(row.auftrag, 700)
+  if (!auftrag) return null
+  const plan = text(row.was, 300)
+  const viewId = target.kind === 'blickwinkel' ? target.viewId : undefined
+  const where = { panelId: target.panelId, ...(viewId ? { viewId } : {}) }
+  if (row.art === 'neu') return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
+  const figuren = (Array.isArray(row.figuren) ? row.figuren : [])
+    .map((name) => cast.find((known) => known.toLowerCase() === text(name, 60).toLowerCase()) ?? '')
+    .filter(Boolean)
+    .slice(0, 3)
+  return { step: { tool: 'bild_aendern', ...where, figuren, auftrag, warum: plan }, plan }
+}
+
 function median(values: number[]): number {
   if (!values.length) return 0
   const sorted = [...values].sort((a, b) => a - b)
@@ -171,7 +197,8 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
     }
     script.push(rowLabel(row, dialog))
   }
-  const figures = storyFigureNames(dialog, board ?? { scenes: [], panels: [] } as unknown as FilmStoryboard)
+  const cast = storyFigureNames(dialog, board ?? ({ scenes: [], panels: [] } as unknown as FilmStoryboard))
+  const figures = cast
     .map((name) => `- ${name}: ${appearanceForPaint(dialog, name) || 'kein Aussehen notiert'}`)
     .join('\n')
   const header = [
@@ -244,10 +271,12 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
       const problem = text(item?.problem)
       if (!pic || !problem) continue
       const ns = numbers(item?.n, rows.length)
+      const solved = pictureStep(item?.loesung, pic.target, cast)
       add('bild', item?.wichtig !== false, ns.length ? ns : pic.uses.slice(0, 1).map((use) => use.n), problem, {
         pictureUrl: pic.url,
         target: pic.target,
         scene: pic.scene,
+        ...(solved ? { step: solved.step, plan: solved.plan } : {}),
       })
     }
   } else if (pictures.length) {
@@ -355,4 +384,56 @@ export async function applyAbnahmeText(
   }
   const updated = await updateDialog(dialogId, userId, { sections: finalSections })
   return { dialog: updated ?? { ...dialog, sections: finalSections }, respeakIds: [lineId] }
+}
+
+const REPLY_SYSTEM = `Du bist die Regie eines kurzen Films für Sprachlernende (Niveau A1–A2). Bei der Abnahme hast du einen Befund gemeldet. Die Person antwortet dir darauf.
+Nimm die Rückmeldung ernst: Vielleicht hat sie recht und es ist kein Fehler, vielleicht will sie es anders, vielleicht hat sie eine Frage.
+Antworte kurz auf Deutsch, in ein bis drei Sätzen, freundlich und ohne Ausreden.
+Bei einem Sprachbefund gibst du, wenn nötig, einen neuen Vorschlag für die ganze Zeile in der Zielsprache.
+Gibt die Person dir recht, dass nichts zu tun ist, oder siehst du es nach ihrer Erklärung auch so, setzt du passt auf true.
+Antworte nur mit JSON: {"antwort": "", "korrektur": "", "passt": false}.`
+
+/** Die Person antwortet auf einen Befund: die Regie denkt nochmals nach. */
+export async function replyAbnahme(
+  dialogId: string,
+  userId: string,
+  finding: Pick<AbnahmeFinding, 'kind' | 'problem' | 'lineIds' | 'fix' | 'before'>,
+  comment: string,
+): Promise<{ reply: AbnahmeReply }> {
+  const dialog = await getDialog(dialogId, userId)
+  if (!dialog) throw new Error('Die Geschichte wurde nicht gefunden.')
+  const note = comment.replace(/\s+/g, ' ').trim().slice(0, 800)
+  if (!note) throw new Error('Die Rückmeldung ist leer.')
+  const rows = filmRows(dialog)
+  const ids = new Set((Array.isArray(finding.lineIds) ? finding.lineIds : []).slice(0, 12))
+  const hit = rows.filter((row) => ids.has(row.line.id))
+  // Etwas Umgebung, damit die Regie sieht, wer mit wem spricht.
+  const near = new Set<number>()
+  for (const row of hit) for (let n = row.n - 3; n <= row.n + 3; n += 1) near.add(n)
+  const context = rows.filter((row) => near.has(row.n)).map((row) => rowLabel(row, dialog))
+  const user = [
+    `Ausgangssprache: ${dialog.sourceLanguage || 'de'} · Zielsprache: ${dialog.targetLanguage || '?'}`,
+    `Art des Befunds: ${text(finding.kind, 20)}`,
+    `Dein Befund: ${text(finding.problem, 800)}`,
+    finding.before ? `Die Zeile jetzt: ${text(finding.before, 400)}` : '',
+    finding.fix ? `Dein Vorschlag: ${text(finding.fix, 400)}` : '',
+    context.length ? `Zeilen dazu:\n${context.join('\n')}` : '',
+    `Rückmeldung der Person: ${note}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+  const value = await chatJson<{ antwort?: unknown; korrektur?: unknown; passt?: unknown }>(REPLY_SYSTEM, user, {
+    temperature: 0.3,
+    timeoutMs: TEXT_AI_TIMEOUT_MS,
+    timeoutMessage: 'Die Regie hat zu lange überlegt. Bitte noch einmal.',
+  })
+  const antwort = text(value?.antwort, 800) || 'Die Regie hat nichts dazu gesagt.'
+  const fix = finding.kind === 'sprache' ? text(value?.korrektur, 400) : ''
+  return {
+    reply: {
+      antwort,
+      ...(fix && fix !== finding.before ? { fix } : {}),
+      ...(value?.passt === true ? { passt: true } : {}),
+    },
+  }
 }
