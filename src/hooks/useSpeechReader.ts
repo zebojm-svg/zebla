@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { scheduleSpokenMix } from '../utils/mixSpokenLine'
+import { cachedBlob, lineBlobKey, warmMedia } from '../story/lineAudioCache'
+import { clearSpeechClock, setSpeechClock } from '../story/speechClock'
 import { linePauseMs, lineSpeechText, slideHoldMs } from '../../shared/line-speech'
 import {
   columnPhonetics,
@@ -594,13 +596,11 @@ export function useSpeechReader(
     return speakerVoicesRef.current.get(speaker) ?? null
   }, [])
 
-  const playAudioUrl = useCallback(
-    (audioUrl: string, lineId: string, rate: number): Promise<boolean> => {
+  const playAudioOnce = useCallback(
+    (src: string, lineId: string, rate: number): Promise<boolean> => {
       if (stoppedRef.current) return Promise.resolve(false)
 
       return new Promise<boolean>((resolve) => {
-        const bust =
-          audioUrl.includes('?') ? `${audioUrl}&play=${Date.now()}` : `${audioUrl}?play=${Date.now()}`
         const audio = ensureAudioEl()
         const clamped = Math.min(1.3, Math.max(0.4, rate))
         const applyRate = () => {
@@ -615,9 +615,12 @@ export function useSpeechReader(
         setHighlightIndex(glowOnRef.current ? 0 : null)
 
         let settled = false
+        let stallTimer: number | null = null
         const cleanup = (ok: boolean) => {
           if (settled) return
           settled = true
+          if (stallTimer != null) window.clearTimeout(stallTimer)
+          clearSpeechClock(lineId)
           if (playCleanup.current === cleanup) playCleanup.current = null
           audio.onended = null
           audio.onerror = null
@@ -654,12 +657,24 @@ export function useSpeechReader(
         audio.addEventListener('playing', applyRate)
         audio.onplaying = () => {
           started = true
+          if (stallTimer != null) window.clearTimeout(stallTimer)
+          stallTimer = null
           audio.volume = 1
           applyRate()
         }
         audio.onended = () => finishIfDone(true)
         audio.onerror = () => cleanup(false)
-        audio.src = bust
+        // Hängt das Laden, nicht ewig warten: der zweite Versuch holt die Datei frisch.
+        stallTimer = window.setTimeout(() => {
+          if (!started) cleanup(false)
+        }, 9000)
+        audio.src = src
+        setSpeechClock({
+          lineId,
+          now: () => (started ? audio.currentTime : 0),
+          duration: () => (Number.isFinite(audio.duration) ? audio.duration : 0),
+          starts: glowTimesRef.current,
+        })
         applyRate()
         followGlow(audio, () => {
           started = true
@@ -669,6 +684,17 @@ export function useSpeechReader(
       })
     },
     [cancelGlow, endMouth, ensureAudioEl, followGlow],
+  )
+
+  /** Erst aus dem Browser-Speicher (vorausgeladen), bei einem Fehler einmal frisch vom Netz. */
+  const playAudioUrl = useCallback(
+    async (audioUrl: string, lineId: string, rate: number): Promise<boolean> => {
+      if (await playAudioOnce(audioUrl, lineId, rate)) return true
+      if (stoppedRef.current) return false
+      const fresh = audioUrl.includes('?') ? `${audioUrl}&retry=${Date.now()}` : `${audioUrl}?retry=${Date.now()}`
+      return playAudioOnce(fresh, lineId, rate)
+    },
+    [playAudioOnce],
   )
 
   const followGlowClock = useCallback(
@@ -728,12 +754,16 @@ export function useSpeechReader(
       const voices: AudioBuffer[] = []
       if (chorus.length >= 2 && dialogId) {
         for (const take of chorus) {
-          const blob = await api.tts.lineAudio(dialogId, line.id, take.speaker)
+          const blob = await cachedBlob(lineBlobKey(dialogId, line.id, take.audioUrl, take.speaker), () =>
+            api.tts.lineAudio(dialogId, line.id, take.speaker),
+          )
           voices.push(await ctx.decodeAudioData(await blob.arrayBuffer()))
         }
       } else {
         const blob = dialogId
-          ? await api.tts.lineAudio(dialogId, line.id)
+          ? await cachedBlob(lineBlobKey(dialogId, line.id, line.audioUrl || ''), () =>
+              api.tts.lineAudio(dialogId, line.id),
+            )
           : await fetch(line.audioUrl || '').then((res) => res.blob())
         voices.push(await ctx.decodeAudioData(await blob.arrayBuffer()))
       }
@@ -755,6 +785,7 @@ export function useSpeechReader(
         const cleanup = (ok: boolean) => {
           if (settled) return
           settled = true
+          clearSpeechClock(line.id)
           if (playCleanup.current === cleanup) playCleanup.current = null
           mixStopRef.current?.()
           mixStopRef.current = null
@@ -768,6 +799,13 @@ export function useSpeechReader(
         const { duration, stop } = scheduleSpokenMix(ctx, ctx.destination, voices, { thought, pad, rate })
         mixStopRef.current = stop
         const startedAt = performance.now()
+        const voiceSec = voices[0]?.duration ?? duration * rate
+        setSpeechClock({
+          lineId: line.id,
+          now: () => Math.min(voiceSec, ((performance.now() - startedAt) / 1000) * rate),
+          duration: () => voiceSec,
+          starts: line.wordTimes,
+        })
         followGlowClock(startedAt, duration, () => cleanup(true))
         window.setTimeout(() => cleanup(true), duration * 1000 + 80)
       })
@@ -999,10 +1037,32 @@ export function useSpeechReader(
       setSpeaking(true)
       ensureSpeakerVoices(lines, speakerIndexMap)
 
+      const warmAhead = (from: number) => {
+        if (!useCloudTts || !cloudTtsReady) return
+        for (let k = from; k < Math.min(lines.length, from + 4); k++) {
+          const next = lines[k]
+          const chorus = (next.chorusAudio ?? []).filter((item) => item.audioUrl)
+          if (dialogId && chorus.length >= 2) {
+            for (const take of chorus) {
+              void cachedBlob(lineBlobKey(dialogId, next.id, take.audioUrl, take.speaker), () =>
+                api.tts.lineAudio(dialogId, next.id, take.speaker),
+              ).catch(() => undefined)
+            }
+          } else if (dialogId && next.thought && next.audioUrl) {
+            void cachedBlob(lineBlobKey(dialogId, next.id, next.audioUrl), () =>
+              api.tts.lineAudio(dialogId, next.id),
+            ).catch(() => undefined)
+          } else if (next.audioUrl) {
+            warmMedia(next.audioUrl)
+          }
+        }
+      }
+
       for (let i = startIndex; i < lines.length; i++) {
         if (stoppedRef.current) break
         onLineChange?.(i)
         const line = lines[i]
+        warmAhead(i + 1)
         await speakText(line, speakerIndexMap, rate, highlightWords, lines)
         if (!stoppedRef.current) onLineChange?.(i + 1)
         const spoke = Boolean(line.playbackText?.trim() || lineSpeechText(line, languageCode, sourceLanguage).trim())
@@ -1015,7 +1075,7 @@ export function useSpeechReader(
       setHighlightIndex(null)
       return stoppedRef.current
     },
-    [ensureSpeakerVoices, languageCode, sourceLanguage, speakText],
+    [cloudTtsReady, dialogId, ensureSpeakerVoices, languageCode, sourceLanguage, speakText, useCloudTts],
   )
 
   return {

@@ -7672,3 +7672,26 @@ html[dir='rtl'] .slideshow-topbar {
 .abnahme-lines label { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
 .abnahme-lines .input { flex: 1; min-width: 12rem; }
 .abnahme-series-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.4rem 0 0.8rem; }
+
+/* Karaoke: ein gelber Balken streicht im Takt der Aufnahme über die Wörter. */
+.play-words--karaoke .play-word-phonetic {
+  background-image: linear-gradient(
+    90deg,
+    rgba(250, 204, 21, 0.42) 0,
+    rgba(250, 204, 21, 0.42) calc(var(--k, 0) * 100%),
+    transparent calc(var(--k, 0) * 100%)
+  );
+  box-shadow: inset 0 -3px 0 0 transparent;
+  border-radius: 4px;
+  position: relative;
+}
+.play-words--karaoke .play-word-phonetic::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: calc(var(--k, 0) * 100%);
+  background: #facc15;
+  border-radius: 2px;
+}
