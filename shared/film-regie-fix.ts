@@ -4,6 +4,9 @@
  */
 
 import { PRICE_RAPPEN } from './price-table.js'
+import { viewShotsOf } from './film-blickwinkel.js'
+import { stageSceneGroups, watchBase, type SceneDialog } from './film-stage-scene.js'
+import type { FilmStoryboard } from './film-storyboard.js'
 
 export type RegieFixTarget =
   | { kind: 'grundbild'; panelId: string }
@@ -42,6 +45,27 @@ export function regieStepRappen(step: RegieFixStep): number {
 
 export function regiePlanRappen(steps: RegieFixStep[]): number {
   return Math.round(steps.reduce((sum, step) => sum + regieStepRappen(step), 0) * 10) / 10
+}
+
+/** Was die Regie geändert hat und noch auf «Übernehmen» oder «Verwerfen» wartet. */
+export function regiePendingOf(
+  dialog: SceneDialog,
+  board: FilmStoryboard,
+  target: RegieFixTarget,
+): { before: string; after: string; holderId: string } | null {
+  if (target.kind !== 'grundbild' && target.kind !== 'blickwinkel') return null
+  const found = board.panels.find((item) => item.id === target.panelId)
+  if (!found) return null
+  const group = stageSceneGroups(dialog, board).find((item) => item.panelIds.includes(found.id))
+  const master = board.panels.find((item) => item.id === group?.panelIds[0]) ?? found
+  const holder = watchBase(dialog, board, master.id)?.holder ?? master
+  if (target.kind === 'grundbild') {
+    const after = holder.stageSceneBasePendingUrl?.trim() || ''
+    return after ? { before: holder.stageSceneBaseUrl?.trim() || '', after, holderId: holder.id } : null
+  }
+  const view = viewShotsOf(holder).find((item) => item.id === target.viewId)
+  const before = view?.previousUrl?.trim() || ''
+  return before && view?.url ? { before, after: view.url, holderId: holder.id } : null
 }
 
 export function alsoAsStep(item: RegieFixAlso): RegieFixStep {

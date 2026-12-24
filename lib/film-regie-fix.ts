@@ -9,8 +9,10 @@ import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
 import { updateDialog, type UserProfile } from './firestore.js'
 import {
+  acceptStageSceneBase,
   beautifyFilmStage,
   clearFilmStageStamm,
+  discardStageSceneBase,
   loadOwnedBoard,
   placeOf,
   savePanelPatch,
@@ -38,6 +40,7 @@ import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storybo
 import type { Dialog } from '../shared/types.js'
 import {
   parseRegieFixAnswer,
+  regiePendingOf,
   REGIE_FIX_PLAN_RAPPEN,
   REGIE_FIX_SYSTEM,
   type RegieFixPlan,
@@ -292,8 +295,19 @@ export async function runRegieStep(
   }
   if (step.tool === 'bild_neu') {
     if (step.viewId) {
-      const done = await paintFilmView(dialogId, userId, step.panelId, step.viewId, profile, step.auftrag)
-      return { dialog: done.dialog, board: done.board }
+      const viewId = step.viewId
+      const before = await loadOwnedBoard(dialogId, userId, profile)
+      const holderBefore = holderOf(before.dialog, before.board, step.panelId)
+      const oldView = viewShotsOf(holderBefore).find((item) => item.id === viewId)
+      const oldUrl = oldView?.previousUrl || oldView?.url || ''
+      const done = await paintFilmView(dialogId, userId, step.panelId, viewId, profile, step.auftrag)
+      const holderAfter = holderOf(done.dialog, done.board, step.panelId)
+      const fresh = viewShotsOf(holderAfter).find((item) => item.id === viewId)
+      if (!oldUrl || !holderAfter || !fresh?.url || fresh.url === oldUrl) return { dialog: done.dialog, board: done.board }
+      // Wie bei «ändern»: das alte Bild bleibt, bis die Person übernimmt.
+      return savePanelPatch(dialogId, userId, holderAfter.id, profile, (panel) => ({
+        stageViewShots: writeViewShot(viewShotsOf(panel), viewId, { previousUrl: oldUrl }),
+      }))
     }
     const done = await beautifyFilmStage(dialogId, userId, step.panelId, profile, true, step.auftrag)
     return { dialog: done.dialog, board: done.board }
@@ -305,12 +319,40 @@ export async function runRegieStep(
   const url = await uploadPng(painted, `film-stills/${dialogId}/regie-${randomUUID()}.png`)
   if (step.viewId) {
     const viewId = step.viewId
-    return savePanelPatch(dialogId, userId, holder.id, profile, (fresh) => ({
-      stageViewShots: writeViewShot(viewShotsOf(fresh), viewId, { url, failed: false }),
-    }))
+    return savePanelPatch(dialogId, userId, holder.id, profile, (fresh) => {
+      const old = viewShotsOf(fresh).find((item) => item.id === viewId)
+      // Das alte Bild merken, damit «Verwerfen» es zurückholen kann (nur das erste, nicht jede Zwischenstufe).
+      const previousUrl = old?.previousUrl || old?.url
+      return { stageViewShots: writeViewShot(viewShotsOf(fresh), viewId, { url, failed: false, previousUrl }) }
+    })
   }
   // Grundbild: als Vorschlag, die Person übernimmt oder verwirft wie gewohnt.
   return savePanelPatch(dialogId, userId, holder.id, profile, () => ({ stageSceneBasePendingUrl: url }))
+}
+
+/** Neues Bild der Regie übernehmen oder verwerfen. */
+export async function settleRegiePicture(
+  dialogId: string,
+  userId: string,
+  profile: UserProfile | null | undefined,
+  target: RegieFixTarget,
+  keep: boolean,
+): Promise<{ dialog: Dialog; board: FilmStoryboard }> {
+  const { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  const pending = regiePendingOf(dialog, board, target)
+  if (!pending) return { dialog, board }
+  if (target.kind === 'grundbild') {
+    return keep
+      ? acceptStageSceneBase(dialogId, userId, pending.holderId, profile)
+      : discardStageSceneBase(dialogId, userId, pending.holderId, profile)
+  }
+  if (target.kind !== 'blickwinkel') return { dialog, board }
+  const viewId = target.viewId
+  return savePanelPatch(dialogId, userId, pending.holderId, profile, (fresh) => {
+    const old = viewShotsOf(fresh).find((item) => item.id === viewId)
+    const patch = keep ? { previousUrl: undefined } : { url: old?.previousUrl || old?.url, previousUrl: undefined }
+    return { stageViewShots: writeViewShot(viewShotsOf(fresh), viewId, patch) }
+  })
 }
 
 /** Befund ist erledigt: keine Knöpfe mehr dazu. */

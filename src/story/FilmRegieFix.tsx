@@ -15,6 +15,7 @@ import {
 import { stageCatalog } from '../../shared/film-stage-places'
 import { stageSceneGroups } from '../../shared/film-stage-scene'
 import { viewShotsOf } from '../../shared/film-blickwinkel'
+import { RegiePendingChoice } from './RegiePendingChoice'
 
 type Props = {
   dialog: Dialog
@@ -23,6 +24,8 @@ type Props = {
   note: string
   onUpdated: (dialog: Dialog, board: FilmStoryboard) => void
   onClose: () => void
+  /** Neues Bild gleich hier übernehmen oder verwerfen. Aus, wenn die Seite das selbst zeigt. */
+  showChoice?: boolean
 }
 
 type Phase = 'think' | 'ready' | 'run' | 'done' | 'error'
@@ -40,7 +43,7 @@ function usePictureName(dialog: Dialog, board: FilmStoryboard) {
 }
 
 /** Die Regie überlegt, zeigt ihren Plan und führt ihn nach dem Ja aus. */
-export function FilmRegieFix({ dialog, board, target, note, onUpdated, onClose }: Props) {
+export function FilmRegieFix({ dialog, board, target, note, onUpdated, onClose, showChoice = true }: Props) {
   const { t } = useI18n()
   const pictureName = usePictureName(dialog, board)
   const [phase, setPhase] = useState<Phase>('think')
@@ -172,6 +175,10 @@ export function FilmRegieFix({ dialog, board, target, note, onUpdated, onClose }
       ) : null}
       {phase === 'run' ? <p className="muted">{t('regieFix.running', progress)}</p> : null}
       {phase === 'done' ? <p>{madeBase ? t('regieFix.doneBase') : t('regieFix.done')}</p> : null}
+      {phase === 'done' && showChoice && target.kind === 'blickwinkel' ? (
+        // Grundbilder zeigt die Szene selbst als Vorschlag; Blickwinkel hier.
+        <RegiePendingChoice dialog={dialog} board={board} target={target} onUpdated={onUpdated} />
+      ) : null}
       {error ? <p className="redo-fix-error">{error}</p> : null}
       {(phase === 'ready' && (plan?.frage || askOther)) || phase === 'error' ? (
         <div className="redo-fix">

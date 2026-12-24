@@ -30,6 +30,8 @@ export type StageViewShot = {
   failed?: boolean
   /** Aus einer Bild-Marke im Drehbuch: gilt ab dieser Zeile bis zur nächsten Marke. */
   hold?: boolean
+  /** Die Regie hat das Bild geändert: so sah es vorher aus. «Verwerfen» holt es zurück. */
+  previousUrl?: string
 }
 
 /** Höchstens so viele neue Blickwinkel pro Szene. */
@@ -264,8 +266,11 @@ export function writeViewShot(
   return (shots ?? []).map((view) => {
     if (view.id !== id) return view
     const next: StageViewShot = { ...view, ...patch }
+    // Ein neues Bild ohne Angabe zum alten: dann gibt es nichts mehr zu verwerfen.
+    if ('url' in patch && !('previousUrl' in patch)) delete next.previousUrl
     if (!next.url) delete next.url
     if (!next.failed) delete next.failed
+    if (!next.previousUrl) delete next.previousUrl
     return next
   })
 }

@@ -174,9 +174,9 @@ import { suggestFilmStage } from '../lib/film-stage-suggest.js'
 import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib/film-stage-plan.js'
 import { fixFilmBrief, noteIntoGroundBrief, writeFilmDrehbuch } from '../lib/film-drehbuch.js'
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
-import { markRegieFindingDone, planRegieFix, runRegieStep } from '../lib/film-regie-fix.js'
+import { markRegieFindingDone, planRegieFix, runRegieStep, settleRegiePicture } from '../lib/film-regie-fix.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
-import { applyAbnahmeText, runAbnahme } from '../lib/film-abnahme.js'
+import { applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
@@ -3258,6 +3258,52 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } catch (err) {
         sendError(res, err)
       }
+      return
+    }
+
+    if (route === 'film-abnahme-reply' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await gateAi(user.uid)
+      const { dialogId, finding, comment } = req.body as {
+        dialogId?: string
+        finding?: { kind?: string; problem?: string; lineIds?: string[]; fix?: string; before?: string }
+        comment?: string
+      }
+      if (!dialogId?.trim() || !finding || typeof finding !== 'object' || typeof comment !== 'string') {
+        res.status(400).json({ error: 'dialogId, Befund und Rückmeldung fehlen.' })
+        return
+      }
+      const kind = finding.kind === 'sprache' || finding.kind === 'bild' || finding.kind === 'ton' ? finding.kind : 'drehbuch'
+      try {
+        res.json(
+          await replyAbnahme(
+            dialogId.trim(),
+            user.uid,
+            {
+              kind,
+              problem: String(finding.problem ?? ''),
+              lineIds: Array.isArray(finding.lineIds) ? finding.lineIds.map(String) : [],
+              fix: typeof finding.fix === 'string' ? finding.fix : undefined,
+              before: typeof finding.before === 'string' ? finding.before : undefined,
+            },
+            comment,
+          ),
+        )
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-regie-settle' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, target, keep } = req.body as { dialogId?: string; target?: RegieFixTarget; keep?: boolean }
+      if (!dialogId?.trim() || !target || typeof target !== 'object' || typeof keep !== 'boolean') {
+        res.status(400).json({ error: 'dialogId, Bild und Entscheid fehlen.' })
+        return
+      }
+      res.json(await settleRegiePicture(dialogId.trim(), user.uid, profile, target, keep))
       return
     }
 
