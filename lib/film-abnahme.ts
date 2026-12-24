@@ -9,6 +9,7 @@ import sharp from 'sharp'
 import { applyBirkenbihlDialog, chatJson, regieJsonWithModel } from './ai.js'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { getDialog, updateDialog } from './firestore.js'
+import { seriesContextFor } from './series-bible.js'
 import { TEXT_AI_TIMEOUT_MS } from '../shared/api-timeout.js'
 import { lineStoryText, lineTargetText } from '../shared/film-dialog-native.js'
 import { appearanceForPaint } from '../shared/film-figure-card.js'
@@ -23,6 +24,7 @@ import {
   abnahmeRappen,
   type AbnahmeFinding,
   type AbnahmeKind,
+  type AbnahmeLineFix,
   type AbnahmeReply,
   type AbnahmeReport,
 } from '../shared/film-abnahme.js'
@@ -34,8 +36,12 @@ Du nimmst den fertigen Film ab, Zeile für Zeile. Prüfe:
 1. Zielsprache: Rechtschreibung, Akzente, Grammatik, falsche oder kaputte Sätze, falsches Wort (z. B. ähnlich klingend, aber andere Bedeutung), falsches Geschlecht oder falsche Anrede (wer spricht zu wem, Mädchen/Jungen, du/Sie, Einzahl/Mehrzahl), Übersetzung, die den Sinn verändert. Für A1–A2 zu schwierige oder sehr umgangssprachliche Wörter nur, wenn es wirklich stört.
 2. Drehbuch: Widersprüche, Figuren, die etwas wissen oder sagen, was sie nicht wissen können, falsche Namen, Zeitfehler (Uhrzeit, Tag), Dinge, die später nicht mehr stimmen.
 Melde nur echte Fehler, keine Geschmacksfragen. Lieber wenige, sichere Befunde.
-Antworte nur mit JSON: {"summary": "ein, zwei Sätze zum Gesamteindruck", "findings": [{"n": [12], "art": "sprache" | "drehbuch", "wichtig": true, "problem": "kurz und deutsch, was falsch ist und warum", "korrektur": "nur bei sprache: die ganze Zeile korrigiert in der Zielsprache"}]}.
-Bei «sprache» genau eine Zeile in n und immer eine korrektur. Bei «drehbuch» keine korrektur.`
+Gehört die Folge zu einer Serie, bekommst du die Serienbibel und die anderen Folgen. Dann prüfst du beim Drehbuch auch: Widerspricht die Folge der Bibel (Kanon, Regeln, Auflösung, Figuren) oder einer anderen Folge? Was in fertigen Folgen steht, gilt; die Bibel sagt, wohin die Geschichte will.
+Zu jedem Drehbuch-Befund planst du die Lösung, so dass die Geschichte spannend bleibt und möglichst wenig neu gemacht werden muss:
+- umfang "folge": Es reicht, Zeilen dieser Folge zu ändern. Dann gibst du in zeilen die geänderten Zeilen an (Nummer, neue Zeile in der Ausgangssprache, neue Zeile in der Zielsprache). Ändere so wenige Zeilen wie möglich und lass den Sprecher gleich.
+- umfang "serie": Der Widerspruch löst sich besser in der Bibel (z. B. der Plan für spätere Folgen passt sich an). Dann schreibst du in bibel einen Satz, was in der Bibel stehen soll. zeilen nur, wenn zusätzlich eine Zeile dieser Folge geändert werden muss.
+Antworte nur mit JSON: {"summary": "ein, zwei Sätze zum Gesamteindruck", "findings": [{"n": [12], "art": "sprache" | "drehbuch", "wichtig": true, "problem": "kurz und deutsch, was falsch ist und warum", "korrektur": "nur bei sprache: die ganze Zeile korrigiert in der Zielsprache", "umfang": "folge" | "serie", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "bibel": ""}]}.
+Bei «sprache» genau eine Zeile in n und immer eine korrektur, kein umfang. Bei «drehbuch» keine korrektur.`
 
 const PICTURE_SYSTEM = `Du bist die Regie eines kurzen Films für Sprachlernende. Du nimmst die Bilder ab.
 Zu jedem Bild steht, bei welchen Zeilen es läuft. Die Angabe [Kamera: …] sagt nur, wohin die Kamera später fährt (totale, halbnah, nah auf eine Person); den Ausschnitt macht der Film selbst, du siehst immer das ganze Bild. «mimik auf X» heisst: dasselbe Bild, nur das Gesicht von X ist für diese Zeile angepasst.
@@ -141,6 +147,23 @@ function text(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
 }
 
+/** Geänderte Drehbuchzeilen aus der Antwort: nur bekannte Zeilen, nur wenn sich etwas ändert. */
+function scriptFixes(raw: unknown, rowByN: Map<number, Row>, dialog: Dialog): AbnahmeLineFix[] {
+  const out: AbnahmeLineFix[] = []
+  for (const item of Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : []) {
+    const row = rowByN.get(Math.floor(Number(item?.n)))
+    if (!row || out.some((fix) => fix.lineId === row.line.id)) continue
+    const beforeStory = lineStoryText(row.line)
+    const beforeTarget = lineTargetText(row.line, dialog.targetLanguage, dialog.sourceLanguage)
+    const story = text(item?.geschichte, 400) || beforeStory
+    const target = text(item?.ziel, 400) || beforeTarget
+    if (story === beforeStory && target === beforeTarget) continue
+    out.push({ lineId: row.line.id, n: row.n, speaker: row.line.speaker || 'Erzähler', beforeStory, beforeTarget, story, target })
+    if (out.length >= 8) break
+  }
+  return out
+}
+
 /** Die Reparatur aus der Abnahme als fertiger Regie-Schritt: nur bekannte Figuren, nur das gezeigte Bild. */
 function pictureStep(raw: unknown, target: RegieFixTarget, cast: string[]): { step: RegieFixStep; plan: string } | null {
   if (!raw || typeof raw !== 'object') return null
@@ -209,9 +232,19 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
     .filter(Boolean)
     .join('\n')
 
+  const series = await seriesContextFor(dialog).catch(() => null)
+  const seriesBlock = series
+    ? [
+        `Diese Folge gehört zur Serie «${series.name}».`,
+        series.bible ? `Serienbibel:\n${series.bible.slice(0, 24_000)}` : 'Die Serie hat noch keine Bibel.',
+        series.others ? `Die anderen Folgen (nur die Geschichte):\n${series.others}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+    : ''
   const textPass = regieJsonWithModel<{ summary?: unknown; findings?: unknown }>(
     TEXT_SYSTEM,
-    `${header}\n\n${script.join('\n').slice(0, 30_000)}`,
+    `${header}\n\n${seriesBlock ? `${seriesBlock}\n\n# Diese Folge, Zeile für Zeile\n` : ''}${script.join('\n').slice(0, 30_000)}`,
     [],
     { temperature: 0.2, timeoutMs: TEXT_AI_TIMEOUT_MS, timeoutMessage: 'Die Abnahme hat zu lange gelesen. Bitte noch einmal.' },
   )
@@ -258,7 +291,18 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
       if (art === 'sprache' && (!fix || !row)) continue
       const before = row ? lineTargetText(row.line, dialog.targetLanguage, dialog.sourceLanguage) : ''
       if (art === 'sprache' && fix === before) continue
-      add(art, item?.wichtig !== false, art === 'sprache' ? ns.slice(0, 1) : ns, problem, art === 'sprache' ? { fix, before } : {})
+      if (art === 'sprache') {
+        add(art, item?.wichtig !== false, ns.slice(0, 1), problem, { fix, before })
+        continue
+      }
+      const scope = item?.umfang === 'serie' ? 'serie' : 'folge'
+      const lineFixes = scriptFixes(item?.zeilen, rowByN, dialog)
+      const bibleNote = scope === 'serie' ? text(item?.bibel, 500) : ''
+      add(art, item?.wichtig !== false, ns, problem, {
+        ...(series ? { scope } : {}),
+        ...(lineFixes.length ? { lineFixes } : {}),
+        ...(bibleNote ? { bibleNote } : {}),
+      })
     }
   } else {
     summary = 'Den Text konnte die Regie diesmal nicht lesen.'
@@ -337,8 +381,61 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
       lines: rows.length,
       charsPerSec: cps,
       costRappen: abnahmeRappen(pictures.length),
+      ...(series
+        ? { series: { folderId: series.folderId, name: series.name, hasBible: Boolean(series.bible), otherEpisodes: series.otherEpisodes } }
+        : {}),
     },
   }
+}
+
+/** Drehbuch erledigen: Geschichte und Zielsprache der Zeilen ersetzen, Wort für Wort neu, Ton weg. */
+export async function applyAbnahmeScript(
+  dialogId: string,
+  userId: string,
+  fixes: Array<{ lineId: string; story: string; target: string }>,
+): Promise<{ dialog: Dialog; respeakIds: string[] }> {
+  const dialog = await getDialog(dialogId, userId)
+  if (!dialog) throw new Error('Die Geschichte wurde nicht gefunden.')
+  const wanted = new Map(
+    fixes
+      .slice(0, 12)
+      .map((fix) => [fix.lineId, { story: text(fix.story, 400), target: text(fix.target, 400) }] as const)
+      .filter(([, fix]) => fix.story || fix.target),
+  )
+  if (!wanted.size) throw new Error('Keine Zeilen zum Ändern.')
+  const changed: DialogLine[] = []
+  let sections = dialog.sections.map((section) => ({
+    ...section,
+    lines: section.lines.map((line) => {
+      const fix = wanted.get(line.id)
+      if (!fix) return line
+      const next: DialogLine = {
+        ...line,
+        ...(fix.target ? { text: fix.target } : {}),
+        ...(fix.story ? { nativeText: fix.story } : {}),
+        birkenbihl: undefined,
+        audioUrl: undefined,
+        audioDurationSec: undefined,
+        wordTimes: undefined,
+        chorusAudio: undefined,
+      }
+      changed.push(next)
+      return next
+    }),
+  }))
+  if (!changed.length) throw new Error('Die Zeilen wurden nicht gefunden.')
+  try {
+    const withWords = await applyBirkenbihlDialog(changed, dialog.sourceLanguage || 'de', dialog.targetLanguage, true)
+    const byId = new Map(withWords.map((line) => [line.id, line]))
+    sections = sections.map((section) => ({
+      ...section,
+      lines: section.lines.map((line) => byId.get(line.id) ?? line),
+    }))
+  } catch {
+    /* Wort für Wort lässt sich später im Tab «Übersetzung» nachholen. */
+  }
+  const updated = await updateDialog(dialogId, userId, { sections })
+  return { dialog: updated ?? { ...dialog, sections }, respeakIds: changed.map((line) => line.id) }
 }
 
 /** Sprachfehler erledigen: Satz ersetzen, Wort für Wort neu, Ton weg (wird danach neu gesprochen). */
@@ -411,6 +508,7 @@ export async function replyAbnahme(
   const near = new Set<number>()
   for (const row of hit) for (let n = row.n - 3; n <= row.n + 3; n += 1) near.add(n)
   const context = rows.filter((row) => near.has(row.n)).map((row) => rowLabel(row, dialog))
+  const series = finding.kind === 'drehbuch' ? await seriesContextFor(dialog).catch(() => null) : null
   const user = [
     `Ausgangssprache: ${dialog.sourceLanguage || 'de'} · Zielsprache: ${dialog.targetLanguage || '?'}`,
     `Art des Befunds: ${text(finding.kind, 20)}`,
@@ -418,6 +516,7 @@ export async function replyAbnahme(
     finding.before ? `Die Zeile jetzt: ${text(finding.before, 400)}` : '',
     finding.fix ? `Dein Vorschlag: ${text(finding.fix, 400)}` : '',
     context.length ? `Zeilen dazu:\n${context.join('\n')}` : '',
+    series?.bible ? `Serienbibel (gilt für alle Folgen):\n${series.bible.slice(0, 16_000)}` : '',
     `Rückmeldung der Person: ${note}`,
   ]
     .filter(Boolean)

@@ -8,6 +8,17 @@ import type { RegieFixStep, RegieFixTarget } from './film-regie-fix.js'
 
 export type AbnahmeKind = 'sprache' | 'bild' | 'drehbuch' | 'ton'
 
+/** Eine Drehbuchzeile neu: Geschichte (Ausgangssprache) und Zielsprache. */
+export type AbnahmeLineFix = {
+  lineId: string
+  n: number
+  speaker: string
+  beforeStory: string
+  beforeTarget: string
+  story: string
+  target: string
+}
+
 export type AbnahmeFinding = {
   id: string
   kind: AbnahmeKind
@@ -29,6 +40,12 @@ export type AbnahmeFinding = {
   step?: RegieFixStep
   /** Der Vorschlag in einem Satz, für die Person. */
   plan?: string
+  /** Nur bei Drehbuch: betrifft nur diese Folge oder die ganze Serie. */
+  scope?: 'folge' | 'serie'
+  /** Nur bei Drehbuch: so würde die Regie die Zeilen ändern. */
+  lineFixes?: AbnahmeLineFix[]
+  /** Nur bei Drehbuch und «serie»: was in die Serienbibel soll. */
+  bibleNote?: string
 }
 
 /** Antwort der Regie auf eine Rückmeldung zu einem Befund. */
@@ -51,6 +68,8 @@ export type AbnahmeReport = {
   /** Gemessenes Tempo: Zeichen pro Sekunde (Median), 0 wenn kein Ton. */
   charsPerSec: number
   costRappen: number
+  /** Die Folge liegt in einer Serie: gegen deren Bibel und die anderen Folgen geprüft. */
+  series?: { folderId: string; name: string; hasBible: boolean; otherEpisodes: number }
 }
 
 /** Zwei Durchgänge mit dem starken Modell (Text, Bilder) plus ein kleiner Betrag pro Bild. */

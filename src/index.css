@@ -7653,3 +7653,22 @@ html[dir='rtl'] .slideshow-topbar {
 .abnahme-fix label { display: flex; gap: 0.5rem; align-items: center; }
 .abnahme-fix .input { flex: 1; min-width: 12rem; }
 .abnahme-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
+
+/* Serienbibel */
+.film-series-link { text-decoration: none; }
+.series-bible-page .panel { margin-bottom: 1rem; }
+.series-bible-episodes { margin: 0.5rem 0 0; padding-left: 1.4rem; }
+.series-bible-edit { width: 100%; min-height: 70vh; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.92rem; line-height: 1.45; margin-top: 0.6rem; }
+.series-bible-text { max-width: 52rem; line-height: 1.55; margin-top: 0.6rem; }
+.series-bible-text h2 { margin: 0.4rem 0 0.6rem; }
+.series-bible-text h3 { margin: 1.4rem 0 0.4rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.2rem; }
+.series-bible-text h4 { margin: 1rem 0 0.3rem; }
+.series-bible-text ul { margin: 0.3rem 0 0.6rem; padding-left: 1.3rem; }
+.series-bible-text p { margin: 0.4rem 0; }
+.abnahme-scope { font-size: 0.78rem; border-radius: 999px; padding: 0.05rem 0.5rem; background: #e0e7ff; color: #3730a3; }
+.abnahme-scope.is-serie { background: #fef3c7; color: #92400e; }
+.abnahme-lines { margin: 0.4rem 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
+.abnahme-lines li { background: #f8fafc; border-radius: 0.4rem; padding: 0.4rem 0.6rem; }
+.abnahme-lines label { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
+.abnahme-lines .input { flex: 1; min-width: 12rem; }
+.abnahme-series-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.4rem 0 0.8rem; }

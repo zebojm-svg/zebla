@@ -1564,6 +1564,27 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    seriesBible: (input: { dialogId?: string; folderId?: string }) =>
+      request<{ series: import('../../shared/series-bible').SeriesBible | null }>(
+        `/series-bible?${input.folderId ? `folderId=${encodeURIComponent(input.folderId)}` : `dialogId=${encodeURIComponent(input.dialogId ?? '')}`}`,
+      ),
+    seriesBibleSave: (folderId: string, text: string) =>
+      request<{ series: import('../../shared/series-bible').SeriesBible }>('/series-bible', {
+        method: 'POST',
+        body: JSON.stringify({ folderId, text }),
+      }),
+    seriesBibleUpdate: (dialogId: string) =>
+      request<{ proposal: import('../../shared/series-bible').SeriesBibleProposal }>(
+        '/series-bible-update',
+        { method: 'POST', body: JSON.stringify({ dialogId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmAbnahmeScript: (dialogId: string, fixes: Array<{ lineId: string; story: string; target: string }>) =>
+      request<{ dialog: import('../types').Dialog; respeakIds: string[] }>(
+        '/film-abnahme-script',
+        { method: 'POST', body: JSON.stringify({ dialogId, fixes }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmAbnahmeReply: (
       dialogId: string,
       finding: Pick<import('../../shared/film-abnahme').AbnahmeFinding, 'kind' | 'problem' | 'lineIds' | 'fix' | 'before'>,
