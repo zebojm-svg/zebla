@@ -176,7 +176,8 @@ import { fixFilmBrief, noteIntoGroundBrief, writeFilmDrehbuch } from '../lib/fil
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { markRegieFindingDone, planRegieFix, runRegieStep, settleRegiePicture } from '../lib/film-regie-fix.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
-import { applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
+import { applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
+import { getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
@@ -3255,6 +3256,73 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       try {
         res.json(await runAbnahme(dialogId.trim(), user.uid))
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'series-bible' && req.method === 'GET') {
+      const user = await requireAuth(req)
+      const dialogId = typeof req.query.dialogId === 'string' ? req.query.dialogId.trim() : ''
+      const folderId = typeof req.query.folderId === 'string' ? req.query.folderId.trim() : ''
+      if (!dialogId && !folderId) {
+        res.status(400).json({ error: 'dialogId oder folderId fehlt.' })
+        return
+      }
+      try {
+        res.json({ series: await getSeriesBible(user.uid, { dialogId, folderId }) })
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'series-bible' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const { folderId, text } = req.body as { folderId?: string; text?: string }
+      if (!folderId?.trim() || typeof text !== 'string') {
+        res.status(400).json({ error: 'Serie und Text fehlen.' })
+        return
+      }
+      try {
+        res.json({ series: await saveSeriesBible(user.uid, folderId.trim(), text) })
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'series-bible-update' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await gateAi(user.uid)
+      const { dialogId } = req.body as { dialogId?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      try {
+        res.json(await proposeSeriesBibleUpdate(user.uid, dialogId.trim()))
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-abnahme-script' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const { dialogId, fixes } = req.body as { dialogId?: string; fixes?: unknown }
+      if (!dialogId?.trim() || !Array.isArray(fixes)) {
+        res.status(400).json({ error: 'dialogId und Zeilen fehlen.' })
+        return
+      }
+      const clean = (fixes as Array<Record<string, unknown>>).map((fix) => ({
+        lineId: String(fix?.lineId ?? ''),
+        story: typeof fix?.story === 'string' ? fix.story : '',
+        target: typeof fix?.target === 'string' ? fix.target : '',
+      }))
+      try {
+        res.json(await applyAbnahmeScript(dialogId.trim(), user.uid, clean))
       } catch (err) {
         sendError(res, err)
       }

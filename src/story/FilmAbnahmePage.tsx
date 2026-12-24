@@ -18,10 +18,12 @@ import {
   abnahmeRappen,
   type AbnahmeFinding,
   type AbnahmeKind,
+  type AbnahmeLineFix,
   type AbnahmeReply,
   type AbnahmeReport,
 } from '../../shared/film-abnahme'
 import { normalizeFilmStoryboard, type FilmStoryboard } from '../../shared/film-storyboard'
+import { appendBibleNote, SERIES_BIBLE_UPDATE_RAPPEN } from '../../shared/series-bible'
 import type { Dialog } from '../types'
 
 const KIND_LABEL: Record<AbnahmeKind, string> = {
@@ -71,6 +73,7 @@ export function FilmAbnahmePage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [stored, setStored] = useState<Stored | null>(() => (id ? readStored(id) : null))
+  const [series, setSeries] = useState<{ folderId: string; name: string; hasBible: boolean; others: number } | null>(null)
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
 
   useEffect(() => {
@@ -80,6 +83,21 @@ export function FilmAbnahmePage() {
       .then(({ dialog: d }) => setDialog(d))
       .catch((err) => setError(err instanceof Error ? err.message : t('common.error')))
       .finally(() => setLoading(false))
+    api.ai
+      .seriesBible({ dialogId: id })
+      .then(({ series: found }) =>
+        setSeries(
+          found
+            ? {
+                folderId: found.folderId,
+                name: found.name,
+                hasBible: Boolean(found.text.trim()),
+                others: found.episodes.filter((item) => !item.current).length,
+              }
+            : null,
+        ),
+      )
+      .catch(() => setSeries(null))
   }, [id, t])
 
   const board: FilmStoryboard | null = useMemo(
@@ -163,6 +181,21 @@ export function FilmAbnahmePage() {
             </span>
           ) : null}
         </div>
+        {series ? (
+          <div className="abnahme-series-bar">
+            <span className="muted">
+              {series.hasBible
+                ? `Geprüft wird gegen die Serienbibel «${series.name}»${series.others ? ` und ${series.others} andere Folge${series.others > 1 ? 'n' : ''}` : ''}.`
+                : `Diese Folge gehört zur Serie «${series.name}», die noch keine Bibel hat.`}
+            </span>
+            <Link className="btn btn-ghost btn-sm" to={`/serie/${series.folderId}`}>
+              📖 Serienbibel
+            </Link>
+            <Link className="btn btn-ghost btn-sm" to={`/serie/${series.folderId}?nachfuehren=${dialog.id}`}>
+              Bibel nach dieser Folge nachführen · {formatCostAbout(SERIES_BIBLE_UPDATE_RAPPEN, t)}
+            </Link>
+          </div>
+        ) : null}
         {busy ? <p className="muted" role="status">{busy}</p> : null}
         {error ? <p className="error">{error}</p> : null}
         {stored?.report.summary ? <p className="abnahme-summary">{stored.report.summary}</p> : null}
@@ -178,6 +211,7 @@ export function FilmAbnahmePage() {
               board={board}
               onDialog={setDialog}
               onDone={() => markDone(finding.id)}
+              seriesFolderId={series?.folderId ?? stored?.report.series?.folderId ?? ''}
             />
           ))}
         </ul>
@@ -195,12 +229,14 @@ function AbnahmeCard({
   board,
   onDialog,
   onDone,
+  seriesFolderId,
 }: {
   finding: AbnahmeFinding
   dialog: Dialog
   board: FilmStoryboard | null
   onDialog: (dialog: Dialog) => void
   onDone: () => void
+  seriesFolderId: string
 }) {
   const { t } = useI18n()
   const [fix, setFix] = useState(finding.fix ?? '')
@@ -210,6 +246,9 @@ function AbnahmeCard({
   const [regieNote, setRegieNote] = useState('')
   const [comment, setComment] = useState('')
   const [reply, setReply] = useState<AbnahmeReply | null>(null)
+  const [lineFixes, setLineFixes] = useState<AbnahmeLineFix[]>(finding.lineFixes ?? [])
+  const [linesDone, setLinesDone] = useState(false)
+  const [bibleDone, setBibleDone] = useState(false)
   const lines = finding.lineNos.length
     ? `Zeile${finding.lineNos.length > 1 ? 'n' : ''} ${finding.lineNos.slice(0, 6).join(', ')}${finding.lineNos.length > 6 ? ' …' : ''}`
     : ''
@@ -288,12 +327,61 @@ function AbnahmeCard({
   }
 
   const stepCost = step ? regieStepRappen(step) : 0
+  const wantsLines = finding.kind === 'drehbuch' && lineFixes.length > 0
+  const wantsBible = finding.kind === 'drehbuch' && Boolean(finding.bibleNote) && Boolean(seriesFolderId)
+
+  const setLine = (lineId: string, patch: Partial<AbnahmeLineFix>) =>
+    setLineFixes((prev) => prev.map((item) => (item.lineId === lineId ? { ...item, ...patch } : item)))
+
+  /** Drehbuch: Zeilen ändern und neu sprechen. Fertig, wenn auch die Bibel (falls nötig) nachgeführt ist. */
+  const applyLines = async () => {
+    setBusy('Speichere die Zeilen …')
+    setError('')
+    try {
+      const saved = await api.ai.filmAbnahmeScript(
+        dialog.id,
+        lineFixes.map((item) => ({ lineId: item.lineId, story: item.story.trim(), target: item.target.trim() })),
+      )
+      onDialog(saved.dialog)
+      setBusy('Spreche neu …')
+      await runAudioEnsurePass({ dialog: saved.dialog, force: true, lineIds: saved.respeakIds, onDialog })
+      setLinesDone(true)
+      if (!wantsBible || bibleDone) onDone()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  /** Drehbuch, betrifft die Serie: den Satz unten in die Bibel schreiben. */
+  const addToBible = async () => {
+    if (!finding.bibleNote || !seriesFolderId) return
+    setBusy('Schreibe in die Bibel …')
+    setError('')
+    try {
+      const { series } = await api.ai.seriesBible({ folderId: seriesFolderId })
+      if (!series) throw new Error('Die Serienbibel wurde nicht gefunden.')
+      await api.ai.seriesBibleSave(seriesFolderId, appendBibleNote(series.text, finding.bibleNote, dialog.title || ''))
+      setBibleDone(true)
+      if (!wantsLines || linesDone) onDone()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setBusy('')
+    }
+  }
 
   return (
     <li className={`abnahme-card is-${finding.kind}${finding.important ? ' is-important' : ''}`}>
       <div className="abnahme-card-head">
         <span className="abnahme-kind">{KIND_LABEL[finding.kind]}</span>
         {finding.important ? <span className="abnahme-important">wichtig</span> : null}
+        {finding.scope ? (
+          <span className={`abnahme-scope is-${finding.scope}`}>
+            {finding.scope === 'serie' ? 'betrifft die Serie' : 'nur diese Folge'}
+          </span>
+        ) : null}
         <span className="muted">
           {finding.scene}
           {finding.scene && lines ? ' · ' : ''}
@@ -317,6 +405,46 @@ function AbnahmeCard({
                 <input className="input" value={fix} onChange={(event) => setFix(event.target.value)} disabled={Boolean(busy)} />
               </label>
             </div>
+          ) : null}
+          {wantsLines ? (
+            <ul className="abnahme-lines">
+              {lineFixes.map((item) => (
+                <li key={item.lineId}>
+                  <span className="muted">
+                    Zeile {item.n} · {item.speaker}
+                  </span>
+                  <p className="abnahme-before">Jetzt: {item.beforeStory}{item.beforeTarget && item.beforeTarget !== item.beforeStory ? ` | ${item.beforeTarget}` : ''}</p>
+                  <label>
+                    Neu:
+                    <input
+                      className="input"
+                      value={item.story}
+                      disabled={Boolean(busy) || linesDone}
+                      onChange={(event) => setLine(item.lineId, { story: event.target.value })}
+                      aria-label="Neue Zeile, Geschichte"
+                    />
+                  </label>
+                  {item.beforeTarget && item.beforeTarget !== item.beforeStory ? (
+                    <label>
+                      Zielsprache:
+                      <input
+                        className="input"
+                        value={item.target}
+                        disabled={Boolean(busy) || linesDone}
+                        onChange={(event) => setLine(item.lineId, { target: event.target.value })}
+                        aria-label="Neue Zeile, Zielsprache"
+                      />
+                    </label>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {finding.kind === 'drehbuch' && finding.bibleNote ? (
+            <p className="abnahme-plan">
+              <strong>Für die Serienbibel:</strong> {finding.bibleNote}
+              {bibleDone ? ' ✓' : ''}
+            </p>
           ) : null}
           {reply ? (
             <p className="abnahme-reply">
@@ -352,6 +480,17 @@ function AbnahmeCard({
           {finding.kind === 'sprache' ? (
             <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(busy) || !fix.trim()} onClick={() => void applyText()}>
               Erledigen: so ändern und neu sprechen · {formatCostAbout(PRICE_RAPPEN.voiceEleven + 1, t)}
+            </button>
+          ) : null}
+          {wantsLines && !linesDone ? (
+            <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void applyLines()}>
+              Erledigen: {lineFixes.length === 1 ? 'Zeile' : `${lineFixes.length} Zeilen`} ändern und neu sprechen ·{' '}
+              {formatCostAbout(lineFixes.length * (PRICE_RAPPEN.voiceEleven + 1), t)}
+            </button>
+          ) : null}
+          {wantsBible && !bibleDone ? (
+            <button type="button" className={`btn btn-sm ${wantsLines ? 'btn-secondary' : 'btn-primary'}`} disabled={Boolean(busy)} onClick={() => void addToBible()}>
+              In die Serienbibel schreiben
             </button>
           ) : null}
           {isPicture && step && !regieNote ? (

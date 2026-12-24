@@ -14,6 +14,7 @@ import { StoryPlayerPage } from './story/StoryPlayerPage'
 import { FilmStoryboardPage } from './story/FilmStoryboardPage'
 import { FilmAudioPage } from './story/FilmAudioPage'
 import { FilmAbnahmePage } from './story/FilmAbnahmePage'
+import { SeriesBiblePage } from './story/SeriesBiblePage'
 import { FilmStoryboardPrintPage } from './story/FilmStoryboardPrintPage'
 import { FilmLibraryPage } from './story/FilmLibraryPage'
 import { ClassesPage } from './pages/ClassesPage'
@@ -153,6 +154,14 @@ function AppRoutes() {
           element={
             <Layout>
               <FilmAbnahmePage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/serie/:folderId"
+          element={
+            <Layout>
+              <SeriesBiblePage />
             </Layout>
           }
         />

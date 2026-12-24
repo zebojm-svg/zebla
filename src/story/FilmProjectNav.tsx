@@ -70,6 +70,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
   const [titleReady, setTitleReady] = useState(controlled)
   const [edition, setEdition] = useState<{ source: string; target: string } | null>(null)
   const [playState, setPlayState] = useState<FilmPlayState | null>(null)
+  const [series, setSeries] = useState<{ folderId: string; name: string } | null>(null)
   const loadedTitleRef = useRef(title ?? '')
 
   useEffect(() => {
@@ -96,6 +97,15 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
           target: dialog.targetLanguage || '',
         })
         setPlayState(filmPlayState(dialog))
+        // Liegt die Folge in einer Serie, führt ein Link zur Serienbibel.
+        if (dialog.folderId) {
+          void api.ai
+            .seriesBible({ dialogId: dialog.id })
+            .then(({ series: found }) => {
+              if (!cancelled) setSeries(found ? { folderId: found.folderId, name: found.name } : null)
+            })
+            .catch(() => {})
+        }
         if (controlled) return
         const shown = fieldTitle(dialog.title, dialog.filmPrompt || dialog.creationPrompt || prompt)
         setLocalTitle(shown)
@@ -247,6 +257,11 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
               <button type="button" className="film-lang-add" disabled>
                 {t('chrome.editionSoon')}
               </button>
+              {series ? (
+                <Link className="film-lang-chip film-series-link" to={`/serie/${series.folderId}`} title="Gilt für alle Folgen dieser Serie">
+                  📖 Serienbibel · {series.name}
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </div>
