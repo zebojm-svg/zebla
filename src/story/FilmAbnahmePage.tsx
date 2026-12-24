@@ -264,6 +264,23 @@ function AbnahmeCard({
   const pending = isPicture && board && finding.target ? regiePendingOf(dialog, board, finding.target) : null
   const step = finding.step
 
+  /** Hörprobe hat die Aufnahme nicht erkannt: Zeile neu sprechen (mit Hörprobe danach). */
+  const respeak = async () => {
+    setBusy('Spreche neu und höre nach …')
+    setError('')
+    try {
+      await runAudioEnsurePass({ dialog, force: true, lineIds: finding.lineIds, onDialog })
+      onDone()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setBusy('')
+    }
+  }
+  const respeakLines = finding.respeak
+    ? dialog.sections.flatMap((section) => section.lines).filter((line) => finding.lineIds.includes(line.id) && line.audioUrl)
+    : []
+
   const applyText = async () => {
     const lineId = finding.lineIds[0]
     if (!lineId || !fix.trim()) return
@@ -492,6 +509,16 @@ function AbnahmeCard({
             <button type="button" className={`btn btn-sm ${wantsLines ? 'btn-secondary' : 'btn-primary'}`} disabled={Boolean(busy)} onClick={() => void addToBible()}>
               In die Serienbibel schreiben
             </button>
+          ) : null}
+          {respeakLines.length ? (
+            <>
+              {respeakLines.map((line) => (
+                <audio key={line.id} controls preload="none" src={line.audioUrl} className="abnahme-listen" />
+              ))}
+              <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void respeak()}>
+                Erledigen: neu sprechen · {formatCostAbout(respeakLines.length * PRICE_RAPPEN.voiceEleven, t)}
+              </button>
+            </>
           ) : null}
           {isPicture && step && !regieNote ? (
             <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void paintNow()}>

@@ -46,6 +46,8 @@ export type AbnahmeFinding = {
   lineFixes?: AbnahmeLineFix[]
   /** Nur bei Drehbuch und «serie»: was in die Serienbibel soll. */
   bibleNote?: string
+  /** Nur bei Ton: die Hörprobe hat die Aufnahme nicht erkannt. «Neu sprechen» spricht die Zeile neu. */
+  respeak?: boolean
 }
 
 /** Antwort der Regie auf eine Rückmeldung zu einem Befund. */

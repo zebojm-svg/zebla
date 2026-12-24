@@ -4,6 +4,7 @@
  * 2. Bilder: jedes Bild, das beim Abspielen läuft, mit den Zeilen dazu.
  * Dazu ohne KI: Tempo aus der Tonlänge, fehlender Ton, nicht gemalte Bild-Marken.
  */
+import { needsAudioCheck } from '../shared/hoerprobe.js'
 import { randomUUID } from 'crypto'
 import sharp from 'sharp'
 import { applyBirkenbihlDialog, chatJson, regieJsonWithModel } from './ai.js'
@@ -354,6 +355,22 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
   const unspoken = rows.filter((row) => !row.line.audioUrl && lineTargetText(row.line, dialog.targetLanguage, dialog.sourceLanguage))
   if (unspoken.length) {
     add('ton', true, unspoken.map((row) => row.n), `${unspoken.length} Zeilen haben noch keinen Ton. Im Tab «Audio»: fehlende Zeilen sprechen.`)
+  }
+  // Hörprobe: Aussprache, die eine KI beim Anhören nicht als die Zeile erkannt hat.
+  for (const row of rows) {
+    const check = row.line.audioCheck
+    if (!row.line.audioUrl || !check || check.ok || (row.line.audioRegenAt && check.at < row.line.audioRegenAt)) continue
+    add(
+      'ton',
+      true,
+      [row.n],
+      `Aussprache prüfen: «${(row.line.text ?? '').slice(0, 80)}». Gehört: «${check.heard.slice(0, 80)}»${check.lang ? ` (${check.lang})` : ''}. ${check.problem ?? ''}`.trim(),
+      { respeak: true },
+    )
+  }
+  const unchecked = rows.filter((row) => needsAudioCheck(row.line)).length
+  if (unchecked) {
+    add('ton', false, [], `${unchecked} Aufnahmen hatten noch keine Hörprobe. Im Tab «Audio»: «Hörprobe für alle Zeilen».`)
   }
   const speeds: number[] = []
   for (const row of rows) {

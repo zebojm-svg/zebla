@@ -24,6 +24,7 @@ import {
   TTS_ENSURE_BATCH,
 } from '../shared/tts-batch.js'
 import { getDialog, updateDialog } from './firestore.js'
+import { hearLine } from './hoerprobe.js'
 import { runFilmRegie } from './film-regie-aufsicht.js'
 import { uploadLineAudio } from './audio-storage.js'
 import { synthesizeSpeech } from './tts.js'
@@ -155,8 +156,13 @@ function wantsEleven(dialog: Dialog): boolean {
 }
 
 /** Bei Zeilen mit höchstens drei Wörtern: der Satz davor in derselben Szene, als Zusammenhang für die Aussprache. */
-function shortLineContext(dialog: { sections: Array<{ lines: Array<{ id: string; text?: string }> }> }, lineId: string, speechText: string): string | undefined {
-  if (speechText.trim().split(/\s+/).filter(Boolean).length > 3) return undefined
+function shortLineContext(
+  dialog: { sections: Array<{ lines: Array<{ id: string; text?: string }> }> },
+  lineId: string,
+  speechText: string,
+  always = false,
+): string | undefined {
+  if (!always && speechText.trim().split(/\s+/).filter(Boolean).length > 3) return undefined
   for (const section of dialog.sections) {
     const at = section.lines.findIndex((item) => item.id === lineId)
     if (at < 0) continue
@@ -177,6 +183,8 @@ async function speakLine(
   speakerIdx: number,
   engine?: 'google' | 'elevenlabs',
   asSpeaker?: string,
+  /** Zweiter Versuch nach einer schlechten Hörprobe: immer den Satz davor als Zusammenhang mitgeben. */
+  withContext = false,
 ): Promise<{
   audioBase64: string
   seconds: number
@@ -217,7 +225,7 @@ async function speakLine(
           dialog.targetLanguage,
           thought,
           deliveryVoiceSettings({ speechDelivery: line?.speechDelivery, thought }),
-          shortLineContext(dialog, lineId, speechText),
+          shortLineContext(dialog, lineId, speechText, withContext),
         )
         const seconds = mp3DurationSeconds(Uint8Array.from(Buffer.from(spoken.audioBase64, 'base64')))
         const accent = native.accent ? `, ${native.accent}` : ''
@@ -261,6 +269,7 @@ async function speakForPerson(
   line: DialogLine,
   speechText: string,
   speaker: string,
+  withContext = false,
 ): Promise<{
   speaker: string
   audioBase64: string
@@ -272,7 +281,7 @@ async function speakForPerson(
 }> {
   const speakerIdx = speakerSlot(dialog, speaker)
   const voice = getSpeakerVoice(dialog, speaker)
-  const tts = await speakLine(dialog, line.id, speechText, voice, speakerIdx, undefined, speaker)
+  const tts = await speakLine(dialog, line.id, speechText, voice, speakerIdx, undefined, speaker, withContext)
   return { speaker, voice, ...tts }
 }
 
@@ -286,11 +295,30 @@ async function applySpokenLine(
   const members = chorusSpeakers(dialog, line)
   if (members.length < 2) {
     const who = voiceSpeaker(line)
-    const take = await speakForPerson(dialog, line, speechText, who)
+    let take = await speakForPerson(dialog, line, speechText, who)
+    // Hörprobe: eine KI hört die Aufnahme an. Klingt sie falsch, einmal mit Zusammenhang neu sprechen.
+    const expected = (line.text ?? '').trim()
+    let check = expected ? await hearLine(take.audioBase64, expected, dialog.targetLanguage) : null
+    if (check && !check.ok) {
+      try {
+        const again = await speakForPerson(dialog, line, speechText, who, true)
+        const second = await hearLine(again.audioBase64, expected, dialog.targetLanguage)
+        if (second?.ok || !second) {
+          take = again
+          check = second ? { ...second, retried: true } : { ...check, retried: true }
+        } else {
+          check = { ...check, retried: true }
+        }
+      } catch {
+        /* Der erste Versuch bleibt, die Abnahme meldet ihn. */
+      }
+    }
     const audioUrl = await uploadLineAudio(take.audioBase64, dialog.id, line.id)
     const next = lineWithVoice(line, audioUrl, take.voice, take, take.wordTimes, passId, take.spoken)
-    const rest = { ...next }
+    const rest: DialogLine = { ...next }
     delete rest.chorusAudio
+    if (check) rest.audioCheck = check
+    else delete rest.audioCheck
     return rest
   }
   const existing = force ? [] : [...(line.chorusAudio ?? [])]
@@ -330,7 +358,10 @@ async function applySpokenLine(
       next = lineWithVoice(next, audioUrl, take.voice, take, take.wordTimes, passId, take.spoken)
     }
   }
-  return { ...next, chorusAudio: takes }
+  // Chor: die Hörprobe der früheren Aufnahme gilt nicht mehr.
+  const { audioCheck: _old, ...chorus } = next
+  void _old
+  return { ...chorus, chorusAudio: takes }
 }
 
 async function ensureSpeakerVoicesOnDialog(
