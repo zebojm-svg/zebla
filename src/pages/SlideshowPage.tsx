@@ -587,7 +587,7 @@ function playSpoken(audioBase64: string): Promise<void> {
   })
 }
 
-const SCENE_PAUSE_MS = 750
+const SCENE_PAUSE_MS = 1300
 
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
@@ -1275,18 +1275,31 @@ export function SlideshowPage() {
   // Bedienung blendet sich aus, Bild und Untertitel bleiben.
   const [uiShown, setUiShown] = useState(true)
   const hideTimer = useRef<number | undefined>(undefined)
+  // Nicht ausblenden, solange die Maus auf der Bedienung ist oder dort etwas gewählt wird.
+  const hideLater = () => {
+    window.clearTimeout(hideTimer.current)
+    hideTimer.current = window.setTimeout(() => {
+      const busy = document.querySelector(
+        '.slideshow-top:hover, .slideshow-controls--dock:hover, .slideshow-tools:hover, .slideshow-sub-tools:hover',
+      )
+      const focused = document.activeElement?.closest('.slideshow-top, .slideshow-controls--dock, .slideshow-tools')
+      const typing = focused && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '')
+      if (busy || typing) hideLater()
+      else setUiShown(false)
+    }, UI_HIDE_MS)
+  }
   const showUi = () => {
     setUiShown(true)
-    window.clearTimeout(hideTimer.current)
-    hideTimer.current = window.setTimeout(() => setUiShown(false), UI_HIDE_MS)
+    hideLater()
   }
   const hideUi = () => {
     window.clearTimeout(hideTimer.current)
     setUiShown(false)
   }
   useEffect(() => {
-    hideTimer.current = window.setTimeout(() => setUiShown(false), UI_HIDE_MS)
+    hideLater()
     return () => window.clearTimeout(hideTimer.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const [subOff, setSubOff] = useState(() => readLocal(SUB_OFF_KEY) === '1')
   const [subScale, setSubScale] = useState(() => clampSubScale(Number(readLocal(SUB_SCALE_KEY)) || 1))
@@ -1392,6 +1405,13 @@ export function SlideshowPage() {
     <div
       className={`slideshow-page slideshow-v2${uiVisible ? '' : ' is-ui-hidden'}`}
       onMouseMove={showUi}
+      onKeyDown={showUi}
+      onChange={showUi}
+      onPointerDown={(event) => {
+        // Klick auf die Bedienung hält sie offen; der Klick ins Bild schaltet selbst um.
+        if ((event.target as HTMLElement).closest('.slideshow-image-wrap')) return
+        showUi()
+      }}
       onTouchStart={(event) => {
         const touch = event.touches[0]
         swipe.current = touch ? { x: touch.clientX, y: touch.clientY } : null

@@ -24,8 +24,9 @@ export function linePauseMs(
 ): number {
   if (!next) return 0
   const same = (line.speaker ?? '').trim().toLowerCase() === (next.speaker ?? '').trim().toLowerCase()
-  // Die Aufnahmen bringen schon 0,3–0,5 s Stille am Ende mit. Zusammen: etwa 0,6 s / 1 s.
-  const base = same ? 200 : 550
+  // Die Aufnahmen bringen schon 0,3–0,5 s Stille am Ende mit. Zusammen: etwa 0,8 s / 1,3 s,
+  // damit Lernende den Satz verarbeiten können.
+  const base = same ? 400 : 850
   return Math.round(base / Math.max(0.5, Math.min(1.5, rate)))
 }
 

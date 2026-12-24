@@ -189,6 +189,11 @@ async function ensureInAccount(
 }
 
 /** Zielsprache mit Zeitstempel. Persisch nur mit eleven_v3, nie mit dem älteren Modell. */
+/** «NON.» liest das Modell sonst wie eine Abkürzung oder eine andere Sprache. Die Länge bleibt gleich. */
+export function speakableCase(text: string): string {
+  return text.replace(/\p{Lu}{2,}/gu, (word) => word[0] + word.slice(1).toLowerCase())
+}
+
 export async function elevenSpeakWithTimes(
   text: string,
   direction: string,
@@ -199,6 +204,8 @@ export async function elevenSpeakWithTimes(
     stability: 0.4,
     similarity_boost: 0.75,
   },
+  /** Satz davor in derselben Sprache: hilft bei sehr kurzen Zeilen («Quatorze.»), die Sprache zu erkennen. */
+  previousText?: string,
 ): Promise<{ audioBase64: string; wordTimes: number[]; model: string }> {
   const key = process.env.ELEVENLABS_API_KEY?.trim()
   if (!key) throw new Error('Der Schlüssel für die Stimmen fehlt.')
@@ -207,7 +214,9 @@ export async function elevenSpeakWithTimes(
   for (const model of models) {
     // v3 bekommt die Regie als Zeichen vorne ([whispers] …); das ältere Modell als previous_text.
     const tags = model === 'eleven_v3' ? elevenLineTags(direction, thought) : ''
-    const sent = tags ? `${tags} ${text}` : text
+    const spoken = speakableCase(text)
+    const sent = tags ? `${tags} ${spoken}` : spoken
+    const before = model !== 'eleven_v3' && previousText?.trim() ? previousText.trim().slice(-300) : ''
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`, {
       method: 'POST',
       headers: {
@@ -219,6 +228,8 @@ export async function elevenSpeakWithTimes(
         text: sent,
         model_id: model,
         language_code: elevenLanguageCode(languageCode),
+        // Nur der Satz davor in der Zielsprache, keine (deutsche) Regie.
+        ...(before ? { previous_text: before } : {}),
         // Kein previous_text: Die Regie ist deutsch und gehört nicht in den Satzfluss.
         // So getestet: Das ältere Modell klingt ohne sie sauber aus.
         // Sprechweise aus der Sprech-Regie (Ruhe, Ausdruck, Tempo).
@@ -244,7 +255,7 @@ export async function elevenSpeakWithTimes(
     }
     return {
       audioBase64: data.audio_base64,
-      wordTimes: wordStartsFromAlignment(text, characters, starts),
+      wordTimes: wordStartsFromAlignment(spoken, characters, starts),
       model,
     }
   }

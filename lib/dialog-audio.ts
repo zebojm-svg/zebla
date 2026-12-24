@@ -154,6 +154,21 @@ function wantsEleven(dialog: Dialog): boolean {
   return elevenSpeechReady()
 }
 
+/** Bei Zeilen mit höchstens drei Wörtern: der Satz davor in derselben Szene, als Zusammenhang für die Aussprache. */
+function shortLineContext(dialog: { sections: Array<{ lines: Array<{ id: string; text?: string }> }> }, lineId: string, speechText: string): string | undefined {
+  if (speechText.trim().split(/\s+/).filter(Boolean).length > 3) return undefined
+  for (const section of dialog.sections) {
+    const at = section.lines.findIndex((item) => item.id === lineId)
+    if (at < 0) continue
+    for (let i = at - 1; i >= 0; i--) {
+      const text = (section.lines[i]?.text ?? '').trim()
+      if (text && /\p{L}/u.test(text)) return text
+    }
+    return undefined
+  }
+  return undefined
+}
+
 async function speakLine(
   dialog: Dialog,
   lineId: string,
@@ -202,6 +217,7 @@ async function speakLine(
           dialog.targetLanguage,
           thought,
           deliveryVoiceSettings({ speechDelivery: line?.speechDelivery, thought }),
+          shortLineContext(dialog, lineId, speechText),
         )
         const seconds = mp3DurationSeconds(Uint8Array.from(Buffer.from(spoken.audioBase64, 'base64')))
         const accent = native.accent ? `, ${native.accent}` : ''
