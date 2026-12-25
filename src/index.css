@@ -8365,16 +8365,25 @@ html[dir='rtl'] .slideshow-topbar {
 .slideshow-page.is-embed .slideshow-title {
   display: none;
 }
-.slide-stepper-embed {
-  display: block;
+.slide-stepper-embed-box {
+  position: relative;
   width: 100%;
-  aspect-ratio: 16 / 11;
-  border: 0;
+  overflow: hidden;
   border-radius: 12px;
   background: #020617;
 }
+.slide-stepper-embed {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: #020617;
+}
 .film-workspace-stage .slide-stepper-player:has(.slide-stepper-embed) {
-  max-width: calc((100vh - 250px) * 16 / 11);
+  max-width: calc((100vh - 230px) * 1.5);
+}
+.slide-stepper-plan-note {
+  font-size: 0.85rem;
+  margin: 0.4rem 0 0.6rem;
 }
 .slide-stepper-stage {
   margin-bottom: 0.75rem;
