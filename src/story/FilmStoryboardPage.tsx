@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FilmSlideStepper } from './FilmSlideStepper'
+import { FilmWorkspace } from './FilmWorkspace'
 import { filmSlides } from '../../shared/film-slides'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
@@ -612,7 +613,7 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
         title={dialog.title}
         prompt={dialog.filmPrompt || dialog.creationPrompt || ''}
       />
-      <div className="page-header film-board-head">
+      <div className="page-header film-board-head sr-only">
         <h1>{view === 'mimic' ? t('chrome.mimic') : view === 'cast' ? t('chrome.cast') : t('board.title')}</h1>
       </div>
       {view === 'cast' ? null : (
@@ -712,9 +713,14 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
         </p>
       ) : null}
 
-      {board && view !== 'cast' && hasSlides ? (
-        <FilmSlideStepper dialog={dialog} board={board} onDialog={(next) => apply(next, next.filmStoryboard ?? board)} />
-      ) : null}
+      <FilmWorkspace
+        title={`Werkzeuge · ${view === 'mimic' ? t('chrome.mimic') : t('chrome.pictures')}`}
+        stage={
+          board && view !== 'cast' && hasSlides ? (
+            <FilmSlideStepper dialog={dialog} board={board} onDialog={(next) => apply(next, next.filmStoryboard ?? board)} />
+          ) : null
+        }
+      >
       {board ? (
         <>
           {view === 'pictures' ? (
@@ -1164,6 +1170,7 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
           </button>
         </div>
       )}
+      </FilmWorkspace>
       {costPending && (
         <CostConfirmDialog
           estimate={costPending.estimate}
