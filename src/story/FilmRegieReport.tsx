@@ -6,6 +6,8 @@ import type { MessageKey } from '../i18n/messages'
 import type { Dialog } from '../types'
 import { isFilmStoryboard, normalizeFilmStoryboard, type FilmStoryboard } from '../../shared/film-storyboard'
 import { FilmRegieFix } from './FilmRegieFix'
+import { filmLineNumbers } from '../../shared/film-slides'
+import { lineStoryText } from '../../shared/film-dialog-native'
 
 type Props = {
   dialog: Dialog
@@ -59,6 +61,10 @@ export function FilmRegieReport({ dialog, disabled, onUpdated }: Props) {
         ? t('board.regieTitleNone')
         : ''
 
+  // Welche Zeile ein Befund meint, mit derselben Nummer wie im Editor.
+  const lineRef = new Map(
+    filmLineNumbers(dialog).map((row) => [row.line.id, { n: row.n, text: lineStoryText(row.line).slice(0, 90) }]),
+  )
   const isOpen = (item: (typeof items)[number]) =>
     !item.done && !item.reverted && (!item.applied || Boolean(item.skipped)) && item.stufe === 'frage'
   const openItems = items.filter(isOpen)
@@ -77,6 +83,11 @@ export function FilmRegieReport({ dialog, disabled, onUpdated }: Props) {
               : t('board.regieAsk')}
         {item.skipped && !item.done ? ` · ${item.skipped}` : ''}
       </p>
+      {item.lineId && lineRef.get(item.lineId) ? (
+        <p className="muted film-regie-line">
+          Zeile {lineRef.get(item.lineId)!.n}: «{lineRef.get(item.lineId)!.text}»
+        </p>
+      ) : null}
       <p>{item.warum}</p>
       {item.applied && !item.reverted && !item.done ? (
         <button

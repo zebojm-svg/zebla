@@ -22,6 +22,8 @@ import type { FilmStoryboard } from '../../shared/film-storyboard'
 import { SceneZoom } from '../pages/SlideshowPage'
 import { PictureZoom, RegiePendingChoice } from './RegiePendingChoice'
 import { runAudioEnsurePass } from './runAudioEnsurePass'
+import { createPortal } from 'react-dom'
+import { useWorkspaceChatSlot } from './workspaceChatSlot'
 
 type Props = {
   dialog: Dialog
@@ -392,9 +394,17 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
           if (found >= 0) goTo(found)
         }}
       />
-      <RangeCheck dialog={dialog} onDialog={onDialog} from={cur.n} last={slides[count - 1]?.n ?? count} />
+      <InSlot>
+        <RangeCheck dialog={dialog} onDialog={onDialog} from={cur.n} last={slides[count - 1]?.n ?? count} />
+      </InSlot>
     </>
   )
+}
+
+/** Steht die Bühne in einem Arbeitsplatz, kommt die Regie in dessen rechte Spalte. */
+function InSlot({ children }: { children: ReactNode }) {
+  const slot = useWorkspaceChatSlot()
+  return slot ? createPortal(children, slot) : <>{children}</>
 }
 
 /** Einen Bereich selbständig prüfen lassen, z. B. Bild 10 bis 25. Die Regie schlägt vor, erst das Ja ändert. */
@@ -800,6 +810,8 @@ function GroupCard({ dialog, board, onDialog, slides, pictures, item, stage, con
         </div>
       </div>
 
+      <InSlot>
+      <p className="muted slide-stepper-chat-where">Zu Bild {item.n}</p>
       {plan ? (
         <div className="slide-stepper-plan">
           <PlanView plan={plan} />
@@ -868,6 +880,7 @@ function GroupCard({ dialog, board, onDialog, slides, pictures, item, stage, con
       {busy ? <p className="muted">{busy}</p> : null}
       {done ? <p className="alert alert-success">{done}</p> : null}
       {error ? <p className="alert alert-error">{error}</p> : null}
+      </InSlot>
       {costPending ? (
         <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />
       ) : null}
