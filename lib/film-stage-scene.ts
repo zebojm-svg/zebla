@@ -262,6 +262,34 @@ export async function findStageScenePeople(
   const master = board.panels.find((panel) => panel.id === group?.panelIds[0])
   const url = master ? sceneBaseUrl(dialog, board, master.id) : ''
   if (!master || !url) throw new Error('Zuerst das Grundbild übernehmen.')
+  const { boxes, thingBoxes } = await measureScenePeople(dialog, board, panelId, url)
+  const fresh = await loadBoard(dialogId, userId, profile)
+  const freshGroup = stageSceneOf(stageSceneGroups(fresh.dialog, fresh.board), panelId)
+  const freshMaster =
+    fresh.board.panels.find((panel) => panel.id === freshGroup?.panelIds[0]) ??
+    fresh.board.panels.find((panel) => panel.id === master.id)
+  if (!freshMaster) throw new Error('Dieses Bild gibt es nicht.')
+  const previous = freshMaster.stageThingBoxes ?? []
+  const nextThings = thingBoxes.length ? thingBoxes : previous
+  const next: FilmStoryboard = {
+    ...fresh.board,
+    updatedAt: new Date().toISOString(),
+    panels: fresh.board.panels.map((panel) =>
+      panel.id === freshMaster.id
+        ? { ...panel, stagePeopleBoxes: boxes, stageThingBoxes: nextThings }
+        : panel,
+    ),
+  }
+  return saveBoard(dialogId, userId, next, profile)
+}
+
+/** Kopf und Körper je Person (und die Dinge) auf einem Bild dieser Szene finden. Ein Text-Aufruf mit Blick aufs Bild. */
+export async function measureScenePeople(
+  dialog: Dialog,
+  board: FilmStoryboard,
+  panelId: string,
+  url: string,
+): Promise<{ boxes: NonNullable<FilmStoryboardPanel['stagePeopleBoxes']>; thingBoxes: NonNullable<FilmStoryboardPanel['stageThingBoxes']> }> {
   const names = scenePeople(dialog, board, panelId)
   if (!names.length) throw new Error('In dieser Szene ist niemand auf der Bühne.')
   const image = await fetchImageBuffer(url, 25_000)
@@ -305,22 +333,5 @@ export async function findStageScenePeople(
     }
   }
   if (!boxes.length) throw new Error(`Die Personen im Grundbild wurden nicht gefunden. ${note}`)
-  const fresh = await loadBoard(dialogId, userId, profile)
-  const freshGroup = stageSceneOf(stageSceneGroups(fresh.dialog, fresh.board), panelId)
-  const freshMaster =
-    fresh.board.panels.find((panel) => panel.id === freshGroup?.panelIds[0]) ??
-    fresh.board.panels.find((panel) => panel.id === master.id)
-  if (!freshMaster) throw new Error('Dieses Bild gibt es nicht.')
-  const previous = freshMaster.stageThingBoxes ?? []
-  const nextThings = thingBoxes.length ? thingBoxes : previous
-  const next: FilmStoryboard = {
-    ...fresh.board,
-    updatedAt: new Date().toISOString(),
-    panels: fresh.board.panels.map((panel) =>
-      panel.id === freshMaster.id
-        ? { ...panel, stagePeopleBoxes: boxes, stageThingBoxes: nextThings }
-        : panel,
-    ),
-  }
-  return saveBoard(dialogId, userId, next, profile)
+  return { boxes, thingBoxes }
 }
