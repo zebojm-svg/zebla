@@ -20,6 +20,7 @@ import {
   uploadPng,
 } from './film-stage-beautify.js'
 import { paintFilmView } from './film-blickwinkel.js'
+import { measureScenePeople } from './film-stage-scene.js'
 import { drawFigureCard } from './film-figure-card.js'
 import { drawStageRoom } from './film-stage-rooms.js'
 import { storyFigureNames } from './film-figure-sheet.js'
@@ -333,11 +334,15 @@ export async function runRegieStep(
   const url = await uploadPng(painted, `film-stills/${dialogId}/regie-${randomUUID()}.png`)
   if (step.viewId) {
     const viewId = step.viewId
+    // Eigene Kopie: neu messen, wo die Personen stehen, damit die Kamera dorthin schaut.
+    const isCopy = viewShotsOf(holder).some((item) => item.id === viewId && item.copy)
+    const measured = isCopy ? await measureScenePeople(dialog, board, holder.id, url).catch(() => null) : null
     return savePanelPatch(dialogId, userId, holder.id, profile, (fresh) => {
       const old = viewShotsOf(fresh).find((item) => item.id === viewId)
       // Das alte Bild merken, damit «Verwerfen» es zurückholen kann (nur das erste, nicht jede Zwischenstufe).
       const previousUrl = old?.previousUrl || old?.url
-      return { stageViewShots: writeViewShot(viewShotsOf(fresh), viewId, { url, failed: false, previousUrl }) }
+      const boxes = measured ? { peopleBoxes: measured.boxes, thingBoxes: measured.thingBoxes } : isCopy ? { peopleBoxes: undefined } : {}
+      return { stageViewShots: writeViewShot(viewShotsOf(fresh), viewId, { url, failed: false, previousUrl, ...boxes }) }
     })
   }
   // Nur hier: Diese Zeilen bekommen eine eigene Kopie, das Grundbild bleibt für die anderen Stellen.
@@ -348,6 +353,7 @@ export async function runRegieStep(
   if (only.length) {
     const first = only[0]!
     const next = order[order.indexOf(only[only.length - 1]!) + 1]
+    const measured = await measureScenePeople(dialog, board, holder.id, url).catch(() => null)
     return savePanelPatch(dialogId, userId, holder.id, profile, (fresh) => {
       let views = viewShotsOf(fresh)
       const old = views.find((item) => item.copy && item.lineId === first)
@@ -373,6 +379,7 @@ export async function runRegieStep(
         copy: true,
         previousUrl: old?.previousUrl || shownBaseUrl(fresh),
         ...(stopId ? { stopId } : {}),
+        ...(measured ? { peopleBoxes: measured.boxes, thingBoxes: measured.thingBoxes } : {}),
       }
       views = old ? views.map((item) => (item.id === copyId ? copy : item)) : [...views, copy]
       return { stageViewShots: views }

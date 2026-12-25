@@ -38,6 +38,9 @@ export type StageViewShot = {
   stopId?: string
   /** Marke ohne Bild: Ab dieser Zeile gilt wieder das Grundbild. Wird nicht gemalt. */
   stop?: boolean
+  /** Eigene Kopie: wo die Personen und Dinge auf diesem Bild stehen (für die Kamera). */
+  peopleBoxes?: FilmStoryboardPanel['stagePeopleBoxes']
+  thingBoxes?: FilmStoryboardPanel['stageThingBoxes']
 }
 
 /** Höchstens so viele neue Blickwinkel pro Szene. */

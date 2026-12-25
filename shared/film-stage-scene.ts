@@ -2146,8 +2146,18 @@ export function watchPictureOnLine(
     const pick = view?.url?.trim() ? view : held?.url?.trim() ? held : undefined
     if (pick?.url) {
       // Eigene Kopie des Grundbilds: gleicher Ausschnitt und gleiche Kamera wie das Grundbild, nur das andere Bild.
-      if (pick.copy && !ignoreCopies) {
-        const under = watchPictureOnLine(dialog, board, panel, lineIds, lineId, true)
+      // Die Kamera braucht dafür die Positionen auf der Kopie selbst; ohne sie zeigt der Film das ganze Bild.
+      if (pick.copy && !ignoreCopies && pick.peopleBoxes?.length && holder) {
+        const copyBoxes = pick.peopleBoxes
+        const onCopy: FilmStoryboard = {
+          ...board,
+          panels: board.panels.map((item) =>
+            item.id === holder.id
+              ? { ...item, stagePeopleBoxes: copyBoxes, stageThingBoxes: pick.thingBoxes ?? item.stageThingBoxes }
+              : item,
+          ),
+        }
+        const under = watchPictureOnLine(dialog, onCopy, panel, lineIds, lineId, true)
         if (under.url && base?.url && under.url === base.url) return { ...under, url: pick.url.trim() }
       }
       return { url: pick.url.trim(), frame: { kind: 'schulter', name: pick.people[0], x: 0, y: 0, w: 1, h: 1 } }
