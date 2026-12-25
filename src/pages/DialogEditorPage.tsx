@@ -727,7 +727,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
         ) : null
       ) : null}
       {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.noPictures')}</p> : null}
-      {mode === 'dialog' && regie.board ? <FilmSlideStepper dialog={dialog} board={regie.board} onDialog={setDialog} /> : null}
+      {(mode === 'dialog' || mode === 'translate') && regie.board ? <FilmSlideStepper dialog={dialog} board={regie.board} onDialog={setDialog} /> : null}
       {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.editHint')}</p> : null}
 
       <LineListWrap collapsed={mode === 'dialog' && Boolean(regie.board)}>

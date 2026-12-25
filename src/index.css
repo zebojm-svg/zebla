@@ -7722,7 +7722,7 @@ html[dir='rtl'] .slideshow-topbar {
 }
 .slide-stepper-body {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
   gap: 1rem;
   align-items: start;
 }
@@ -7748,6 +7748,34 @@ html[dir='rtl'] .slideshow-topbar {
   gap: 0.6rem;
   max-height: 32rem;
   overflow-y: auto;
+}
+.slide-stepper-stage {
+  position: relative;
+}
+.slide-stepper-sub {
+  position: absolute;
+  left: 50%;
+  bottom: 0.75rem;
+  transform: translateX(-50%);
+  max-width: 90%;
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 1.05rem;
+  text-align: center;
+  pointer-events: none;
+}
+.slide-stepper-lines li.is-speaking {
+  background: rgba(250, 204, 21, 0.18);
+  border-radius: 6px;
+  outline: 2px solid rgba(250, 204, 21, 0.6);
+  outline-offset: 2px;
+}
+.film-shot-fold > summary {
+  cursor: pointer;
+  margin: 0.5rem 0;
 }
 .slide-stepper-lines audio {
   width: 100%;
