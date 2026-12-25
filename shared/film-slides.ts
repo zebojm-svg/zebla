@@ -10,15 +10,19 @@ import type { DialogLine } from './types'
 /** Ein Bild im Film, so wie es beim Abspielen zu sehen ist, mit den Zeilen, die dabei laufen. */
 export type FilmSlide = {
   url: string
+  /** Eindeutig, auch wenn dasselbe Bild im Film mehrmals vorkommt. */
+  key: string
   target: RegieFixTarget
   scene: string
   lineIds: string[]
 }
 
-/** Alle Bilder des Films der Reihe nach. Dasselbe Bild auf mehreren Zeilen ist ein Bild. */
+/** Alle Bilder des Films der Reihe nach. Dasselbe Bild auf Zeilen hintereinander ist ein Bild. */
 export function filmSlides(dialog: SceneDialog & { sections: Array<{ title?: string; lines: DialogLine[] }> }, board: FilmStoryboard): FilmSlide[] {
   const out: FilmSlide[] = []
-  const byUrl = new Map<string, FilmSlide>()
+  // Folgt dem Film: ein neues Bild, sobald sich das Bild von der Zeile davor unterscheidet.
+  // Kommt dasselbe Bild später wieder, ist es ein eigenes Bild an seiner Stelle im Film.
+  let last: FilmSlide | undefined
   const panels = board.panels.filter((panel) => watchPicture(dialog, board, panel).url || panelHasStagePicture(panel))
   for (const panel of panels) {
     const scene = board.scenes.find((item) => item.id === panel.sceneId)
@@ -29,15 +33,15 @@ export function filmSlides(dialog: SceneDialog & { sections: Array<{ title?: str
     for (const line of lines) {
       const shot = watchPictureOnLine(dialog, board, panel, ids, line.id)
       if (!shot.url) continue
-      let slide = byUrl.get(shot.url)
+      let slide = last && last.url === shot.url ? last : undefined
       if (!slide) {
         const view = viewShotsOf(holder).find((item) => item.url === shot.url)
         const target: RegieFixTarget = view
           ? { kind: 'blickwinkel', panelId: holder?.id ?? panel.id, viewId: view.id }
           : { kind: 'grundbild', panelId: holder?.id ?? panel.id }
-        slide = { url: shot.url, target, scene: scene?.title || '', lineIds: [] }
-        byUrl.set(shot.url, slide)
+        slide = { url: shot.url, key: `${shot.url}#${line.id}`, target, scene: scene?.title || '', lineIds: [] }
         out.push(slide)
+        last = slide
       }
       if (!slide.lineIds.includes(line.id)) slide.lineIds.push(line.id)
     }
