@@ -6,6 +6,16 @@ import { languageName } from '../../shared/types'
 import { useI18n } from '../i18n/I18nContext'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 import { filmPlayState, type FilmPlayState } from './filmPlayState'
+import { storyWorkflow, type WorkflowState, type WorkflowStepId } from '../../shared/film-workflow'
+
+/** Der Stand eines Schritts als kleines Zeichen im Seitenmenü. */
+function stateMark(state: WorkflowState | undefined): string {
+  if (state === 'done') return '✓'
+  if (state === 'stale') return '↻'
+  if (state === 'error') return '!'
+  if (state === 'running') return '…'
+  return '○'
+}
 
 type Step = 'story' | 'dialog' | 'cast' | 'pictures' | 'mimic' | 'translate' | 'audio' | 'review' | 'practice'
 
@@ -70,6 +80,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
   const [titleReady, setTitleReady] = useState(controlled)
   const [edition, setEdition] = useState<{ source: string; target: string } | null>(null)
   const [playState, setPlayState] = useState<FilmPlayState | null>(null)
+  const [states, setStates] = useState<Partial<Record<WorkflowStepId, WorkflowState>>>({})
   const [series, setSeries] = useState<{ folderId: string; name: string } | null>(null)
   const loadedTitleRef = useRef(title ?? '')
 
@@ -97,6 +108,11 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
           target: dialog.targetLanguage || '',
         })
         setPlayState(filmPlayState(dialog))
+        try {
+          setStates(Object.fromEntries(storyWorkflow(dialog).steps.map((step) => [step.id, step.state])))
+        } catch {
+          setStates({})
+        }
         // Liegt die Folge in einer Serie, führt ein Link zur Serienbibel.
         if (dialog.folderId) {
           void api.ai
@@ -216,17 +232,40 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
     }
   }
 
-  const steps: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
-    { id: 'story', title: t('chrome.story'), icon: 'text' },
-    { id: 'dialog', title: t('chrome.dialog'), icon: 'dialog' },
+  const steps: Array<{ id: Step; title: string; icon: StoryPictogramName; state?: WorkflowStepId }> = [
+    { id: 'story', title: t('chrome.story'), icon: 'text', state: 'story' },
+    { id: 'dialog', title: t('chrome.dialog'), icon: 'dialog', state: 'story' },
     { id: 'cast', title: t('chrome.cast'), icon: 'person' },
-    { id: 'pictures', title: t('chrome.pictures'), icon: 'pictures' },
-    { id: 'mimic', title: t('chrome.mimic'), icon: 'mimic' },
-    { id: 'translate', title: t('chrome.translate'), icon: 'translate' },
-    { id: 'audio', title: t('chrome.audio'), icon: 'sound' },
+    { id: 'pictures', title: t('chrome.pictures'), icon: 'pictures', state: 'pictures' },
+    { id: 'mimic', title: t('chrome.mimic'), icon: 'mimic', state: 'mimic' },
+    { id: 'translate', title: t('chrome.translate'), icon: 'translate', state: 'translate' },
+    { id: 'audio', title: t('chrome.audio'), icon: 'sound', state: 'audio' },
+  ]
+  const after: Array<{ id: Step; title: string; icon: StoryPictogramName }> = [
     { id: 'review', title: t('chrome.review'), icon: 'check' },
     { id: 'practice', title: 'Üben', icon: 'game' },
   ]
+  const railLink = (step: { id: Step; title: string; icon: StoryPictogramName; state?: WorkflowStepId }) => {
+    const isActive = active === step.id
+    const state = step.state && dialogId ? states[step.state] : undefined
+    return (
+      <Link
+        key={step.id}
+        to={href(step.id)}
+        className={`film-rail-step${isActive ? ' is-active' : ''}`}
+        title={step.title}
+        aria-current={isActive ? 'page' : undefined}
+      >
+        <StoryPictogram name={step.icon} />
+        <span className="film-rail-caption">{step.title}</span>
+        {state ? (
+          <span className={`film-rail-mark is-${state}`} aria-label={state}>
+            {stateMark(state)}
+          </span>
+        ) : null}
+      </Link>
+    )
+  }
 
   return (
     <div className="film-project-shell">
@@ -234,7 +273,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
         <div className="film-project-bar">
           <div className="film-project-title-row">
             <label className="film-project-title">
-              <span className="film-project-title-label">{t('chrome.title')}</span>
+              <span className="film-project-title-label sr-only">{t('chrome.title')}</span>
               <input
                 className="film-title-input"
                 value={shownTitle}
@@ -254,7 +293,6 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
             >
               {busyDelete ? '…' : '×'}
             </button>
-          </div>
           {edition ? (
             <div className="film-lang-row">
               <span className="film-lang-chip">{editionLabel(edition.source, edition.target)}</span>
@@ -268,53 +306,34 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
               ) : null}
             </div>
           ) : null}
+          </div>
         </div>
       ) : null}
-      <nav className="story-workflow film-project-nav is-pictogram" aria-label={t('dashboard.title')}>
-        {steps.map((step) => {
-          const isActive = active === step.id
-          return (
-            <Link
-              key={step.id}
-              to={href(step.id)}
-              className={`story-workflow-step${isActive ? ' is-active' : ''}`}
-              title={step.title}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              <StoryPictogram name={step.icon} />
-              <span className="story-workflow-caption">{step.title}</span>
-            </Link>
-          )
-        })}
+      <nav className="film-rail" aria-label={t('dashboard.title')}>
+        {steps.map(railLink)}
+        <span className="film-rail-gap" />
         {dialogId ? (
           canPlay ? (
-            <Link
-              to={`/dialog/${dialogId}/slideshow`}
-              className="story-workflow-step film-nav-play"
-              title={playTitle}
-              aria-label={playTitle}
-            >
+            <Link to={`/dialog/${dialogId}/slideshow`} className="film-rail-step film-nav-play" title={playTitle} aria-label={playTitle}>
               <StoryPictogram name="play" />
-              <span className="story-workflow-caption">{t('chrome.play')}</span>
+              <span className="film-rail-caption">{t('chrome.play')}</span>
             </Link>
           ) : (
-            <span className="story-workflow-step film-nav-play is-disabled" title={playTitle} aria-disabled="true">
+            <span className="film-rail-step film-nav-play is-disabled" title={playTitle} aria-disabled="true">
               <StoryPictogram name="play" />
-              <span className="story-workflow-caption">{t('chrome.play')}</span>
+              <span className="film-rail-caption">{t('chrome.play')}</span>
             </span>
           )
         ) : null}
+        {after.map(railLink)}
         <Link
           to={dialogId ? `/library?dialog=${dialogId}` : '/library'}
-          className={`story-workflow-step film-nav-library${worldActive ? ' is-active' : ''}`}
+          className={`film-rail-step film-nav-library${worldActive ? ' is-active' : ''}`}
           title={t('chrome.library')}
           aria-current={worldActive ? 'page' : undefined}
         >
           <StoryPictogram name="world" />
-          <span className="story-workflow-caption">
-            <span className="film-nav-library-short">{t('chrome.catalog')}</span>
-            <span className="film-nav-library-long">{t('chrome.library')}</span>
-          </span>
+          <span className="film-rail-caption">{t('chrome.catalog')}</span>
         </Link>
       </nav>
     </div>

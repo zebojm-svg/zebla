@@ -47,7 +47,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="layout">
       {!isSlideshow && (
-        <header className="zebo-shell-header">
+        <header className="zebo-shell-header zebla-header-slim">
           <div className="zebo-shell-header__left">
             <Link to="/" className="zebo-tool-pill">
               <img src="/apple-touch-icon.png" alt="" className="zebo-tool-pill__icon" width={28} height={28} />
@@ -76,9 +76,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </nav>
               )}
               <div className="zebo-shell-header__right">
-                <Link to="/library" className="btn btn-story-studio btn-sm">
-                  {t('chrome.catalog')}
-                </Link>
                 <LanguageSwitcher className="lang-switcher--topbar" />
                 <a className="zebo-hub-link" href="https://zebotools.ch">
                   ← ZeboTools
