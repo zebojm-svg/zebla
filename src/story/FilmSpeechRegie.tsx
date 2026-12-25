@@ -147,6 +147,7 @@ export function FilmSpeechRegie({ dialog, onDialog }: Props) {
                         {item.thought ? ` (${t('speechRegie.thought')})` : ''}:
                       </strong>{' '}
                       «{item.text}» → <em>{item.delivery.how}</em>
+                      {item.delivery.cue ? <span className="muted"> («{item.delivery.cue}»)</span> : null}
                     </span>
                   </label>
                 </li>

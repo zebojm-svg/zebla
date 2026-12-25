@@ -226,6 +226,7 @@ async function speakLine(
           thought,
           deliveryVoiceSettings({ speechDelivery: line?.speechDelivery, thought }),
           shortLineContext(dialog, lineId, speechText, withContext),
+          line?.speechDelivery?.cue,
         )
         const seconds = mp3DurationSeconds(Uint8Array.from(Buffer.from(spoken.audioBase64, 'base64')))
         const accent = native.accent ? `, ${native.accent}` : ''

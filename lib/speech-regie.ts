@@ -24,12 +24,13 @@ import type { Dialog, DialogLine } from '../shared/types.js'
 const SYSTEM = `Du bist die Sprech-Regie eines Hörspiels für Sprachlernende (Bilder mit Untertiteln, die Stimmen sprechen die Zielsprache).
 Lies die ganze Folge im Zusammenhang und lege für jede Zeile fest, wie sie gesprochen wird.
 - how: kurz und deutsch, wie eine Regieanweisung («murmelt beiläufig», «flüstert aufgeregt», «ruhig erzählend»).
-- stability: 0.25 lebhaft und emotional … 0.9 ruhig und gleichmässig. Meist 0.4 bis 0.7.
-- style: Ausdrucksstärke 0 … 0.6. Meist 0 bis 0.3; hoch nur, wenn die Szene es wirklich verlangt.
+- stability: 0.2 lebhaft und emotional … 0.9 ruhig und gleichmässig. Meist 0.4 bis 0.7.
+- style: Ausdrucksstärke 0 … 0.8. Meist 0 bis 0.3; hoch nur, wenn die Szene es wirklich verlangt.
+- cue: kurzer Erzählsatz in der Zielsprache, wie im Roman direkt nach der Zeile («dit-elle, très surprise»). Das Sprachmodell liest Gefühl vor allem aus diesem Zusammenhang, nicht aus den Reglern; der Satz wird nicht ausgesprochen. Bei ruhigen, neutralen Zeilen leer lassen.
 - speed: 0.8 … 1.1. Für Lernende eher 0.9 bis 1.0.
 Natürlich bleiben, nicht übertreiben. Gedanken sind meist leise und beiläufig, wie vor sich hin gesprochen, nicht schwer oder dramatisch, ausser die Lage ist es wirklich.
 Der Erzähler spricht ruhig und klar. Achte darauf, was vorher passiert ist und wer mit wem spricht.
-Antworte nur mit JSON: {"summary": "ein, zwei Sätze, was dir aufgefallen ist", "lines": [{"n": 1, "how": "...", "stability": 0.5, "style": 0.1, "speed": 0.95}]}. Jede Zeile genau einmal, n wie angegeben.`
+Antworte nur mit JSON: {"summary": "ein, zwei Sätze, was dir aufgefallen ist", "lines": [{"n": 1, "how": "...", "stability": 0.5, "style": 0.1, "speed": 0.95, "cue": ""}]}. Jede Zeile genau einmal, n wie angegeben.`
 
 type Spoken = { line: DialogLine; scene: string }
 

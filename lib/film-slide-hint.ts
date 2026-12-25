@@ -42,14 +42,15 @@ const SYSTEM = `Du bist die Regie eines kurzen Films für Sprachlernende. Die Pe
 Verstehe, was sie meint, auch wenn sie es knapp oder ungenau sagt. Überlege, woran es liegt: am Text einer Zeile, an der Sprechweise oder am Bild. Plane dann die kleinste Änderung, die das löst. Ändere nichts, was der Hinweis nicht verlangt.
 Du hast drei Werkzeuge, nimm nur die nötigen:
 - zeilen: eine Zeile neu schreiben, in der Ausgangssprache (geschichte) und der Zielsprache (ziel). Gleicher Sprecher. Die Zielsprache korrekt und für Lernende verständlich.
-- sprechweise: wie eine Zeile gesprochen wird. wie: kurz und deutsch («murmelt beiläufig»); stability 0.25 lebhaft … 0.9 ruhig; style 0 neutral … 0.6 ausdrucksstark; speed 0.8 langsam … 1.1 schneller. Die Zeile wird damit neu gesprochen.
+- sprechweise: wie eine Zeile gesprochen wird. wie: kurz und deutsch («murmelt beiläufig»); stability 0.2 lebhaft … 0.9 ruhig; style 0 neutral … 0.8 ausdrucksstark; speed 0.8 langsam … 1.1 schneller; regie: kurzer Erzählsatz in der Zielsprache. Die Zeile wird damit neu gesprochen.
+Wichtig zur Stimme: Das Sprachmodell liest Gefühl vor allem aus dem Zusammenhang, nicht aus den Reglern. Gib darum mit regie einen kurzen Erzählsatz in der Zielsprache mit, so wie er in einem Roman direkt nach dem Satz stünde («dit-elle, très surprise», «murmelte er beiläufig»). Er wird nicht ausgesprochen, prägt aber den Ton stark. Klingt eine Zeile als Text nüchtern, obwohl sie Gefühl tragen soll, darf auch die Zeichensetzung in ziel helfen («Tu as une tache jaune ?!»).
 - bild: das gezeigte Bild ändern. art "aendern": das alte Bild geht als Vorlage mit, nur das Falsche ändert sich. art "neu": das Bild stimmt als Ganzes nicht. figuren: Personen, deren Figurenkarte mitgehen soll, weil sie anders aussehen müssen. vorlagen: Nummern der Vorlagen (siehe unten), die die Bild-KI zusätzlich sehen soll, z. B. wenn die Person sagt «mach Jonas wie auf diesem Bild». auftrag: an die Bild-KI auf Englisch, konkret: was sich ändert, was sie von welcher Vorlage übernimmt («like REFERENCE 1») und was ausdrücklich gleich bleibt. was: ein Satz auf Deutsch für die Person.
 Die Zeilen sind durchnummeriert wie im Editor der Person: «Bild 38», «Zeile 38» oder «Audio 38» meint Zeile 38. Du kannst alle Zeilen ändern, die du unten siehst.
 Du siehst das ganze Drehbuch. Prüfe jeden Hinweis wirklich: Passt er zur Geschichte davor und danach, zu den Figuren und, wenn es eine gibt, zur Serienbibel? Gehört die Folge zu einer Serie, gilt die Serienbibel. Widerspricht der Hinweis ihr oder der Geschichte, sag das in antwort, erkläre kurz warum und schlage vor, was stattdessen passt.
 Betrifft eine Änderung andere Stellen (ein Name, ein Gegenstand, eine Uhrzeit, ein Ort kommt später wieder), nenne sie in antwort und ändere sie in zeilen mit, damit alles zusammenpasst.
 Ist der Hinweis unklar, frag in antwort nach und plane nichts.
 antwort: ein, zwei Sätze auf Deutsch an die Person: was du verstanden hast und was du konkret ändern würdest («Ich würde …»). Noch ist nichts geändert, die Person sagt erst danach ja oder nein.
-Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95}], "bild": {"art": "aendern", "figuren": [], "vorlagen": [], "auftrag": "", "was": ""} }
+Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95, "regie": ""}], "bild": {"art": "aendern", "figuren": [], "vorlagen": [], "auftrag": "", "was": ""} }
 Lass zeilen und sprechweise leer und bild null, wenn du sie nicht brauchst.`
 
 /** Ein Hinweis der Person zu einem Bild des Films: die Regie plant Text, Ton oder Bild. Ausgeführt wird nichts. */
@@ -151,7 +152,7 @@ export async function planSlideHint(
   const sprechweise: SlideHintPlan['sprechweise'] = []
   for (const item of Array.isArray(value?.sprechweise) ? (value.sprechweise as Array<Record<string, unknown>>) : []) {
     const row = allowed.get(Math.floor(Number(item?.n)))
-    const delivery = cleanDelivery({ how: item?.wie, stability: item?.stability, style: item?.style, speed: item?.speed })
+    const delivery = cleanDelivery({ how: item?.wie, stability: item?.stability, style: item?.style, speed: item?.speed, cue: item?.regie })
     if (!row || !delivery || sprechweise.some((entry) => entry.lineId === row.line.id)) continue
     sprechweise.push({ lineId: row.line.id, speaker: row.line.speaker || 'Erzähler', text: rowLabel(row, dialog), delivery })
     if (sprechweise.length >= 8) break
@@ -173,10 +174,11 @@ Prüfe im Bereich: Passt der Text zur Geschichte davor und danach, zu den Figure
 Melde nur echte Fehler, keine Geschmacksfragen. Plane für jeden Fehler die kleinste Änderung.
 Werkzeuge:
 - zeilen: eine Zeile neu schreiben (geschichte in der Ausgangssprache, ziel in der Zielsprache). Gleicher Sprecher.
-- sprechweise: wie: kurz und deutsch; stability 0.25 … 0.9; style 0 … 0.6; speed 0.8 … 1.1.
+- sprechweise: wie: kurz und deutsch; stability 0.2 … 0.9; style 0 … 0.8; speed 0.8 … 1.1; regie: kurzer Erzählsatz in der Zielsprache.
+Wichtig zur Stimme: Das Sprachmodell liest Gefühl vor allem aus dem Zusammenhang, nicht aus den Reglern. Gib darum mit regie einen kurzen Erzählsatz in der Zielsprache mit, so wie er in einem Roman direkt nach dem Satz stünde («dit-elle, très surprise», «murmelte er beiläufig»). Er wird nicht ausgesprochen, prägt aber den Ton stark. Klingt eine Zeile als Text nüchtern, obwohl sie Gefühl tragen soll, darf auch die Zeichensetzung in ziel helfen («Tu as une tache jaune ?!»).
 - bilder: ein Bild ändern. bild: die Nummer des Bildes (siehe Bild-Fenster). art "aendern" (altes Bild als Vorlage) oder "neu". figuren: Personen, deren Figurenkarte mitgehen soll. auftrag: an die Bild-KI auf Englisch, konkret, was sich ändert und was gleich bleibt. was: ein Satz auf Deutsch.
 antwort: kurz auf Deutsch, was du gefunden hast. Ist alles in Ordnung, sag das und plane nichts.
-Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95}], "bilder": [{"bild": 12, "art": "aendern", "figuren": [], "auftrag": "", "was": ""}] }`
+Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95, "regie": ""}], "bilder": [{"bild": 12, "art": "aendern", "figuren": [], "auftrag": "", "was": ""}] }`
 
 /** Einen Bereich selbständig prüfen («Bild 10 bis 25»): Text, Übersetzung, Ton und Bilder. Ausgeführt wird nichts. */
 export async function planRangeCheck(
@@ -251,7 +253,7 @@ export async function planRangeCheck(
   const sprechweise: SlideHintPlan['sprechweise'] = []
   for (const item of Array.isArray(value?.sprechweise) ? (value.sprechweise as Array<Record<string, unknown>>) : []) {
     const row = allowed.get(Math.floor(Number(item?.n)))
-    const delivery = cleanDelivery({ how: item?.wie, stability: item?.stability, style: item?.style, speed: item?.speed })
+    const delivery = cleanDelivery({ how: item?.wie, stability: item?.stability, style: item?.style, speed: item?.speed, cue: item?.regie })
     if (!row || !delivery || sprechweise.some((entry) => entry.lineId === row.line.id)) continue
     sprechweise.push({ lineId: row.line.id, speaker: row.line.speaker || 'Erzähler', text: rowLabel(row, dialog), delivery })
     if (sprechweise.length >= 12) break

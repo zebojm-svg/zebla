@@ -143,6 +143,7 @@ function PlanView({ plan }: { plan: SlideHintPlan }) {
       {plan.sprechweise.map((entry) => (
         <p key={`s-${entry.lineId}`} className="abnahme-before">
           {entry.speaker} spricht neu: <strong>{entry.delivery.how}</strong>
+          {entry.delivery.cue ? <span className="muted"> («{entry.delivery.cue}»)</span> : null}
         </p>
       ))}
       {plan.bild ? (

@@ -13,6 +13,11 @@ export type SpeechDelivery = {
   style: number
   /** 0.8 langsam … 1.1 etwas schneller. */
   speed: number
+  /**
+   * Kurzer Erzählsatz in der Zielsprache, wie er im Roman nach der Zeile stünde («dit-elle, très surprise»).
+   * Geht an ElevenLabs als Zusammenhang danach, wird nicht gesprochen, prägt aber den Ton.
+   */
+  cue?: string
 }
 
 /** So sprach Zebla bisher jede Zeile. */
@@ -35,11 +40,13 @@ export function cleanDelivery(raw: unknown): SpeechDelivery | null {
   const item = raw as Record<string, unknown>
   const how = typeof item.how === 'string' ? item.how.trim().slice(0, 80) : ''
   if (!how) return null
+  const cue = typeof item.cue === 'string' ? item.cue.trim().replace(/\s+/g, ' ').slice(0, 100) : ''
   return {
     how,
-    stability: clamp(item.stability, 0.25, 0.9, NEUTRAL_DELIVERY.stability),
-    style: clamp(item.style, 0, 0.6, NEUTRAL_DELIVERY.style),
+    stability: clamp(item.stability, 0.2, 0.9, NEUTRAL_DELIVERY.stability),
+    style: clamp(item.style, 0, 0.8, NEUTRAL_DELIVERY.style),
     speed: clamp(item.speed, 0.8, 1.1, NEUTRAL_DELIVERY.speed),
+    ...(cue ? { cue } : {}),
   }
 }
 
@@ -48,7 +55,8 @@ export function sameDelivery(a: SpeechDelivery | null | undefined, b: SpeechDeli
   return (
     Math.abs(a.stability - b.stability) < 0.05 &&
     Math.abs(a.style - b.style) < 0.05 &&
-    Math.abs(a.speed - b.speed) < 0.03
+    Math.abs(a.speed - b.speed) < 0.03 &&
+    (a.cue ?? '') === (b.cue ?? '')
   )
 }
 

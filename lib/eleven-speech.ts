@@ -206,6 +206,8 @@ export async function elevenSpeakWithTimes(
   },
   /** Satz davor in derselben Sprache: hilft bei sehr kurzen Zeilen («Quatorze.»), die Sprache zu erkennen. */
   previousText?: string,
+  /** Erzählsatz danach («dit-elle, très surprise»): wird nicht gesprochen, gibt aber den Ton. */
+  nextText?: string,
 ): Promise<{ audioBase64: string; wordTimes: number[]; model: string }> {
   const key = process.env.ELEVENLABS_API_KEY?.trim()
   if (!key) throw new Error('Der Schlüssel für die Stimmen fehlt.')
@@ -217,6 +219,7 @@ export async function elevenSpeakWithTimes(
     const spoken = speakableCase(text)
     const sent = tags ? `${tags} ${spoken}` : spoken
     const before = model !== 'eleven_v3' && previousText?.trim() ? previousText.trim().slice(-300) : ''
+    const after = model !== 'eleven_v3' && nextText?.trim() ? nextText.trim().slice(0, 200) : ''
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`, {
       method: 'POST',
       headers: {
@@ -230,6 +233,7 @@ export async function elevenSpeakWithTimes(
         language_code: elevenLanguageCode(languageCode),
         // Nur der Satz davor in der Zielsprache, keine (deutsche) Regie.
         ...(before ? { previous_text: before } : {}),
+        ...(after ? { next_text: after } : {}),
         // Kein previous_text: Die Regie ist deutsch und gehört nicht in den Satzfluss.
         // So getestet: Das ältere Modell klingt ohne sie sauber aus.
         // Sprechweise aus der Sprech-Regie (Ruhe, Ausdruck, Tempo).
