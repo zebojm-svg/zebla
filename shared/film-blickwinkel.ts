@@ -32,6 +32,12 @@ export type StageViewShot = {
   hold?: boolean
   /** Die Regie hat das Bild geändert: so sah es vorher aus. «Verwerfen» holt es zurück. */
   previousUrl?: string
+  /** Eigene Kopie des Grundbilds für einige Zeilen: Die Regie hat nur dort etwas geändert. */
+  copy?: boolean
+  /** Zur Kopie gehört diese Marke, ab der wieder das Grundbild gilt. */
+  stopId?: string
+  /** Marke ohne Bild: Ab dieser Zeile gilt wieder das Grundbild. Wird nicht gemalt. */
+  stop?: boolean
 }
 
 /** Höchstens so viele neue Blickwinkel pro Szene. */
@@ -211,7 +217,9 @@ export function heldViewForLine(
   for (const view of viewShotsOf(holder)) {
     if (!view.hold) continue
     const from = orderedLineIds.indexOf(view.lineId)
-    if (from < 0 || from > at || from <= bestAt) continue
+    if (from < 0 || from > at || from < bestAt) continue
+    // Zwei Marken an derselben Zeile: die mit Bild gilt.
+    if (from === bestAt && !(view.url?.trim() && !best?.url?.trim())) continue
     best = view
     bestAt = from
   }
@@ -225,7 +233,7 @@ export function mergeViewShots(
   lineIds: string[],
   perScene = VIEWS_PER_SCENE,
 ): StageViewShot[] {
-  const kept = (previous ?? []).filter((view) => view.url?.trim() && lineIds.includes(view.lineId))
+  const kept = (previous ?? []).filter((view) => (view.url?.trim() || view.stop) && lineIds.includes(view.lineId))
   const out = [...kept]
   for (const view of planned) {
     if (out.length >= perScene) break
@@ -255,7 +263,7 @@ export function viewUrlForLine(
 
 /** Geplant, noch nicht gemalt und nicht zweimal abgelehnt. */
 export function openViewShots(holder: Pick<FilmStoryboardPanel, 'stageViewShots'> | undefined): StageViewShot[] {
-  return viewShotsOf(holder).filter((view) => !view.url?.trim() && !view.failed)
+  return viewShotsOf(holder).filter((view) => !view.url?.trim() && !view.failed && !view.stop)
 }
 
 export function writeViewShot(

@@ -19,7 +19,17 @@ export type RegieFixStep =
   | { tool: 'aussehen'; name: string; appearance: string; warum: string }
   | { tool: 'figur'; name: string; auftrag: string; warum: string }
   | { tool: 'raum'; placeKey: string; auftrag: string; warum: string }
-  | { tool: 'bild_aendern'; panelId: string; viewId?: string; figuren: string[]; auftrag: string; warum: string; vorlagen?: string[] }
+  | {
+      tool: 'bild_aendern'
+      panelId: string
+      viewId?: string
+      figuren: string[]
+      auftrag: string
+      warum: string
+      vorlagen?: string[]
+      /** Nur diese Zeilen bekommen das geänderte Bild (eigene Kopie); das Grundbild bleibt für die anderen. */
+      nurZeilen?: string[]
+    }
   | { tool: 'bild_neu'; panelId: string; viewId?: string; auftrag: string; warum: string }
 
 /** Andere Bilder mit demselben Fehler: nur ein Vorschlag, kein Schritt. */

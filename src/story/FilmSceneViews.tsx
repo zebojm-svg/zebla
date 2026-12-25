@@ -33,7 +33,7 @@ export function FilmSceneViews({ dialog, board, master, disabled, compact, confi
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
-  const views = viewShotsOf(master)
+  const views = viewShotsOf(master).filter((view) => !view.stop)
   const open = openViewShots(master)
   const anyPlanned = board.panels.some((panel) => viewShotsOf(panel).length > 0)
   // Mit Drehbuch kommen die Blickwinkel von dort, nicht aus einer eigenen Planung.

@@ -129,7 +129,7 @@ export async function planFilmViews(
       found.lineIds,
       fromScript ? SCRIPT_VIEWS_PER_SCENE : undefined,
     )
-    count += merged.filter((view) => !view.url).length
+    count += merged.filter((view) => !view.url && !view.stop).length
     next = {
       ...next,
       panels: next.panels.map((panel) =>

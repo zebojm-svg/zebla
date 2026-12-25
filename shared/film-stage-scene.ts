@@ -2130,20 +2130,27 @@ export function watchPictureOnLine(
   panel: FilmStoryboardPanel,
   lineIds: string[],
   lineId: string,
+  /** Intern: so, als gäbe es keine eigenen Kopien (für Ausschnitt und Kamera der Kopie). */
+  ignoreCopies = false,
 ): WatchStill {
   const lines = (dialog.sections ?? []).flatMap((section) => section.lines)
   const line = lines.find((item) => item.id === lineId)
   // Neuer Blickwinkel für genau diese Zeile: ganzes Bild. Von Hand gesetzter Ausschnitt geht vor.
   if (!frameSetByOwner(panel.stageFrame)) {
-    const holder = watchBase(dialog, board, panel.id)?.holder
-    const view = viewShotsOf(holder).find((item) => item.lineId === lineId && item.url?.trim())
-    if (view?.url) {
-      return { url: view.url.trim(), frame: { kind: 'schulter', name: view.people[0], x: 0, y: 0, w: 1, h: 1 } }
-    }
+    const base = watchBase(dialog, board, panel.id)
+    const holder = base?.holder
+    const views = viewShotsOf(holder).filter((item) => !ignoreCopies || !item.copy)
+    const view = views.find((item) => item.lineId === lineId && item.url?.trim())
     // Bild-Marke aus dem Drehbuch: Das Bild bleibt stehen, bis die nächste Marke kommt.
-    const held = heldViewForLine(holder, lines.map((item) => item.id), lineId)
-    if (held?.url?.trim()) {
-      return { url: held.url.trim(), frame: { kind: 'schulter', name: held.people[0], x: 0, y: 0, w: 1, h: 1 } }
+    const held = view ? undefined : heldViewForLine({ stageViewShots: views }, lines.map((item) => item.id), lineId)
+    const pick = view?.url?.trim() ? view : held?.url?.trim() ? held : undefined
+    if (pick?.url) {
+      // Eigene Kopie des Grundbilds: gleicher Ausschnitt und gleiche Kamera wie das Grundbild, nur das andere Bild.
+      if (pick.copy && !ignoreCopies) {
+        const under = watchPictureOnLine(dialog, board, panel, lineIds, lineId, true)
+        if (under.url && base?.url && under.url === base.url) return { ...under, url: pick.url.trim() }
+      }
+      return { url: pick.url.trim(), frame: { kind: 'schulter', name: pick.people[0], x: 0, y: 0, w: 1, h: 1 } }
     }
   }
   const presentThink = planPeopleOf(dialog, board, panel.id).filter(
