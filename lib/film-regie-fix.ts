@@ -128,6 +128,7 @@ function overview(dialog: Dialog, board: FilmStoryboard): string {
       const row = rows.find((item) => item.panelId === masterId)
       const who = row?.people.map((person) => person.name).join(', ') || '–'
       const views = viewShotsOf(holder)
+        .filter((view) => !view.stop)
         .map((view) => `  - Blickwinkel viewId=${view.id}: ${view.label} · Personen: ${view.people.join(', ') || '–'} · gemalt: ${view.url ? 'ja' : 'nein'}`)
         .join('\n')
       return `- Bild ${index + 1} panelId=${masterId}: Ort ${placeOf(dialog, board, holder).label} · Personen: ${who} · Grundbild: ${shownBaseUrl(holder) ? 'ja' : 'nein'}${views ? `\n${views}` : ''}`
@@ -339,6 +340,44 @@ export async function runRegieStep(
       return { stageViewShots: writeViewShot(viewShotsOf(fresh), viewId, { url, failed: false, previousUrl }) }
     })
   }
+  // Nur hier: Diese Zeilen bekommen eine eigene Kopie, das Grundbild bleibt für die anderen Stellen.
+  const order = dialog.sections.flatMap((section) => section.lines.map((line) => line.id))
+  const only = (Array.isArray(step.nurZeilen) ? step.nurZeilen : [])
+    .filter((id): id is string => typeof id === 'string' && order.includes(id))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+  if (only.length) {
+    const first = only[0]!
+    const next = order[order.indexOf(only[only.length - 1]!) + 1]
+    return savePanelPatch(dialogId, userId, holder.id, profile, (fresh) => {
+      let views = viewShotsOf(fresh)
+      const old = views.find((item) => item.copy && item.lineId === first)
+      const copyId = old?.id ?? `kopie-${randomUUID()}`
+      let stopId = old?.stopId
+      // Ab der Zeile danach wieder das Grundbild, ausser dort beginnt schon ein anderes Bild.
+      if (!stopId && next && !views.some((item) => item.hold && item.lineId === next)) {
+        stopId = `halt-${randomUUID()}`
+        views = [
+          ...views,
+          { id: stopId, lineId: next, art: 'schulter', people: [], label: 'Ab hier wieder das Grundbild', camera: '', hold: true, stop: true },
+        ]
+      }
+      const copy: StageViewShot = {
+        id: copyId,
+        lineId: first,
+        art: 'schulter',
+        people: [],
+        label: 'Eigene Kopie (Regie)',
+        camera: '',
+        url,
+        hold: true,
+        copy: true,
+        previousUrl: old?.previousUrl || shownBaseUrl(fresh),
+        ...(stopId ? { stopId } : {}),
+      }
+      views = old ? views.map((item) => (item.id === copyId ? copy : item)) : [...views, copy]
+      return { stageViewShots: views }
+    })
+  }
   // Grundbild: als Vorschlag, die Person übernimmt oder verwirft wie gewohnt.
   return savePanelPatch(dialogId, userId, holder.id, profile, () => ({ stageSceneBasePendingUrl: url }))
 }
@@ -363,6 +402,10 @@ export async function settleRegiePicture(
   const viewId = target.viewId
   return savePanelPatch(dialogId, userId, pending.holderId, profile, (fresh) => {
     const old = viewShotsOf(fresh).find((item) => item.id === viewId)
+    // Eigene Kopie verworfen: Kopie und ihre Marke fallen weg, dort gilt wieder das Grundbild.
+    if (!keep && old?.copy) {
+      return { stageViewShots: viewShotsOf(fresh).filter((item) => item.id !== viewId && item.id !== old.stopId) }
+    }
     const patch = keep ? { previousUrl: undefined } : { url: old?.previousUrl || old?.url, previousUrl: undefined }
     return { stageViewShots: writeViewShot(viewShotsOf(fresh), viewId, patch) }
   })

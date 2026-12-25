@@ -8353,3 +8353,8 @@ html[dir='rtl'] .slideshow-topbar {
   margin-top: 0.5rem;
   font-size: 1rem;
 }
+
+/* Handy-Einblendung auch im Editor */
+.slide-stepper-window {
+  container-type: size;
+}

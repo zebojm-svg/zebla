@@ -45,12 +45,13 @@ Du hast drei Werkzeuge, nimm nur die nötigen:
 - sprechweise: wie eine Zeile gesprochen wird. wie: kurz und deutsch («murmelt beiläufig»); stability 0.2 lebhaft … 0.9 ruhig; style 0 neutral … 0.8 ausdrucksstark; speed 0.8 langsam … 1.1 schneller; regie: kurzer Erzählsatz in der Zielsprache. Die Zeile wird damit neu gesprochen.
 Wichtig zur Stimme: Das Sprachmodell liest Gefühl vor allem aus dem Zusammenhang, nicht aus den Reglern. Gib darum mit regie einen kurzen Erzählsatz in der Zielsprache mit, so wie er in einem Roman direkt nach dem Satz stünde («dit-elle, très surprise», «murmelte er beiläufig»). Er wird nicht ausgesprochen, prägt aber den Ton stark. Klingt eine Zeile als Text nüchtern, obwohl sie Gefühl tragen soll, darf auch die Zeichensetzung in ziel helfen («Tu as une tache jaune ?!»).
 - bild: das gezeigte Bild ändern. art "aendern": das alte Bild geht als Vorlage mit, nur das Falsche ändert sich. art "neu": das Bild stimmt als Ganzes nicht. figuren: Personen, deren Figurenkarte mitgehen soll, weil sie anders aussehen müssen. vorlagen: Nummern der Vorlagen (siehe unten), die die Bild-KI zusätzlich sehen soll, z. B. wenn die Person sagt «mach Jonas wie auf diesem Bild». auftrag: an die Bild-KI auf Englisch, konkret: was sich ändert, was sie von welcher Vorlage übernimmt («like REFERENCE 1») und was ausdrücklich gleich bleibt. was: ein Satz auf Deutsch für die Person.
+Ein Grundbild zeigt der Film oft an mehreren Stellen. Eine Änderung am Bild gilt dann überall mit. Steht unten, wo dasselbe Bild sonst noch vorkommt, überlege, ob die Änderung dort auch stimmt (wer ist dort schon da, was ist dort passiert). Stimmt sie nur hier, setze geltung "nur_hier": Dann bekommen nur die Zeilen auf diesem Bild eine eigene, geänderte Kopie, und die anderen Stellen bleiben. Sonst geltung "ueberall". Sag in antwort, wofür du dich entschieden hast.
 Die Zeilen sind durchnummeriert wie im Editor der Person: «Bild 38», «Zeile 38» oder «Audio 38» meint Zeile 38. Du kannst alle Zeilen ändern, die du unten siehst.
 Du siehst das ganze Drehbuch. Prüfe jeden Hinweis wirklich: Passt er zur Geschichte davor und danach, zu den Figuren und, wenn es eine gibt, zur Serienbibel? Gehört die Folge zu einer Serie, gilt die Serienbibel. Widerspricht der Hinweis ihr oder der Geschichte, sag das in antwort, erkläre kurz warum und schlage vor, was stattdessen passt.
 Betrifft eine Änderung andere Stellen (ein Name, ein Gegenstand, eine Uhrzeit, ein Ort kommt später wieder), nenne sie in antwort und ändere sie in zeilen mit, damit alles zusammenpasst.
 Ist der Hinweis unklar, frag in antwort nach und plane nichts.
 antwort: ein, zwei Sätze auf Deutsch an die Person: was du verstanden hast und was du konkret ändern würdest («Ich würde …»). Noch ist nichts geändert, die Person sagt erst danach ja oder nein.
-Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95, "regie": ""}], "bild": {"art": "aendern", "figuren": [], "vorlagen": [], "auftrag": "", "was": ""} }
+Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95, "regie": ""}], "bild": {"art": "aendern", "geltung": "ueberall", "figuren": [], "vorlagen": [], "auftrag": "", "was": ""} }
 Lass zeilen und sprechweise leer und bild null, wenn du sie nicht brauchst.`
 
 /** Ein Hinweis der Person zu einem Bild des Films: die Regie plant Text, Ton oder Bild. Ausgeführt wird nichts. */
@@ -80,6 +81,8 @@ export async function planSlideHint(
   const mentioned = mentionedNumbers(hint)
   for (const n of mentioned) near.add(n)
   const context = rows.filter((row) => near.has(row.n) && !onSlide.has(row.line.id))
+  // Wo der Film dasselbe Bild sonst noch zeigt: Eine Änderung gälte dort mit.
+  const elsewhere = slide && board ? sameUrlElsewhere(filmSlides(dialog, board), slide, rows) : []
   // Vorlagen: angehängte Bilder, eigene Bilder und die Bilder der genannten Nummern.
   const vorlagen: Array<{ label: string; url: string }> = []
   const addVorlage = (label: string, url: string) => {
@@ -128,6 +131,7 @@ export async function planSlideHint(
     `Szene: ${slide?.scene || hit[0]!.scene}`,
     `Das ganze Drehbuch:\n${rows.map(label).join('\n')}`,
     `Zeilen auf diesem Bild:\n${hit.map(label).join('\n')}`,
+    elsewhere.length ? `Dasselbe Bild zeigt der Film auch bei: Zeile ${ranges(elsewhere)}.` : '',
     context.length ? `Zeilen davor und danach:\n${context.map(label).join('\n')}` : '',
     `Hinweis der Person: ${hint}`,
   ]
@@ -157,7 +161,8 @@ export async function planSlideHint(
     sprechweise.push({ lineId: row.line.id, speaker: row.line.speaker || 'Erzähler', text: rowLabel(row, dialog), delivery })
     if (sprechweise.length >= 8) break
   }
-  const bild = slide && value?.bild ? pictureStep(value.bild, slide.target, cast, shownVorlagen.map((item) => item.url)) : null
+  const bild =
+    slide && value?.bild ? pictureStep(value.bild, slide.target, cast, shownVorlagen.map((item) => item.url), slide.lineIds) : null
   return {
     plan: {
       antwort: text(value?.antwort, 800) || 'Die Regie hat nichts dazu gesagt.',
@@ -177,8 +182,9 @@ Werkzeuge:
 - sprechweise: wie: kurz und deutsch; stability 0.2 … 0.9; style 0 … 0.8; speed 0.8 … 1.1; regie: kurzer Erzählsatz in der Zielsprache.
 Wichtig zur Stimme: Das Sprachmodell liest Gefühl vor allem aus dem Zusammenhang, nicht aus den Reglern. Gib darum mit regie einen kurzen Erzählsatz in der Zielsprache mit, so wie er in einem Roman direkt nach dem Satz stünde («dit-elle, très surprise», «murmelte er beiläufig»). Er wird nicht ausgesprochen, prägt aber den Ton stark. Klingt eine Zeile als Text nüchtern, obwohl sie Gefühl tragen soll, darf auch die Zeichensetzung in ziel helfen («Tu as une tache jaune ?!»).
 - bilder: ein Bild ändern. bild: die Nummer des Bildes (siehe Bild-Fenster). art "aendern" (altes Bild als Vorlage) oder "neu". figuren: Personen, deren Figurenkarte mitgehen soll. auftrag: an die Bild-KI auf Englisch, konkret, was sich ändert und was gleich bleibt. was: ein Satz auf Deutsch.
+Ein Grundbild zeigt der Film oft an mehreren Stellen. Eine Änderung am Bild gilt dann überall mit. Steht unten, wo dasselbe Bild sonst noch vorkommt, überlege, ob die Änderung dort auch stimmt (wer ist dort schon da, was ist dort passiert). Stimmt sie nur hier, setze geltung "nur_hier": Dann bekommen nur die Zeilen auf diesem Bild eine eigene, geänderte Kopie, und die anderen Stellen bleiben. Sonst geltung "ueberall". Sag in antwort, wofür du dich entschieden hast.
 antwort: kurz auf Deutsch, was du gefunden hast. Ist alles in Ordnung, sag das und plane nichts.
-Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95, "regie": ""}], "bilder": [{"bild": 12, "art": "aendern", "figuren": [], "auftrag": "", "was": ""}] }`
+Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95, "regie": ""}], "bilder": [{"bild": 12, "art": "aendern", "geltung": "ueberall", "figuren": [], "auftrag": "", "was": ""}] }`
 
 /** Einen Bereich selbständig prüfen («Bild 10 bis 25»): Text, Übersetzung, Ton und Bilder. Ausgeführt wird nichts. */
 export async function planRangeCheck(
@@ -219,7 +225,11 @@ export async function planRangeCheck(
     images.push({ mimeType: 'image/jpeg', data })
     shown.push(item)
     const nums = item.slide.lineIds.map((id) => nOf.get(id)).filter((n): n is number => n !== undefined)
-    windowLabels.push(`Bild-Fenster ${images.length} = Bild ${item.n} (Zeilen ${Math.min(...nums)}–${Math.max(...nums)})`)
+    const other = sameUrlElsewhere(filmSlides(dialog, board!), item.slide, rows)
+    windowLabels.push(
+      `Bild-Fenster ${images.length} = Bild ${item.n} (Zeilen ${Math.min(...nums)}–${Math.max(...nums)})` +
+        (other.length ? `; dasselbe Bild zeigt der Film auch bei Zeile ${ranges(other)}` : ''),
+    )
   }
   const cast = board ? storyFigureNames(dialog, board) : []
   const figures = cast.map((name) => `- ${name}: ${appearanceForPaint(dialog, name) || 'kein Aussehen notiert'}`).join('\n')
@@ -264,7 +274,7 @@ export async function planRangeCheck(
     const lineId = rows.find((row) => row.n === n)?.line.id
     const hitWindow = shown.find((entry) => entry.n === n) ?? shown.find((entry) => lineId && entry.slide.lineIds.includes(lineId))
     if (!hitWindow || bilder.some((entry) => entry.n === hitWindow.n)) continue
-    const step = pictureStep(item, hitWindow.slide.target, cast)
+    const step = pictureStep(item, hitWindow.slide.target, cast, [], hitWindow.slide.lineIds)
     if (step) bilder.push({ n: hitWindow.n, url: hitWindow.slide.url, ...step })
     if (bilder.length >= 4) break
   }
@@ -276,4 +286,34 @@ export async function planRangeCheck(
       ...(bilder.length ? { bilder } : {}),
     },
   }
+}
+
+/** Nummern der Zeilen, die dasselbe Bild an anderer Stelle im Film zeigen. */
+function sameUrlElsewhere(all: ReturnType<typeof filmSlides>, slide: ReturnType<typeof filmSlides>[number], rows: Row[]): number[] {
+  const nOf = new Map(rows.map((row) => [row.line.id, row.n]))
+  const mine = new Set(slide.lineIds)
+  return all
+    .filter((item) => item.url === slide.url)
+    .flatMap((item) => item.lineIds)
+    .filter((id) => !mine.has(id))
+    .map((id) => nOf.get(id))
+    .filter((n): n is number => n !== undefined)
+    .sort((a, b) => a - b)
+}
+
+/** «8–16, 30» statt einer langen Liste. */
+function ranges(numbers: number[]): string {
+  const out: string[] = []
+  let start = numbers[0]
+  let prev = numbers[0]
+  for (const n of [...numbers.slice(1), Number.NaN]) {
+    if (n === prev! + 1) {
+      prev = n
+      continue
+    }
+    if (start !== undefined) out.push(start === prev ? String(start) : `${start}–${prev}`)
+    start = n
+    prev = n
+  }
+  return out.join(', ')
 }

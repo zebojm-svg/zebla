@@ -234,8 +234,8 @@ function boxTransformStyle(box: { left: number; top: number; width: number; heig
   }
 }
 
-/** Handy über dem Bild: die Nachrichten dieser Szene bis jetzt, die neueste unten. */
-function PhoneOverlay({
+/** Handy über dem Bild: die Nachrichten dieser Szene bis jetzt, die neueste unten. Auch der Editor zeigt es so. */
+export function PhoneOverlay({
   messages,
   currentId,
   showTranslation,

@@ -19,7 +19,7 @@ import {
 import { shotDurationMs } from '../../shared/film-kamera-regie'
 import { lineIsThought } from '../../shared/thought'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
-import { SceneZoom } from '../pages/SlideshowPage'
+import { PhoneOverlay, SceneZoom } from '../pages/SlideshowPage'
 import { PictureZoom, RegiePendingChoice } from './RegiePendingChoice'
 import { runAudioEnsurePass } from './runAudioEnsurePass'
 import { createPortal } from 'react-dom'
@@ -532,6 +532,14 @@ function Stage({ dialog, item, prefs, playing }: { dialog: Dialog; item: FilmLin
   const story = lineStoryText(item.line)
   const target = lineTargetText(item.line, dialog.targetLanguage, dialog.sourceLanguage)
   const thought = lineIsThought(item.line)
+  // Handy-Einblendung wie beim Abspielen: die Nachrichten dieser Szene bis zu dieser Zeile.
+  const phone = (() => {
+    if (!item.line.onScreen) return []
+    const sec = dialog.sections.find((section) => section.lines.some((line) => line.id === item.line.id))
+    if (!sec) return []
+    const upTo = sec.lines.slice(0, sec.lines.findIndex((line) => line.id === item.line.id) + 1)
+    return upTo.filter((line) => line.onScreen).slice(-4)
+  })()
   return (
     <div className="slide-stepper-player">
       <div className="slide-stepper-window">
@@ -547,6 +555,9 @@ function Stage({ dialog, item, prefs, playing }: { dialog: Dialog; item: FilmLin
         ) : (
           <span className="slide-stepper-nopic">Zu dieser Zeile gibt es noch kein Bild.</span>
         )}
+        {phone.length ? (
+          <PhoneOverlay key={phone[0]?.id} messages={phone} currentId={item.line.id} showTranslation={prefs.native} />
+        ) : null}
         <span className="slide-stepper-number">Bild {item.n}</span>
         {item.url ? (
           <button type="button" className="slide-stepper-full" title="Ganzes Bild gross anschauen" onClick={() => setZoom(true)}>

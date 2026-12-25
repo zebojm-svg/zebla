@@ -165,6 +165,8 @@ export function pictureStep(
   target: RegieFixTarget,
   cast: string[],
   vorlagenUrls: string[] = [],
+  /** Die Zeilen auf diesem Bild: bei geltung «nur_hier» bekommen nur sie eine eigene Kopie. */
+  onlyLines: string[] = [],
 ): { step: RegieFixStep; plan: string } | null {
   if (!raw || typeof raw !== 'object') return null
   if (target.kind !== 'grundbild' && target.kind !== 'blickwinkel') return null
@@ -178,13 +180,26 @@ export function pictureStep(
     .map((item) => vorlagenUrls[Math.floor(Number(item)) - 1] ?? '')
     .filter((url, index, all) => url && all.indexOf(url) === index)
     .slice(0, 3)
+  // Nur hier: eine eigene Kopie des Grundbilds für diese Zeilen, geändert (nicht neu gemalt).
+  const onlyHere = target.kind === 'grundbild' && row.geltung === 'nur_hier' && onlyLines.length > 0
   // Mit Vorlage wird geändert, nicht neu gemalt: nur «ändern» nimmt Vorlagen mit.
-  if (row.art === 'neu' && !vorlagen.length) return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
+  if (row.art === 'neu' && !vorlagen.length && !onlyHere) return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
   const figuren = (Array.isArray(row.figuren) ? row.figuren : [])
     .map((name) => cast.find((known) => known.toLowerCase() === text(name, 60).toLowerCase()) ?? '')
     .filter(Boolean)
     .slice(0, 3)
-  return { step: { tool: 'bild_aendern', ...where, figuren, auftrag, warum: plan, ...(vorlagen.length ? { vorlagen } : {}) }, plan }
+  return {
+    step: {
+      tool: 'bild_aendern',
+      ...where,
+      figuren,
+      auftrag,
+      warum: plan,
+      ...(vorlagen.length ? { vorlagen } : {}),
+      ...(onlyHere ? { nurZeilen: onlyLines.slice(0, 60) } : {}),
+    },
+    plan: onlyHere ? `${plan} (nur hier, eigene Kopie)`.trim() : plan,
+  }
 }
 
 function median(values: number[]): number {
