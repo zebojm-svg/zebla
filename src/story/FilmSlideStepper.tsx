@@ -58,7 +58,7 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
   if (!slide) return null
   return (
     <SlideCard
-      key={slide.url}
+      key={slide.key}
       dialog={dialog}
       board={board}
       onDialog={onDialog}
@@ -171,7 +171,7 @@ function SlideCard({ dialog, board, onDialog, slide, at, count, onGo, playing, o
     setError('')
     setDone('')
     try {
-      const result = await api.ai.filmSlideHint(dialog.id, slide.url, history.current)
+      const result = await api.ai.filmSlideHint(dialog.id, slide.url, history.current, slide.lineIds[0])
       setPlan(result.plan)
       setNote('')
       setReply('')

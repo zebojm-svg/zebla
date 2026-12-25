@@ -27,13 +27,15 @@ export async function planSlideHint(
   userId: string,
   slideUrl: string,
   note: string,
+  firstLineId?: string,
 ): Promise<{ plan: SlideHintPlan }> {
   const dialog = await getDialog(dialogId, userId)
   if (!dialog) throw new Error('Die Geschichte wurde nicht gefunden.')
   const hint = note.replace(/\s+/g, ' ').trim().slice(0, 2000)
   if (!hint) throw new Error('Der Hinweis ist leer.')
   const board = isFilmStoryboard(dialog.filmStoryboard) ? dialog.filmStoryboard : null
-  const slide = board ? filmSlides(dialog, board).find((item) => item.url === slideUrl) : undefined
+  const slides = board ? filmSlides(dialog, board).filter((item) => item.url === slideUrl) : []
+  const slide = slides.find((item) => firstLineId && item.lineIds[0] === firstLineId) ?? slides[0]
   const rows = filmRows(dialog)
   const onSlide = new Set(slide?.lineIds ?? [])
   const hit = rows.filter((row) => onSlide.has(row.line.id))

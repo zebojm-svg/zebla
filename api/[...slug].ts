@@ -3351,14 +3351,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-slide-hint' && req.method === 'POST') {
       const user = await requireAuth(req)
       await gateAi(user.uid)
-      const { dialogId, url, note } = req.body as { dialogId?: string; url?: string; note?: string }
+      const { dialogId, url, note, lineId } = req.body as { dialogId?: string; url?: string; note?: string; lineId?: string }
       if (!dialogId?.trim() || !url?.trim() || typeof note !== 'string' || !note.trim()) {
         res.status(400).json({ error: 'dialogId, Bild und Hinweis fehlen.' })
         return
       }
       try {
         const { planSlideHint } = await import('../lib/film-slide-hint.js')
-        res.json(await planSlideHint(dialogId.trim(), user.uid, url.trim(), note))
+        res.json(await planSlideHint(dialogId.trim(), user.uid, url.trim(), note, typeof lineId === 'string' ? lineId : undefined))
       } catch (err) {
         sendError(res, err)
       }
