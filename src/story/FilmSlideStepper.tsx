@@ -23,6 +23,9 @@ import { runAudioEnsurePass } from './runAudioEnsurePass'
 import { createPortal } from 'react-dom'
 import { useWorkspaceChatSlot } from './workspaceChatSlot'
 
+const EMBED_WIDTH = 960
+const EMBED_HEIGHT = 640
+
 type Props = {
   dialog: Dialog
   /** Noch keine Bilder: der Editor läuft trotzdem, mit Untertitel und Ton. */
@@ -259,12 +262,33 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
   }, [count])
 
   const [src] = useState(() => `/dialog/${encodeURIComponent(dialog.id)}/slideshow?embed=1`)
+  // Das Abspielen sieht immer aus wie am Computer: fest 960 Pixel breit, verkleinert auf die Spalte.
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const measure = () => setScale(Math.min(1.4, Math.max(0.3, box.clientWidth / EMBED_WIDTH)))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
 
   if (!cur) return null
 
   const stage = (
     <div className="slide-stepper-player">
-      <iframe ref={frameRef} className="slide-stepper-embed" src={src} title="Abspielen" allow="autoplay; fullscreen; screen-wake-lock" />
+      <div ref={boxRef} className="slide-stepper-embed-box" style={{ height: EMBED_HEIGHT * scale }}>
+        <iframe
+          ref={frameRef}
+          className="slide-stepper-embed"
+          src={src}
+          title="Abspielen"
+          allow="autoplay; fullscreen; screen-wake-lock"
+          style={{ width: EMBED_WIDTH, height: EMBED_HEIGHT, transform: `scale(${scale})` }}
+        />
+      </div>
     </div>
   )
   const controls = (
@@ -713,19 +737,45 @@ function GroupCard({ dialog, board, onDialog, slides, pictures, item, stage, con
               <button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void apply()}>
                 Ja, so machen · {formatCostAbout(planRappen(plan), t)}
               </button>
-            ) : null}
+            ) : (
+              // Die Regie hat nur geantwortet oder zurückgefragt: annehmen oder bei der eigenen Idee bleiben.
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={Boolean(busy)}
+                  onClick={() => void ask('Ja, mach es so, wie du vorschlägst. Plane die Änderung jetzt konkret.')}
+                >
+                  Vorschlag der Regie annehmen · {formatCostAbout(SLIDE_HINT_RAPPEN, t)}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={Boolean(busy)}
+                  onClick={() => void ask('Mach es trotzdem so, wie ich es zuerst gesagt habe. Plane die Änderung jetzt konkret.')}
+                >
+                  Trotzdem wie ich wollte · {formatCostAbout(SLIDE_HINT_RAPPEN, t)}
+                </button>
+              </>
+            )}
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-ghost"
               disabled={Boolean(busy)}
+              title="Nichts wird geändert"
               onClick={() => {
                 setPlan(null)
                 history.current = ''
               }}
             >
-              Nein
+              Abbrechen
             </button>
           </div>
+          <p className="muted slide-stepper-plan-note">
+            {planIsEmpty(plan)
+              ? 'Die Regie ändert noch nichts. Nimmst du ihren Vorschlag an oder bleibst bei deiner Idee, plant sie die Änderung; dann siehst du genau, was passiert, und sagst nochmals Ja.'
+              : 'Erst «Ja, so machen» ändert etwas. «Abbrechen» lässt alles, wie es ist.'}
+          </p>
           <label className="slide-stepper-hint">
             <span className="muted">Anders machen: sag der Regie, was nicht passt</span>
             <textarea
