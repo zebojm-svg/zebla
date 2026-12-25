@@ -1592,6 +1592,12 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, fixes }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmSlideHint: (dialogId: string, url: string, note: string) =>
+      request<{ plan: import('../../shared/film-slides').SlideHintPlan }>(
+        '/film-slide-hint',
+        { method: 'POST', body: JSON.stringify({ dialogId, url, note }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmAbnahmeReply: (
       dialogId: string,
       finding: Pick<import('../../shared/film-abnahme').AbnahmeFinding, 'kind' | 'problem' | 'lineIds' | 'fix' | 'before'>,

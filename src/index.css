@@ -7708,3 +7708,63 @@ html[dir='rtl'] .slideshow-topbar {
   height: 2rem;
   margin-top: 0.25rem;
 }
+
+/* Tab «Dialog»: der Film Bild für Bild */
+.slide-stepper-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.slide-stepper-head .muted {
+  flex: 1;
+}
+.slide-stepper-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 800px) {
+  .slide-stepper-body {
+    grid-template-columns: 1fr;
+  }
+}
+.slide-stepper-picture,
+.slide-stepper-body .abnahme-picture {
+  width: 100%;
+  border-radius: 8px;
+}
+.slide-stepper-picture img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.slide-stepper-lines {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.6rem;
+  max-height: 32rem;
+  overflow-y: auto;
+}
+.slide-stepper-lines audio {
+  width: 100%;
+  height: 2rem;
+  margin-top: 0.25rem;
+}
+.slide-stepper-plan,
+.slide-stepper-ask {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.slide-stepper-hint {
+  display: grid;
+  gap: 0.25rem;
+}
+.line-list-wrap > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
