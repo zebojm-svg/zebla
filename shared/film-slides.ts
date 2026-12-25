@@ -1,12 +1,12 @@
-import { viewShotsOf } from './film-blickwinkel'
-import type { RegieFixStep, RegieFixTarget } from './film-regie-fix'
-import type { SpeechDelivery } from './speech-delivery'
-import { watchBase, watchPicture, watchPictureOnLine, type SceneDialog, type StageFrame, type WatchMotion } from './film-stage-scene'
-import { lineStoryText } from './film-dialog-native'
-import { panelHasStagePicture } from './film-still-arrange'
-import { dialogLinesOnPanel, type FilmStoryboard } from './film-storyboard'
-import { PRICE_RAPPEN } from './price-table'
-import type { DialogLine } from './types'
+import { viewShotsOf } from './film-blickwinkel.js'
+import type { RegieFixStep, RegieFixTarget } from './film-regie-fix.js'
+import type { SpeechDelivery } from './speech-delivery.js'
+import { watchBase, watchPicture, watchPictureOnLine, type SceneDialog, type StageFrame, type WatchMotion } from './film-stage-scene.js'
+import { lineStoryText } from './film-dialog-native.js'
+import { panelHasStagePicture } from './film-still-arrange.js'
+import { dialogLinesOnPanel, type FilmStoryboard } from './film-storyboard.js'
+import { PRICE_RAPPEN } from './price-table.js'
+import type { DialogLine } from './types.js'
 
 /** Ein Bild im Film, so wie es beim Abspielen zu sehen ist, mit den Zeilen, die dabei laufen. */
 export type FilmSlide = {
