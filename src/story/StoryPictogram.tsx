@@ -1,5 +1,6 @@
 export type StoryPictogramName =
   | 'text'
+  | 'game'
   | 'pictures'
   | 'play'
   | 'world'
@@ -57,6 +58,10 @@ const ICONS: Record<StoryPictogramName, { label: string; path: string }> = {
   mimic: {
     label: 'Mimik',
     path: 'M12 20a8 8 0 100-16 8 8 0 000 16zM8.5 10h.01M15.5 10h.01M8.5 14.5c1.2 1.5 5.8 1.5 7 0',
+  },
+  game: {
+    label: 'Üben',
+    path: 'M7 9h10a4 4 0 014 4v1a3 3 0 01-5.5 1.6L14.5 14h-5l-1 1.6A3 3 0 013 14v-1a4 4 0 014-4zM8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01',
   },
   dialog: {
     label: 'Dialog',
