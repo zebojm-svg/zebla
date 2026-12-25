@@ -270,7 +270,8 @@ function PhoneOverlay({
   )
 }
 
-function SceneZoom({
+/** Das Bild beim Abspielen: Ausschnitt, Kamerafahrt und weiches Überblenden. Auch der Editor zeigt es so. */
+export function SceneZoom({
   url,
   frame,
   alt,

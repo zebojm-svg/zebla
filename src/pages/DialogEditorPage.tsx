@@ -43,6 +43,7 @@ import { normalizeStoryMeta } from '../../shared/story-project'
 import { patchFilmDraft } from '../lib/filmDraftSave'
 import { useQuietStoryOpen } from '../story/quietStoryOpen'
 import { FilmSlideStepper } from '../story/FilmSlideStepper'
+import { filmLineNumbers } from '../../shared/film-slides'
 import type { Dialog, DialogLineKind, FilmDraftMode, StoryMeta } from '../types'
 
 /** Im Tab «Dialog» mit Bildern: alle Zeilen eingeklappt, oben läuft der Film Bild für Bild. */
@@ -727,7 +728,9 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
         ) : null
       ) : null}
       {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.noPictures')}</p> : null}
-      {(mode === 'dialog' || mode === 'translate') && regie.board ? <FilmSlideStepper dialog={dialog} board={regie.board} onDialog={setDialog} /> : null}
+      {(mode === 'dialog' || mode === 'translate') && filmLineNumbers(dialog).length ? (
+        <FilmSlideStepper dialog={dialog} board={regie.board ?? null} onDialog={setDialog} />
+      ) : null}
       {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.editHint')}</p> : null}
 
       <LineListWrap collapsed={mode === 'dialog' && Boolean(regie.board)}>

@@ -36,6 +36,7 @@ import { viewShotsOf, writeViewShot } from '../shared/film-blickwinkel.js'
 import { shoulderParts } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { isRegieReport } from '../shared/film-regie-aufsicht.js'
+import { isOwnStorageUrl } from '../shared/film-slides.js'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.js'
 import type { Dialog } from '../shared/types.js'
 import {
@@ -261,6 +262,18 @@ async function editPicture(
       preface: `FIGURE CARD of ${name}: how ${name} looks now (face, hair, age, body). ${name} in the picture must match this card. Keep the pose and clothes of the picture unless the instruction says otherwise.`,
       mimeType: 'image/png',
       data: card.toString('base64'),
+    })
+  }
+  let reference = 0
+  for (const url of (step.vorlagen ?? []).filter(isOwnStorageUrl).slice(0, 3)) {
+    const got = await fetchImageBuffer(url, 15_000)
+    if (!got) continue
+    const small = await sharp(got.buffer).resize({ width: 1024, withoutEnlargement: true }).png().toBuffer()
+    reference += 1
+    images.push({
+      preface: `REFERENCE ${reference}: use it only for what the instruction takes from it. It is not the picture to edit.`,
+      mimeType: 'image/png',
+      data: small.toString('base64'),
     })
   }
   const prompt = `Edit the first picture. ${step.auftrag} Change nothing else.`

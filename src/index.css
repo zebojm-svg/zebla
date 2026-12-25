@@ -7709,17 +7709,7 @@ html[dir='rtl'] .slideshow-topbar {
   margin-top: 0.25rem;
 }
 
-/* Tab «Dialog»: der Film Bild für Bild */
-.slide-stepper-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.75rem;
-}
-.slide-stepper-head .muted {
-  flex: 1;
-}
+/* Bild für Bild: der Film wie beim Abspielen, mit den Zeilen daneben */
 .slide-stepper-body {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
@@ -7731,56 +7721,143 @@ html[dir='rtl'] .slideshow-topbar {
     grid-template-columns: 1fr;
   }
 }
-.slide-stepper-picture,
-.slide-stepper-body .abnahme-picture {
-  width: 100%;
-  border-radius: 8px;
+.slide-stepper-player {
+  background: #020617;
+  border-radius: 10px;
+  overflow: hidden;
 }
-.slide-stepper-picture img {
+.slide-stepper-window {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #020617;
+}
+.slide-stepper-window .slideshow-frame {
   width: 100%;
-  height: auto;
-  display: block;
+  height: 100%;
+  border-radius: 0;
+  background: #020617;
+}
+.slide-stepper-window .slideshow-frame .slideshow-watch-picture {
+  object-fit: fill;
+  max-width: none;
+  max-height: none;
+}
+.slide-stepper-nopic {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #cbd5e1;
+}
+.slide-stepper-number {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 20;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.slide-stepper-full {
+  position: absolute;
+  right: 0.5rem;
+  top: 0.5rem;
+  z-index: 20;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  padding: 0.15rem 0.45rem;
+}
+.slide-stepper-subbar {
+  display: grid;
+  gap: 0.15rem;
+  min-height: 4.2rem;
+  padding: 0.5rem 0.9rem 0.7rem;
+  color: #fff;
+  text-align: center;
+}
+.slide-stepper-subbar.is-thought .slide-stepper-target {
+  font-style: italic;
+}
+.slide-stepper-who {
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+.slide-stepper-target {
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+.slide-stepper-native {
+  color: #cbd5e1;
+  font-size: 0.95rem;
+}
+.slide-stepper-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.slide-stepper-goto,
+.slide-stepper-check,
+.slide-stepper-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+.slide-stepper-controls label {
+  flex-direction: row;
+  align-items: center;
+}
+.slide-stepper-controls .input {
+  width: auto;
+}
+.slide-stepper-goto .input {
+  width: 4.2rem;
+  padding: 0.2rem 0.4rem;
+}
+.slide-stepper-rate .input {
+  padding: 0.2rem 0.4rem;
+}
+.slide-stepper-scene {
+  margin: 0 0 0.5rem;
 }
 .slide-stepper-lines {
   margin: 0;
-  padding-left: 1.25rem;
+  padding: 0;
+  list-style: none;
   display: grid;
   gap: 0.6rem;
-  max-height: 32rem;
+  max-height: 34rem;
   overflow-y: auto;
 }
-.slide-stepper-stage {
-  position: relative;
-}
-.slide-stepper-sub {
-  position: absolute;
-  left: 50%;
-  bottom: 0.75rem;
-  transform: translateX(-50%);
-  max-width: 90%;
-  margin: 0;
-  padding: 0.35rem 0.75rem;
+.slide-stepper-lines li {
+  padding: 0.35rem 0.5rem;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.72);
-  color: #fff;
-  font-size: 1.05rem;
-  text-align: center;
-  pointer-events: none;
 }
 .slide-stepper-lines li.is-speaking {
   background: rgba(250, 204, 21, 0.18);
-  border-radius: 6px;
   outline: 2px solid rgba(250, 204, 21, 0.6);
-  outline-offset: 2px;
-}
-.film-shot-fold > summary {
-  cursor: pointer;
-  margin: 0.5rem 0;
 }
 .slide-stepper-lines audio {
   width: 100%;
   height: 2rem;
   margin-top: 0.25rem;
+}
+.slide-stepper-n {
+  min-width: 2rem;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 999px;
+  background: var(--surface, #fff);
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
 }
 .slide-stepper-plan,
 .slide-stepper-ask {
@@ -7791,6 +7868,71 @@ html[dir='rtl'] .slideshow-topbar {
 .slide-stepper-hint {
   display: grid;
   gap: 0.25rem;
+}
+.slide-stepper-attach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.slide-stepper-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.25rem 0.15rem 0.15rem;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.slide-stepper-chip img {
+  width: 3.2rem;
+  height: 1.8rem;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.slide-stepper-picker {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.4rem;
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: 0.4rem;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 8px;
+}
+.slide-stepper-pick {
+  display: grid;
+  gap: 0.2rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.slide-stepper-pick img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.slide-stepper-range h3 {
+  margin: 0 0 0.5rem;
+}
+.slide-stepper-range-note {
+  flex: 1 1 16rem;
+  padding: 0.25rem 0.5rem;
+}
+.slide-stepper-planpic img {
+  width: 4rem;
+  height: 2.25rem;
+  object-fit: cover;
+  border-radius: 4px;
+  vertical-align: middle;
+  margin-right: 0.4rem;
+}
+.film-shot-fold > summary {
+  cursor: pointer;
+  margin: 0.5rem 0;
 }
 .line-list-wrap > summary {
   cursor: pointer;
