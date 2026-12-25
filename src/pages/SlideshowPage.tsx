@@ -1433,6 +1433,12 @@ export function SlideshowPage() {
           {isPublic ? t('slideshow.backPublic') : t('nav.edit')}
         </Link>
         <span className="slideshow-title">{dialog.title}</span>
+        <Link
+          to={shareToken ? `/share/${shareToken}/ueben` : `/dialog/${dialog.id}/ueben`}
+          className="btn btn-ghost btn-sm slideshow-practice"
+        >
+          Üben
+        </Link>
         <span className="slideshow-counter">
           {pictures.length
             ? t('slideshow.picture', { current: safePicture + 1, total: pictures.length })

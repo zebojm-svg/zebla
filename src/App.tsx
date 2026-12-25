@@ -14,6 +14,7 @@ import { StoryPlayerPage } from './story/StoryPlayerPage'
 import { FilmStoryboardPage } from './story/FilmStoryboardPage'
 import { FilmAudioPage } from './story/FilmAudioPage'
 import { FilmAbnahmePage } from './story/FilmAbnahmePage'
+import { FilmPracticePage, SharedPracticePage } from './story/FilmPracticePage'
 import { SeriesBiblePage } from './story/SeriesBiblePage'
 import { FilmStoryboardPrintPage } from './story/FilmStoryboardPrintPage'
 import { FilmLibraryPage } from './story/FilmLibraryPage'
@@ -60,6 +61,7 @@ function AppRoutes() {
 
       <Route path="/share/:token" element={<ShareImportPage />} />
       <Route path="/share/:token/slideshow" element={<SlideshowPage />} />
+      <Route path="/share/:token/ueben" element={<SharedPracticePage />} />
 
       <Route path="/sso" element={<SsoPage />} />
       <Route path="/explore" element={<ExplorePage />} />
@@ -146,6 +148,14 @@ function AppRoutes() {
           element={
             <Layout>
               <FilmAudioPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/dialog/:id/ueben"
+          element={
+            <Layout>
+              <FilmPracticePage />
             </Layout>
           }
         />
