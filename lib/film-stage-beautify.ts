@@ -8,6 +8,7 @@ import sharp from 'sharp'
 import { chatJsonWithImages } from './ai.js'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
+import { matchColorsTo } from './film-color-match.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { uploadDialogImage } from './image-storage.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel, sourceCropPixels } from '../shared/film-still-arrange.js'
@@ -889,7 +890,8 @@ async function mimicKeepsSeat(crop: Buffer, painted: Buffer): Promise<boolean> {
  */
 async function paintLikeSource(parts: Parameters<typeof paintGeminiParts>[0], source: Buffer): Promise<Buffer> {
   const width = (await sharp(source).metadata().catch(() => ({ width: 0 }))).width ?? 0
-  return width > 1600 ? paintGeminiParts(parts, '4K') : paintGeminiParts(parts, undefined, { lite: true })
+  const painted = width > 1600 ? await paintGeminiParts(parts, '4K') : await paintGeminiParts(parts, undefined, { lite: true })
+  return matchColorsTo(painted, source)
 }
 
 export async function paintMimicShot(
@@ -960,7 +962,7 @@ export async function paintMimicShot(
       prompt: mimicPrompt({ name, mood, again }),
       images,
     })
-    return paintGeminiParts(parts, undefined, { lite: true })
+    return matchColorsTo(await paintGeminiParts(parts, undefined, { lite: true }), cropped)
   }
   let painted = cropped
   try {
@@ -1106,7 +1108,7 @@ export async function paintLivingEdit(
           },
         ],
       })
-      return paintGeminiParts(parts, '4K')
+      return matchColorsTo(await paintGeminiParts(parts, '4K'), got.buffer)
     }
     let painted: Buffer
     try {

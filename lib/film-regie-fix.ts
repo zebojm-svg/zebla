@@ -21,6 +21,7 @@ import {
 } from './film-stage-beautify.js'
 import { paintFilmView } from './film-blickwinkel.js'
 import { measureScenePeople } from './film-stage-scene.js'
+import { matchColorsTo } from './film-color-match.js'
 import { drawFigureCard } from './film-figure-card.js'
 import { drawStageRoom } from './film-stage-rooms.js'
 import { storyFigureNames } from './film-figure-sheet.js'
@@ -278,9 +279,11 @@ async function editPicture(
       data: small.toString('base64'),
     })
   }
-  const prompt = `Edit the first picture. ${step.auftrag} Change nothing else.`
+  const prompt = `Edit the first picture. ${step.auftrag} Change nothing else. Keep the exact colours, white balance and brightness of the first picture.`
   try {
-    return await paintGeminiParts(shoulderParts({ prompt, images }), width > 1600 ? '4K' : '2K')
+    const painted = await paintGeminiParts(shoulderParts({ prompt, images }), width > 1600 ? '4K' : '2K')
+    // Die Bild-KI kippt beim Ändern ins Violett-Rosa; über mehrere Änderungen summiert sich das.
+    return await matchColorsTo(painted, source.buffer)
   } catch (err) {
     throw new Error(stillEditImageErrorDe(err), { cause: err })
   }
