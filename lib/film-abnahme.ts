@@ -64,9 +64,9 @@ Zu jedem Befund planst du gleich die Reparatur, so genau, dass sie ohne weitere 
 Liegt die Ursache nicht im Bild selbst (z. B. eine Figurenbeschreibung ist falsch), lass loesung weg.
 Antworte nur mit JSON: {"findings": [{"bild": "B3", "n": [14, 15], "wichtig": true, "problem": "kurz und deutsch: was nicht stimmt, und was das Bild zeigen sollte", "loesung": {"art": "aendern", "figuren": ["Jonas"], "auftrag": "", "was": ""}}]}.`
 
-type Row = { n: number; line: DialogLine; scene: string }
+export type Row = { n: number; line: DialogLine; scene: string }
 
-function filmRows(dialog: Dialog): Row[] {
+export function filmRows(dialog: Dialog): Row[] {
   const out: Row[] = []
   for (const section of dialog.sections ?? []) {
     for (const line of section.lines ?? []) {
@@ -78,7 +78,7 @@ function filmRows(dialog: Dialog): Row[] {
   return out
 }
 
-function rowLabel(row: Row, dialog: Dialog): string {
+export function rowLabel(row: Row, dialog: Dialog): string {
   const line = row.line
   const flags = [lineIsThought(line) ? 'Gedanke' : '', line.onScreen ? 'Text auf dem Handy' : ''].filter(Boolean)
   const target = lineTargetText(line, dialog.targetLanguage, dialog.sourceLanguage)
@@ -128,7 +128,7 @@ function filmPictures(dialog: Dialog, board: FilmStoryboard, rows: Row[]): Pictu
   return [...out.values()]
 }
 
-async function smallJpeg(url: string): Promise<string | null> {
+export async function smallJpeg(url: string): Promise<string | null> {
   const got = await fetchImageBuffer(url, 15_000)
   if (!got) return null
   try {
@@ -144,12 +144,12 @@ function numbers(value: unknown, max: number): number[] {
   return [...new Set(list.map((item) => Math.floor(Number(item))).filter((n) => n >= 1 && n <= max))].slice(0, 12)
 }
 
-function text(value: unknown, max = 500): string {
+export function text(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
 }
 
 /** Geänderte Drehbuchzeilen aus der Antwort: nur bekannte Zeilen, nur wenn sich etwas ändert. */
-function scriptFixes(raw: unknown, rowByN: Map<number, Row>, dialog: Dialog): AbnahmeLineFix[] {
+export function scriptFixes(raw: unknown, rowByN: Map<number, Row>, dialog: Dialog): AbnahmeLineFix[] {
   const out: AbnahmeLineFix[] = []
   for (const item of Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : []) {
     const row = rowByN.get(Math.floor(Number(item?.n)))
@@ -166,7 +166,7 @@ function scriptFixes(raw: unknown, rowByN: Map<number, Row>, dialog: Dialog): Ab
 }
 
 /** Die Reparatur aus der Abnahme als fertiger Regie-Schritt: nur bekannte Figuren, nur das gezeigte Bild. */
-function pictureStep(raw: unknown, target: RegieFixTarget, cast: string[]): { step: RegieFixStep; plan: string } | null {
+export function pictureStep(raw: unknown, target: RegieFixTarget, cast: string[]): { step: RegieFixStep; plan: string } | null {
   if (!raw || typeof raw !== 'object') return null
   if (target.kind !== 'grundbild' && target.kind !== 'blickwinkel') return null
   const row = raw as Record<string, unknown>

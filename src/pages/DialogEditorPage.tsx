@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { SmallImg } from '../story/SmallImg'
@@ -42,7 +42,19 @@ import {
 import { normalizeStoryMeta } from '../../shared/story-project'
 import { patchFilmDraft } from '../lib/filmDraftSave'
 import { useQuietStoryOpen } from '../story/quietStoryOpen'
+import { FilmSlideStepper } from '../story/FilmSlideStepper'
 import type { Dialog, DialogLineKind, FilmDraftMode, StoryMeta } from '../types'
+
+/** Im Tab «Dialog» mit Bildern: alle Zeilen eingeklappt, oben läuft der Film Bild für Bild. */
+function LineListWrap({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
+  if (!collapsed) return <>{children}</>
+  return (
+    <details className="panel line-list-wrap">
+      <summary>Alle Zeilen einzeln bearbeiten (Text, Art, Kamera)</summary>
+      {children}
+    </details>
+  )
+}
 
 export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog' | 'translate' }) {
   const { t, lang } = useI18n()
@@ -715,8 +727,10 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
         ) : null
       ) : null}
       {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.noPictures')}</p> : null}
-      {mode === 'dialog' ? <p className="muted">{t('dialog.editHint')}</p> : null}
+      {mode === 'dialog' && regie.board ? <FilmSlideStepper dialog={dialog} board={regie.board} onDialog={setDialog} /> : null}
+      {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.editHint')}</p> : null}
 
+      <LineListWrap collapsed={mode === 'dialog' && Boolean(regie.board)}>
       {mode !== 'story' && dialog.sections.map((section) => (
         <section key={section.id} className="panel section-panel">
           <div className="section-header">
@@ -898,6 +912,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
           </div>
         </section>
       ))}
+      </LineListWrap>
 
       {costPending && (
         <CostConfirmDialog
