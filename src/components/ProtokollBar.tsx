@@ -14,7 +14,8 @@ export function ProtokollBar() {
   const { t } = useI18n()
   const [, setTick] = useState(0)
   useEffect(() => onProtokollChange(() => setTick((n) => n + 1)), [])
-  if (!protokollOn()) return null
+  // Im eingebetteten Abspielen (Editor) zeigt nur die äussere Seite die Leiste.
+  if (!protokollOn() || window.self !== window.top) return null
   return (
     <div className="protokoll-bar" role="status">
       <span className="protokoll-dot" aria-hidden />
