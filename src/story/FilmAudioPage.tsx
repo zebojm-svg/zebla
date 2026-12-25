@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
@@ -15,6 +15,8 @@ import { missingVoiceTakes, storyWorkflow } from '../../shared/film-workflow'
 import { formatCostAbout } from '../lib/costEstimates'
 import { useQuietStoryOpen } from './quietStoryOpen'
 import type { Dialog } from '../types'
+import { FilmSlideStepper } from './FilmSlideStepper'
+import { normalizeFilmStoryboard } from '../../shared/film-storyboard'
 
 export function FilmAudioPage() {
   const { t } = useI18n()
@@ -23,6 +25,7 @@ export function FilmAudioPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   useQuietStoryOpen(dialog, setDialog, Boolean(dialog))
+  const board = useMemo(() => (dialog?.filmStoryboard ? normalizeFilmStoryboard(dialog.filmStoryboard) : null), [dialog])
 
   useEffect(() => {
     if (!id) return
@@ -60,6 +63,7 @@ export function FilmAudioPage() {
         <h1>{t('audio.title')}</h1>
       </div>
       {error ? <p className="alert alert-error">{shownError(error, t)}</p> : null}
+      {board ? <FilmSlideStepper dialog={dialog} board={board} onDialog={setDialog} /> : null}
       <section className="panel">
         <h2>
           {t('story.voices')} <HelpInfo topic="voices" vars={{ cost: formatCostAbout(guide.next?.rappen ?? 0, t) }} />

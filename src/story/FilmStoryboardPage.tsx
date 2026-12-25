@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { FilmSlideStepper } from './FilmSlideStepper'
+import { filmSlides } from '../../shared/film-slides'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
@@ -358,6 +360,17 @@ function PanelCard({
   )
 }
 
+/** Die Kacheln pro Einstellung: eingeklappt, sobald es Bilder gibt; oben läuft der Film Bild für Bild. */
+function ShotFold({ folded, count, children }: { folded: boolean; count: number; children: ReactNode }) {
+  if (!folded) return <>{children}</>
+  return (
+    <details className="film-shot-fold">
+      <summary>Einstellungen einzeln ({count}) · Ausschnitt, Geräusch</summary>
+      {children}
+    </details>
+  )
+}
+
 export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 'mimic' | 'cast' }) {
   const { t } = useI18n()
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
@@ -511,6 +524,7 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
     () => (board && dialog ? filmScenesFromDialog(dialog, board) : []),
     [board, dialog],
   )
+  const hasSlides = useMemo(() => Boolean(board && dialog && filmSlides(dialog, board).length), [board, dialog])
   const boardFitsDialog = Boolean(board && dialog && boardFollowsDialog(board, dialog))
   const repeatedTitles = dialog ? repeatedDialogSectionTitles(dialog) : []
 
@@ -698,6 +712,9 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
         </p>
       ) : null}
 
+      {board && view !== 'cast' && hasSlides ? (
+        <FilmSlideStepper dialog={dialog} board={board} onDialog={(next) => apply(next, next.filmStoryboard ?? board)} />
+      ) : null}
       {board ? (
         <>
           {view === 'pictures' ? (
@@ -791,6 +808,7 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
                       onUpdated={apply}
                     />
                   ) : null}
+                  <ShotFold folded={hasSlides} count={panels.length}>
                   {panels.length ? (
                     <div className="film-shot-row">
                       {panels.map((panel, index) => {
@@ -868,6 +886,7 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
                       />
                     </div>
                   ) : null}
+                  </ShotFold>
                 </section>
               )
             })}

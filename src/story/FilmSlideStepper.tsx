@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Dialog } from '../types'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
@@ -36,8 +36,25 @@ function planIsEmpty(plan: SlideHintPlan): boolean {
 export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
   const slides = useMemo(() => filmSlides(dialog, board), [dialog, board])
   const [index, setIndex] = useState(0)
+  const [playing, setPlaying] = useState(false)
   const at = Math.min(index, Math.max(0, slides.length - 1))
   const slide = slides[at]
+  const go = (step: number) => setIndex(Math.max(0, Math.min(slides.length - 1, at + step)))
+
+  // Pfeiltasten blättern, ausser beim Schreiben in ein Feld.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const el = event.target as HTMLElement | null
+      if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.isContentEditable)) return
+      if (event.key === 'ArrowRight') setIndex((i) => Math.min(slides.length - 1, i + 1))
+      else if (event.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1))
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [slides.length])
+
   if (!slide) return null
   return (
     <SlideCard
@@ -48,15 +65,29 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
       slide={slide}
       at={at}
       count={slides.length}
-      onGo={(step) => setIndex(Math.max(0, Math.min(slides.length - 1, at + step)))}
+      onGo={go}
+      playing={playing}
+      onPlaying={setPlaying}
+      onEnded={() => {
+        if (at >= slides.length - 1) setPlaying(false)
+        else go(1)
+      }}
     />
   )
 }
 
-type CardProps = Props & { slide: FilmSlide; at: number; count: number; onGo: (step: number) => void }
+type CardProps = Props & {
+  slide: FilmSlide
+  at: number
+  count: number
+  onGo: (step: number) => void
+  playing: boolean
+  onPlaying: (playing: boolean) => void
+  onEnded: () => void
+}
 
 /** Ein Bild mit seinen Zeilen und dem Gespräch mit der Regie. Neues Bild: neues Gespräch. */
-function SlideCard({ dialog, board, onDialog, slide, at, count, onGo }: CardProps) {
+function SlideCard({ dialog, board, onDialog, slide, at, count, onGo, playing, onPlaying, onEnded }: CardProps) {
   const { t } = useI18n()
   const [note, setNote] = useState('')
   const [reply, setReply] = useState('')
@@ -72,6 +103,56 @@ function SlideCard({ dialog, board, onDialog, slide, at, count, onGo }: CardProp
   const pending = regiePendingOf(dialog, board, slide.target)
 
   const go = onGo
+
+  // Abspielen: die Zeilen dieses Bildes nacheinander, dann weiter zum nächsten Bild.
+  const [speaking, setSpeaking] = useState(-1)
+  const endedRef = useRef(onEnded)
+  useEffect(() => {
+    endedRef.current = onEnded
+  })
+  const audioKey = lines.map((line) => line.audioUrl ?? '').join('|')
+  useEffect(() => {
+    if (!playing) return
+    const urls = audioKey.split('|')
+    const audio = new Audio()
+    let at = -1
+    let stopped = false
+    let timer = 0
+    const next = () => {
+      if (stopped) return
+      at += 1
+      if (at >= urls.length) {
+        setSpeaking(-1)
+        timer = window.setTimeout(() => !stopped && endedRef.current(), 600)
+        return
+      }
+      setSpeaking(at)
+      const url = urls[at]
+      if (!url) {
+        timer = window.setTimeout(next, 1500)
+        return
+      }
+      audio.src = url
+      void audio.play().catch(() => {
+        timer = window.setTimeout(next, 800)
+      })
+    }
+    audio.onended = () => {
+      timer = window.setTimeout(next, 700)
+    }
+    audio.onerror = () => {
+      timer = window.setTimeout(next, 500)
+    }
+    timer = window.setTimeout(next, 300)
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+      audio.pause()
+      audio.src = ''
+      setSpeaking(-1)
+    }
+  }, [playing, audioKey])
+  const spoken = speaking >= 0 ? lines[speaking] : undefined
 
   const ask = async (text: string) => {
     const said = text.trim()
@@ -153,6 +234,9 @@ function SlideCard({ dialog, board, onDialog, slide, at, count, onGo }: CardProp
         <button type="button" className="btn btn-secondary btn-sm" disabled={at === 0 || Boolean(busy)} onClick={() => go(-1)}>
           ◀ Zurück
         </button>
+        <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => onPlaying(!playing)}>
+          {playing ? '❚❚ Anhalten' : '▶ Abspielen'}
+        </button>
         <strong>
           Bild {at + 1} von {count}
         </strong>
@@ -179,14 +263,21 @@ function SlideCard({ dialog, board, onDialog, slide, at, count, onGo }: CardProp
             onFeedback={(comment) => void ask(`Das neue Bild ist gemalt. ${comment}`)}
           />
         ) : (
-          <ZoomablePicture url={slide.url} className="slide-stepper-picture" />
+          <div className="slide-stepper-stage">
+            <ZoomablePicture url={slide.url} className="slide-stepper-picture" />
+            {spoken ? (
+              <p className="slide-stepper-sub">
+                {lineTargetText(spoken, dialog.targetLanguage, dialog.sourceLanguage) || lineStoryText(spoken)}
+              </p>
+            ) : null}
+          </div>
         )}
         <ol className="slide-stepper-lines">
-          {lines.map((line) => {
+          {lines.map((line, lineIndex) => {
             const story = lineStoryText(line)
             const target = lineTargetText(line, dialog.targetLanguage, dialog.sourceLanguage)
             return (
-              <li key={line.id}>
+              <li key={line.id} className={lineIndex === speaking ? 'is-speaking' : undefined}>
                 <div>
                   <strong>{line.speaker || t('chrome.narrator')}</strong>
                   {line.thought ? <span className="muted"> · denkt</span> : null}
