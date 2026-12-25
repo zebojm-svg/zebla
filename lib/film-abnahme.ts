@@ -20,6 +20,7 @@ import { watchBase, watchPicture, watchPictureOnLine } from '../shared/film-stag
 import { panelHasStagePicture } from '../shared/film-still-arrange.js'
 import { dialogLinesOnPanel, isFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
 import { lineIsThought } from '../shared/thought.js'
+import { filmLineNumbers } from '../shared/film-slides.js'
 import {
   ABNAHME_FAST_CPS,
   abnahmeRappen,
@@ -67,15 +68,8 @@ Antworte nur mit JSON: {"findings": [{"bild": "B3", "n": [14, 15], "wichtig": tr
 export type Row = { n: number; line: DialogLine; scene: string }
 
 export function filmRows(dialog: Dialog): Row[] {
-  const out: Row[] = []
-  for (const section of dialog.sections ?? []) {
-    for (const line of section.lines ?? []) {
-      if (line.kind === 'action') continue
-      if (!lineStoryText(line).trim()) continue
-      out.push({ n: out.length + 1, line, scene: section.title || '' })
-    }
-  }
-  return out
+  // Dieselben Nummern wie im Editor: «Bild 38» ist Zeile 38.
+  return filmLineNumbers(dialog)
 }
 
 export function rowLabel(row: Row, dialog: Dialog): string {
@@ -166,7 +160,12 @@ export function scriptFixes(raw: unknown, rowByN: Map<number, Row>, dialog: Dial
 }
 
 /** Die Reparatur aus der Abnahme als fertiger Regie-Schritt: nur bekannte Figuren, nur das gezeigte Bild. */
-export function pictureStep(raw: unknown, target: RegieFixTarget, cast: string[]): { step: RegieFixStep; plan: string } | null {
+export function pictureStep(
+  raw: unknown,
+  target: RegieFixTarget,
+  cast: string[],
+  vorlagenUrls: string[] = [],
+): { step: RegieFixStep; plan: string } | null {
   if (!raw || typeof raw !== 'object') return null
   if (target.kind !== 'grundbild' && target.kind !== 'blickwinkel') return null
   const row = raw as Record<string, unknown>
@@ -175,12 +174,17 @@ export function pictureStep(raw: unknown, target: RegieFixTarget, cast: string[]
   const plan = text(row.was, 300)
   const viewId = target.kind === 'blickwinkel' ? target.viewId : undefined
   const where = { panelId: target.panelId, ...(viewId ? { viewId } : {}) }
-  if (row.art === 'neu') return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
+  const vorlagen = (Array.isArray(row.vorlagen) ? row.vorlagen : [])
+    .map((item) => vorlagenUrls[Math.floor(Number(item)) - 1] ?? '')
+    .filter((url, index, all) => url && all.indexOf(url) === index)
+    .slice(0, 3)
+  // Mit Vorlage wird geändert, nicht neu gemalt: nur «ändern» nimmt Vorlagen mit.
+  if (row.art === 'neu' && !vorlagen.length) return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
   const figuren = (Array.isArray(row.figuren) ? row.figuren : [])
     .map((name) => cast.find((known) => known.toLowerCase() === text(name, 60).toLowerCase()) ?? '')
     .filter(Boolean)
     .slice(0, 3)
-  return { step: { tool: 'bild_aendern', ...where, figuren, auftrag, warum: plan }, plan }
+  return { step: { tool: 'bild_aendern', ...where, figuren, auftrag, warum: plan, ...(vorlagen.length ? { vorlagen } : {}) }, plan }
 }
 
 function median(values: number[]): number {

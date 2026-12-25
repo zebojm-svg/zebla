@@ -63,7 +63,7 @@ export function FilmAudioPage() {
         <h1>{t('audio.title')}</h1>
       </div>
       {error ? <p className="alert alert-error">{shownError(error, t)}</p> : null}
-      {board ? <FilmSlideStepper dialog={dialog} board={board} onDialog={setDialog} /> : null}
+      <FilmSlideStepper dialog={dialog} board={board} onDialog={setDialog} />
       <section className="panel">
         <h2>
           {t('story.voices')} <HelpInfo topic="voices" vars={{ cost: formatCostAbout(guide.next?.rappen ?? 0, t) }} />

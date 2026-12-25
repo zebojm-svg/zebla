@@ -1592,10 +1592,16 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, fixes }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
-    filmSlideHint: (dialogId: string, url: string, note: string, lineId?: string) =>
+    filmRangeCheck: (dialogId: string, from: number, to: number, note = '') =>
+      request<{ plan: import('../../shared/film-slides').SlideHintPlan }>(
+        '/film-range-check',
+        { method: 'POST', body: JSON.stringify({ dialogId, from, to, note }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmSlideHint: (dialogId: string, url: string, note: string, lineId?: string, attach: { refs?: string[]; uploads?: string[] } = {}) =>
       request<{ plan: import('../../shared/film-slides').SlideHintPlan }>(
         '/film-slide-hint',
-        { method: 'POST', body: JSON.stringify({ dialogId, url, note, lineId }) },
+        { method: 'POST', body: JSON.stringify({ dialogId, url, note, lineId, ...attach }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
     filmAbnahmeReply: (

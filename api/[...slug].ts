@@ -3351,14 +3351,46 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-slide-hint' && req.method === 'POST') {
       const user = await requireAuth(req)
       await gateAi(user.uid)
-      const { dialogId, url, note, lineId } = req.body as { dialogId?: string; url?: string; note?: string; lineId?: string }
-      if (!dialogId?.trim() || !url?.trim() || typeof note !== 'string' || !note.trim()) {
+      const { dialogId, url, note, lineId, refs, uploads } = req.body as {
+        dialogId?: string
+        url?: string
+        note?: string
+        lineId?: string
+        refs?: unknown
+        uploads?: unknown
+      }
+      const strings = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
+      if (!dialogId?.trim() || (!url?.trim() && !lineId?.trim()) || typeof note !== 'string' || !note.trim()) {
         res.status(400).json({ error: 'dialogId, Bild und Hinweis fehlen.' })
         return
       }
       try {
         const { planSlideHint } = await import('../lib/film-slide-hint.js')
-        res.json(await planSlideHint(dialogId.trim(), user.uid, url.trim(), note, typeof lineId === 'string' ? lineId : undefined))
+        res.json(
+          await planSlideHint(dialogId.trim(), user.uid, (url ?? '').trim(), note, typeof lineId === 'string' ? lineId : undefined, {
+            refs: strings(refs).slice(0, 4),
+            uploads: strings(uploads).slice(0, 3),
+          }),
+        )
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-range-check' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await gateAi(user.uid)
+      const { dialogId, from, to, note } = req.body as { dialogId?: string; from?: unknown; to?: unknown; note?: unknown }
+      const lo = Math.floor(Number(from))
+      const hi = Math.floor(Number(to))
+      if (!dialogId?.trim() || !Number.isFinite(lo) || !Number.isFinite(hi)) {
+        res.status(400).json({ error: 'dialogId und Bereich fehlen.' })
+        return
+      }
+      try {
+        const { planRangeCheck } = await import('../lib/film-slide-hint.js')
+        res.json(await planRangeCheck(dialogId.trim(), user.uid, lo, hi, typeof note === 'string' ? note : ''))
       } catch (err) {
         sendError(res, err)
       }
