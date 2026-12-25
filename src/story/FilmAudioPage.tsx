@@ -16,6 +16,7 @@ import { formatCostAbout } from '../lib/costEstimates'
 import { useQuietStoryOpen } from './quietStoryOpen'
 import type { Dialog } from '../types'
 import { FilmSlideStepper } from './FilmSlideStepper'
+import { FilmWorkspace } from './FilmWorkspace'
 import { normalizeFilmStoryboard } from '../../shared/film-storyboard'
 
 export function FilmAudioPage() {
@@ -59,11 +60,9 @@ export function FilmAudioPage() {
     <div className="page">
       <FilmProjectNav dialogId={dialog.id} title={dialog.title} prompt={dialog.filmPrompt || dialog.creationPrompt || ''} />
       <FilmGuide dialog={dialog} current="audio" />
-      <div className="page-header">
-        <h1>{t('audio.title')}</h1>
-      </div>
+      <h1 className="sr-only">{t('audio.title')}</h1>
       {error ? <p className="alert alert-error">{shownError(error, t)}</p> : null}
-      <FilmSlideStepper dialog={dialog} board={board} onDialog={setDialog} />
+      <FilmWorkspace title={`Werkzeuge · ${t('chrome.audio')}`} stage={<FilmSlideStepper dialog={dialog} board={board} onDialog={setDialog} />}>
       <section className="panel">
         <h2>
           {t('story.voices')} <HelpInfo topic="voices" vars={{ cost: formatCostAbout(guide.next?.rappen ?? 0, t) }} />
@@ -93,6 +92,7 @@ export function FilmAudioPage() {
           {t('guide.voices')} · {formatCostAbout(guide.next?.rappen ?? 0, t)}
         </p>
       ) : null}
+      </FilmWorkspace>
     </div>
   )
 }

@@ -43,6 +43,7 @@ import { normalizeStoryMeta } from '../../shared/story-project'
 import { patchFilmDraft } from '../lib/filmDraftSave'
 import { useQuietStoryOpen } from '../story/quietStoryOpen'
 import { FilmSlideStepper } from '../story/FilmSlideStepper'
+import { FilmWorkspace } from '../story/FilmWorkspace'
 import { filmLineNumbers } from '../../shared/film-slides'
 import type { Dialog, DialogLineKind, FilmDraftMode, StoryMeta } from '../types'
 
@@ -356,7 +357,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
       <FilmGuide dialog={dialog} current={mode === 'translate' ? 'translate' : 'story'} />
       <div className="page-header">
         <div>
-          <h1>{displayFilmTitle(titleDraft)}</h1>
+          <h1 className={mode === 'story' ? undefined : 'sr-only'}>{displayFilmTitle(titleDraft)}</h1>
           <p className="muted">
             <span className="dialog-lang-flag-inline" aria-hidden>
               <LanguageFlag
@@ -490,6 +491,14 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
 
       {/* Wer spielt mit + Räume + Licht: Schritt 2. Stimmen: Schritt 5. */}
 
+      <FilmWorkspace
+        title={`Werkzeuge · ${mode === 'translate' ? t('chrome.translate') : t('chrome.dialog')}`}
+        stage={
+          (mode === 'dialog' || mode === 'translate') && filmLineNumbers(dialog).length ? (
+            <FilmSlideStepper dialog={dialog} board={regie.board ?? null} onDialog={setDialog} />
+          ) : null
+        }
+      >
       {mode === 'dialog' ? (
         <FilmDialogTools
           dialog={dialog}
@@ -714,6 +723,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
       </section>
 
       )}
+      </FilmWorkspace>
       
 
 
@@ -728,9 +738,6 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
         ) : null
       ) : null}
       {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.noPictures')}</p> : null}
-      {(mode === 'dialog' || mode === 'translate') && filmLineNumbers(dialog).length ? (
-        <FilmSlideStepper dialog={dialog} board={regie.board ?? null} onDialog={setDialog} />
-      ) : null}
       {mode === 'dialog' && !regie.board ? <p className="muted">{t('dialog.editHint')}</p> : null}
 
       <LineListWrap collapsed={mode === 'dialog' && Boolean(regie.board)}>
