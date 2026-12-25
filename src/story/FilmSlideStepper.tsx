@@ -16,11 +16,9 @@ import {
   type FilmSlide,
   type SlideHintPlan,
 } from '../../shared/film-slides'
-import { shotDurationMs } from '../../shared/film-kamera-regie'
 import { lineIsThought } from '../../shared/thought'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
-import { PhoneOverlay, SceneZoom } from '../pages/SlideshowPage'
-import { PictureZoom, RegiePendingChoice } from './RegiePendingChoice'
+import { RegiePendingChoice } from './RegiePendingChoice'
 import { runAudioEnsurePass } from './runAudioEnsurePass'
 import { createPortal } from 'react-dom'
 import { useWorkspaceChatSlot } from './workspaceChatSlot'
@@ -32,24 +30,6 @@ type Props = {
   onDialog: (dialog: Dialog) => void
 }
 
-const PREFS_KEY = 'zebla-editor-player'
-const RATES = [0.75, 0.9, 1, 1.15, 1.3]
-const FULL_FRAME = { x: 0, y: 0, w: 1, h: 1 }
-
-type Prefs = { rate: number; target: boolean; native: boolean }
-
-function readPrefs(): Prefs {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') as Partial<Prefs>
-    return {
-      rate: RATES.includes(Number(raw.rate)) ? Number(raw.rate) : 1,
-      target: raw.target !== false,
-      native: raw.native === true,
-    }
-  } catch {
-    return { rate: 1, target: true, native: false }
-  }
-}
 
 /** Was «Ja» ungefähr kostet: neu sprechen pro Zeile, Bild malen. */
 function planRappen(plan: SlideHintPlan): number {
@@ -168,37 +148,6 @@ function isTyping(target: EventTarget | null): boolean {
   return Boolean(el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.isContentEditable))
 }
 
-/** Noch keine Aufnahme: der Browser liest vor, in der Zielsprache, sonst auf Deutsch. */
-function browserSpeak(text: string, lang: string, rate: number, onEnd: () => void): () => void {
-  const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined
-  if (!synth || !text.trim()) {
-    const timer = window.setTimeout(onEnd, 1800 / rate)
-    return () => window.clearTimeout(timer)
-  }
-  let ended = false
-  const finish = () => {
-    if (ended) return
-    ended = true
-    onEnd()
-  }
-  const utterance = new SpeechSynthesisUtterance(text)
-  const code = lang.toLowerCase().slice(0, 2)
-  utterance.lang = lang
-  const voice = synth.getVoices().find((v) => v.lang.toLowerCase().replace('_', '-').startsWith(code))
-  if (voice) utterance.voice = voice
-  utterance.rate = rate
-  utterance.onend = finish
-  utterance.onerror = finish
-  synth.cancel()
-  synth.speak(utterance)
-  // Falls der Browser kein Ende meldet: nach geschätzter Länge weiter.
-  const guard = window.setTimeout(finish, Math.min(20_000, 1500 + (text.length * 90) / rate))
-  return () => {
-    ended = true
-    window.clearTimeout(guard)
-    synth.cancel()
-  }
-}
 
 /** Ein eigenes Bild klein machen, bevor es mitgeht: höchstens 1280 Pixel, JPEG. */
 async function shrinkFile(file: File): Promise<string> {
@@ -235,31 +184,73 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
   }, [slides])
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [prefs, setPrefs] = useState<Prefs>(readPrefs)
   const count = slides.length
   const at = Math.min(index, Math.max(0, count - 1))
   const cur = slides[at]
 
-  const changePrefs = (patch: Partial<Prefs>) => {
-    setPrefs((old) => {
-      const next = { ...old, ...patch }
-      try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(next))
-      } catch {
-        /* nur merken, wenn es geht */
+  // Die Bühne ist das echte Abspielen (eingebettet): Musik, Vorspann, Karaoke, Wort für Wort, Handy.
+  const frameRef = useRef<HTMLIFrameElement | null>(null)
+  const send = (data: { type: string; lineId?: string }) =>
+    frameRef.current?.contentWindow?.postMessage(data, window.location.origin)
+  const fromPlayer = useRef(false)
+  const readyRef = useRef(false)
+  const slidesRef = useRef(slides)
+  const curLineId = cur?.line.id ?? ''
+  const curRef = useRef(curLineId)
+  useEffect(() => {
+    slidesRef.current = slides
+    curRef.current = curLineId
+  })
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return
+      const data = event.data as { type?: string; lineId?: string | null; playing?: boolean } | null
+      if (!data || data.type !== 'zebla-player') return
+      setPlaying(Boolean(data.playing))
+      if (!data.lineId) return
+      // Beim ersten Melden: das Abspielen auf das Bild des Editors stellen.
+      if (!readyRef.current) {
+        readyRef.current = true
+        if (data.lineId !== curRef.current) {
+          send({ type: 'zebla-goto', lineId: curRef.current })
+          return
+        }
       }
-      return next
-    })
-  }
+      const found = slidesRef.current.findIndex((item) => item.line.id === data.lineId)
+      if (found >= 0 && slidesRef.current[found]!.line.id !== curRef.current) {
+        fromPlayer.current = true
+        setIndex(found)
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+  useEffect(() => {
+    if (!curLineId || !readyRef.current) return
+    if (fromPlayer.current) {
+      fromPlayer.current = false
+      return
+    }
+    send({ type: 'zebla-goto', lineId: curLineId })
+  }, [curLineId])
+  // Hat die Regie etwas geändert, lädt das Abspielen die Geschichte neu und bleibt beim Bild.
+  const stamp = dialog.updatedAt || ''
+  const firstStamp = useRef(stamp)
+  useEffect(() => {
+    if (stamp === firstStamp.current) return
+    firstStamp.current = stamp
+    send({ type: 'zebla-reload' })
+  }, [stamp])
+
   const goTo = (n: number) => setIndex(Math.max(0, Math.min(count - 1, n)))
 
-  // Tasten: Pfeile blättern, Leertaste spielt oder hält an. Nicht beim Schreiben in ein Feld.
+  // Tasten ausserhalb des Abspielens: Pfeile blättern, Leertaste spielt oder hält an. Nicht beim Schreiben.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (isTyping(event.target)) return
       if (event.key === 'ArrowRight') setIndex((i) => Math.min(count - 1, i + 1))
       else if (event.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1))
-      else if (event.key === ' ') setPlaying((p) => !p)
+      else if (event.key === ' ') send({ type: 'zebla-toggle' })
       else return
       event.preventDefault()
     }
@@ -267,60 +258,15 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [count])
 
-  // Abspielen: die Zeile mit ihrem Ton, dann eine kurze Pause und weiter zum nächsten Bild.
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const rateRef = useRef(prefs.rate)
-  useEffect(() => {
-    rateRef.current = prefs.rate
-    if (audioRef.current) audioRef.current.playbackRate = prefs.rate
-  }, [prefs.rate])
-  const audioUrl = cur?.line.audioUrl ?? ''
-  const targetText = cur ? lineTargetText(cur.line, dialog.targetLanguage, dialog.sourceLanguage) : ''
-  const sayText = targetText || (cur ? lineStoryText(cur.line) : '')
-  const sayLang = targetText ? dialog.targetLanguage || 'de' : dialog.sourceLanguage || 'de'
-  useEffect(() => {
-    if (!playing) return
-    if (!audioRef.current) audioRef.current = new Audio()
-    const audio = audioRef.current
-    let stopped = false
-    let timer = 0
-    const advance = () => {
-      if (stopped) return
-      if (at >= count - 1) setPlaying(false)
-      else setIndex(at + 1)
-    }
-    let stopSpeech: (() => void) | null = null
-    if (!audioUrl) {
-      stopSpeech = browserSpeak(sayText, sayLang, rateRef.current, () => {
-        timer = window.setTimeout(advance, 650 / rateRef.current)
-      })
-    } else {
-      audio.src = audioUrl
-      audio.playbackRate = rateRef.current
-      audio.onended = () => {
-        timer = window.setTimeout(advance, 650 / rateRef.current)
-      }
-      audio.onerror = () => {
-        timer = window.setTimeout(advance, 600)
-      }
-      void audio.play().catch(() => {
-        timer = window.setTimeout(advance, 800)
-      })
-    }
-    return () => {
-      stopped = true
-      window.clearTimeout(timer)
-      audio.onended = null
-      audio.onerror = null
-      audio.pause()
-      stopSpeech?.()
-    }
-  }, [playing, at, count, audioUrl, sayText, sayLang])
-  useEffect(() => () => audioRef.current?.pause(), [])
+  const [src] = useState(() => `/dialog/${encodeURIComponent(dialog.id)}/slideshow?embed=1`)
 
   if (!cur) return null
 
-  const stage = <Stage dialog={dialog} item={cur} prefs={prefs} playing={playing} />
+  const stage = (
+    <div className="slide-stepper-player">
+      <iframe ref={frameRef} className="slide-stepper-embed" src={src} title="Abspielen" allow="autoplay; fullscreen; screen-wake-lock" />
+    </div>
+  )
   const controls = (
     <div className="slide-stepper-controls">
       <button type="button" className="btn btn-ghost btn-sm" title="Zum Anfang" disabled={at === 0} onClick={() => goTo(0)}>
@@ -329,7 +275,7 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
       <button type="button" className="btn btn-ghost btn-sm" title="Zurück (Pfeil links)" disabled={at === 0} onClick={() => goTo(at - 1)}>
         ◀
       </button>
-      <button type="button" className="btn btn-primary btn-sm" title="Leertaste" onClick={() => setPlaying((p) => !p)}>
+      <button type="button" className="btn btn-primary btn-sm" title="Leertaste" onClick={() => send({ type: 'zebla-toggle' })}>
         {playing ? '❚❚ Anhalten' : '▶ Abspielen'}
       </button>
       <button
@@ -357,28 +303,17 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
         />
         von {slides[count - 1]?.n ?? count}
       </label>
-      <label className="slide-stepper-rate" title="Tempo">
-        <select className="input" value={prefs.rate} onChange={(event) => changePrefs({ rate: Number(event.target.value) })}>
-          {RATES.map((rate) => (
-            <option key={rate} value={rate}>
-              {rate === 1 ? 'normal' : rate < 1 ? `langsam ${rate}×` : `schnell ${rate}×`}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="slide-stepper-check">
-        <input type="checkbox" checked={prefs.target} onChange={(event) => changePrefs({ target: event.target.checked })} />
-        Zielsprache
-      </label>
-      <label className="slide-stepper-check">
-        <input type="checkbox" checked={prefs.native} onChange={(event) => changePrefs({ native: event.target.checked })} />
-        Deutsch
-      </label>
+      <span className="muted slide-stepper-hint">Tempo, Untertitel und Musik: Zahnrad im Bild</span>
     </div>
   )
 
   return (
     <>
+      {/* Ausserhalb der Bild-Karte: Das Abspielen bleibt geladen, wenn das Bild wechselt. */}
+      <div className="slide-stepper-stage">
+        {stage}
+        {controls}
+      </div>
       <GroupCard
         key={cur.slide?.key ?? cur.line.id}
         dialog={dialog}
@@ -387,8 +322,8 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
         slides={slides}
         pictures={pictures}
         item={cur}
-        stage={stage}
-        controls={controls}
+        stage={null}
+        controls={null}
         onJump={(n) => {
           const found = slides.findIndex((entry) => entry.n === n)
           if (found >= 0) goTo(found)
@@ -525,59 +460,6 @@ function RangeCheck({ dialog, onDialog, from, last }: { dialog: Dialog; onDialog
   )
 }
 
-/** Das Bild wie beim Abspielen: dieselbe Kamera (Ausschnitt, Fahrt, Überblenden), darunter der Untertitel. */
-function Stage({ dialog, item, prefs, playing }: { dialog: Dialog; item: FilmLineSlide; prefs: Prefs; playing: boolean }) {
-  const [zoom, setZoom] = useState(false)
-  const { t } = useI18n()
-  const story = lineStoryText(item.line)
-  const target = lineTargetText(item.line, dialog.targetLanguage, dialog.sourceLanguage)
-  const thought = lineIsThought(item.line)
-  // Handy-Einblendung wie beim Abspielen: die Nachrichten dieser Szene bis zu dieser Zeile.
-  const phone = (() => {
-    if (!item.line.onScreen) return []
-    const sec = dialog.sections.find((section) => section.lines.some((line) => line.id === item.line.id))
-    if (!sec) return []
-    const upTo = sec.lines.slice(0, sec.lines.findIndex((line) => line.id === item.line.id) + 1)
-    return upTo.filter((line) => line.onScreen).slice(-4)
-  })()
-  return (
-    <div className="slide-stepper-player">
-      <div className="slide-stepper-window">
-        {item.url ? (
-          <SceneZoom
-            url={item.url}
-            frame={item.frame ?? FULL_FRAME}
-            alt={`Bild ${item.n}`}
-            playing={playing}
-            motion={playing ? item.motion : undefined}
-            durationMs={shotDurationMs(item.line) / prefs.rate}
-          />
-        ) : (
-          <span className="slide-stepper-nopic">Zu dieser Zeile gibt es noch kein Bild.</span>
-        )}
-        {phone.length ? (
-          <PhoneOverlay key={phone[0]?.id} messages={phone} currentId={item.line.id} showTranslation={prefs.native} />
-        ) : null}
-        <span className="slide-stepper-number">Bild {item.n}</span>
-        {item.url ? (
-          <button type="button" className="slide-stepper-full" title="Ganzes Bild gross anschauen" onClick={() => setZoom(true)}>
-            ⤢
-          </button>
-        ) : null}
-      </div>
-      <div className={`slide-stepper-subbar${thought ? ' is-thought' : ''}`}>
-        <span className="slide-stepper-who">
-          {item.line.onScreen ? '📱 ' : ''}
-          {item.line.speaker || t('chrome.narrator')}
-          {thought ? ' denkt' : ''}
-        </span>
-        {prefs.target && target ? <span className="slide-stepper-target">{target}</span> : null}
-        {prefs.native && story && story !== target ? <span className="slide-stepper-native">{story}</span> : null}
-      </div>
-      {zoom && item.url ? <PictureZoom url={item.url} onClose={() => setZoom(false)} /> : null}
-    </div>
-  )
-}
 
 type Attachment = {
   key: string

@@ -8358,3 +8358,35 @@ html[dir='rtl'] .slideshow-topbar {
 .slide-stepper-window {
   container-type: size;
 }
+
+/* Abspielen eingebettet im Editor */
+.slideshow-page.is-embed .slideshow-back,
+.slideshow-page.is-embed .slideshow-practice,
+.slideshow-page.is-embed .slideshow-title {
+  display: none;
+}
+.slide-stepper-embed {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 11;
+  border: 0;
+  border-radius: 12px;
+  background: #020617;
+}
+.film-workspace-stage .slide-stepper-player:has(.slide-stepper-embed) {
+  max-width: calc((100vh - 250px) * 16 / 11);
+}
+.slide-stepper-stage {
+  margin-bottom: 0.75rem;
+}
+.slide-stepper-stage .slide-stepper-controls {
+  margin-top: 0.5rem;
+}
+.film-next-link {
+  font-size: 0.9rem;
+  color: #0f766e;
+  text-decoration: none;
+}
+.film-next-link:hover {
+  text-decoration: underline;
+}

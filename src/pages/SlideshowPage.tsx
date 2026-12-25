@@ -590,6 +590,10 @@ function playSpoken(audioBase64: string): Promise<void> {
 
 const SCENE_PAUSE_MS = 1300
 
+/** Im Editor eingebettet (iframe mit ?embed=1): ohne Kopfzeile, gesteuert vom Editor. */
+const embedded =
+  typeof window !== 'undefined' && window.self !== window.top && new URLSearchParams(window.location.search).get('embed') === '1'
+
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
   const isPublic = Boolean(shareToken)
@@ -602,6 +606,9 @@ export function SlideshowPage() {
   const [spokenLineId, setSpokenLineId] = useState<string | null>(null)
   /** Vorausschau: In der Pause schaut die Kamera schon auf die nächste Zeile. */
   const [aimLineId, setAimLineId] = useState<string | null>(null)
+  /** Eingebettet im Editor: Der Editor zeigt auf diese Zeile; ohne Abspielen bleibt sie stehen. */
+  const [pinLineId, setPinLineId] = useState<string | null>(null)
+  const pendingLineIndex = useRef<number | null>(null)
   const playRun = useRef(0)
   const bedRef = useRef<ReturnType<typeof createSceneBedMusic> | null>(null)
   const getBed = () => {
@@ -776,7 +783,8 @@ export function SlideshowPage() {
   }, [dialog, cloudTtsReady, ttsError, useCloudTts])
 
   useEffect(() => {
-    setLineIndex(0)
+    setLineIndex(pendingLineIndex.current ?? 0)
+    pendingLineIndex.current = null
   }, [slideIndex])
 
   const section: DialogSection | undefined = dialog?.sections[slideIndex]
@@ -841,8 +849,10 @@ export function SlideshowPage() {
   const safePicture = pictures.length ? Math.min(pictureIndex, pictures.length - 1) : 0
   const picture = pictures[safePicture]
   const shownLines = dialog && board && picture ? pictureLines(dialog, board, picture) : []
-  const shotLineId =
-    playingPictures && aimLineId && shownLines.some((line) => line.id === aimLineId)
+  const pinned = !playingPictures && pinLineId ? shownLines.find((line) => line.id === pinLineId) : undefined
+  const shotLineId = pinned
+    ? pinned.id
+    : playingPictures && aimLineId && shownLines.some((line) => line.id === aimLineId)
       ? aimLineId
       : playingPictures && spokenLineId
         ? spokenLineId
@@ -868,7 +878,7 @@ export function SlideshowPage() {
   const spokenLine = spokenLineId
     ? dialog?.sections.flatMap((item) => item.lines).find((item) => item.id === spokenLineId)
     : undefined
-  const textLines = playingPictures && spokenLine ? [spokenLine] : shownLines
+  const textLines = playingPictures && spokenLine ? [spokenLine] : pinned ? [pinned] : shownLines
   const thoughtLine = playingPictures
     ? spokenLine
     : textLines.length === 1 && textLines[0] && lineIsThought(textLines[0])
@@ -945,7 +955,7 @@ export function SlideshowPage() {
     bedRef.current?.pause()
   }
 
-  const playPictures = async (from: number) => {
+  const playPictures = async (from: number, fromLineId?: string) => {
     if (!dialog || !board || pictures.length === 0) return
     const run = ++playRun.current
     setPlayingPictures(true)
@@ -966,7 +976,8 @@ export function SlideshowPage() {
       const bed = getBed()
       await bed.prepare()
       bed.setMusic(musicOn)
-      if (from <= 0 && filmShowsBookends(dialog.filmBookends)) {
+      const firstLineId = dialog.sections[0]?.lines[0]?.id
+      if (from <= 0 && (!fromLineId || fromLineId === firstLineId) && filmShowsBookends(dialog.filmBookends)) {
         setBookend('intro')
         if (musicOn) {
           bed.setMusic(true)
@@ -985,7 +996,7 @@ export function SlideshowPage() {
         if (playRun.current !== run) return
         const pictureAt = pictureIndexForLine(pictures, line.id, board, dialog)
         if (!reached) {
-          if (pictureAt >= from) reached = true
+          if (fromLineId ? line.id === fromLineId : pictureAt >= from) reached = true
           else continue
         }
         if (pictureAt >= 0) setPictureIndex(pictureAt)
@@ -1256,7 +1267,7 @@ export function SlideshowPage() {
     if (!dialog) return
     if (pictures.length) {
       if (playingPictures || speaking) endPictures()
-      else void playPictures(safePicture)
+      else void playPictures(safePicture, pinned?.id)
       return
     }
     if (speaking) {
@@ -1380,6 +1391,59 @@ export function SlideshowPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Eingebettet im Editor: Der Editor sagt, wohin; die Seite meldet, welche Zeile gerade läuft.
+  const embedRun = useRef<(data: { type?: string; lineId?: string }) => void>(() => {})
+  useEffect(() => {
+    embedRun.current = (data) => {
+      if (!dialog) return
+      if (data.type === 'zebla-toggle') {
+        togglePlay()
+        return
+      }
+      if (data.type === 'zebla-reload') {
+        if (id) void api.dialogs.get(id).then(({ dialog: next }) => setDialog(next)).catch(() => {})
+        return
+      }
+      if (data.type !== 'zebla-goto' || !data.lineId) return
+      const lineId = data.lineId
+      if (pictures.length && board) {
+        endPictures()
+        const at = pictureIndexForLine(pictures, lineId, board, dialog)
+        if (at >= 0) setPictureIndex(at)
+        setPinLineId(lineId)
+        return
+      }
+      stop()
+      const si = dialog.sections.findIndex((item) => item.lines.some((line) => line.id === lineId))
+      if (si < 0) return
+      const li = dialog.sections[si]!.lines.findIndex((line) => line.id === lineId)
+      if (si !== slideIndex) pendingLineIndex.current = li
+      setSlideIndex(si)
+      setLineIndex(li)
+    }
+  })
+  useEffect(() => {
+    if (!embedded) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent) return
+      const data = event.data as { type?: string; lineId?: string } | null
+      if (data && typeof data === 'object') embedRun.current(data)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+  const reportLineId = playingPictures
+    ? spokenLineId
+    : pictures.length
+      ? (pinned?.id ?? shownLines[0]?.id ?? null)
+      : (displayLine?.id ?? null)
+  const reportPlaying = playingPictures || speaking
+  const ready = Boolean(dialog)
+  useEffect(() => {
+    if (!embedded || !ready) return
+    window.parent.postMessage({ type: 'zebla-player', lineId: reportLineId, playing: reportPlaying }, window.location.origin)
+  }, [ready, reportLineId, reportPlaying])
+
   if (loading) {
     return (
       <div className="slideshow-page page-center">
@@ -1404,7 +1468,7 @@ export function SlideshowPage() {
   const uiVisible = uiShown || toolsOpen
   return (
     <div
-      className={`slideshow-page slideshow-v2${uiVisible ? '' : ' is-ui-hidden'}`}
+      className={`slideshow-page slideshow-v2${uiVisible ? '' : ' is-ui-hidden'}${embedded ? ' is-embed' : ''}`}
       onMouseMove={showUi}
       onKeyDown={showUi}
       onChange={showUi}

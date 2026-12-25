@@ -73,12 +73,17 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
               <a className="btn btn-primary film-next-btn" href="#film-scenes">
                 {nextButtonLabel(t, next)}
               </a>
-            ) : (
+            ) : next.action === 'play' ? (
               <Link className="btn btn-primary film-next-btn" to={nextHref}>
                 {nextButtonLabel(t, next)}
               </Link>
+            ) : (
+              // Gehört zu einem anderen Schritt: nur ein kleiner Hinweis, das Seitenmenü zeigt den Stand schon.
+              <Link className="film-next-link" to={nextHref}>
+                Als Nächstes: {nextButtonLabel(t, next)} →
+              </Link>
             )}
-            {help ? <HelpInfo topic={help} vars={{ cost: formatCostAbout(next.rappen, t) }} /> : null}
+            {help && (here || next.action === 'play') ? <HelpInfo topic={help} vars={{ cost: formatCostAbout(next.rappen, t) }} /> : null}
             {next.action === 'play' ? (
               // Alles gemacht: als Letztes schaut die Regie den Film an.
               <Link className="btn btn-secondary" to={`/dialog/${dialog.id}/abnahme`}>
