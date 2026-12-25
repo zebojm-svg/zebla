@@ -8080,3 +8080,180 @@ html[dir='rtl'] .slideshow-topbar {
   gap: 0.2rem;
 }
 .practice-shared { max-width: 52rem; margin: 0 auto; }
+
+/* Schmale Kopfzeile: mehr Platz zum Bearbeiten */
+.zebo-shell-header.zebla-header-slim {
+  min-height: 44px;
+  padding: 4px 16px;
+  gap: 8px;
+}
+.zebla-header-slim .zebo-tool-pill {
+  padding: 3px 10px 3px 4px;
+  gap: 6px;
+  box-shadow: none;
+}
+.zebla-header-slim .zebo-tool-pill__icon {
+  width: 22px;
+  height: 22px;
+}
+.zebla-header-slim .zebo-tab {
+  padding: 4px 10px;
+}
+.zebla-header-slim .lang-switcher-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.zebla-header-slim .lang-switcher {
+  flex-direction: row;
+}
+.zebla-header-slim .lang-switcher select {
+  min-height: 30px;
+  padding: 0.1rem 0.4rem;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Titel, Sprachen und Serienbibel auf einer Zeile */
+.film-project-bar .film-project-title-row {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+.film-project-bar .film-project-title {
+  flex: 1 1 18rem;
+}
+.film-project-bar .film-title-input {
+  padding: 0.35rem 0.7rem;
+  font-size: 1.05rem;
+}
+.film-project-bar .film-lang-row {
+  flex-wrap: nowrap;
+}
+
+/* Seitenmenü links: die Schritte untereinander, mit dem Stand */
+.film-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.film-rail-step {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  color: var(--text-h);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.film-rail-step:hover {
+  background: var(--accent-bg, #eef2ff);
+}
+.film-rail-step.is-active {
+  background: #1d4ed8;
+  color: #fff;
+}
+.film-rail-step svg {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+.film-rail-caption {
+  flex: 1 1 auto;
+}
+.film-rail-mark {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+.film-rail-mark.is-done {
+  color: #15803d;
+}
+.film-rail-mark.is-stale {
+  color: #b45309;
+}
+.film-rail-mark.is-error {
+  color: #b91c1c;
+}
+.film-rail-step.is-active .film-rail-mark {
+  color: #fff;
+}
+.film-rail-step.film-nav-play {
+  color: #0f766e;
+}
+.film-rail-step.film-nav-play.is-active,
+.film-rail-step.is-disabled {
+  opacity: 0.5;
+}
+.film-rail-gap {
+  height: 0.5rem;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  margin: 0 0.4rem 0.4rem;
+}
+
+@media (min-width: 1000px) {
+  .film-rail {
+    position: fixed;
+    left: 0.75rem;
+    top: 56px;
+    bottom: 0.75rem;
+    width: 11rem;
+    overflow-y: auto;
+    z-index: 30;
+    padding: 0.25rem 0;
+  }
+  .main:has(.film-rail) {
+    max-width: 1480px;
+    padding-left: 13rem;
+    padding-top: 1rem;
+  }
+}
+@media (max-width: 999.98px) {
+  .film-rail {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 4px;
+    padding-bottom: 0.25rem;
+    margin-bottom: 0.5rem;
+  }
+  .film-rail-step {
+    flex: 0 0 auto;
+  }
+  .film-rail-gap {
+    height: auto;
+    border-bottom: 0;
+    border-left: 1px solid var(--border, #e2e8f0);
+    margin: 0.2rem 0.2rem;
+  }
+}
+
+/* Handy: Kopfzeile in zwei kurzen Zeilen, Menü seitlich wischbar */
+@media (max-width: 640px) {
+  .zebo-shell-header.zebla-header-slim {
+    padding: 4px 8px;
+    row-gap: 2px;
+  }
+  .zebla-header-slim .zebo-hub-link {
+    display: none;
+  }
+  .zebla-header-slim .zebo-shell-header__nav {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+  .zebla-header-slim .zebo-tab {
+    flex: 0 0 auto;
+  }
+}

@@ -17,22 +17,12 @@ type Props = {
   extra?: ReactNode
 }
 
-const ORDER: WorkflowStepId[] = ['story', 'pictures', 'mimic', 'translate', 'audio']
-
 function hrefFor(id: string, step: WorkflowStepId): string {
   if (step === 'story') return `/dialog/${id}`
   if (step === 'pictures') return `/dialog/${id}/board`
   if (step === 'mimic') return `/dialog/${id}/mimik`
   if (step === 'translate') return `/dialog/${id}/translate`
   return `/dialog/${id}/audio`
-}
-
-function mark(state: string): string {
-  if (state === 'done') return '✓'
-  if (state === 'stale') return '↻'
-  if (state === 'error') return '!'
-  if (state === 'running') return '…'
-  return '○'
 }
 
 function helpFor(action: string): HelpTopic | null {
@@ -63,21 +53,7 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
       <div className="film-guide-row">
         {/* Checkliste: jeder Punkt ist ein Link, die Reihenfolge ist frei. */}
         <nav className="film-guide-checklist" aria-label={t('guide.title')}>
-          {ORDER.map((id) => {
-            const step = guide.steps.find((item) => item.id === id)
-            const state = step?.state ?? 'open'
-            return (
-              <Link
-                key={id}
-                to={hrefFor(dialog.id, id)}
-                className={`film-guide-chip is-${state}${current === id ? ' is-here' : ''}`}
-                title={step?.reason}
-                aria-current={current === id ? 'step' : undefined}
-              >
-                <span aria-hidden>{mark(state)}</span> {t(`chrome.${id}` as MessageKey)}
-              </Link>
-            )
-          })}
+          {/* Der Stand pro Schritt steht jetzt im Seitenmenü links. */}
           <button
             type="button"
             className="film-guide-toggle"
