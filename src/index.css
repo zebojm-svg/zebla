@@ -8309,3 +8309,47 @@ html[dir='rtl'] .slideshow-topbar {
     width: 100%;
   }
 }
+
+/* Regie-Chat oben in der Werkzeug-Spalte */
+.film-workspace-chat {
+  border: 1px solid #c7d2fe;
+  background: #f8faff;
+}
+.film-workspace-chat-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+.film-workspace-chat .slide-stepper-chat-where {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+}
+.film-workspace-chat .slide-stepper-range {
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid #e2e8f0;
+}
+.film-workspace-chat textarea {
+  width: 100%;
+}
+.film-scene-fold > summary,
+.film-workspace-tools .film-regie-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.4rem 0;
+}
+.film-regie-line {
+  margin: 0.1rem 0;
+  font-size: 0.85rem;
+}
+.film-workspace-chat .panel {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+.film-workspace-chat .slide-stepper-range h2,
+.film-workspace-chat .slide-stepper-range h3 {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+}

@@ -638,26 +638,8 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
             <FilmMimicAll dialog={dialog} board={board} disabled={locked} onBusy={setBusy} onUpdated={apply} />
           ) : null
         }
-        extra={
-          view === 'pictures' ? (
-            <FilmRegieReport
-              dialog={dialog}
-              disabled={locked}
-              onUpdated={(next, nextBoard) => {
-                if (nextBoard) apply(next, nextBoard)
-                else setDialog(next)
-              }}
-            />
-          ) : null
-        }
       />
       )}
-      {view === 'pictures' ? (
-        <p className="muted film-cast-hint">
-          {t('board.castHint')}{' '}
-          <Link to={`/dialog/${dialog.id}/figuren`}>{t('chrome.cast')}</Link>
-        </p>
-      ) : null}
       {view === 'cast' ? (
         <StoryMetaSheet
           hideVoices
@@ -721,6 +703,16 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
           ) : null
         }
       >
+      {view === 'pictures' ? (
+            <FilmRegieReport
+              dialog={dialog}
+              disabled={locked}
+              onUpdated={(next, nextBoard) => {
+                if (nextBoard) apply(next, nextBoard)
+                else setDialog(next)
+              }}
+            />
+          ) : null}
       {board ? (
         <>
           {view === 'pictures' ? (
@@ -729,7 +721,10 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
                 <summary>{t('board.scenePlanFold')}</summary>
                 <FilmScenePlan dialog={dialog} board={board} disabled={locked} onUpdated={apply} />
               </details>
-              <FilmDrehbuch dialog={dialog} board={board} disabled={locked} confirmCost={confirmCost} onUpdated={apply} />
+              <details className="film-regie-details">
+                <summary>{t('board.briefsTitle')}</summary>
+                <FilmDrehbuch dialog={dialog} board={board} disabled={locked} confirmCost={confirmCost} onUpdated={apply} />
+              </details>
             </>
           ) : null}
           {view === 'cast' ? (
@@ -747,6 +742,10 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
             </>
           ) : (
           <div id="film-scenes" className="film-scene-list">
+          <details className="film-scene-fold" open={!hasSlides}>
+          <summary>
+            {view === 'mimic' ? 'Mimik pro Szene' : 'Szenen einzeln: Grundbild, Blickwinkel'} ({scenes.length})
+          </summary>
             {scenes.map((scene, sceneIndex) => {
               const panels = panelsForDialogScene(board, dialog, scene.id)
               const masterPanel = panels[0]
@@ -896,6 +895,7 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
                 </section>
               )
             })}
+          </details>
           </div>
 
           )}
