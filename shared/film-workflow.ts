@@ -172,9 +172,10 @@ export function missingVoiceTakes(dialog: Dialog): number {
   return n
 }
 
+/** Der Mund sind zwei günstige Bilder in der Nahaufnahme (zu und rund) und eins im Bild beider. */
 export function livingCostFromJobs(jobs: LivingJob[]): { lite: number; mouths: number; rappen: number } {
   const mouths = jobs.filter((job) => job.part === 'mouth').length
-  const lite = jobs.length - mouths
+  const lite = jobs.length - mouths + mouths * 2
   return {
     lite,
     mouths,

@@ -93,7 +93,8 @@ export async function cutLivingPatch(
   let y0 = Math.min(...keep.map((blob) => blob.y0))
   let x1 = Math.max(...keep.map((blob) => blob.x1)) + 1
   let y1 = Math.max(...keep.map((blob) => blob.y1)) + 1
-  const pad = 2
+  // Die Hand mit viel Rand: Ein Stück mitten durch die Finger gäbe eine Kante.
+  const pad = part === 'hand' ? 6 : 2
   x0 = Math.max(0, x0 - pad)
   y0 = Math.max(0, y0 - pad)
   x1 = Math.min(gw, x1 + pad)
@@ -123,7 +124,7 @@ export async function cutLivingPatch(
   ])
   const tinted = await matchTintTo(piece, under, 1)
   // Weicher Rand: innen deckend, aussen durchsichtig, damit keine Naht sichtbar ist.
-  const soft = Math.max(2, Math.round(Math.min(width, height) * 0.14))
+  const soft = Math.max(2, Math.round(Math.min(width, height) * (part === 'hand' ? 0.2 : 0.14)))
   const mask = await sharp({
     create: { width, height, channels: 3, background: { r: 0, g: 0, b: 0 } },
   })

@@ -38,7 +38,7 @@ import { runAudioEnsurePass } from '../story/runAudioEnsurePass'
 import { actionHoldMs, foleyForPicture, moodForScene, type FoleyKind } from '../../shared/film-scene-foley'
 import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
 import { sameFigureName } from '../../shared/film-figure-sheet'
-import { patchFor, type LivingPatch } from '../../shared/film-mimic'
+import { mouthRoundAt, patchFor, type LivingPatch } from '../../shared/film-mimic'
 import { playUrlFrom } from '../../shared/image-play'
 import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
@@ -279,6 +279,8 @@ export function SceneZoom({
   alive,
   patches,
   mouthOpen,
+  mouthRound,
+  talking,
   motion,
   durationMs,
   bubble,
@@ -289,8 +291,19 @@ export function SceneZoom({
   playing: boolean
   alive?: boolean
   /** Lebendig: kleine Stücke über dem Bild (Augen zu, Blick, Mund zu oder offen). */
-  patches?: { blink?: LivingPatch; gaze?: LivingPatch; mouthClosed?: LivingPatch; mouthOpen?: LivingPatch }
+  patches?: {
+    blink?: LivingPatch
+    gaze?: LivingPatch
+    mouthClosed?: LivingPatch
+    mouthOpen?: LivingPatch
+    mouthRound?: LivingPatch
+    hand?: LivingPatch
+  }
   mouthOpen?: boolean
+  /** Gerade ein Wort mit o oder u: der runde Mund statt des offenen. */
+  mouthRound?: boolean
+  /** Diese Person spricht gerade: Dann bewegt sich die Hand ab und zu. */
+  talking?: boolean
   motion?: WatchMotion
   durationMs?: number
   bubble?: { x: number; y: number; w: number; h: number; stems: { x: number; y: number; r: number }[]; text: string } | null
@@ -358,12 +371,35 @@ export function SceneZoom({
   const gazePatch = alive ? patchFor(patches?.gaze, url) : undefined
   const closedPatch = alive ? patchFor(patches?.mouthClosed, url) : undefined
   const openPatch = alive ? patchFor(patches?.mouthOpen, url) : undefined
+  const roundPatch = alive ? patchFor(patches?.mouthRound, url) : undefined
+  const handPatch = alive ? patchFor(patches?.hand, url) : undefined
+  const [handUp, setHandUp] = useState(false)
+  const handActive = Boolean(handPatch && talking && playing)
+  useEffect(() => {
+    if (!handActive) return
+    // Wie beim Tippen oder einer kleinen Geste: kurz bewegen, dann wieder ruhig.
+    let timer = 0
+    let up = false
+    const tick = () => {
+      up = !up
+      setHandUp(up)
+      timer = window.setTimeout(tick, up ? 280 + Math.random() * 220 : 500 + Math.random() * 900)
+    }
+    timer = window.setTimeout(tick, 400)
+    return () => {
+      window.clearTimeout(timer)
+      setHandUp(false)
+    }
+  }, [handActive])
   // Augen zuerst, Mund zuletzt: Überlappen sich die Stücke, gewinnt der Mund.
+  const round = Boolean(roundPatch && mouthOpen && mouthRound)
   const pieces = [
     { patch: gazePatch, show: pose === 'gaze' },
     { patch: blinkPatch, show: pose === 'blink' },
+    { patch: handPatch, show: handActive && handUp },
     { patch: closedPatch, show: Boolean(closedPatch) && !mouthOpen },
-    { patch: openPatch, show: Boolean(openPatch) && Boolean(mouthOpen) },
+    { patch: openPatch, show: Boolean(openPatch) && Boolean(mouthOpen) && !round },
+    { patch: roundPatch, show: round },
   ].filter((piece): piece is { patch: LivingPatch; show: boolean } => Boolean(piece.patch))
   const playFaces = [playUrlFrom(url)]
   const active = playFaces[0]!
@@ -464,7 +500,7 @@ export function SceneZoom({
       cancel = true
     }
   }, [faceKey])
-  const mouthMoves = Boolean(closedPatch || openPatch)
+  const mouthMoves = Boolean(closedPatch || openPatch || roundPatch)
   useEffect(() => {
     if (!decoded || !mouthMoves) return
     mouthFlips.current += 1
@@ -1869,10 +1905,13 @@ export function SlideshowPage() {
                         gaze: mimicFace?.patches?.gaze,
                         mouthClosed:
                           shownPicture.frame.mood === 'spricht' ? mimicFace?.patches?.mouthClosed : undefined,
+                        mouthRound:
+                          shownPicture.frame.mood === 'spricht' ? mimicFace?.patches?.mouthRound : undefined,
+                        hand: shownPicture.frame.mood === 'spricht' ? mimicFace?.patches?.hand : undefined,
                       }
                     : shownPicture.frame.kind === 'halbnah' && spokenLine
-                      ? {
-                          mouthOpen: (picture && board
+                      ? (() => {
+                          const bench = (picture && board
                             ? watchBase(dialog, board, picture.id)?.holder.stageBenchMouths ?? []
                             : []
                           ).find(
@@ -1880,11 +1919,18 @@ export function SlideshowPage() {
                               Boolean(shot.patch) &&
                               sameFigureName(shot.name, spokenLine.speaker) &&
                               !isAnimalFigure(dialog, shot.name),
-                          )?.patch,
-                        }
+                          )
+                          return { mouthOpen: bench?.patch, mouthRound: bench?.round }
+                        })()
                       : undefined
                 }
                 mouthOpen={mouthOpen}
+                mouthRound={
+                  speaking && spokenLine && activeLineId === spokenLine.id
+                    ? mouthRoundAt(spokenLine.text, highlightIndex)
+                    : false
+                }
+                talking={Boolean(speaking && spokenLine && activeLineId === spokenLine.id)}
                 bubble={thoughtBubble}
               />
             ) : pictures.length && picture ? (

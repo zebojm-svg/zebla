@@ -74,7 +74,9 @@ if (!mouth.includes('schöme') && !mouth.includes('schoeme')) fail('die andere P
 const mouths = writeBenchMouth(undefined, { name: 'Ramo', url: 'https://example/mund.png' }, (a, b) => a === b)
 if (mouths[0]?.url !== 'https://example/mund.png') fail('der Mund hängt an dieser Person')
 if (!page.includes("kind === 'halbnah'")) fail('Lebendig gilt auch für Beide halbnah')
-if (!page.includes('mouthOpen: (picture')) fail('Abspielen nimmt den Mund nur beim Sprecher')
+if (!page.includes('sameFigureName(shot.name, spokenLine.speaker)')) fail('Abspielen nimmt den Mund nur beim Sprecher')
+if (!page.includes('mouthRoundAt(')) fail('runder Mund bei o und u')
+if (!page.includes('handActive && handUp')) fail('Hand bewegt sich nur beim Sprechen')
 if (!page.includes('mouthOpen')) fail('der Mund geht nur während des Wortes auf')
 if (!page.includes('mouthClosed:')) fail('Mund zu kommt vom Mimik-Bild')
 if (!page.includes('patchFor')) fail('Lebendig legt nur kleine Stücke über das Bild')
@@ -98,3 +100,11 @@ if (!api.includes('Ist ausser')) fail('die Frage heisst: ist ausser Augen oder H
 if (!api.includes('isLivingStory')) fail('der Server malt Lebendig zuerst nur für die Park-Geschichte')
 
 console.log('OK: Lebendig 2 für die Park-Geschichte, nicht für Tiere')
+
+// Ausschnitte: runder Mund und Kosten
+import('../shared/film-mimic.js').then(({ mouthRoundAt, livingGesturePrompt, livingRoundPrompt }) => {
+  if (!mouthRoundAt('Bonjour Mira', 0)) fail('«Bonjour» hat ein o: runder Mund')
+  if (mouthRoundAt('Salle sept', 1)) fail('«sept» ohne o und u: offener Mund')
+  if (!livingGesturePrompt('Leyla').includes('thumb')) fail('Hand mit Handy: der Daumen bewegt sich')
+  if (!livingRoundPrompt('Leyla').includes('round')) fail('runder Mund wird gemalt')
+})
