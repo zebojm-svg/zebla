@@ -165,7 +165,8 @@ export interface FilmStoryboardPanel {
   /** Drehbuch: ein Auftrag pro Bild dieser Szene (Grundbild und Blickwinkel). */
   stageBriefs?: import('./film-drehbuch.js').PictureBrief[]
   /** Beide halbnah: der Mund nur dieser Person, dasselbe Grundbild. */
-  stageBenchMouths?: Array<{ name: string; url?: string }>
+  /** Offener Mund im Bild beider. patch: nur das Stück um den Mund, über dem Grundbild. */
+  stageBenchMouths?: Array<{ name: string; url?: string; patch?: import('./film-mimic.js').LivingPatch }>
   /** «Bild verschönern» unter Mehr: nur dieses Bild, nicht das Grundbild. */
   stageBeautifyOwn?: boolean
   stillStyleId?: string

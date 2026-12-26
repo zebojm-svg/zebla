@@ -22,6 +22,8 @@ export type StageMimicShot = {
   gazeUrl?: string
   /** Kleine Handgeste. Nur bei «spricht». */
   gestureUrl?: string
+  /** Ausgeschnittene Stücke der Fassungen: Abspielen legt nur sie über das Bild statt das ganze Bild zu tauschen. */
+  patches?: LivingPatches
 }
 
 /** Zuerst nur diese Park-Geschichte. */
@@ -125,7 +127,7 @@ export function writeBenchMouth(
   const list = shots ?? []
   const index = list.findIndex((item) => sameName(item.name, patch.name))
   if (index < 0) return [...list, { name: patch.name, url: patch.url }]
-  return list.map((item, at) => (at === index ? { ...item, url: patch.url } : item))
+  return list.map((item, at) => (at === index ? { name: item.name, url: patch.url } : item))
 }
 
 export function livingPrompt(name: string, part: LivingPart): string {
@@ -467,8 +469,13 @@ export function writeMimicLiving(
   const name = input.name.trim()
   return (shots ?? []).map((shot) => {
     if (shot.mood !== input.mood || !sameName(shot.name, name)) return shot
+    const patches = { ...(shot.patches ?? {}) }
+    if (input.blinkUrl?.trim()) delete patches.blink
+    if (input.gazeUrl?.trim()) delete patches.gaze
+    if (input.mouthUrl?.trim()) delete patches.mouthClosed
     return {
       ...shot,
+      patches,
       ...(input.blinkUrl?.trim() ? { blinkUrl: input.blinkUrl.trim() } : {}),
       ...(input.gazeUrl?.trim() ? { gazeUrl: input.gazeUrl.trim() } : {}),
       ...(input.gestureUrl?.trim() ? { gestureUrl: input.gestureUrl.trim() } : {}),
@@ -498,4 +505,28 @@ export function livingPictureSrc(input: {
   if (input.mouthOpen && input.mouthUrl) return input.mouthUrl
   if (!input.mouthOpen && input.mouthClosedUrl) return input.mouthClosedUrl
   return input.url
+}
+
+/** Ausgeschnittenes Stück einer Lebendig-Fassung: liegt mit weichem Rand über dem Grundbild. */
+export type LivingPatch = {
+  url: string
+  /** Das Grundbild, aus dem das Stück stammt. Nur über genau diesem Bild zeigen. */
+  base: string
+  /** Die gemalte Fassung, aus der es geschnitten ist. Ändert sie sich, wird neu geschnitten. */
+  from: string
+  /** Lage im Grundbild, Anteile 0–1. */
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** Welche Stücke es gibt: Augen zu, Blick, Mund zu (vom Mimik-Bild «spricht»). Die Hand folgt später. */
+export type LivingPatches = Partial<Record<'blink' | 'gaze' | 'mouthClosed', LivingPatch>>
+
+/** Ein Stück nur über genau dem Bild, aus dem es geschnitten ist. */
+export function patchFor(patch: LivingPatch | undefined, shownUrl: string | undefined): LivingPatch | undefined {
+  if (!patch?.url || !shownUrl) return undefined
+  const plain = (value: string) => value.trim().split('?')[0]
+  return plain(patch.base) === plain(shownUrl) ? patch : undefined
 }

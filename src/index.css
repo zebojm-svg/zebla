@@ -2719,15 +2719,18 @@ html[dir='rtl'] .slideshow-topbar {
   border-radius: 4px;
 }
 
-@keyframes living-breath {
-  0%,
-  100% { transform: scale(1); }
-  50% { transform: scale(1.006); }
+/* Lebendig: kleine Stücke (Augen, Mund) liegen genau über dem Grundbild und zoomen mit. */
+.slideshow-frame .slideshow-living-layer {
+  pointer-events: none;
+  overflow: visible;
 }
 
-.living-breath {
-  animation: living-breath 4s ease-in-out infinite;
-  transform-origin: center center;
+.slideshow-living-piece {
+  position: absolute;
+  display: block;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
 }
 
 .play-action {

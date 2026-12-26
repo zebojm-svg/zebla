@@ -2205,15 +2205,14 @@ export function scenePictureUrls(dialog: SceneDialog, board: FilmStoryboard, sce
     if (panel.sceneId !== sceneId) continue
     add(watchPicture(dialog, board, panel).url)
     const holder = watchBase(dialog, board, panel.id)?.holder ?? panel
+    // Lebendig: nur die kleinen Stücke laden, nicht die ganzen Fassungen.
     for (const shot of holder.stageMimicShots ?? []) {
       add(shot.url)
-      add(shot.blinkUrl)
-      add(shot.gazeUrl)
-      add(shot.gestureUrl)
-      add(shot.mouthUrl)
-      add(shot.eyesUrl)
+      add(shot.patches?.blink?.url)
+      add(shot.patches?.gaze?.url)
+      add(shot.patches?.mouthClosed?.url)
     }
-    for (const mouth of holder.stageBenchMouths ?? []) add(mouth.url)
+    for (const mouth of holder.stageBenchMouths ?? []) add(mouth.patch?.url)
     for (const view of viewShotsOf(holder)) add(view.url)
   }
   return [...found]

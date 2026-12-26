@@ -9,6 +9,7 @@ import { chatJsonWithImages } from './ai.js'
 import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
 import { matchColorsTo } from './film-color-match.js'
+import { cutLivingPatch, storedPatch } from './film-living-patches.js'
 import { getDialog, updateDialog, type UserProfile } from './firestore.js'
 import { uploadDialogImage } from './image-storage.js'
 import { ARRANGE_CANVAS, arrangeLayersFromPanel, sourceCropPixels } from '../shared/film-still-arrange.js'
@@ -49,6 +50,9 @@ import {
   livingSameExcept,
   writeBenchMouth,
   type LivingPart,
+  type LivingPatch,
+  type LivingPatches,
+  type StageMimicShot,
   mimicEditHolds,
   mimicFacePreface,
   mimicPrompt,
@@ -1016,8 +1020,115 @@ async function livingOnlyThePart(base: Buffer, painted: Buffer, part: LivingPart
   }
 }
 
-/** Eine Fassung der Mimik-Nahaufnahme. Nur Augen oder die Hand. Sonst einmal neu, sonst weg. */
+/**
+ * Lebendig-Stücke: Aus jeder gemalten Fassung (Augen zu, Blick, Mund zu, Mund offen im Bild beider)
+ * nur das veränderte Stück ausschneiden. Keine KI, nur ein Pixel-Vergleich. Schon geschnittene
+ * Stücke bleiben, solange Grundbild und Fassung gleich sind. Passt eine Fassung nicht (die KI hat
+ * mehr verändert), gibt es kein Stück: dann bleibt das Bild ruhig.
+ */
+export async function buildLivingPatches(
+  dialogId: string,
+  userId: string,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; made: number; missing: number }> {
+  let { dialog, board } = await loadOwnedBoard(dialogId, userId, profile)
+  let made = 0
+  let missing = 0
+  const cache = new Map<string, Buffer | null>()
+  const read = async (url: string) => {
+    if (!cache.has(url)) cache.set(url, (await fetchImageBuffer(url, 20_000))?.buffer ?? null)
+    return cache.get(url) ?? null
+  }
+  const cut = async (baseUrl: string, fromUrl: string, prev?: LivingPatch): Promise<LivingPatch | undefined> => {
+    if (prev?.url && prev.base === baseUrl && prev.from === fromUrl) return prev
+    const [base, variant] = await Promise.all([read(baseUrl), read(fromUrl)])
+    if (!base || !variant) return undefined
+    const piece = await cutLivingPatch(base, variant, 'face')
+    if (!piece) {
+      missing += 1
+      return undefined
+    }
+    const url = await uploadPng(piece.buffer, `film-stills/${dialogId}/lebendig-stueck-${randomUUID()}.png`)
+    made += 1
+    return storedPatch(piece, url, baseUrl, fromUrl)
+  }
+  const panelIds = board.panels.map((panel) => panel.id)
+  for (const panelId of panelIds) {
+    const panel = board.panels.find((item) => item.id === panelId)
+    if (!panel) continue
+    const shots = panel.stageMimicShots ?? []
+    const mouths = panel.stageBenchMouths ?? []
+    if (!shots.length && !mouths.length) continue
+    const shotPatches = new Map<StageMimicShot, LivingPatches>()
+    for (const shot of shots) {
+      const base = shot.url?.trim()
+      if (!base) continue
+      const patches: LivingPatches = {}
+      const pairs: Array<[keyof LivingPatches, string | undefined]> = [
+        ['blink', shot.blinkUrl || shot.eyesUrl],
+        ['gaze', shot.gazeUrl],
+        ['mouthClosed', shot.mood === 'spricht' ? shot.mouthUrl : undefined],
+      ]
+      for (const [key, from] of pairs) {
+        if (!from?.trim()) continue
+        const patch = await cut(base, from.trim(), shot.patches?.[key])
+        if (patch) patches[key] = patch
+      }
+      shotPatches.set(shot, patches)
+    }
+    const benchBase = watchBase(dialog, board, panel.id)?.url?.trim() || ''
+    const mouthPatches = new Map<string, LivingPatch | undefined>()
+    for (const mouth of mouths) {
+      if (!mouth.url?.trim() || !benchBase) continue
+      mouthPatches.set(mouth.url, await cut(benchBase, mouth.url.trim(), mouth.patch))
+    }
+    const shotKey = (shot: StageMimicShot) => `${shot.name.trim().toLowerCase()}|${shot.mood}|${shot.url ?? ''}`
+    const before = JSON.stringify([shots.map((shot) => shot.patches ?? {}), mouths.map((mouth) => mouth.patch ?? null)])
+    const after = JSON.stringify([
+      shots.map((shot) => shotPatches.get(shot) ?? shot.patches ?? {}),
+      mouths.map((mouth) => (mouth.url ? (mouthPatches.get(mouth.url) ?? null) : null)),
+    ])
+    if (before === after) continue
+    const byKey = new Map([...shotPatches].map(([shot, patches]) => [shotKey(shot), patches]))
+    const saved = await savePanelPatch(dialogId, userId, panelId, profile, (fresh) => ({
+      stageMimicShots: (fresh.stageMimicShots ?? []).map((shot) => {
+        const patches = byKey.get(shotKey(shot))
+        return patches ? { ...shot, patches } : shot
+      }),
+      stageBenchMouths: (fresh.stageBenchMouths ?? []).map((mouth) => {
+        if (!mouth.url || !mouthPatches.has(mouth.url)) return mouth
+        const patch = mouthPatches.get(mouth.url)
+        return patch ? { name: mouth.name, url: mouth.url, patch } : { name: mouth.name, url: mouth.url }
+      }),
+    }))
+    dialog = saved.dialog
+    board = saved.board
+  }
+  return { dialog, board, made, missing }
+}
+
+/** Eine Fassung malen und danach gleich das kleine Stück daraus schneiden. */
 export async function paintLivingEdit(
+  dialogId: string,
+  userId: string,
+  panelId: string,
+  name: string,
+  mood: MimicMood,
+  part: LivingPart,
+  profile?: UserProfile | null,
+): Promise<{ dialog: Dialog; board: FilmStoryboard; previewUrl: string }> {
+  const painted = await paintLivingVersion(dialogId, userId, panelId, name, mood, part, profile)
+  if (!painted.previewUrl) return painted
+  try {
+    const cut = await buildLivingPatches(dialogId, userId, profile)
+    return { dialog: cut.dialog, board: cut.board, previewUrl: painted.previewUrl }
+  } catch {
+    return painted
+  }
+}
+
+/** Eine Fassung der Mimik-Nahaufnahme. Nur Augen oder die Hand. Sonst einmal neu, sonst weg. */
+async function paintLivingVersion(
   dialogId: string,
   userId: string,
   panelId: string,
