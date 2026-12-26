@@ -122,3 +122,8 @@ export async function deleteSceneMusic(dialogId: string, sceneId: string): Promi
   const bucket = adminStorage().bucket()
   await bucket.file(sceneMusicPath(dialogId, sceneId)).delete({ ignoreNotFound: true })
 }
+
+/** Eine Aufnahme der Team-Vorstellung, für alle gleich. */
+export async function uploadTeamVoiceClip(lang: string, key: string, audioBase64: string): Promise<string> {
+  return uploadMp3(`team-voice/${lang}/${key}.mp3`, audioBase64)
+}

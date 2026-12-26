@@ -176,11 +176,7 @@ export function SeriesBiblePage() {
       </div>
       <TeamGuide
         memberId="sara"
-        hint={
-          series.text.trim()
-            ? 'Hier steht, was für alle Folgen gilt. Nach jeder fertigen Folge schlage ich unten vor, was neu dazukommt.'
-            : 'Erzähl mir deine Idee für die Serie. Ich schreibe daraus eine erste Bibel, die du danach anpassen kannst.'
-        }
+        hintKey={series.text.trim() ? 'hint.bibleDone' : 'hint.bibleOpen'}
       />
       <section className="panel">
         <p className="muted">
