@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ProtokollBar } from './components/ProtokollBar'
+import { DaronDock } from './story/DaronDock'
+import { TeamIntro } from './story/TeamIntro'
 import { AuthProvider } from './context/AuthContext'
 import { I18nProvider } from './i18n/I18nContext'
 import { Layout } from './components/Layout'
@@ -213,6 +215,8 @@ export default function App() {
         <BrowserRouter>
           <AppRoutes />
           <ProtokollBar />
+          <TeamIntro />
+          <DaronDock />
         </BrowserRouter>
       </AuthProvider>
     </I18nProvider>

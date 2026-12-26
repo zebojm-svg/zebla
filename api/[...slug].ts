@@ -165,6 +165,7 @@ import { paintStageMove, planStageMoves, removeStageMove } from '../lib/film-mov
 import { paintWideLiving } from '../lib/film-wide-living.js'
 import { paintSpeakerShot, planSceneSpeakers, removeSpeakerShot } from '../lib/film-speaker-shots.js'
 import { paintSceneCloseUp, planSceneCloseUps, removeSceneCloseUp } from '../lib/film-close-ups.js'
+import { askDaron } from '../lib/film-daron.js'
 import { deleteDialogVersion, listDialogVersions, restoreDialogVersion, saveDialogVersion } from '../lib/dialog-versions.js'
 import {
   applyAbsentMimic,
@@ -182,7 +183,7 @@ import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { markRegieFindingDone, planRegieFix, runRegieStep, settleRegiePicture } from '../lib/film-regie-fix.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import { applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
-import { getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible } from '../lib/series-bible.js'
+import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
@@ -3317,6 +3318,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    if (route === 'series-bible-draft' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await gateAi(user.uid)
+      const { folderId, idea, current } = req.body as { folderId?: string; idea?: string; current?: string }
+      if (!folderId?.trim() || !idea?.trim()) {
+        res.status(400).json({ error: 'folderId oder Idee fehlt.' })
+        return
+      }
+      try {
+        res.json(await draftSeriesBible(user.uid, folderId.trim(), idea, typeof current === 'string' ? current : undefined))
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
     if (route === 'series-bible-update' && req.method === 'POST') {
       const user = await requireAuth(req)
       await gateAi(user.uid)
@@ -3965,6 +3982,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         else await deleteDialogVersion(id, user.uid, versionId.trim())
       }
       res.json({ versions: await listDialogVersions(id, user.uid) })
+      return
+    }
+
+    if (route === 'daron' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, tab, messages } = req.body as { dialogId?: string; tab?: string; messages?: Array<{ from?: string; text?: string }> }
+      const list = (Array.isArray(messages) ? messages : [])
+        .filter((m) => m && typeof m.text === 'string')
+        .map((m) => ({ from: m.from === 'daron' ? ('daron' as const) : ('me' as const), text: String(m.text) }))
+      if (!list.length) {
+        res.status(400).json({ error: 'Keine Frage.' })
+        return
+      }
+      await gateAi(user.uid)
+      res.json(await askDaron(user.uid, profile, { dialogId: dialogId?.trim() || undefined, tab: tab?.trim(), messages: list }))
       return
     }
 

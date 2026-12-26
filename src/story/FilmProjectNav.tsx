@@ -1,4 +1,5 @@
 import { FilmVersions } from './FilmVersions'
+import { TeamGuide } from './TeamGuide'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
@@ -246,6 +247,8 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
     { id: 'review', title: t('chrome.review'), icon: 'check' },
     { id: 'practice', title: 'Üben', icon: 'game' },
   ]
+  const guideStep = active ? steps.find((s) => s.id === active) : undefined
+  const guideState = guideStep?.state ? states[guideStep.state] : undefined
   const railLink = (step: { id: Step; title: string; icon: StoryPictogramName; state?: WorkflowStepId }) => {
     const isActive = active === step.id
     const state = step.state && dialogId ? states[step.state] : undefined
@@ -309,6 +312,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
             </div>
           ) : null}
           </div>
+          {active ? <TeamGuide tab={active} state={guideState} /> : null}
         </div>
       ) : null}
       <nav className="film-rail" aria-label={t('dashboard.title')}>
