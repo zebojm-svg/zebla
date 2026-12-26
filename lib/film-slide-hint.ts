@@ -1,4 +1,5 @@
 import { regieJsonWithModel } from './ai.js'
+import { lineIsThought } from '../shared/thought.js'
 import { getDialog } from './firestore.js'
 import { seriesContextFor } from './series-bible.js'
 import { storyFigureNames } from './film-figure-sheet.js'
@@ -47,14 +48,15 @@ Wichtig zur Stimme: Das Sprachmodell liest Gefühl vor allem aus dem Zusammenhan
 - bild: das gezeigte Bild ändern. art "aendern": das alte Bild geht als Vorlage mit, nur das Falsche ändert sich. art "neu": das Bild stimmt als Ganzes nicht. figuren: Personen, deren Figurenkarte mitgehen soll, weil sie anders aussehen müssen. vorlagen: Nummern der Vorlagen (siehe unten), die die Bild-KI zusätzlich sehen soll, z. B. wenn die Person sagt «mach Jonas wie auf diesem Bild». auftrag: an die Bild-KI auf Englisch, konkret: was sich ändert, was sie von welcher Vorlage übernimmt («like REFERENCE 1») und was ausdrücklich gleich bleibt. was: ein Satz auf Deutsch für die Person.
 Ein Grundbild zeigt der Film oft an mehreren Stellen. Eine Änderung am Bild gilt dann überall mit. Steht unten, wo dasselbe Bild sonst noch vorkommt, überlege, ob die Änderung dort auch stimmt (wer ist dort schon da, was ist dort passiert). Stimmt sie nur hier, setze geltung "nur_hier": Dann bekommen nur die Zeilen auf diesem Bild eine eigene, geänderte Kopie, und die anderen Stellen bleiben. Sonst geltung "ueberall". Sag in antwort, wofür du dich entschieden hast.
 Soll sich das Bild erst ab einer bestimmten Zeile ändern (z. B. ab Zeile 26 steht jemand in der Tür), gib im bild "zeilen": [von, bis] mit den Nummern an. Dann bekommen nur diese Zeilen eine eigene, geänderte Kopie; die Zeilen davor und danach behalten das bisherige Bild.
+- blase: Gedanken zeigt der Film als Text-Blase über dem Bild («Gedanke, mit Text-Blase»). Ist der Gedanke ins Bild gemalt, etwa eine Blase mit Zeichnung, oder malst du ihn jetzt hinein, dann schalte die Text-Blase aus: {"n": 64, "zeigen": false}. zeigen: true schaltet sie wieder ein.
 Hast du einen besseren Vorschlag als die Person, plane ihn trotzdem schon ganz (zeilen, sprechweise, bild) und erkläre ihn in antwort. Die Person kann dann mit einem Klick Ja sagen. Nur wenn du wirklich nicht weisst, was gemeint ist, frag zurück und plane nichts.
 Die Zeilen sind durchnummeriert wie im Editor der Person: «Bild 38», «Zeile 38» oder «Audio 38» meint Zeile 38. Du kannst alle Zeilen ändern, die du unten siehst.
 Du siehst das ganze Drehbuch. Prüfe jeden Hinweis wirklich: Passt er zur Geschichte davor und danach, zu den Figuren und, wenn es eine gibt, zur Serienbibel? Gehört die Folge zu einer Serie, gilt die Serienbibel. Widerspricht der Hinweis ihr oder der Geschichte, sag das in antwort, erkläre kurz warum und schlage vor, was stattdessen passt.
 Betrifft eine Änderung andere Stellen (ein Name, ein Gegenstand, eine Uhrzeit, ein Ort kommt später wieder), nenne sie in antwort und ändere sie in zeilen mit, damit alles zusammenpasst.
 Ist der Hinweis unklar, frag in antwort nach und plane nichts.
 antwort: ein, zwei Sätze auf Deutsch an die Person: was du verstanden hast und was du konkret ändern würdest («Ich würde …»). Noch ist nichts geändert, die Person sagt erst danach ja oder nein.
-Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95, "regie": ""}], "bild": {"art": "aendern", "geltung": "ueberall", "zeilen": [], "figuren": [], "vorlagen": [], "auftrag": "", "was": ""} }
-Lass zeilen und sprechweise leer und bild null, wenn du sie nicht brauchst.`
+Antworte nur mit JSON: {"antwort": "", "zeilen": [{"n": 12, "geschichte": "", "ziel": ""}], "sprechweise": [{"n": 12, "wie": "", "stability": 0.6, "style": 0.2, "speed": 0.95, "regie": ""}], "blase": [{"n": 64, "zeigen": false}], "bild": {"art": "aendern", "geltung": "ueberall", "zeilen": [], "figuren": [], "vorlagen": [], "auftrag": "", "was": ""} }
+Lass zeilen, sprechweise und blase leer und bild null, wenn du sie nicht brauchst.`
 
 /** Ein Hinweis der Person zu einem Bild des Films: die Regie plant Text, Ton oder Bild. Ausgeführt wird nichts. */
 export async function planSlideHint(
@@ -139,7 +141,7 @@ export async function planSlideHint(
   ]
     .filter(Boolean)
     .join('\n\n')
-  const { value } = await regieJsonWithModel<{ antwort?: unknown; zeilen?: unknown; sprechweise?: unknown; bild?: unknown }>(
+  const { value } = await regieJsonWithModel<{ antwort?: unknown; zeilen?: unknown; sprechweise?: unknown; blase?: unknown; bild?: unknown }>(
     SYSTEM,
     user,
     [...(image ? [{ mimeType: 'image/jpeg', data: image }] : []), ...vorlageImages],
@@ -163,6 +165,14 @@ export async function planSlideHint(
     sprechweise.push({ lineId: row.line.id, speaker: row.line.speaker || 'Erzähler', text: rowLabel(row, dialog), delivery })
     if (sprechweise.length >= 8) break
   }
+  const blase: NonNullable<SlideHintPlan['blase']> = []
+  for (const item of Array.isArray(value?.blase) ? (value.blase as Array<Record<string, unknown>>) : []) {
+    const row = allowed.get(Math.floor(Number(item?.n)))
+    if (!row || !lineIsThought(row.line) || blase.some((entry) => entry.lineId === row.line.id)) continue
+    const zeigen = item?.zeigen !== false
+    if (zeigen === !row.line.thoughtBubbleOff) continue
+    blase.push({ lineId: row.line.id, n: row.n, zeigen })
+  }
   // Nur ein Teil der Zeilen auf diesem Bild (zeilen: [von, bis]): eigene Kopie nur für diese.
   const range = slide && value?.bild && typeof value.bild === 'object' ? (value.bild as { zeilen?: unknown }).zeilen : undefined
   const nums = Array.isArray(range) ? range.map((item) => Math.floor(Number(item))).filter((n) => Number.isFinite(n) && n > 0) : []
@@ -181,6 +191,7 @@ export async function planSlideHint(
       antwort: text(value?.antwort, 800) || 'Die Regie hat nichts dazu gesagt.',
       zeilen,
       sprechweise,
+      ...(blase.length ? { blase } : {}),
       ...(bild ? { bild } : {}),
       ...(shownVorlagen.length ? { vorlagen: shownVorlagen } : {}),
     },

@@ -112,6 +112,8 @@ export type SlideHintPlan = {
   zeilen: Array<{ lineId: string; speaker: string; beforeStory: string; beforeTarget: string; story: string; target: string }>
   /** Ton: neue Sprechweise, die Zeile wird damit neu gesprochen. */
   sprechweise: Array<{ lineId: string; speaker: string; text: string; delivery: SpeechDelivery }>
+  /** Gedanken: Text-Blase über dem Bild zeigen oder nicht (wenn der Gedanke ins Bild gemalt ist). */
+  blase?: Array<{ lineId: string; n: number; zeigen: boolean }>
   /** Bild: ein fertiger Mal-Schritt. */
   bild?: { step: RegieFixStep; plan: string }
   /** Bereich prüfen: mehrere Bilder zum Ändern, jedes mit seiner Nummer. */

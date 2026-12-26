@@ -74,7 +74,8 @@ export function filmRows(dialog: Dialog): Row[] {
 
 export function rowLabel(row: Row, dialog: Dialog): string {
   const line = row.line
-  const flags = [lineIsThought(line) ? 'Gedanke' : '', line.onScreen ? 'Text auf dem Handy' : ''].filter(Boolean)
+  const thought = lineIsThought(line) ? (line.thoughtBubbleOff ? 'Gedanke, ohne Text-Blase' : 'Gedanke, mit Text-Blase') : ''
+  const flags = [thought, line.onScreen ? 'Text auf dem Handy' : ''].filter(Boolean)
   const target = lineTargetText(line, dialog.targetLanguage, dialog.sourceLanguage)
   const story = lineStoryText(line)
   return (
