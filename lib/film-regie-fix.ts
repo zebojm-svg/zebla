@@ -335,11 +335,56 @@ export async function runRegieStep(
   if (!holder) throw new Error('Dieses Bild gibt es nicht.')
   const painted = await editPicture(dialog, board, step)
   const url = await uploadPng(painted, `film-stills/${dialogId}/regie-${randomUUID()}.png`)
+  const order = dialog.sections.flatMap((section) => section.lines.map((line) => line.id))
+  const only = (Array.isArray(step.nurZeilen) ? step.nurZeilen : [])
+    .filter((id): id is string => typeof id === 'string' && order.includes(id))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
   if (step.viewId) {
     const viewId = step.viewId
     // Eigene Kopie: neu messen, wo die Personen stehen, damit die Kamera dorthin schaut.
     const isCopy = viewShotsOf(holder).some((item) => item.id === viewId && item.copy)
     const measured = isCopy ? await measureScenePeople(dialog, board, holder.id, url).catch(() => null) : null
+    if (isCopy && only.length) {
+      // Gilt die Änderung nur für einen Teil der Zeilen dieser Kopie, wird die Kopie dort geteilt:
+      // Davor und danach bleibt das bisherige Bild (zum Beispiel Herr Brunner noch in der Tür).
+      return savePanelPatch(dialogId, userId, holder.id, profile, (fresh) => {
+        let views = viewShotsOf(fresh)
+        const old = views.find((item) => item.id === viewId)
+        if (!old?.url) return { stageViewShots: views }
+        const start = order.indexOf(old.lineId)
+        const holdsAfter = views
+          .filter((item) => item.hold && item.id !== old.id)
+          .map((item) => order.indexOf(item.lineId))
+          .filter((at) => at > start)
+        const end = holdsAfter.length ? Math.min(...holdsAfter) : order.length
+        const first = Math.max(order.indexOf(only[0]!), start)
+        const last = Math.min(order.indexOf(only[only.length - 1]!), end - 1)
+        const boxes = measured ? { peopleBoxes: measured.boxes, thingBoxes: measured.thingBoxes } : { peopleBoxes: undefined }
+        const oldPart = {
+          art: old.art,
+          people: old.people,
+          label: 'Eigene Kopie (Regie)',
+          camera: '',
+          hold: true,
+          copy: true,
+          ...(old.peopleBoxes ? { peopleBoxes: old.peopleBoxes } : {}),
+          ...(old.thingBoxes ? { thingBoxes: old.thingBoxes } : {}),
+        }
+        if (first <= start) {
+          views = writeViewShot(views, viewId, { url, failed: false, previousUrl: old.previousUrl || old.url, ...boxes })
+        } else {
+          views = [
+            ...views,
+            { id: `kopie-${randomUUID()}`, lineId: order[first]!, ...oldPart, url, previousUrl: old.url, ...boxes },
+          ]
+        }
+        // Nach den geänderten Zeilen wieder das bisherige Bild, bis die Kopie ohnehin endet.
+        if (last + 1 < end && !views.some((item) => item.hold && order.indexOf(item.lineId) === last + 1)) {
+          views = [...views, { id: `kopie-${randomUUID()}`, lineId: order[last + 1]!, ...oldPart, url: old.url }]
+        }
+        return { stageViewShots: views }
+      })
+    }
     return savePanelPatch(dialogId, userId, holder.id, profile, (fresh) => {
       const old = viewShotsOf(fresh).find((item) => item.id === viewId)
       // Das alte Bild merken, damit «Verwerfen» es zurückholen kann (nur das erste, nicht jede Zwischenstufe).
@@ -349,10 +394,6 @@ export async function runRegieStep(
     })
   }
   // Nur hier: Diese Zeilen bekommen eine eigene Kopie, das Grundbild bleibt für die anderen Stellen.
-  const order = dialog.sections.flatMap((section) => section.lines.map((line) => line.id))
-  const only = (Array.isArray(step.nurZeilen) ? step.nurZeilen : [])
-    .filter((id): id is string => typeof id === 'string' && order.includes(id))
-    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
   if (only.length) {
     const first = only[0]!
     const next = order[order.indexOf(only[only.length - 1]!) + 1]

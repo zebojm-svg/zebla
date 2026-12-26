@@ -1924,13 +1924,26 @@ export function SlideshowPage() {
                         })()
                       : undefined
                 }
-                mouthOpen={mouthOpen}
+                // Der Mund bewegt sich nur bei der Person, die gerade spricht. Beim Erzähler bleibt er zu.
+                mouthOpen={Boolean(
+                  mouthOpen &&
+                    speaking &&
+                    spokenLine &&
+                    activeLineId === spokenLine.id &&
+                    (shownPicture.frame.kind !== 'mimik' ||
+                      sameFigureName(shownPicture.frame.name || '', spokenLine.speaker || '')),
+                )}
                 mouthRound={
                   speaking && spokenLine && activeLineId === spokenLine.id
                     ? mouthRoundAt(spokenLine.text, highlightIndex)
                     : false
                 }
-                talking={Boolean(speaking && spokenLine && activeLineId === spokenLine.id)}
+                talking={Boolean(
+                  speaking &&
+                    spokenLine &&
+                    activeLineId === spokenLine.id &&
+                    sameFigureName(shownPicture.frame.name || '', spokenLine.speaker || ''),
+                )}
                 bubble={thoughtBubble}
               />
             ) : pictures.length && picture ? (
