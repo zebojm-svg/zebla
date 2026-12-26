@@ -39,6 +39,7 @@ import { actionHoldMs, foleyForPicture, moodForScene, type FoleyKind } from '../
 import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
 import { sameFigureName } from '../../shared/film-figure-sheet'
 import { mouthRoundAt, patchFor, type LivingPatch } from '../../shared/film-mimic'
+import { movePiecesAt, piecesOverlap } from '../../shared/film-moves'
 import { playUrlFrom } from '../../shared/image-play'
 import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
@@ -281,6 +282,7 @@ export function SceneZoom({
   mouthOpen,
   mouthRound,
   talking,
+  moves,
   motion,
   durationMs,
   bubble,
@@ -304,6 +306,8 @@ export function SceneZoom({
   mouthRound?: boolean
   /** Diese Person spricht gerade: Dann bewegt sich die Hand ab und zu. */
   talking?: boolean
+  /** Bewegungs-Regie: Stücke auf diesem Bild, «show» für die laufende Zeile. Blenden weich ein und aus. */
+  moves?: Array<{ patch: LivingPatch; show: boolean }>
   motion?: WatchMotion
   durationMs?: number
   bubble?: { x: number; y: number; w: number; h: number; stems: { x: number; y: number; r: number }[]; text: string } | null
@@ -393,14 +397,26 @@ export function SceneZoom({
   }, [handActive])
   // Augen zuerst, Mund zuletzt: Überlappen sich die Stücke, gewinnt der Mund.
   const round = Boolean(roundPatch && mouthOpen && mouthRound)
-  const pieces = [
+  const movePieces = (moves ?? [])
+    .filter((item) => Boolean(patchFor(item.patch, url)))
+    .map((item) => ({ ...item, move: true }))
+  const livingPieces = [
     { patch: gazePatch, show: pose === 'gaze' },
     { patch: blinkPatch, show: pose === 'blink' },
     { patch: handPatch, show: handActive && handUp },
     { patch: closedPatch, show: Boolean(closedPatch) && !mouthOpen },
     { patch: openPatch, show: Boolean(openPatch) && Boolean(mouthOpen) && !round },
     { patch: roundPatch, show: round },
-  ].filter((piece): piece is { patch: LivingPatch; show: boolean } => Boolean(piece.patch))
+  ]
+    .filter((piece): piece is { patch: LivingPatch; show: boolean } => Boolean(piece.patch))
+    // Dreht jemand den Kopf, passen Blinzeln und Mund vom geraden Gesicht nicht mehr: dort ruhen sie.
+    .map((piece) => ({
+      ...piece,
+      move: false,
+      show: piece.show && !movePieces.some((item) => item.show && piecesOverlap(item.patch, piece.patch)),
+    }))
+  // Bewegungen zuunterst, Augen und Mund darüber.
+  const pieces = [...movePieces, ...livingPieces]
   const playFaces = [playUrlFrom(url)]
   const active = playFaces[0]!
   const faceKey = [active, ...pieces.map((piece) => playUrlFrom(piece.patch.url))].join('|')
@@ -559,7 +575,7 @@ export function SceneZoom({
           {pieces.map((piece) => (
             <img
               key={piece.patch.url}
-              className="slideshow-living-piece"
+              className={piece.move ? 'slideshow-living-piece slideshow-living-move' : 'slideshow-living-piece'}
               src={playUrlFrom(piece.patch.url)}
               alt=""
               decoding="async"
@@ -1937,6 +1953,16 @@ export function SlideshowPage() {
                   speaking && spokenLine && activeLineId === spokenLine.id
                     ? mouthRoundAt(spokenLine.text, highlightIndex)
                     : false
+                }
+                moves={
+                  living && board && dialog
+                    ? movePiecesAt(
+                        board.panels.flatMap((item) => item.stageMoves ?? []),
+                        shownPicture.url,
+                        playingPictures && spokenLineId ? spokenLineId : shotLineId,
+                        dialog.sections.flatMap((section) => section.lines.map((line) => line.id)),
+                      )
+                    : undefined
                 }
                 talking={Boolean(
                   speaking &&
