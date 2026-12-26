@@ -47,6 +47,8 @@ import {
   livingClosedPrompt,
   livingMouthPrompt,
   livingPrompt,
+  livingRoundPrompt,
+  patchFor,
   livingSameExcept,
   writeBenchMouth,
   type LivingPart,
@@ -1039,11 +1041,16 @@ export async function buildLivingPatches(
     if (!cache.has(url)) cache.set(url, (await fetchImageBuffer(url, 20_000))?.buffer ?? null)
     return cache.get(url) ?? null
   }
-  const cut = async (baseUrl: string, fromUrl: string, prev?: LivingPatch): Promise<LivingPatch | undefined> => {
+  const cut = async (
+    baseUrl: string,
+    fromUrl: string,
+    prev?: LivingPatch,
+    part: 'face' | 'hand' = 'face',
+  ): Promise<LivingPatch | undefined> => {
     if (prev?.url && prev.base === baseUrl && prev.from === fromUrl) return prev
     const [base, variant] = await Promise.all([read(baseUrl), read(fromUrl)])
     if (!base || !variant) return undefined
-    const piece = await cutLivingPatch(base, variant, 'face')
+    const piece = await cutLivingPatch(base, variant, part)
     if (!piece) {
       missing += 1
       return undefined
@@ -1068,10 +1075,12 @@ export async function buildLivingPatches(
         ['blink', shot.blinkUrl || shot.eyesUrl],
         ['gaze', shot.gazeUrl],
         ['mouthClosed', shot.mood === 'spricht' ? shot.mouthUrl : undefined],
+        ['mouthRound', shot.mood === 'spricht' ? shot.mouthRoundUrl : undefined],
+        ['hand', shot.mood === 'spricht' ? shot.gestureUrl : undefined],
       ]
       for (const [key, from] of pairs) {
         if (!from?.trim()) continue
-        const patch = await cut(base, from.trim(), shot.patches?.[key])
+        const patch = await cut(base, from.trim(), shot.patches?.[key], key === 'hand' ? 'hand' : 'face')
         if (patch) patches[key] = patch
       }
       shotPatches.set(shot, patches)
@@ -1098,7 +1107,10 @@ export async function buildLivingPatches(
       stageBenchMouths: (fresh.stageBenchMouths ?? []).map((mouth) => {
         if (!mouth.url || !mouthPatches.has(mouth.url)) return mouth
         const patch = mouthPatches.get(mouth.url)
-        return patch ? { name: mouth.name, url: mouth.url, patch } : { name: mouth.name, url: mouth.url }
+        if (patch) return { ...mouth, patch }
+        const rest = { ...mouth }
+        delete rest.patch
+        return rest
       }),
     }))
     dialog = saved.dialog
@@ -1152,7 +1164,48 @@ async function paintLivingVersion(
     const speaks = (masterForMouth?.stageMimicShots ?? []).find(
       (item) => item.mood === 'spricht' && sameFigureName(item.name, name) && item.url?.trim(),
     )
-    if (speaks?.url && masterForMouth) {
+    const needClosed = Boolean(speaks?.url && !patchFor(speaks.patches?.mouthClosed, speaks.url))
+    const needRound = Boolean(speaks?.url && !patchFor(speaks.patches?.mouthRound, speaks.url))
+    if (speaks?.url && masterForMouth && needRound) {
+      // Runder Mund («o», «u»): ein günstiges Bild, daraus schneidet Zebla danach das Stück.
+      const source = await fetchImageBuffer(speaks.url, 15_000)
+      if (source) {
+        const paintRound = async () =>
+          paintLikeSource(
+            shoulderParts({
+              prompt: livingRoundPrompt(name),
+              images: [
+                {
+                  preface: 'This is the mimic picture to edit. Change only the mouth shape. Keep the seat, the bench and the neighbour.',
+                  mimeType: source.mimeType || 'image/png',
+                  data: source.buffer.toString('base64'),
+                },
+              ],
+            }),
+            source.buffer,
+          )
+        try {
+          let round = await paintRound()
+          if (!(await livingOnlyThePart(source.buffer, round, 'mouth'))) round = await paintRound()
+          if (await livingOnlyThePart(source.buffer, round, 'mouth')) {
+            const roundUrl = await uploadPng(round, `film-stills/${dialogId}/lebendig-mund-rund-${randomUUID()}.png`)
+            const savedRound = await savePanelPatch(dialogId, userId, masterForMouth.id, profile, (fresh) => ({
+              stageMimicShots: writeMimicLiving(
+                fresh.stageMimicShots,
+                { name, mood: 'spricht', mouthRoundUrl: roundUrl },
+                sameFigureName,
+              ),
+            }))
+            savedDialog = savedRound.dialog
+            savedBoard = savedRound.board
+            closedUrl = closedUrl || roundUrl
+          }
+        } catch {
+          // Ohne runden Mund geht es auch: dann bleibt der offene.
+        }
+      }
+    }
+    if (speaks?.url && masterForMouth && needClosed) {
       const source = await fetchImageBuffer(speaks.url, 15_000)
       if (source) {
         const paintClosed = async () => {
@@ -1198,6 +1251,10 @@ async function paintLivingVersion(
       }
     }
     const found = watchBase(savedDialog, savedBoard, panelId)
+    const benchDone = (found?.holder.stageBenchMouths ?? []).some(
+      (item) => sameFigureName(item.name, name) && Boolean(patchFor(item.patch, found?.url)),
+    )
+    if (benchDone) return { dialog: savedDialog, board: savedBoard, previewUrl: closedUrl }
     if (!found?.url) {
       if (closedUrl) return { dialog: savedDialog, board: savedBoard, previewUrl: closedUrl }
       throw new Error('Zuerst das Grundbild.')

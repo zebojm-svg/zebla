@@ -22,6 +22,8 @@ export type StageMimicShot = {
   gazeUrl?: string
   /** Kleine Handgeste. Nur bei «spricht». */
   gestureUrl?: string
+  /** Mund rund («o», «u»). Nur bei «spricht». */
+  mouthRoundUrl?: string
   /** Ausgeschnittene Stücke der Fassungen: Abspielen legt nur sie über das Bild statt das ganze Bild zu tauschen. */
   patches?: LivingPatches
 }
@@ -72,19 +74,23 @@ export function livingJobs(
 export function livingJobDone(
   job: LivingJob,
   shots: StageMimicShot[] | undefined,
-  benchMouths: Array<{ name: string; url?: string }> | undefined,
+  benchMouths: Array<{ name: string; url?: string; patch?: LivingPatch }> | undefined,
   sameName: (a: string, b: string) => boolean,
 ): boolean {
+  // Fertig heisst: Es gibt ein Stück über dem heutigen Bild. Eine alte ganze Fassung ohne Stück zählt nicht.
   if (job.part === 'mouth') {
     const speaking = (shots ?? []).find((shot) => shot.mood === 'spricht' && sameName(shot.name, job.name))
-    const closed = !speaking?.url?.trim() || Boolean(speaking.mouthUrl?.trim())
-    const bench = (benchMouths ?? []).some((item) => sameName(item.name, job.name) && Boolean(item.url?.trim()))
+    const closed =
+      !speaking?.url?.trim() ||
+      (Boolean(patchFor(speaking.patches?.mouthClosed, speaking.url)) &&
+        Boolean(patchFor(speaking.patches?.mouthRound, speaking.url)))
+    const bench = (benchMouths ?? []).some((item) => sameName(item.name, job.name) && Boolean(item.patch?.url))
     return closed && bench
   }
   const shot = (shots ?? []).find((item) => item.mood === job.mood && sameName(item.name, job.name))
   if (!shot) return false
-  const key = job.part === 'blink' ? 'blinkUrl' : job.part === 'gaze' ? 'gazeUrl' : 'gestureUrl'
-  return Boolean(shot[key]?.trim())
+  const key = job.part === 'blink' ? 'blink' : job.part === 'gaze' ? 'gaze' : 'hand'
+  return Boolean(patchFor(shot.patches?.[key], shot.url))
 }
 
 export function livingEditCount(
@@ -103,7 +109,12 @@ export function livingGazePrompt(name: string): string {
 }
 
 export function livingGesturePrompt(name: string): string {
-  return `Edit this picture of ${name}. One hand makes a small gesture at chest height, as if saying a single word. Never near the face or the ear. Change only that hand. Every other pixel stays the same: eyes, mouth, face, hair, clothes, the bench, the neighbour, light, background, crop.`
+  return `Edit this picture of ${name}. Move one hand only a little, as in a small gesture while talking. If the hand holds a phone or an object, keep it in the hand exactly as it is; only the thumb or the fingers move slightly. Never near the face or the ear. Change only that hand. Every other pixel stays the same: eyes, mouth, face, hair, clothes, the phone, the bench, the neighbour, light, background, crop.`
+}
+
+/** Mund rund wie bei «o» oder «u», vom Mimik-Bild aus. */
+export function livingRoundPrompt(name: string): string {
+  return `Edit this picture of ${name.trim()}. Shape only the mouth into a small round «o», as when saying «o» or «u». Change only the mouth. Every other pixel stays the same: eyes, face, hair, hands, clothes, the neighbour, light, background, crop.`
 }
 
 /** Mund zu, vom Mimik-Bild aus. Alles andere bleibt. */
@@ -463,6 +474,7 @@ export function writeMimicLiving(
     gazeUrl?: string
     gestureUrl?: string
     mouthUrl?: string
+    mouthRoundUrl?: string
   },
   sameName: (a: string, b: string) => boolean,
 ): StageMimicShot[] {
@@ -473,6 +485,8 @@ export function writeMimicLiving(
     if (input.blinkUrl?.trim()) delete patches.blink
     if (input.gazeUrl?.trim()) delete patches.gaze
     if (input.mouthUrl?.trim()) delete patches.mouthClosed
+    if (input.gestureUrl?.trim()) delete patches.hand
+    if (input.mouthRoundUrl?.trim()) delete patches.mouthRound
     return {
       ...shot,
       patches,
@@ -480,6 +494,7 @@ export function writeMimicLiving(
       ...(input.gazeUrl?.trim() ? { gazeUrl: input.gazeUrl.trim() } : {}),
       ...(input.gestureUrl?.trim() ? { gestureUrl: input.gestureUrl.trim() } : {}),
       ...(input.mouthUrl?.trim() ? { mouthUrl: input.mouthUrl.trim() } : {}),
+      ...(input.mouthRoundUrl?.trim() ? { mouthRoundUrl: input.mouthRoundUrl.trim() } : {}),
     }
   })
 }
@@ -522,7 +537,18 @@ export type LivingPatch = {
 }
 
 /** Welche Stücke es gibt: Augen zu, Blick, Mund zu (vom Mimik-Bild «spricht»). Die Hand folgt später. */
-export type LivingPatches = Partial<Record<'blink' | 'gaze' | 'mouthClosed', LivingPatch>>
+/** mouthRound: Mund rund wie bei «o» oder «u». hand: kleine Handbewegung, zum Beispiel der Daumen auf dem Handy. */
+export type LivingPatches = Partial<Record<'blink' | 'gaze' | 'mouthClosed' | 'mouthRound' | 'hand', LivingPatch>>
+
+/** Mund rund beim gerade gesprochenen Wort? Ein o oder u im Wort. Andere Schriften: jedes dritte Wort. */
+export function mouthRoundAt(text: string | undefined, wordIndex: number | null | undefined): boolean {
+  if (wordIndex == null || wordIndex < 0 || !text) return false
+  const word = text.split(/\s+/).filter(Boolean)[wordIndex] ?? ''
+  if (!word) return false
+  if (/[a-zà-ÿ]/i.test(word)) return /[oòóôöuùúûü]/i.test(word)
+  return wordIndex % 3 === 1
+}
+
 
 /** Ein Stück nur über genau dem Bild, aus dem es geschnitten ist. */
 export function patchFor(patch: LivingPatch | undefined, shownUrl: string | undefined): LivingPatch | undefined {
