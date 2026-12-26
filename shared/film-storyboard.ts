@@ -166,6 +166,8 @@ export interface FilmStoryboardPanel {
   stageWideLiving?: import('./film-wide-living.js').WideLiving[]
   /** Sprecherbild pro ganzem Bild und Sprecher, siehe film-speaker-shots. */
   stageSpeakerShots?: import('./film-speaker-shots.js').SpeakerShot[]
+  /** Nahaufnahmen der Szene (nur am Szenen-Grundbild). */
+  stageCloseUps?: import('./film-close-ups.js').CloseUp[]
   /** Neue Blickwinkel derselben Szene, gemalt. Liegt auf dem ersten Bild der Szene. */
   stageViewShots?: import('./film-blickwinkel.js').StageViewShot[]
   /** Drehbuch: ein Auftrag pro Bild dieser Szene (Grundbild und Blickwinkel). */
@@ -1020,6 +1022,7 @@ export function buildBoardFromDrafts(
       stageMoves: prev?.stageMoves,
       stageWideLiving: prev?.stageWideLiving,
       stageSpeakerShots: prev?.stageSpeakerShots,
+      stageCloseUps: prev?.stageCloseUps,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,
