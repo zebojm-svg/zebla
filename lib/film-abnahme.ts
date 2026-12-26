@@ -182,9 +182,11 @@ export function pictureStep(
     .filter((url, index, all) => url && all.indexOf(url) === index)
     .slice(0, 3)
   // Nur hier: eine eigene Kopie des Grundbilds für diese Zeilen, geändert (nicht neu gemalt).
-  const onlyHere = target.kind === 'grundbild' && row.geltung === 'nur_hier' && onlyLines.length > 0
+  // Bei einer eigenen Kopie, die über viele Zeilen gilt, wird sie an diesen Zeilen geteilt.
+  const onlyHere =
+    (target.kind === 'grundbild' || target.kind === 'blickwinkel') && row.geltung === 'nur_hier' && onlyLines.length > 0
   // Mit Vorlage wird geändert, nicht neu gemalt: nur «ändern» nimmt Vorlagen mit.
-  if (row.art === 'neu' && !vorlagen.length && !onlyHere) return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
+  if (row.art === 'neu' && !vorlagen.length && !(onlyHere && target.kind === 'grundbild')) return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
   const figuren = (Array.isArray(row.figuren) ? row.figuren : [])
     .map((name) => cast.find((known) => known.toLowerCase() === text(name, 60).toLowerCase()) ?? '')
     .filter(Boolean)
