@@ -42,7 +42,7 @@ import { FilmBriefCard } from './FilmDrehbuch'
 import { groundBriefOf } from '../../shared/film-drehbuch'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { HelpInfo } from '../components/HelpInfo'
-import { FilmStageMoves } from './FilmStageMoves'
+import { FilmSpeakerShots } from './FilmSpeakerShots'
 import { useCostConfirm } from '../hooks/useCostConfirm'
 import { useI18n } from '../i18n/I18nContext'
 import { FilmRegieFix } from './FilmRegieFix'
@@ -505,9 +505,9 @@ export function FilmSceneBase({
             {t('board.mimicLay')}
           </button>
         ) : null}
-        {tools !== 'pictures' && accepted && !pending ? livingButton : null}
-        {tools !== 'pictures' && accepted && !pending && master && mimicReady ? (
-          <FilmStageMoves dialog={dialog} master={master} disabled={disabled || busy} confirmCost={confirmCost} onUpdated={onUpdated} />
+        {tools !== 'pictures' && accepted && !pending && !dialog.livingOff ? livingButton : null}
+        {tools !== 'pictures' && accepted && !pending && master ? (
+          <FilmSpeakerShots dialog={dialog} board={board} master={master} disabled={disabled || busy} confirmCost={confirmCost} onUpdated={onUpdated} />
         ) : null}
         {tools !== 'mimic' && accepted && !pending && cast.facing && humans.length === 2 ? (
           <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || busy} onClick={() => void paintShoulders()}>
@@ -711,9 +711,9 @@ export function FilmSceneBase({
               {t('board.mimicLay')}
             </button>
           ) : null}
-          {tools !== 'pictures' && accepted && !pending ? livingButton : null}
-          {tools !== 'pictures' && accepted && !pending && master && mimicReady ? (
-            <FilmStageMoves dialog={dialog} master={master} disabled={disabled || busy} confirmCost={confirmCost} onUpdated={onUpdated} />
+          {tools !== 'pictures' && accepted && !pending && !dialog.livingOff ? livingButton : null}
+          {tools !== 'pictures' && accepted && !pending && master ? (
+            <FilmSpeakerShots dialog={dialog} board={board} master={master} disabled={disabled || busy} confirmCost={confirmCost} onUpdated={onUpdated} />
           ) : null}
           {tools !== 'mimic' && accepted && !pending && cast.facing && humans.length === 2 ? (
             <>

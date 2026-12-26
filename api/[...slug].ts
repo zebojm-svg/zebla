@@ -163,6 +163,7 @@ import {
 import { paintFilmView, planFilmViews, removeFilmView } from '../lib/film-blickwinkel.js'
 import { paintStageMove, planStageMoves, removeStageMove } from '../lib/film-moves.js'
 import { paintWideLiving } from '../lib/film-wide-living.js'
+import { paintSpeakerShot, planSceneSpeakers, removeSpeakerShot } from '../lib/film-speaker-shots.js'
 import {
   applyAbsentMimic,
   applyMimicPlan,
@@ -3935,6 +3936,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       res.json(await paintStageMove(dialogId.trim(), user.uid, panelId.trim(), moveId!.trim(), profile))
+      return
+    }
+
+    if ((route === 'film-stage-speaker-plan' || route === 'film-stage-speaker-paint' || route === 'film-stage-speaker-remove') && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, base, speaker } = req.body as { dialogId?: string; panelId?: string; base?: string; speaker?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || (route !== 'film-stage-speaker-plan' && (!base?.trim() || !speaker?.trim()))) {
+        res.status(400).json({ error: 'dialogId, panelId, base oder speaker fehlen.' })
+        return
+      }
+      if (route === 'film-stage-speaker-remove') {
+        res.json(await removeSpeakerShot(dialogId.trim(), user.uid, panelId.trim(), base!.trim(), speaker!.trim(), profile))
+        return
+      }
+      await gateAi(user.uid)
+      if (route === 'film-stage-speaker-plan') {
+        res.json(await planSceneSpeakers(dialogId.trim(), user.uid, panelId.trim(), profile))
+        return
+      }
+      res.json(await paintSpeakerShot(dialogId.trim(), user.uid, panelId.trim(), base!.trim(), speaker!.trim(), profile))
       return
     }
 

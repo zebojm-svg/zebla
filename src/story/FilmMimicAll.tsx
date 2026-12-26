@@ -11,6 +11,7 @@ import { livingCostFromJobs, livingJobsByScene } from '../../shared/film-workflo
 import { formatCostAbout } from '../lib/costEstimates'
 import { livingVisibleLines, wideJobCostRappen, wideLivingJobs } from '../../shared/film-wide-living'
 import { addRappen } from '../../shared/price-table'
+import { speakerWorkByScene, speakerWorkCostRappen } from '../../shared/film-speaker-shots'
 
 type Props = {
   dialog: Dialog
@@ -28,10 +29,14 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
   const [notes, setNotes] = useState<string[]>([])
   const scenes = scenesNeedingMimic(dialog, board)
   const n = scenes.reduce((sum, scene) => sum + scene.jobs.length, 0)
-  const living = n ? [] : livingJobsByScene(dialog, board)
+  // Lebendig nur, wenn es für diese Folge eingeschaltet ist.
+  const living = n || dialog.livingOff ? [] : livingJobsByScene(dialog, board)
+  const speakerWork = speakerWorkByScene(dialog, board)
+  const speakerN = speakerWork.reduce((sum, scene) => sum + scene.toPaint.length, 0)
+  const speakerRappen = speakerWorkCostRappen(speakerWork)
   const livingJobs = living.flatMap((scene) => scene.jobs)
   const closeN = livingJobs.length + livingJobs.filter((job) => job.part === 'mouth').length
-  const wide = n ? [] : wideLivingJobs(dialog, board)
+  const wide = n || dialog.livingOff ? [] : wideLivingJobs(dialog, board)
   const livingN = closeN + wide.length
   const livingRappen = addRappen(livingCostFromJobs(livingJobs).rappen, wide.length * wideJobCostRappen())
 
@@ -84,6 +89,58 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
           found.push(err instanceof Error ? err.message : 'Das ganze Bild ist fehlgeschlagen.')
         }
       }
+      setProgress(found.length ? '' : t('board.mimicAllDone'))
+      setNotes([...new Set(found)])
+    } finally {
+      onBusy?.(false)
+    }
+  }
+
+  // Sprecherbilder: pro Szene zuerst der Plan der Regie (mit Blick auf die Bilder), dann ein Bild pro Paar.
+  const speakAll = async () => {
+    if (!speakerN) return
+    const cost = formatCostAbout(speakerRappen, t)
+    const ok = await confirmCost({
+      title: t('board.speakerAll', { n: speakerN }),
+      description: t('board.speakerCost'),
+      items: [{ label: t('board.speakerAll', { n: speakerN }), amount: cost }],
+      totalHint: cost,
+    })
+    if (!ok) return
+    onBusy?.(true)
+    setNotes([])
+    const found: string[] = []
+    let rejected = 0
+    let latest = { dialog, board }
+    try {
+      for (let i = 0; i < speakerWork.length; i += 1) {
+        const scene = speakerWork[i]!
+        if (scene.unplanned) {
+          setProgress(t('board.speakerPlanning', { i: i + 1, n: speakerWork.length }))
+          try {
+            const planned = await api.ai.filmStageSpeakerPlan(dialog.id, scene.panelId)
+            latest = { dialog: planned.dialog, board: planned.board }
+            onUpdated(planned.dialog, planned.board)
+          } catch (err) {
+            found.push(err instanceof Error ? err.message : 'Der Plan der Regie ist fehlgeschlagen.')
+            continue
+          }
+        }
+        // Nach dem Plan: nur Paare, deren Gesicht man sieht.
+        const todo = speakerWorkByScene(latest.dialog, latest.board).find((item) => item.panelId === scene.panelId)?.toPaint ?? []
+        for (let j = 0; j < todo.length; j += 1) {
+          setProgress(t('board.speakerPainting', { i: j + 1, n: todo.length }))
+          try {
+            const result = await api.ai.filmStageSpeakerPaint(dialog.id, scene.panelId, todo[j]!.base, todo[j]!.speaker)
+            latest = { dialog: result.dialog, board: result.board }
+            onUpdated(result.dialog, result.board)
+            if (!result.ok) rejected += 1
+          } catch (err) {
+            found.push(err instanceof Error ? err.message : 'Das Sprecherbild ist fehlgeschlagen.')
+          }
+        }
+      }
+      if (rejected) found.push(t('board.speakerRejected', { n: rejected }))
       setProgress(found.length ? '' : t('board.mimicAllDone'))
       setNotes([...new Set(found)])
     } finally {
@@ -149,9 +206,18 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
         >
           {running ? progress : `${t('board.livingAll', { n: livingN })} · ${formatCostAbout(livingRappen, t)}`}
         </button>
-      ) : progress ? (
-        <span className="muted">{progress}</span>
       ) : null}
+      {speakerN > 0 ? (
+        <button
+          type="button"
+          className="btn btn-primary film-next-btn"
+          disabled={disabled || Boolean(running)}
+          onClick={() => void speakAll()}
+        >
+          {running ? progress : `${t('board.speakerAll', { n: speakerN })} · ${formatCostAbout(speakerRappen, t)}`}
+        </button>
+      ) : null}
+      {!speakerN && !n && !livingN && progress ? <span className="muted">{progress}</span> : null}
       {notes.map((note) => (
         <span key={note} className="redo-fix-error">
           {note}

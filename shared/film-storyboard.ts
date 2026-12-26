@@ -164,6 +164,8 @@ export interface FilmStoryboardPanel {
   stageMoves?: import('./film-moves.js').StageMove[]
   /** Lebendig auf den ganzen Bildern: Blinzeln und Mund pro Person, siehe film-wide-living. */
   stageWideLiving?: import('./film-wide-living.js').WideLiving[]
+  /** Sprecherbild pro ganzem Bild und Sprecher, siehe film-speaker-shots. */
+  stageSpeakerShots?: import('./film-speaker-shots.js').SpeakerShot[]
   /** Neue Blickwinkel derselben Szene, gemalt. Liegt auf dem ersten Bild der Szene. */
   stageViewShots?: import('./film-blickwinkel.js').StageViewShot[]
   /** Drehbuch: ein Auftrag pro Bild dieser Szene (Grundbild und Blickwinkel). */
@@ -1017,6 +1019,7 @@ export function buildBoardFromDrafts(
       stageBenchMouths: prev?.stageBenchMouths,
       stageMoves: prev?.stageMoves,
       stageWideLiving: prev?.stageWideLiving,
+      stageSpeakerShots: prev?.stageSpeakerShots,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,

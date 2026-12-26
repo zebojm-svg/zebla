@@ -41,6 +41,7 @@ import { sameFigureName } from '../../shared/film-figure-sheet'
 import { mouthRoundAt, patchFor, type LivingPatch } from '../../shared/film-mimic'
 import { movePiecesAt, piecesOverlap } from '../../shared/film-moves'
 import { widePiecesAt } from '../../shared/film-wide-living'
+import { speakerOverlays } from '../../shared/film-speaker-shots'
 import { playUrlFrom } from '../../shared/image-play'
 import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
@@ -285,6 +286,7 @@ export function SceneZoom({
   talking,
   moves,
   blinks: blinkPieces,
+  overlays,
   motion,
   durationMs,
   bubble,
@@ -312,6 +314,8 @@ export function SceneZoom({
   moves?: Array<{ patch: LivingPatch; show: boolean }>
   /** Ganzes Bild: ein Blinzel-Stück pro Person. Jede Person blinzelt für sich. */
   blinks?: LivingPatch[]
+  /** Sprecherbilder: ganze Bilder genau über dem Bild, das passende blendet weich ein. Sie fahren mit der Kamera mit. */
+  overlays?: Array<{ url: string; show: boolean }>
   motion?: WatchMotion
   durationMs?: number
   bubble?: { x: number; y: number; w: number; h: number; stems: { x: number; y: number; r: number }[]; text: string } | null
@@ -427,7 +431,12 @@ export function SceneZoom({
   const pieces = [...movePieces, ...livingPieces]
   const playFaces = [playUrlFrom(url)]
   const active = playFaces[0]!
-  const faceKey = [active, ...pieces.map((piece) => playUrlFrom(piece.patch.url))].join('|')
+  const overlayList = overlays ?? []
+  const faceKey = [
+    active,
+    ...overlayList.map((item) => playUrlFrom(item.url)),
+    ...pieces.map((piece) => playUrlFrom(piece.patch.url)),
+  ].join('|')
   const decodeList = faceKey.split('|')
   const facesRef = useRef(decodeList)
   facesRef.current = decodeList
@@ -601,6 +610,23 @@ export function SceneZoom({
           style={{
             ...pictureStyle,
             opacity: face === active ? 1 : 0,
+          }}
+        />
+      ))}
+      {overlayList.map((item) => (
+        <img
+          key={item.url}
+          className="slideshow-watch-picture slideshow-play-layer slideshow-speaker-picture"
+          src={playUrlFrom(item.url)}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          style={{
+            ...pictureStyle,
+            opacity: item.show && decoded ? 1 : 0,
+            transition: [pictureStyle.transition?.startsWith('transform') ? pictureStyle.transition : '', 'opacity 350ms ease-in-out']
+              .filter(Boolean)
+              .join(', '),
           }}
         />
       ))}
@@ -1947,6 +1973,18 @@ export function SlideshowPage() {
                   ((shownPicture.frame.kind === 'mimik' &&
                     !isAnimalFigure(dialog, shownPicture.frame.name || '')) ||
                     shownPicture.frame.kind !== 'mimik')
+                }
+                overlays={
+                  shownPicture.frame.kind !== 'mimik'
+                    ? speakerOverlays(
+                        board,
+                        shownPicture.url,
+                        (playingPictures
+                          ? spokenLine
+                          : dialog?.sections.flatMap((item) => item.lines).find((item) => item.id === shotLineId)
+                        )?.speaker,
+                      )
+                    : undefined
                 }
                 blinks={
                   living && shownPicture.frame.kind !== 'mimik'

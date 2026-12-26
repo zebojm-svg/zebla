@@ -8409,3 +8409,10 @@ html[dir='rtl'] .slideshow-topbar {
 .film-stage-moves-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
 .film-stage-moves-lines { font-variant-numeric: tabular-nums; color: var(--muted, #666); }
 .slideshow-living-piece.slideshow-living-move { transition: opacity 0.45s ease; }
+
+/* Sprecherbilder einer Szene */
+.film-speaker-shots { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.6rem; }
+.film-speaker-shots ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.5rem; }
+.film-speaker-shots li { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; }
+.film-speaker-shots img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+.film-speaker-shots img.muted-image { opacity: 0.45; }

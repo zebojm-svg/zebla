@@ -1281,6 +1281,23 @@ export const api = {
         '/film-stage-moves-plan',
         { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
       ),
+    filmStageSpeakerPlan: (dialogId: string, panelId: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(
+        '/film-stage-speaker-plan',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageSpeakerPaint: (dialogId: string, panelId: string, base: string, speaker: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard; ok: boolean; warum?: string }>(
+        '/film-stage-speaker-paint',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, base, speaker }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageSpeakerRemove: (dialogId: string, panelId: string, base: string, speaker: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(
+        '/film-stage-speaker-remove',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, base, speaker }) },
+      ),
     filmStageWideLiving: (dialogId: string, panelId: string, url: string, part: 'blink' | 'mouth') =>
       request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard; ok: boolean }>(
         '/film-stage-wide-living',

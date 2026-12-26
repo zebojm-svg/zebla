@@ -2219,6 +2219,7 @@ export function scenePictureUrls(dialog: SceneDialog, board: FilmStoryboard, sce
       add(mouth.round?.url)
     }
     for (const move of holder.stageMoves ?? []) add(move.patch?.url)
+    for (const shot of holder.stageSpeakerShots ?? []) if (!shot.failed) add(shot.url)
     for (const view of viewShotsOf(holder)) add(view.url)
   }
   return [...found]
