@@ -1276,6 +1276,22 @@ export const api = {
           ...(typeof stageSplitY === 'number' ? { stageSplitY } : {}),
         }),
       }),
+    filmStageMovesPlan: (dialogId: string, panelId: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(
+        '/film-stage-moves-plan',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
+      ),
+    filmStageMovePaint: (dialogId: string, panelId: string, moveId: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard; ok: boolean }>(
+        '/film-stage-move-paint',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, moveId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageMoveRemove: (dialogId: string, panelId: string, moveId: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(
+        '/film-stage-move-remove',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, moveId }) },
+      ),
     filmStageLiving: (
       dialogId: string,
       panelId: string,

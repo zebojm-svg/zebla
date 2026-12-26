@@ -161,6 +161,7 @@ import {
   takeFilmStageStamm,
 } from '../lib/film-stage-beautify.js'
 import { paintFilmView, planFilmViews, removeFilmView } from '../lib/film-blickwinkel.js'
+import { paintStageMove, planStageMoves, removeStageMove } from '../lib/film-moves.js'
 import {
   applyAbsentMimic,
   applyMimicPlan,
@@ -3912,6 +3913,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         profile,
       )
       res.json(result)
+      return
+    }
+
+    if ((route === 'film-stage-moves-plan' || route === 'film-stage-move-paint' || route === 'film-stage-move-remove') && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, moveId } = req.body as { dialogId?: string; panelId?: string; moveId?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || (route !== 'film-stage-moves-plan' && !moveId?.trim())) {
+        res.status(400).json({ error: 'dialogId, panelId oder moveId fehlen.' })
+        return
+      }
+      if (route === 'film-stage-move-remove') {
+        res.json(await removeStageMove(dialogId.trim(), user.uid, panelId.trim(), moveId!.trim(), profile))
+        return
+      }
+      await gateAi(user.uid)
+      if (route === 'film-stage-moves-plan') {
+        res.json(await planStageMoves(dialogId.trim(), user.uid, panelId.trim(), profile))
+        return
+      }
+      res.json(await paintStageMove(dialogId.trim(), user.uid, panelId.trim(), moveId!.trim(), profile))
       return
     }
 

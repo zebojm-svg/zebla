@@ -8402,3 +8402,10 @@ html[dir='rtl'] .slideshow-topbar {
 .film-next-link:hover {
   text-decoration: underline;
 }
+
+/* Bewegungs-Regie im Tab Mimik */
+.film-stage-moves { flex-basis: 100%; margin-top: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border, #ddd); border-radius: 8px; }
+.film-stage-moves-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.film-stage-moves-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
+.film-stage-moves-lines { font-variant-numeric: tabular-nums; color: var(--muted, #666); }
+.slideshow-living-piece.slideshow-living-move { transition: opacity 0.45s ease; }
