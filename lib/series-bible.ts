@@ -186,3 +186,36 @@ export async function proposeSeriesBibleUpdate(userId: string, dialogId: string)
     .slice(0, 20)
   return { proposal: { text, changes } }
 }
+
+const DRAFT_SYSTEM = `Du bist Sara und schreibst mit einer Lehrperson die Serienbibel einer kurzen Lern-Serie (Bildergeschichten-Filme, Niveau A1–A2, je Folge etwa 5–8 Minuten, mit Cliffhanger).
+Aus der Idee der Lehrperson machst du eine erste Bibel in Markdown mit diesen Abschnitten:
+# <Titel der Serie>
+## Worum es geht (3–5 Sätze, Ton, Altersgruppe der Figuren)
+## Figuren (je Figur: Alter, Aussehen in einem Satz, Charakter, eine wiederkehrende Eigenheit, die man im Bild oder Satz erkennt)
+## Orte (wenige, wiederkehrende Orte; einfach zu zeichnen)
+## Das Geheimnis (die Auflösung, die die Zuschauer erst am Schluss erfahren)
+## Was die Zuschauer schon wissen (Kanon; am Anfang leer)
+## Offene Fäden
+## Folgenplan (Folge 1 bis 3, je 2–3 Sätze mit Cliffhanger; so, dass man später weitere Folgen anhängen kann)
+Regeln: logisch und widerspruchsfrei, sympathische Figuren mit Witz, wenig Orte und Figuren, kurze klare Sätze für Sprachlernende. Übernimm alles, was die Lehrperson vorgibt. Schweizer Hochdeutsch (ss statt ß).
+Antworte nur als JSON: {"text": "die ganze Bibel"}.`
+
+export async function draftSeriesBible(userId: string, folderId: string, idea: string, current?: string): Promise<{ text: string }> {
+  const folder = await ownedSeriesFolder(folderId, userId)
+  const doc = current?.trim() ? { text: current } : await readBible(folder)
+  const user = [
+    `Name der Serie: ${folder.name}`,
+    `Idee der Lehrperson:\n${idea.trim().slice(0, 6_000)}`,
+    doc?.text.trim() ? `Was schon in der Bibel steht (übernehmen und ergänzen):\n${doc.text.trim().slice(0, 12_000)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+  const { value } = await regieJsonWithModel<{ text?: unknown }>(DRAFT_SYSTEM, user, [], {
+    temperature: 0.6,
+    timeoutMs: TEXT_AI_TIMEOUT_MS,
+    timeoutMessage: 'Sara hat zu lange geschrieben. Bitte noch einmal.',
+  })
+  const text = typeof value?.text === 'string' ? value.text.replace(/\r\n/g, '\n').trim().slice(0, SERIES_BIBLE_MAX) : ''
+  if (!text) throw new Error('Sara hat keine Bibel geschrieben. Bitte noch einmal.')
+  return { text }
+}

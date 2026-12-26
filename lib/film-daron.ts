@@ -1,0 +1,88 @@
+/**
+ * Daron (Server): beantwortet Fragen der Lehrperson zum Film und schlägt den nächsten Schritt vor.
+ * Er sieht den Stand des Films, aber er malt, spricht oder übersetzt nie selbst.
+ */
+import { chatJson } from './ai.js'
+import { getDialog, type UserProfile } from './firestore.js'
+import { seriesContextFor } from './series-bible.js'
+import { storyWorkflow } from '../shared/film-workflow.js'
+import { DARON_TABS, TEAM, type DaronAnswer, type DaronMessage, type FilmTab } from '../shared/film-team.js'
+import { languageName } from '../shared/types.js'
+import type { Dialog } from '../shared/types.js'
+
+const TAB_NAMES: Record<FilmTab, string> = {
+  story: 'Geschichte: Idee in ein paar Sätzen eingeben oder ein fertiges Drehbuch einfügen; daraus entstehen Szenen und Zeilen.',
+  dialog: 'Dialog: alle Zeilen lesen und direkt ändern.',
+  cast: 'Figuren: Figuren und Räume mit ihrem Stammbild; mit «Was stimmt nicht?» beschreibt man, was am Stammbild anders sein soll.',
+  pictures: 'Bilder: pro Szene ein Grundbild aus Figuren und Raum, dazu Blickwinkel; «Alles vorbereiten» und Malen mit Kostenfrage.',
+  mimic: 'Mimik: pro Szene Nahaufnahmen der sprechenden Figur mit deutlichem Gesichtsausdruck; Knöpfe «Nahaufnahmen malen», «Neu planen» und «Verwerfen» bei jedem Bild.',
+  translate: 'Übersetzung: in die Lernsprache übersetzen und Wort-für-Wort-Untertitel (Birkenbihl).',
+  audio: 'Audio: pro Figur eine Stimme wählen und anhören, alle Zeilen sprechen lassen, Hörprobe prüft die Aussprache.',
+  review: 'Abnahme: Leo prüft den ganzen Film und listet, was nicht stimmt; bei jedem Punkt entscheidet die Lehrperson.',
+  practice: 'Üben: Übungen aus dem Film für die Klasse.',
+}
+
+const SYSTEM = `Du bist Daron, der Produktionsassistent in Zebla. Zebla hilft Lehrpersonen, kurze Bildergeschichten-Filme zu machen, mit denen eine Klasse eine Sprache lernt (Ziel: ein Film an einem Abend).
+Dein Team: ${TEAM.filter((m) => m.id !== 'daron')
+  .map((m) => `${m.name} (${m.role})`)
+  .join(', ')}. Du führst das Team im Sinn der Lehrperson.
+Die Tabs eines Films, in dieser Reihenfolge: ${DARON_TABS.map((t) => `${t} = ${TAB_NAMES[t]}`).join('; ')}.
+In Dialog, Übersetzung, Bilder, Mimik und Audio sieht die Lehrperson links den Film Bild für Bild und rechts die «Regie» mit dem Feld «Was stimmt nicht?». Dort schreibt sie für das gezeigte Bild in eigenen Worten, was anders sein soll (Text, Übersetzung, Bild, Gesicht oder wie eine Figur spricht, z. B. «Mira soll hier überrascht klingen»). Die Regie sagt dann genau, was sie ändern würde, und macht es erst nach einem Ja. Das ist für fast alle Korrekturen der richtige Weg.
+Eine neue Serie: im Daron-Chat «Team vorstellen» und am Schluss «Neue Serie beginnen»; das legt einen Ordner an und öffnet die Serienbibel, wo Sara aus einer Idee eine erste Bibel schreibt. Danach «Erste Folge anlegen».
+Weitere Orte: Startseite mit allen Filmen und Ordnern; im Menü «…» eines Films gibt es «Neue Folge» (übernimmt Figuren und Räume); eine Serie ist ein Ordner mit Serienbibel (Sara); «🕘 Versionen» neben dem Titel sichert den Stand und holt ihn zurück; ▶ spielt den Film ab.
+Regeln:
+- Duze die Lehrperson. Antworte kurz und freundlich, höchstens 4 Sätze, in der Sprache der Frage, Schweizer Hochdeutsch (ss statt ß). Keine Fachwörter wie Prompt, API oder Modell.
+- Stütze dich auf den Stand des Films unten. Nenne nur Knöpfe und Felder, die oben beschrieben sind; erfinde keine Regler oder Einstellungen. Wenn du etwas nicht weisst, sag es.
+- Wie eine Figur klingt, gehört zu Audio; wie sie aussieht, zu Bilder, Mimik oder Figuren; was sie sagt, zu Dialog.
+- Du selbst malst, sprichst und übersetzt nichts. Sag, wo die Lehrperson klicken muss. Alles, was Geld kostet, zeigt Zebla vorher mit Preis.
+- Passt ein Tab zur Antwort, gib ihn in "oeffnen" an (einer von: ${DARON_TABS.join(', ')}), sonst lass das Feld weg.
+Antworte nur als JSON: {"antwort": "…", "oeffnen": "tab"}.`
+
+function filmState(dialog: Dialog): string {
+  const lines = (dialog.sections ?? []).reduce((n, s) => n + (s.lines?.length ?? 0), 0)
+  const parts = [
+    `Titel: ${dialog.title || 'ohne Titel'}`,
+    `Sprache des Films: ${languageName((dialog.sourceLanguage || 'de').slice(0, 2))}; Lernsprache: ${
+      dialog.targetLanguage ? languageName(dialog.targetLanguage.slice(0, 2)) : 'noch keine'
+    }`,
+    `Szenen: ${dialog.sections?.length ?? 0}, Zeilen: ${lines}`,
+  ]
+  try {
+    const guide = storyWorkflow(dialog)
+    for (const step of guide.steps) parts.push(`Schritt ${step.id}: ${step.state} – ${step.reason}`)
+    if (guide.next) parts.push(`Nächster Schritt laut Zebla: ${guide.next.labelDe}`)
+  } catch {
+    // Ohne Wegweiser geht es auch.
+  }
+  return parts.join('\n')
+}
+
+export async function askDaron(
+  userId: string,
+  profile: UserProfile | null,
+  input: { dialogId?: string; tab?: string; messages: DaronMessage[] },
+): Promise<DaronAnswer> {
+  const messages = input.messages.filter((m) => m.text.trim()).slice(-8)
+  if (!messages.length || messages[messages.length - 1].from !== 'me') throw new Error('Keine Frage.')
+  let context = 'Die Lehrperson ist gerade auf der Startseite und hat keinen Film offen.'
+  if (input.dialogId) {
+    const dialog = await getDialog(input.dialogId, userId, profile)
+    if (dialog) {
+      context = `Offener Film:\n${filmState(dialog)}`
+      if (input.tab && (DARON_TABS as string[]).includes(input.tab)) context += `\nOffener Tab: ${input.tab}`
+      const series = await seriesContextFor(dialog).catch(() => null)
+      if (series) {
+        context += `\nDer Film ist eine Folge der Serie «${series.name}» (${series.otherEpisodes} weitere Folgen).`
+        if (series.bible) context += `\nAnfang der Serienbibel:\n${series.bible.slice(0, 1500)}`
+      }
+    }
+  }
+  const chat = messages.map((m) => `${m.from === 'me' ? 'Lehrperson' : 'Daron'}: ${m.text.trim().slice(0, 1500)}`).join('\n')
+  const raw = await chatJson<{ antwort?: string; oeffnen?: string }>(SYSTEM, `${context}\n\nGespräch:\n${chat}`, {
+    temperature: 0.4,
+    timeoutMs: 40_000,
+  })
+  const antwort = (raw.antwort ?? '').trim() || 'Das weiss ich leider nicht. Kannst du die Frage anders stellen?'
+  const oeffnen = raw.oeffnen && (DARON_TABS as string[]).includes(raw.oeffnen) && input.dialogId ? (raw.oeffnen as FilmTab) : undefined
+  return oeffnen ? { antwort, oeffnen } : { antwort }
+}

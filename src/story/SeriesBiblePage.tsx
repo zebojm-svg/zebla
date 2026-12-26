@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
+import { TeamGuide } from './TeamGuide'
 import { formatCostAbout } from '../lib/costEstimates'
 import {
   SERIES_BIBLE_MAX,
@@ -72,6 +73,7 @@ export function SeriesBiblePage() {
   const [saved, setSaved] = useState(false)
   const [episodeId, setEpisodeId] = useState(params.get('nachfuehren') ?? '')
   const [proposal, setProposal] = useState<SeriesBibleProposal | null>(null)
+  const [idea, setIdea] = useState('')
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
 
   useEffect(() => {
@@ -123,6 +125,28 @@ export function SeriesBiblePage() {
     }
   }
 
+  const draftWithSara = async () => {
+    if (!series || !idea.trim()) return
+    const ok = await confirmCost({
+      title: 'Sara schreibt die Bibel',
+      description: 'Sara macht aus deiner Idee eine erste Bibel mit Figuren, Orten, Geheimnis und Folgenplan. Du kannst danach alles ändern. Gespeichert wird erst, wenn du auf «Speichern» klickst.',
+      items: [{ label: 'Bibel schreiben', amount: formatCostAbout(SERIES_BIBLE_UPDATE_RAPPEN, t) }],
+      totalHint: formatCostAbout(SERIES_BIBLE_UPDATE_RAPPEN, t),
+    })
+    if (!ok) return
+    setBusy('Sara schreibt … (etwa eine Minute)')
+    setError('')
+    try {
+      const { text } = await api.ai.seriesBibleDraft(series.folderId, idea, draft)
+      setDraft(text)
+      setEditing(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setBusy('')
+    }
+  }
+
   const propose = async () => {
     if (!chosen) return
     const title = episodes.find((item) => item.dialogId === chosen)?.title ?? 'diese Folge'
@@ -150,6 +174,14 @@ export function SeriesBiblePage() {
       <div className="page-header">
         <h1>Serienbibel · {series.name}</h1>
       </div>
+      <TeamGuide
+        memberId="sara"
+        hint={
+          series.text.trim()
+            ? 'Hier steht, was für alle Folgen gilt. Nach jeder fertigen Folge schlage ich unten vor, was neu dazukommt.'
+            : 'Erzähl mir deine Idee für die Serie. Ich schreibe daraus eine erste Bibel, die du danach anpassen kannst.'
+        }
+      />
       <section className="panel">
         <p className="muted">
           Die Bibel gilt für alle Folgen von «{series.name}». Die Abnahme prüft jede Folge gegen sie und gegen die anderen
@@ -166,7 +198,10 @@ export function SeriesBiblePage() {
             ))}
           </ol>
         ) : (
-          <p className="muted">In diesem Ordner liegt noch keine Folge.</p>
+          <p className="muted">
+            In diesem Ordner liegt noch keine Folge.{' '}
+            {series.text.trim() ? <Link to={`/create?folder=${series.folderId}`}>Erste Folge anlegen</Link> : null}
+          </p>
         )}
       </section>
 
@@ -211,6 +246,22 @@ export function SeriesBiblePage() {
             <span className="muted">Stand: {new Date(series.updatedAt).toLocaleString('de-CH')}</span>
           ) : null}
         </div>
+        {editing ? (
+          <div className="series-bible-sara">
+            <textarea
+              className="input"
+              rows={3}
+              value={idea}
+              maxLength={6000}
+              onChange={(event) => setIdea(event.target.value)}
+              placeholder={series.text.trim() ? 'Was soll Sara ergänzen oder ändern?' : 'Deine Idee, z. B.: Drei Jugendliche finden in ihrer Schule einen Raum, den es nicht geben dürfte …'}
+              aria-label="Idee für Sara"
+            />
+            <button type="button" className="btn btn-secondary" disabled={Boolean(busy) || !idea.trim()} onClick={() => void draftWithSara()}>
+              {series.text.trim() || draft.trim() ? 'Sara überarbeiten lassen' : 'Sara schreiben lassen'}
+            </button>
+          </div>
+        ) : null}
         {editing ? (
           <textarea
             className="input series-bible-edit"

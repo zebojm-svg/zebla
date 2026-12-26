@@ -287,7 +287,8 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
   const needPrepare = prepareOpen(dialog, shown)
   const needPaint = readyToPaint(dialog, shown)
   const mimicN = mimicJobsOpen(dialog, shown)
-  const living = livingJobsOpen(dialog, shown)
+  // Ist «Lebendig» für die Folge aus, gibt es dort nichts zu tun.
+  const living = dialog.livingOff ? [] : livingJobsOpen(dialog, shown)
   const livingCost = livingCostFromJobs(living)
   const viewsLeft = viewsOpen(shown)
   const viewsTodo = viewsLeft + scriptViewsUnplanned(dialog, shown)

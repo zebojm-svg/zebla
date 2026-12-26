@@ -1290,6 +1290,8 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, action, ...extra }),
       }),
+    daron: (input: { dialogId?: string; tab?: string; messages: import('../../shared/film-team').DaronMessage[] }) =>
+      request<import('../../shared/film-team').DaronAnswer>('/daron', { method: 'POST', body: JSON.stringify(input) }),
     filmStageCloseUpPlan: (dialogId: string, panelId: string) =>
       request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(
         '/film-stage-closeup-plan',
@@ -1645,6 +1647,8 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ folderId, text }),
       }),
+    seriesBibleDraft: (folderId: string, idea: string, current?: string) =>
+      request<{ text: string }>('/series-bible-draft', { method: 'POST', body: JSON.stringify({ folderId, idea, current }) }, IMAGE_CLIENT_TIMEOUT_MS),
     seriesBibleUpdate: (dialogId: string) =>
       request<{ proposal: import('../../shared/series-bible').SeriesBibleProposal }>(
         '/series-bible-update',

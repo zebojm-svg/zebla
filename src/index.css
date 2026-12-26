@@ -8427,3 +8427,64 @@ html[dir='rtl'] .slideshow-topbar {
 .film-versions-panel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .film-versions-panel li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.88rem; }
 .film-versions-actions { display: flex; gap: 0.25rem; flex-shrink: 0; }
+
+/* Produktionsteam: Vorstellung, Hinweis pro Tab, Daron-Chat */
+.team-intro-backdrop { position: fixed; inset: 0; z-index: 1200; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.team-intro { width: min(40rem, 100%); max-height: 92vh; overflow: auto; background: var(--surface); border-radius: var(--radius); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25); padding: 1.2rem; display: flex; flex-direction: column; gap: 1rem; }
+.team-intro-faces { display: flex; justify-content: center; gap: 0.35rem; }
+.team-intro-face { width: 2.4rem; height: 2.4rem; border-radius: 50%; object-fit: cover; opacity: 0.35; filter: grayscale(0.6); transition: all 0.2s; border: 2px solid transparent; }
+.team-intro-face.is-met { opacity: 0.8; filter: none; }
+.team-intro-face.is-active { opacity: 1; filter: none; border-color: var(--accent); transform: scale(1.12); }
+.team-intro-main { display: flex; gap: 1rem; align-items: flex-start; }
+.team-intro-avatar { width: 9rem; height: 9rem; border-radius: 18px; object-fit: cover; flex-shrink: 0; }
+.team-intro-bubble { position: relative; background: var(--accent-bg); border-radius: 14px; padding: 0.8rem 1rem; flex: 1; }
+.team-intro-bubble p { margin: 0.3rem 0 0; color: var(--text-h); font-size: 1.02rem; line-height: 1.45; }
+.team-intro-name { font-weight: 700; color: var(--text-h); }
+.team-intro-name span { font-weight: 400; color: var(--text); }
+.team-intro-buttons { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.team-intro-buttons .btn-ghost:first-child { margin-right: auto; }
+.team-intro-count { color: var(--text); font-size: 0.85rem; }
+.team-intro-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; }
+.team-intro-choice { text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 0.7rem 0.8rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.2rem; }
+.team-intro-choice:hover { border-color: var(--accent); background: var(--accent-bg); }
+.team-intro-choice strong { color: var(--text-h); }
+.team-intro-choice span { font-size: 0.85rem; }
+.team-intro-choice.is-quiet { background: transparent; }
+.team-intro-series { display: flex; flex-direction: column; gap: 0.6rem; }
+.team-intro-series label { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 600; color: var(--text-h); }
+.team-intro-series input { padding: 0.5rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
+.team-intro-error { color: var(--error-text); margin: 0; }
+@media (max-width: 560px) {
+  .team-intro-main { flex-direction: column; align-items: center; }
+  .team-intro-avatar { width: 7rem; height: 7rem; }
+  .team-intro-faces { display: none; }
+}
+
+.team-guide { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.35rem; padding: 0.25rem 0.4rem; background: var(--accent-bg); border-radius: var(--radius-sm); font-size: 0.86rem; }
+.team-guide img { width: 1.9rem; height: 1.9rem; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.team-guide p { margin: 0; flex: 1; color: var(--text-h); line-height: 1.35; }
+.team-guide-role { color: var(--text); }
+.team-guide.is-small { padding: 0; background: none; border: 0; cursor: pointer; margin-top: 0.25rem; width: fit-content; }
+.series-bible-page .team-guide { margin: 0 0 0.8rem; }
+.series-bible-sara { display: flex; gap: 0.5rem; align-items: flex-start; margin-bottom: 0.6rem; }
+.series-bible-sara textarea { flex: 1; min-width: 0; }
+
+.daron-dock { position: fixed; right: 0.9rem; bottom: 0.9rem; z-index: 1100; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+.daron-button { width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 3px solid var(--surface); padding: 0; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); background: var(--surface); overflow: hidden; }
+.daron-button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.daron-dock.is-open .daron-button { border-color: var(--accent); }
+.daron-panel { width: min(23rem, calc(100vw - 1.8rem)); height: min(30rem, calc(100vh - 6rem)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; overflow: hidden; }
+.daron-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border); }
+.daron-head img { width: 2.3rem; height: 2.3rem; border-radius: 50%; object-fit: cover; }
+.daron-head div { display: flex; flex-direction: column; flex: 1; line-height: 1.2; }
+.daron-head strong { color: var(--text-h); }
+.daron-head span { font-size: 0.8rem; }
+.daron-list { flex: 1; overflow: auto; padding: 0.7rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.daron-msg { max-width: 88%; padding: 0.45rem 0.65rem; border-radius: 12px; font-size: 0.9rem; line-height: 1.4; white-space: pre-wrap; display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; }
+.daron-msg.is-daron { background: var(--accent-bg); color: var(--text-h); align-self: flex-start; }
+.daron-msg.is-me { background: var(--code-bg); color: var(--text-h); align-self: flex-end; }
+.daron-msg.is-busy { opacity: 0.6; }
+.daron-quick { display: flex; gap: 0.3rem; flex-wrap: wrap; padding: 0 0.6rem; }
+.daron-form { display: flex; gap: 0.4rem; padding: 0.5rem 0.6rem 0.2rem; }
+.daron-form input { flex: 1; min-width: 0; padding: 0.45rem 0.55rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
+.daron-cost { font-size: 0.72rem; color: var(--text); padding: 0 0.7rem 0.45rem; }
