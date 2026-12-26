@@ -358,11 +358,12 @@ export function SceneZoom({
   const gazePatch = alive ? patchFor(patches?.gaze, url) : undefined
   const closedPatch = alive ? patchFor(patches?.mouthClosed, url) : undefined
   const openPatch = alive ? patchFor(patches?.mouthOpen, url) : undefined
+  // Augen zuerst, Mund zuletzt: Überlappen sich die Stücke, gewinnt der Mund.
   const pieces = [
-    { patch: closedPatch, show: Boolean(closedPatch) && !mouthOpen },
-    { patch: openPatch, show: Boolean(openPatch) && Boolean(mouthOpen) },
     { patch: gazePatch, show: pose === 'gaze' },
     { patch: blinkPatch, show: pose === 'blink' },
+    { patch: closedPatch, show: Boolean(closedPatch) && !mouthOpen },
+    { patch: openPatch, show: Boolean(openPatch) && Boolean(mouthOpen) },
   ].filter((piece): piece is { patch: LivingPatch; show: boolean } => Boolean(piece.patch))
   const playFaces = [playUrlFrom(url)]
   const active = playFaces[0]!
