@@ -3,6 +3,7 @@
  * Daron hält alles zusammen und bleibt als Chat erreichbar.
  * Die Bilder liegen fest unter /team/<id>.webp und gelten für alle.
  */
+import { TEAM_TEXT_DE, teamText, type TeamTextKey } from './film-team-texts.js'
 
 export type TeamMemberId = 'daron' | 'sara' | 'lina' | 'kira' | 'noah' | 'maya' | 'leo'
 
@@ -15,67 +16,26 @@ export type TeamMember = {
   intro: string
 }
 
-export const TEAM: TeamMember[] = [
-  {
-    id: 'daron',
-    name: 'Daron',
-    role: 'Produktion',
-    avatar: '/team/daron.webp',
-    intro:
-      'Hallo, ich bin Daron, dein Produktionsassistent. Zusammen mit meinem Team helfe ich dir, einen Film zu machen, mit dem deine Klasse eine Sprache lernt. Darf ich dir das Team vorstellen?',
-  },
-  {
-    id: 'sara',
-    name: 'Sara',
-    role: 'Serienbibel',
-    avatar: '/team/sara.webp',
-    intro:
-      'Hallo, ich bin Sara. Mit dir schreibe ich die Serienbibel: wer die Figuren sind, wo die Geschichte spielt und welches Geheimnis dahintersteckt. So passt jede Folge zur vorherigen.',
-  },
-  {
-    id: 'lina',
-    name: 'Lina',
-    role: 'Drehbuch',
-    avatar: '/team/lina.webp',
-    intro:
-      'Ich bin Lina. Ich schreibe mit dir das Drehbuch: Szenen, Erzähler und Dialog. Du kannst mir eine Idee geben oder ein fertiges Drehbuch einfügen.',
-  },
-  {
-    id: 'kira',
-    name: 'Kira',
-    role: 'Bild',
-    avatar: '/team/kira.webp',
-    intro:
-      'Ich bin Kira. Ich zeichne die Figuren und Räume, dann die Szenenbilder und die Nahaufnahmen mit Gesichtsausdruck. Bevor etwas Geld kostet, frage ich dich.',
-  },
-  {
-    id: 'noah',
-    name: 'Noah',
-    role: 'Ton',
-    avatar: '/team/noah.webp',
-    intro:
-      'Ich bin Noah. Ich gebe jeder Figur eine eigene Stimme, lasse alles sprechen und höre nach, ob jedes Wort richtig klingt.',
-  },
-  {
-    id: 'maya',
-    name: 'Maya',
-    role: 'Sprachen',
-    avatar: '/team/maya.webp',
-    intro:
-      'Ich bin Maya. Ich übersetze den Film in die Sprache, die deine Klasse lernt, und mache die Wort-für-Wort-Untertitel, damit man jedes Wort versteht.',
-  },
-  {
-    id: 'leo',
-    name: 'Leo',
-    role: 'Abnahme und Üben',
-    avatar: '/team/leo.webp',
-    intro:
-      'Ich bin Leo. Am Schluss schaue ich den ganzen Film an und sage dir, was noch nicht stimmt. Und ich mache aus dem Film Übungen für deine Klasse.',
-  },
-]
+const IDS: TeamMemberId[] = ['daron', 'sara', 'lina', 'kira', 'noah', 'maya', 'leo']
 
-export const TEAM_OUTRO =
-  'Wir arbeiten alle zusammen. Meine Aufgabe ist es, das Team in deinem Sinn zu führen, damit alles zusammenpasst. Unten rechts findest du mich jederzeit, wenn du eine Frage hast. Womit möchtest du anfangen?'
+/** Rolle und Vorstellung auf Deutsch; in anderen Sprachen über teamRole und teamIntro. */
+export const TEAM: TeamMember[] = IDS.map((id) => ({
+  id,
+  name: id[0].toUpperCase() + id.slice(1),
+  role: TEAM_TEXT_DE[`role.${id}`],
+  avatar: `/team/${id}.webp`,
+  intro: TEAM_TEXT_DE[`intro.${id}`],
+}))
+
+export const TEAM_OUTRO = TEAM_TEXT_DE['intro.outro']
+
+export function teamRole(id: TeamMemberId, lang: string): string {
+  return teamText(lang, `role.${id}`)
+}
+
+export function teamIntro(id: TeamMemberId, lang: string): string {
+  return teamText(lang, `intro.${id}`)
+}
 
 export function teamMember(id: TeamMemberId): TeamMember {
   return TEAM.find((m) => m.id === id) ?? TEAM[0]
@@ -98,46 +58,25 @@ export const TAB_MEMBER: Record<FilmTab, TeamMemberId> = {
 
 export type TabState = 'done' | 'open' | 'running' | 'stale' | 'error' | undefined
 
+const HINT_KEYS: Record<FilmTab, [TeamTextKey, TeamTextKey]> = {
+  story: ['hint.storyDone', 'hint.storyOpen'],
+  dialog: ['hint.dialogDone', 'hint.dialogOpen'],
+  cast: ['hint.cast', 'hint.cast'],
+  pictures: ['hint.picturesDone', 'hint.picturesOpen'],
+  mimic: ['hint.mimicDone', 'hint.mimicOpen'],
+  translate: ['hint.translateDone', 'hint.translateOpen'],
+  audio: ['hint.audioDone', 'hint.audioOpen'],
+  review: ['hint.review', 'hint.review'],
+  practice: ['hint.practice', 'hint.practice'],
+}
+
 /** Ein Satz der zuständigen Figur: was in diesem Tab zu tun ist. */
-export function tabHint(tab: FilmTab, state: TabState): string {
-  if (state === 'stale') {
-    return 'Davor hat sich etwas geändert. Was hier mit ↻ markiert ist, sollte neu gemacht werden.'
-  }
-  if (state === 'error') return 'Hier ist etwas schiefgelaufen. Versuch es noch einmal oder frag Daron unten rechts.'
-  if (state === 'running') return 'Ich bin gerade daran. Du kannst solange weiterarbeiten.'
-  const done = state === 'done'
-  switch (tab) {
-    case 'story':
-      return done
-        ? 'Die Geschichte steht. Änderst du hier etwas, passe ich Dialog und Bilder danach an.'
-        : 'Erzähl mir deine Idee in ein paar Sätzen, oder füge ein fertiges Drehbuch ein.'
-    case 'dialog':
-      return done
-        ? 'Hier kannst du jede Zeile lesen und ändern. Ein Klick auf ▶ liest sie dir vor.'
-        : 'Hier erscheint der Dialog, sobald die Geschichte steht.'
-    case 'cast':
-      return 'Hier stehen Figuren und Räume. Sie sind die Vorlage für alle Bilder, also lohnt es sich, sie zuerst gut zu machen.'
-    case 'pictures':
-      return done
-        ? 'Die Szenenbilder sind fertig. Gefällt dir eines nicht, sag mir im Chat, was anders sein soll.'
-        : 'Ich zeichne pro Szene ein Grundbild aus Figuren und Raum. Vorher siehst du, was es kostet.'
-    case 'mimic':
-      return done
-        ? 'Die Nahaufnahmen sind fertig. Gefällt dir ein Gesicht nicht, verwirf es oder lass die Szene neu planen.'
-        : 'Spricht eine Figur, zeige ich sie nah, mit einem deutlichen Gesichtsausdruck. Pro Szene siehst du vorher die Kosten.'
-    case 'translate':
-      return done
-        ? 'Die Übersetzung ist fertig. Klick auf eine Zeile, wenn ein Wort nicht passt.'
-        : 'Ich übersetze alle Zeilen in die Lernsprache und mache die Wort-für-Wort-Untertitel.'
-    case 'audio':
-      return done
-        ? 'Alle Zeilen sind gesprochen. Die Hörprobe prüft, ob jedes Wort richtig klingt.'
-        : 'Wähle für jede Figur eine Stimme. Dann lasse ich alle Zeilen sprechen.'
-    case 'review':
-      return 'Ich schaue den ganzen Film an und sage dir, was noch nicht stimmt. Du entscheidest bei jedem Punkt.'
-    case 'practice':
-      return 'Aus dem Film mache ich Übungen für deine Klasse: Wörter, Sätze und Hören.'
-  }
+export function tabHint(tab: FilmTab, state: TabState, lang = 'de'): string {
+  if (state === 'stale') return teamText(lang, 'hint.stale')
+  if (state === 'error') return teamText(lang, 'hint.error')
+  if (state === 'running') return teamText(lang, 'hint.running')
+  const [done, open] = HINT_KEYS[tab]
+  return teamText(lang, state === 'done' ? done : open)
 }
 
 /** Die Seiten, die Daron im Chat öffnen kann. */
@@ -193,3 +132,10 @@ export function filmTabFromPath(path: string): { dialogId?: string; tab?: FilmTa
                       : undefined
   return { dialogId: m[1], tab }
 }
+
+/** Die Folien der Vorstellung: jede Figur, dann Daron zum Schluss. */
+export const TEAM_SLIDES = ['daron', 'sara', 'lina', 'kira', 'noah', 'maya', 'leo', 'outro'] as const
+export type TeamSlideKey = (typeof TEAM_SLIDES)[number]
+
+/** Aufnahmen der Vorstellung: Sprache → Folie → Adresse der mp3. */
+export type TeamVoices = Partial<Record<string, Partial<Record<TeamSlideKey, string>>>>

@@ -2,30 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useI18n } from '../i18n/I18nContext'
+import { teamText } from '../../shared/film-team-texts'
+import { setTeamSoundOn, speakAsMember, stopTeamSpeech, teamSoundOn } from './teamSpeech'
 import {
   DARON_COST_RAPPEN,
   filmTabFromPath,
   filmTabPath,
   teamMember,
   TAB_MEMBER,
+  teamRole,
   type DaronMessage,
   type FilmTab,
 } from '../../shared/film-team'
-import { openTeamIntro } from './teamIntroState'
+import { openTeamIntro, teamLangFor } from './teamIntroState'
 
 type Shown = DaronMessage & { open?: FilmTab }
-
-const TAB_LABEL: Record<FilmTab, string> = {
-  story: 'Geschichte',
-  dialog: 'Dialog',
-  cast: 'Figuren',
-  pictures: 'Bilder',
-  mimic: 'Mimik',
-  translate: 'Übersetzung',
-  audio: 'Audio',
-  review: 'Abnahme',
-  practice: 'Üben',
-}
 
 /** Nicht über dem Abspielen, nicht auf geteilten oder öffentlichen Seiten. */
 function hiddenOn(path: string): boolean {
@@ -42,6 +34,10 @@ export function DaronDock() {
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Shown[]>([])
   const listRef = useRef<HTMLDivElement | null>(null)
+  const { lang: uiLang } = useI18n()
+  const lang = teamLangFor(uiLang)
+  const [voice, setVoice] = useState(teamSoundOn)
+  const tx = (key: Parameters<typeof teamText>[1], vars?: Record<string, string>) => teamText(lang, key, vars)
   const daron = teamMember('daron')
   const { dialogId, tab } = filmTabFromPath(location.pathname)
 
@@ -62,13 +58,15 @@ export function DaronDock() {
       const answer = await api.ai.daron({
         dialogId,
         tab,
+        lang,
         messages: next.map(({ from, text: t }) => ({ from, text: t })),
       })
       setMessages([...next, { from: 'daron', text: answer.antwort, open: answer.oeffnen }])
+      if (voice) speakAsMember(answer.antwort, lang, 'daron')
     } catch (err) {
       setMessages([
         ...next,
-        { from: 'daron', text: err instanceof Error ? `Das hat nicht geklappt: ${err.message}` : 'Das hat nicht geklappt.' },
+        { from: 'daron', text: tx('ui.failed', { msg: err instanceof Error ? err.message : '…' }) },
       ])
     } finally {
       setBusy(false)
@@ -78,31 +76,51 @@ export function DaronDock() {
   const helper = tab ? teamMember(TAB_MEMBER[tab]) : null
 
   return (
-    <div className={`daron-dock${open ? ' is-open' : ''}`}>
+    <div className={`daron-dock${open ? ' is-open' : ''}`} dir={['ar', 'fa'].includes(lang) ? 'rtl' : 'ltr'}>
       {open ? (
-        <div className="daron-panel" role="dialog" aria-label="Chat mit Daron">
+        <div className="daron-panel" role="dialog" aria-label={tx('ui.daronChat')}>
           <div className="daron-head">
             <img src={daron.avatar} alt="" />
             <div>
               <strong>Daron</strong>
-              <span>Produktion</span>
+              <span>{teamRole('daron', lang)}</span>
             </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)} aria-label="Chat schliessen">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-pressed={voice}
+              title={voice ? tx('ui.voiceOn') : tx('ui.voiceOff')}
+              onClick={() => {
+                setVoice(!voice)
+                setTeamSoundOn(!voice)
+              }}
+            >
+              {voice ? '🔊' : '🔇'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                stopTeamSpeech()
+                setOpen(false)
+              }}
+              aria-label={tx('ui.daronClose')}
+            >
               ×
             </button>
           </div>
           <div className="daron-list" ref={listRef}>
             <div className="daron-msg is-daron">
               {dialogId
-                ? `Hallo! Frag mich, was als Nächstes kommt oder wie etwas geht.${helper ? ` In diesem Tab hilft dir ${helper.name} (${helper.role}).` : ''}`
-                : 'Hallo! Frag mich, wie du einen Film anfängst oder wie etwas in Zebla geht.'}
+                ? `${tx('ui.helloFilm')}${helper ? ` ${tx('ui.helloHelper', { name: helper.name, role: teamRole(helper.id, lang) })}` : ''}`
+                : tx('ui.helloHome')}
             </div>
             {messages.map((m, i) => (
               <div key={i} className={`daron-msg is-${m.from}`}>
                 {m.text}
                 {m.open && dialogId ? (
                   <button type="button" className="btn btn-secondary btn-sm daron-open" onClick={() => navigate(filmTabPath(dialogId, m.open!))}>
-                    → {TAB_LABEL[m.open]} öffnen
+                    {tx('ui.open', { tab: tx(`tab.${m.open}`) })}
                   </button>
                 ) : null}
               </div>
@@ -111,8 +129,8 @@ export function DaronDock() {
           </div>
           <div className="daron-quick">
             {dialogId ? (
-              <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void ask('Was kommt als Nächstes?')}>
-                Was kommt als Nächstes?
+              <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void ask(tx('ui.quickNext'))}>
+                {tx('ui.quickNext')}
               </button>
             ) : null}
             <button
@@ -123,7 +141,7 @@ export function DaronDock() {
                 openTeamIntro()
               }}
             >
-              Team vorstellen
+              {tx('ui.quickTeam')}
             </button>
           </div>
           <form
@@ -133,20 +151,20 @@ export function DaronDock() {
               void ask(text)
             }}
           >
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Frag Daron …" maxLength={1500} disabled={busy} />
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder={tx('ui.placeholder')} maxLength={1500} disabled={busy} />
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !text.trim()}>
-              Senden
+              {tx('ui.send')}
             </button>
           </form>
-          <div className="daron-cost">etwa {DARON_COST_RAPPEN} Rappen pro Frage</div>
+          <div className="daron-cost">{tx('ui.cost', { n: String(DARON_COST_RAPPEN) })}</div>
         </div>
       ) : null}
       <button
         type="button"
         className="daron-button"
         onClick={() => setOpen(!open)}
-        title="Daron fragen"
-        aria-label={open ? 'Chat mit Daron schliessen' : 'Daron fragen'}
+        title={tx('ui.daronAsk')}
+        aria-label={open ? tx('ui.daronClose') : tx('ui.daronAsk')}
       >
         <img src={daron.avatar} alt="" />
       </button>

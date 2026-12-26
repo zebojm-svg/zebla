@@ -26,3 +26,27 @@ export function onTeamIntroOpen(fn: () => void): () => void {
   window.addEventListener(OPEN_EVENT, fn)
   return () => window.removeEventListener(OPEN_EVENT, fn)
 }
+
+const LANG_KEY = 'zebla.team.lang'
+
+/**
+ * Sprache des Teams: die in der Vorstellung gewählte, solange die Sprache der Oberfläche
+ * seither nicht gewechselt hat; sonst die der Oberfläche (oder Deutsch).
+ */
+export function teamLangFor(uiLang: string): string {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(LANG_KEY) ?? 'null') as { lang?: string; ui?: string } | null
+    if (saved?.lang && saved.ui === uiLang) return saved.lang
+  } catch {
+    // nichts gespeichert
+  }
+  return uiLang || 'de'
+}
+
+export function setTeamLang(lang: string, uiLang: string): void {
+  try {
+    window.localStorage.setItem(LANG_KEY, JSON.stringify({ lang, ui: uiLang }))
+  } catch {
+    // egal
+  }
+}

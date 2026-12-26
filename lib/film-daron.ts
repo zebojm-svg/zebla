@@ -60,7 +60,7 @@ function filmState(dialog: Dialog): string {
 export async function askDaron(
   userId: string,
   profile: UserProfile | null,
-  input: { dialogId?: string; tab?: string; messages: DaronMessage[] },
+  input: { dialogId?: string; tab?: string; lang?: string; messages: DaronMessage[] },
 ): Promise<DaronAnswer> {
   const messages = input.messages.filter((m) => m.text.trim()).slice(-8)
   if (!messages.length || messages[messages.length - 1].from !== 'me') throw new Error('Keine Frage.')
@@ -77,6 +77,8 @@ export async function askDaron(
       }
     }
   }
+  const code = (input.lang || 'de').slice(0, 2)
+  if (code !== 'de') context += `\nSprache der Oberfläche: ${languageName(code)}. Antworte in dieser Sprache, ausser die Frage ist deutlich in einer anderen Sprache gestellt.`
   const chat = messages.map((m) => `${m.from === 'me' ? 'Lehrperson' : 'Daron'}: ${m.text.trim().slice(0, 1500)}`).join('\n')
   const raw = await chatJson<{ antwort?: string; oeffnen?: string }>(SYSTEM, `${context}\n\nGespräch:\n${chat}`, {
     temperature: 0.4,

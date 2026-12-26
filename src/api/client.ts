@@ -1290,7 +1290,14 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ dialogId, action, ...extra }),
       }),
-    daron: (input: { dialogId?: string; tab?: string; messages: import('../../shared/film-team').DaronMessage[] }) =>
+    teamVoices: () => request<{ voices: import('../../shared/film-team').TeamVoices }>('/team-voices'),
+    teamVoicesRecord: (lang: string) =>
+      request<{ voices: import('../../shared/film-team').TeamVoices }>(
+        '/team-voices-record',
+        { method: 'POST', body: JSON.stringify({ lang }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    daron: (input: { dialogId?: string; tab?: string; lang?: string; messages: import('../../shared/film-team').DaronMessage[] }) =>
       request<import('../../shared/film-team').DaronAnswer>('/daron', { method: 'POST', body: JSON.stringify(input) }),
     filmStageCloseUpPlan: (dialogId: string, panelId: string) =>
       request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(

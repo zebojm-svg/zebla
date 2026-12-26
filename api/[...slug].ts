@@ -166,6 +166,8 @@ import { paintWideLiving } from '../lib/film-wide-living.js'
 import { paintSpeakerShot, planSceneSpeakers, removeSpeakerShot } from '../lib/film-speaker-shots.js'
 import { paintSceneCloseUp, planSceneCloseUps, removeSceneCloseUp } from '../lib/film-close-ups.js'
 import { askDaron } from '../lib/film-daron.js'
+import { readTeamVoices, recordTeamVoices } from '../lib/team-voices.js'
+import { isTeamLang } from '../shared/film-team-texts.js'
 import { deleteDialogVersion, listDialogVersions, restoreDialogVersion, saveDialogVersion } from '../lib/dialog-versions.js'
 import {
   applyAbsentMimic,
@@ -3985,10 +3987,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
 
+    if (route === 'team-voices' && req.method === 'GET') {
+      await requireAuth(req)
+      res.json({ voices: await readTeamVoices() })
+      return
+    }
+
+    if (route === 'team-voices-record' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      if (profile.role !== 'master') {
+        res.status(403).json({ error: 'Nur für Master.' })
+        return
+      }
+      const { lang } = req.body as { lang?: string }
+      if (!isTeamLang(lang)) {
+        res.status(400).json({ error: 'Unbekannte Sprache.' })
+        return
+      }
+      try {
+        res.json({ voices: await recordTeamVoices(lang) })
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
     if (route === 'daron' && req.method === 'POST') {
       const user = await requireAuth(req)
       const profile = await requireProfile(user.uid)
-      const { dialogId, tab, messages } = req.body as { dialogId?: string; tab?: string; messages?: Array<{ from?: string; text?: string }> }
+      const { dialogId, tab, messages, lang } = req.body as { dialogId?: string; tab?: string; lang?: string; messages?: Array<{ from?: string; text?: string }> }
       const list = (Array.isArray(messages) ? messages : [])
         .filter((m) => m && typeof m.text === 'string')
         .map((m) => ({ from: m.from === 'daron' ? ('daron' as const) : ('me' as const), text: String(m.text) }))
@@ -3997,7 +4025,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       await gateAi(user.uid)
-      res.json(await askDaron(user.uid, profile, { dialogId: dialogId?.trim() || undefined, tab: tab?.trim(), messages: list }))
+      res.json(await askDaron(user.uid, profile, { dialogId: dialogId?.trim() || undefined, tab: tab?.trim(), lang: lang?.trim(), messages: list }))
       return
     }
 
