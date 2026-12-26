@@ -1281,6 +1281,32 @@ export const api = {
         '/film-stage-moves-plan',
         { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
       ),
+    dialogVersions: (
+      dialogId: string,
+      action: 'list' | 'save' | 'restore' | 'delete',
+      extra: { versionId?: string; label?: string } = {},
+    ) =>
+      request<{ versions: Array<{ id: string; label: string; createdAt: string; auto: boolean }> }>('/dialog-versions', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, action, ...extra }),
+      }),
+    filmStageCloseUpPlan: (dialogId: string, panelId: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(
+        '/film-stage-closeup-plan',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageCloseUpPaint: (dialogId: string, panelId: string, closeUpId: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard; ok: boolean; warum?: string }>(
+        '/film-stage-closeup-paint',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, closeUpId }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
+    filmStageCloseUpRemove: (dialogId: string, panelId: string, closeUpId: string) =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(
+        '/film-stage-closeup-remove',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, closeUpId }) },
+      ),
     filmStageSpeakerPlan: (dialogId: string, panelId: string) =>
       request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard }>(
         '/film-stage-speaker-plan',

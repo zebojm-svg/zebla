@@ -1,3 +1,4 @@
+import { FilmVersions } from './FilmVersions'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
@@ -283,6 +284,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
               />
             </label>
             <FilmSaveStatusText status={status} />
+            <FilmVersions dialogId={dialogId} />
             <button
               type="button"
               className="btn btn-ghost btn-sm btn-danger"

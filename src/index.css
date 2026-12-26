@@ -8416,3 +8416,14 @@ html[dir='rtl'] .slideshow-topbar {
 .film-speaker-shots li { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; }
 .film-speaker-shots img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
 .film-speaker-shots img.muted-image { opacity: 0.45; }
+.film-close-ups-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.film-close-up-empty { width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: var(--surface-2, #eee); }
+
+/* Versionen einer Folge */
+.film-versions { position: relative; }
+.film-versions-panel { position: absolute; right: 0; top: calc(100% + 0.3rem); z-index: 60; width: min(26rem, 90vw); max-height: 60vh; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--border, #ddd); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); padding: 0.7rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.film-versions-save { display: flex; gap: 0.4rem; }
+.film-versions-save input { flex: 1; min-width: 0; }
+.film-versions-panel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.film-versions-panel li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.88rem; }
+.film-versions-actions { display: flex; gap: 0.25rem; flex-shrink: 0; }

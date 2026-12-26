@@ -42,6 +42,7 @@ import { mouthRoundAt, patchFor, type LivingPatch } from '../../shared/film-mimi
 import { movePiecesAt, piecesOverlap } from '../../shared/film-moves'
 import { widePiecesAt } from '../../shared/film-wide-living'
 import { speakerOverlays } from '../../shared/film-speaker-shots'
+import { closeUpForLine, closeUpStill } from '../../shared/film-close-ups'
 import { playUrlFrom } from '../../shared/image-play'
 import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
@@ -964,11 +965,15 @@ export function SlideshowPage() {
       : playingPictures && spokenLineId
         ? spokenLineId
         : shownLines[0]?.id
+  // Nahaufnahme: Spricht eine Figur, zeigt der Film sie nah; sonst das Bild der Zeile.
+  const closeUp = closeUpForLine(board, playingPictures ? spokenLineId || shotLineId : shotLineId)
   const shownPicture: WatchStill | null =
     dialog && board && picture
-      ? shotLineId
-        ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), shotLineId)
-        : (shots.get(picture.id) ?? pictureShot(picture, board, dialog))
+      ? closeUp
+        ? closeUpStill(closeUp)
+        : shotLineId
+          ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), shotLineId)
+          : (shots.get(picture.id) ?? pictureShot(picture, board, dialog))
       : null
   const mimicFace =
     shownPicture?.frame.kind === 'mimik'

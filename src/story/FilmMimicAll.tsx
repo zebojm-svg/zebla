@@ -11,7 +11,8 @@ import { livingCostFromJobs, livingJobsByScene } from '../../shared/film-workflo
 import { formatCostAbout } from '../lib/costEstimates'
 import { livingVisibleLines, wideJobCostRappen, wideLivingJobs } from '../../shared/film-wide-living'
 import { addRappen } from '../../shared/price-table'
-import { speakerWorkByScene, speakerWorkCostRappen } from '../../shared/film-speaker-shots'
+import { stageSceneGroups } from '../../shared/film-stage-scene'
+import { closeUpWork, runCloseUps } from './filmCloseUpRun'
 
 type Props = {
   dialog: Dialog
@@ -31,9 +32,11 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
   const n = scenes.reduce((sum, scene) => sum + scene.jobs.length, 0)
   // Lebendig nur, wenn es für diese Folge eingeschaltet ist.
   const living = n || dialog.livingOff ? [] : livingJobsByScene(dialog, board)
-  const speakerWork = speakerWorkByScene(dialog, board)
-  const speakerN = speakerWork.reduce((sum, scene) => sum + scene.toPaint.length, 0)
-  const speakerRappen = speakerWorkCostRappen(speakerWork)
+  const closeScenes = stageSceneGroups(dialog, board)
+    .map((group) => ({ panelId: group.panelIds[0]!, ...closeUpWork(dialog, board, group.panelIds[0]!) }))
+    .filter((scene) => scene.open > 0)
+  const speakerN = closeScenes.reduce((sum, scene) => sum + scene.open, 0)
+  const speakerRappen = Math.round(closeScenes.reduce((sum, scene) => sum + scene.rappen, 0) * 10) / 10
   const livingJobs = living.flatMap((scene) => scene.jobs)
   const closeN = livingJobs.length + livingJobs.filter((job) => job.part === 'mouth').length
   const wide = n || dialog.livingOff ? [] : wideLivingJobs(dialog, board)
@@ -101,9 +104,9 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
     if (!speakerN) return
     const cost = formatCostAbout(speakerRappen, t)
     const ok = await confirmCost({
-      title: t('board.speakerAll', { n: speakerN }),
-      description: t('board.speakerCost'),
-      items: [{ label: t('board.speakerAll', { n: speakerN }), amount: cost }],
+      title: t('board.closeAllScenes'),
+      description: t('board.closeCost'),
+      items: [{ label: t('board.closeAllScenes'), amount: cost }],
       totalHint: cost,
     })
     if (!ok) return
@@ -111,36 +114,18 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
     setNotes([])
     const found: string[] = []
     let rejected = 0
-    let latest = { dialog, board }
     try {
-      for (let i = 0; i < speakerWork.length; i += 1) {
-        const scene = speakerWork[i]!
-        if (scene.unplanned) {
-          setProgress(t('board.speakerPlanning', { i: i + 1, n: speakerWork.length }))
-          try {
-            const planned = await api.ai.filmStageSpeakerPlan(dialog.id, scene.panelId)
-            latest = { dialog: planned.dialog, board: planned.board }
-            onUpdated(planned.dialog, planned.board)
-          } catch (err) {
-            found.push(err instanceof Error ? err.message : 'Der Plan der Regie ist fehlgeschlagen.')
-            continue
-          }
-        }
-        // Nach dem Plan: nur Paare, deren Gesicht man sieht.
-        const todo = speakerWorkByScene(latest.dialog, latest.board).find((item) => item.panelId === scene.panelId)?.toPaint ?? []
-        for (let j = 0; j < todo.length; j += 1) {
-          setProgress(t('board.speakerPainting', { i: j + 1, n: todo.length }))
-          try {
-            const result = await api.ai.filmStageSpeakerPaint(dialog.id, scene.panelId, todo[j]!.base, todo[j]!.speaker)
-            latest = { dialog: result.dialog, board: result.board }
-            onUpdated(result.dialog, result.board)
-            if (!result.ok) rejected += 1
-          } catch (err) {
-            found.push(err instanceof Error ? err.message : 'Das Sprecherbild ist fehlgeschlagen.')
-          }
+      // Vorher den Stand sichern, damit man zurück kann.
+      await api.ai.dialogVersions(dialog.id, 'save', { label: 'Vor den Nahaufnahmen' }).catch(() => undefined)
+      for (let i = 0; i < closeScenes.length; i += 1) {
+        const scene = closeScenes[i]!
+        try {
+          rejected += await runCloseUps(dialog, board, scene.panelId, onUpdated, (text) => setProgress(`${i + 1}/${closeScenes.length} · ${text}`), t)
+        } catch (err) {
+          found.push(err instanceof Error ? err.message : 'Die Nahaufnahmen sind fehlgeschlagen.')
         }
       }
-      if (rejected) found.push(t('board.speakerRejected', { n: rejected }))
+      if (rejected) found.push(t('board.closeRejected', { n: rejected }))
       setProgress(found.length ? '' : t('board.mimicAllDone'))
       setNotes([...new Set(found)])
     } finally {
@@ -214,7 +199,7 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
           disabled={disabled || Boolean(running)}
           onClick={() => void speakAll()}
         >
-          {running ? progress : `${t('board.speakerAll', { n: speakerN })} · ${formatCostAbout(speakerRappen, t)}`}
+          {running ? progress : `${t('board.closeAllScenes')} · ${formatCostAbout(speakerRappen, t)}`}
         </button>
       ) : null}
       {!speakerN && !n && !livingN && progress ? <span className="muted">{progress}</span> : null}

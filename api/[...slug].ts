@@ -164,6 +164,8 @@ import { paintFilmView, planFilmViews, removeFilmView } from '../lib/film-blickw
 import { paintStageMove, planStageMoves, removeStageMove } from '../lib/film-moves.js'
 import { paintWideLiving } from '../lib/film-wide-living.js'
 import { paintSpeakerShot, planSceneSpeakers, removeSpeakerShot } from '../lib/film-speaker-shots.js'
+import { paintSceneCloseUp, planSceneCloseUps, removeSceneCloseUp } from '../lib/film-close-ups.js'
+import { deleteDialogVersion, listDialogVersions, restoreDialogVersion, saveDialogVersion } from '../lib/dialog-versions.js'
 import {
   applyAbsentMimic,
   applyMimicPlan,
@@ -3936,6 +3938,54 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       res.json(await paintStageMove(dialogId.trim(), user.uid, panelId.trim(), moveId!.trim(), profile))
+      return
+    }
+
+    if (route === 'dialog-versions' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const { dialogId, action, versionId, label } = req.body as {
+        dialogId?: string
+        action?: 'list' | 'save' | 'restore' | 'delete'
+        versionId?: string
+        label?: string
+      }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      const id = dialogId.trim()
+      if (action === 'save') {
+        await saveDialogVersion(id, user.uid, label ?? '')
+      } else if (action === 'restore' || action === 'delete') {
+        if (!versionId?.trim()) {
+          res.status(400).json({ error: 'versionId fehlt.' })
+          return
+        }
+        if (action === 'restore') await restoreDialogVersion(id, user.uid, versionId.trim())
+        else await deleteDialogVersion(id, user.uid, versionId.trim())
+      }
+      res.json({ versions: await listDialogVersions(id, user.uid) })
+      return
+    }
+
+    if ((route === 'film-stage-closeup-plan' || route === 'film-stage-closeup-paint' || route === 'film-stage-closeup-remove') && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, closeUpId } = req.body as { dialogId?: string; panelId?: string; closeUpId?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || (route !== 'film-stage-closeup-plan' && !closeUpId?.trim())) {
+        res.status(400).json({ error: 'dialogId, panelId oder closeUpId fehlen.' })
+        return
+      }
+      if (route === 'film-stage-closeup-remove') {
+        res.json(await removeSceneCloseUp(dialogId.trim(), user.uid, panelId.trim(), closeUpId!.trim(), profile))
+        return
+      }
+      await gateAi(user.uid)
+      if (route === 'film-stage-closeup-plan') {
+        res.json(await planSceneCloseUps(dialogId.trim(), user.uid, panelId.trim(), profile))
+        return
+      }
+      res.json(await paintSceneCloseUp(dialogId.trim(), user.uid, panelId.trim(), closeUpId!.trim(), profile))
       return
     }
 
