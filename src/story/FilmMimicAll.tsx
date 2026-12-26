@@ -9,6 +9,8 @@ import { paintSceneMimic, scenesNeedingMimic } from './filmMimicRun'
 import { api } from '../api/client'
 import { livingCostFromJobs, livingJobsByScene } from '../../shared/film-workflow'
 import { formatCostAbout } from '../lib/costEstimates'
+import { livingVisibleLines, wideJobCostRappen, wideLivingJobs } from '../../shared/film-wide-living'
+import { addRappen } from '../../shared/price-table'
 
 type Props = {
   dialog: Dialog
@@ -28,17 +30,32 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
   const n = scenes.reduce((sum, scene) => sum + scene.jobs.length, 0)
   const living = n ? [] : livingJobsByScene(dialog, board)
   const livingJobs = living.flatMap((scene) => scene.jobs)
-  const livingN = livingJobs.length + livingJobs.filter((job) => job.part === 'mouth').length
+  const closeN = livingJobs.length + livingJobs.filter((job) => job.part === 'mouth').length
+  const wide = n ? [] : wideLivingJobs(dialog, board)
+  const livingN = closeN + wide.length
+  const livingRappen = addRappen(livingCostFromJobs(livingJobs).rappen, wide.length * wideJobCostRappen())
 
   // Sind die Gesichter da, macht derselbe Knopf alle Szenen lebendig. Eine Kostenfrage für alle.
   const livingAll = async () => {
     if (!livingN) return
     const cost = livingCostFromJobs(livingJobs)
+    const seen = livingVisibleLines(
+      dialog,
+      board,
+      livingJobs.map((job) => ({ name: job.name, mood: job.mood })),
+      wide,
+    )
+    const items = [
+      ...(wide.length
+        ? [{ label: t('board.livingWide', { n: wide.length }), amount: formatCostAbout(wide.length * wideJobCostRappen(), t) }]
+        : []),
+      ...(closeN ? [{ label: t('board.livingClose', { n: closeN }), amount: formatCostAbout(cost.rappen, t) }] : []),
+    ]
     const ok = await confirmCost({
       title: t('board.livingAll', { n: livingN }),
-      description: t('help.living.cost', { cost: formatCostAbout(cost.rappen, t) }),
-      items: [{ label: t('board.livingAll', { n: livingN }), amount: formatCostAbout(cost.rappen, t) }],
-      totalHint: formatCostAbout(cost.rappen, t),
+      description: t('board.livingVisible', { lines: seen.lines, total: seen.total }),
+      items,
+      totalHint: formatCostAbout(livingRappen, t),
     })
     if (!ok) return
     onBusy?.(true)
@@ -54,6 +71,17 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
           } catch (err) {
             found.push(err instanceof Error ? err.message : 'Die lebendige Nahaufnahme ist fehlgeschlagen.')
           }
+        }
+      }
+      for (let i = 0; i < wide.length; i += 1) {
+        setProgress(t('board.livingWideRunning', { i: i + 1, n: wide.length }))
+        const job = wide[i]!
+        try {
+          const result = await api.ai.filmStageWideLiving(dialog.id, job.panelId, job.url, job.part)
+          onUpdated(result.dialog, result.board)
+          if (!result.ok) found.push(t('board.livingWideNone'))
+        } catch (err) {
+          found.push(err instanceof Error ? err.message : 'Das ganze Bild ist fehlgeschlagen.')
         }
       }
       setProgress(found.length ? '' : t('board.mimicAllDone'))
@@ -119,7 +147,7 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
           disabled={disabled || Boolean(running)}
           onClick={() => void livingAll()}
         >
-          {running ? progress : `${t('board.livingAll', { n: livingN })} · ${formatCostAbout(livingCostFromJobs(livingJobs).rappen, t)}`}
+          {running ? progress : `${t('board.livingAll', { n: livingN })} · ${formatCostAbout(livingRappen, t)}`}
         </button>
       ) : progress ? (
         <span className="muted">{progress}</span>

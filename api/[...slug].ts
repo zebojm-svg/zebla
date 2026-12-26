@@ -162,6 +162,7 @@ import {
 } from '../lib/film-stage-beautify.js'
 import { paintFilmView, planFilmViews, removeFilmView } from '../lib/film-blickwinkel.js'
 import { paintStageMove, planStageMoves, removeStageMove } from '../lib/film-moves.js'
+import { paintWideLiving } from '../lib/film-wide-living.js'
 import {
   applyAbsentMimic,
   applyMimicPlan,
@@ -3934,6 +3935,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       res.json(await paintStageMove(dialogId.trim(), user.uid, panelId.trim(), moveId!.trim(), profile))
+      return
+    }
+
+    if (route === 'film-stage-wide-living' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const profile = await requireProfile(user.uid)
+      const { dialogId, panelId, url, part } = req.body as { dialogId?: string; panelId?: string; url?: string; part?: string }
+      if (!dialogId?.trim() || !panelId?.trim() || !url?.trim() || (part !== 'blink' && part !== 'mouth')) {
+        res.status(400).json({ error: 'dialogId, panelId, url oder part fehlen.' })
+        return
+      }
+      await gateAi(user.uid)
+      res.json(await paintWideLiving(dialogId.trim(), user.uid, panelId.trim(), url.trim(), part, profile))
       return
     }
 

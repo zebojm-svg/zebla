@@ -22,6 +22,7 @@ import {
 } from './film-evening.js'
 import { mimicCostRappen, mimicJobsFromPlan, shotWorldsOf } from './film-kamera-regie.js'
 import { acceptedMimicUrl, livingJobDone, livingJobs, type LivingJob } from './film-mimic.js'
+import { closeUpsShown } from './film-wide-living.js'
 import { openViewShots, viewCostRappen, viewShotsOf } from './film-blickwinkel.js'
 import { countRegieSummary, isRegieReport } from './film-regie-aufsicht.js'
 import { isAnimalFigure, sceneCastMode, sceneBaseUrl, stageSceneGroups } from './film-stage-scene.js'
@@ -225,6 +226,9 @@ export function scriptViewsUnplanned(dialog: Dialog, board: FilmStoryboard | nul
 export function livingJobsByScene(dialog: Dialog, board: FilmStoryboard | null): Array<{ panelId: string; jobs: LivingJob[] }> {
   if (!board) return []
   const out: Array<{ panelId: string; jobs: LivingJob[] }> = []
+  // Nur malen, was der Film zeigt: Nahaufnahmen, die keine Zeile zeigt, bleiben weg.
+  const shown = closeUpsShown(dialog, board)
+  const visible = (job: LivingJob) => shown.some((item) => item.mood === job.mood && sameFigureName(item.name, job.name))
   for (const group of stageSceneGroups(dialog, board)) {
     const master = board.panels.find((item) => item.id === group.panelIds[0])
     if (!master?.stageMimicShots?.length) continue
@@ -233,7 +237,7 @@ export function livingJobsByScene(dialog: Dialog, board: FilmStoryboard | null):
       ...sceneCastMode(dialog, board, master.id)
         .speakers.filter((name) => !isAnimalFigure(dialog, name))
         .map((name) => ({ name, mood: 'spricht' as const, part: 'mouth' as const })),
-    ].filter((job) => !livingJobDone(job, master.stageMimicShots, master.stageBenchMouths, sameFigureName))
+    ].filter((job) => visible(job) && !livingJobDone(job, master.stageMimicShots, master.stageBenchMouths, sameFigureName))
     if (jobs.length) out.push({ panelId: master.id, jobs })
   }
   return out

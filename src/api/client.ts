@@ -1281,6 +1281,12 @@ export const api = {
         '/film-stage-moves-plan',
         { method: 'POST', body: JSON.stringify({ dialogId, panelId }) },
       ),
+    filmStageWideLiving: (dialogId: string, panelId: string, url: string, part: 'blink' | 'mouth') =>
+      request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard; ok: boolean }>(
+        '/film-stage-wide-living',
+        { method: 'POST', body: JSON.stringify({ dialogId, panelId, url, part }) },
+        IMAGE_CLIENT_TIMEOUT_MS,
+      ),
     filmStageMovePaint: (dialogId: string, panelId: string, moveId: string) =>
       request<{ dialog: import('../types').Dialog; board: import('../../shared/film-storyboard').FilmStoryboard; ok: boolean }>(
         '/film-stage-move-paint',
