@@ -38,7 +38,7 @@ import { runAudioEnsurePass } from '../story/runAudioEnsurePass'
 import { actionHoldMs, foleyForPicture, moodForScene, type FoleyKind } from '../../shared/film-scene-foley'
 import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
 import { sameFigureName } from '../../shared/film-figure-sheet'
-import { livingPictureSrc } from '../../shared/film-mimic'
+import { patchFor, type LivingPatch } from '../../shared/film-mimic'
 import { playUrlFrom } from '../../shared/image-play'
 import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
@@ -277,12 +277,7 @@ export function SceneZoom({
   alt,
   playing,
   alive,
-  blinkUrl,
-  gazeUrl,
-  gestureUrl,
-  gestureLineId,
-  mouthUrl,
-  mouthClosedUrl,
+  patches,
   mouthOpen,
   motion,
   durationMs,
@@ -293,12 +288,8 @@ export function SceneZoom({
   alt: string
   playing: boolean
   alive?: boolean
-  blinkUrl?: string
-  gazeUrl?: string
-  gestureUrl?: string
-  gestureLineId?: string
-  mouthUrl?: string
-  mouthClosedUrl?: string
+  /** Lebendig: kleine Stücke über dem Bild (Augen zu, Blick, Mund zu oder offen). */
+  patches?: { blink?: LivingPatch; gaze?: LivingPatch; mouthClosed?: LivingPatch; mouthOpen?: LivingPatch }
   mouthOpen?: boolean
   motion?: WatchMotion
   durationMs?: number
@@ -355,39 +346,33 @@ export function SceneZoom({
   const prevShot = useRef<{ url: string; frame: typeof frame } | null>(null)
   const [step, setStep] = useState<'ride' | 'fade' | 'still' | 'cut'>('cut')
   const [ghost, setGhost] = useState<{ url: string; frame: typeof frame } | null>(null)
-  const hold = useRef<'base' | 'gaze' | 'gesture'>('base')
-  const [pose, setPose] = useState<'base' | 'blink' | 'gaze' | 'gesture'>('base')
+  const hold = useRef<'base' | 'gaze'>('base')
+  const [pose, setPose] = useState<'base' | 'blink' | 'gaze'>('base')
   const [decodedKey, setDecodedKey] = useState('')
   useEffect(() => {
     hold.current = 'base'
     setPose('base')
   }, [url])
-  const src = livingPictureSrc({
-    alive: Boolean(alive),
-    url,
-    pose,
-    blinkUrl,
-    gazeUrl,
-    gestureUrl,
-    mouthUrl,
-    mouthClosedUrl,
-    mouthOpen: Boolean(mouthOpen),
-  })
-  const faces = [url, blinkUrl, gazeUrl, gestureUrl, mouthUrl, mouthClosedUrl].filter(
-    (item): item is string => Boolean(item),
-  )
-  const playFaces: string[] = []
-  for (const face of faces) {
-    const play = playUrlFrom(face)
-    if (!playFaces.includes(play)) playFaces.push(play)
-  }
-  const active = playUrlFrom(src)
-  const faceKey = playFaces.join('|')
-  const facesRef = useRef(playFaces)
-  facesRef.current = playFaces
+  // Das Grundbild bleibt immer stehen. Lebendig legt nur kleine Stücke darüber, die genau zu diesem Bild gehören.
+  const blinkPatch = alive ? patchFor(patches?.blink, url) : undefined
+  const gazePatch = alive ? patchFor(patches?.gaze, url) : undefined
+  const closedPatch = alive ? patchFor(patches?.mouthClosed, url) : undefined
+  const openPatch = alive ? patchFor(patches?.mouthOpen, url) : undefined
+  const pieces = [
+    { patch: closedPatch, show: Boolean(closedPatch) && !mouthOpen },
+    { patch: openPatch, show: Boolean(openPatch) && Boolean(mouthOpen) },
+    { patch: gazePatch, show: pose === 'gaze' },
+    { patch: blinkPatch, show: pose === 'blink' },
+  ].filter((piece): piece is { patch: LivingPatch; show: boolean } => Boolean(piece.patch))
+  const playFaces = [playUrlFrom(url)]
+  const active = playFaces[0]!
+  const faceKey = [active, ...pieces.map((piece) => playUrlFrom(piece.patch.url))].join('|')
+  const decodeList = faceKey.split('|')
+  const facesRef = useRef(decodeList)
+  facesRef.current = decodeList
   const decoded = decodedKey === faceKey && faceKey.length > 0
   useEffect(() => {
-    if (!alive || !blinkUrl || !decoded) return
+    if (!blinkPatch || !decoded) return
     let waitTimer = 0
     let holdTimer = 0
     let stopped = false
@@ -411,9 +396,9 @@ export function SceneZoom({
       window.clearTimeout(holdTimer)
       setPose(hold.current)
     }
-  }, [alive, blinkUrl, decoded])
+  }, [blinkPatch, decoded])
   useEffect(() => {
-    if (!alive || !gazeUrl || !decoded) return
+    if (!gazePatch || !decoded) return
     let waitTimer = 0
     let holdTimer = 0
     let stopped = false
@@ -438,21 +423,7 @@ export function SceneZoom({
       window.clearTimeout(holdTimer)
       if (hold.current === 'gaze') hold.current = 'base'
     }
-  }, [alive, gazeUrl, decoded])
-  useEffect(() => {
-    if (!alive || !gestureUrl || !gestureLineId || !decoded) return
-    hold.current = 'gesture'
-    setPose((now) => (now === 'blink' ? now : 'gesture'))
-    const timer = window.setTimeout(() => {
-      if (hold.current === 'gesture') hold.current = 'base'
-      setPose((now) => (now === 'gesture' ? 'base' : now))
-    }, 1200)
-    return () => {
-      window.clearTimeout(timer)
-      if (hold.current === 'gesture') hold.current = 'base'
-      setPose((now) => (now === 'gesture' ? 'base' : now))
-    }
-  }, [alive, gestureUrl, gestureLineId, decoded])
+  }, [gazePatch, decoded])
   useLayoutEffect(() => {
     const prev = prevShot.current
     const sameAsPrev =
@@ -492,14 +463,12 @@ export function SceneZoom({
       cancel = true
     }
   }, [faceKey])
+  const mouthMoves = Boolean(closedPatch || openPatch)
   useEffect(() => {
-    if (!decoded || !mouthClosedUrl) return
-    const open = playUrlFrom(mouthUrl || url)
-    const closed = playUrlFrom(mouthClosedUrl)
-    if (active !== open && active !== closed) return
+    if (!decoded || !mouthMoves) return
     mouthFlips.current += 1
     frameRef.current?.setAttribute('data-mouth-flips', String(mouthFlips.current))
-  }, [active, decoded, mouthUrl, mouthClosedUrl, url])
+  }, [mouthOpen, decoded, mouthMoves])
   useEffect(() => {
     if (!decoded || pose !== 'blink') return
     blinks.current += 1
@@ -519,7 +488,7 @@ export function SceneZoom({
   return (
     <div
       ref={frameRef}
-      className={`slideshow-frame${alive ? ' living-breath' : ''}`}
+      className="slideshow-frame"
       data-living-picture={active}
       data-decoded={decoded ? '1' : '0'}
     >
@@ -548,6 +517,26 @@ export function SceneZoom({
           }}
         />
       ))}
+      {pieces.length && decoded ? (
+        <div className="slideshow-watch-picture slideshow-play-layer slideshow-living-layer" aria-hidden="true" style={pictureStyle}>
+          {pieces.map((piece) => (
+            <img
+              key={piece.patch.url}
+              className="slideshow-living-piece"
+              src={playUrlFrom(piece.patch.url)}
+              alt=""
+              decoding="async"
+              style={{
+                left: `${piece.patch.x * 100}%`,
+                top: `${piece.patch.y * 100}%`,
+                width: `${piece.patch.w * 100}%`,
+                height: `${piece.patch.h * 100}%`,
+                opacity: piece.show ? 1 : 0,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
       {bubble ? (
         <>
           {bubble.stems.map((stem, index) => (
@@ -618,6 +607,11 @@ export function SlideshowPage() {
   const [rate, setRate] = useState(0.85)
   const [highlightWords, setHighlightWords] = useState(true)
   const [living, setLiving] = useState(true)
+  // Lebendig pro Folge: gespeichert in der Folge (livingOff), gilt beim Abspielen, im Editor und für alle.
+  const livingOff = dialog?.livingOff === true
+  useEffect(() => {
+    setLiving(!livingOff)
+  }, [livingOff, dialog?.id])
   const [bookend, setBookend] = useState<'intro' | 'credits' | null>(null)
   const [loading, setLoading] = useState(true)
   const [ttsHint, setTtsHint] = useState('')
@@ -1867,38 +1861,29 @@ export function SlideshowPage() {
                     !isAnimalFigure(dialog, shownPicture.frame.name || '')) ||
                     shownPicture.frame.kind === 'halbnah')
                 }
-                blinkUrl={shownPicture.frame.kind === 'mimik' ? mimicFace?.blinkUrl || mimicFace?.eyesUrl : undefined}
-                gazeUrl={shownPicture.frame.kind === 'mimik' ? mimicFace?.gazeUrl : undefined}
-                gestureUrl={
-                  shownPicture.frame.kind === 'mimik' && shownPicture.frame.mood === 'spricht'
-                    ? mimicFace?.gestureUrl
-                    : undefined
+                patches={
+                  shownPicture.frame.kind === 'mimik'
+                    ? {
+                        blink: mimicFace?.patches?.blink,
+                        gaze: mimicFace?.patches?.gaze,
+                        mouthClosed:
+                          shownPicture.frame.mood === 'spricht' ? mimicFace?.patches?.mouthClosed : undefined,
+                      }
+                    : shownPicture.frame.kind === 'halbnah' && spokenLine
+                      ? {
+                          mouthOpen: (picture && board
+                            ? watchBase(dialog, board, picture.id)?.holder.stageBenchMouths ?? []
+                            : []
+                          ).find(
+                            (shot) =>
+                              Boolean(shot.patch) &&
+                              sameFigureName(shot.name, spokenLine.speaker) &&
+                              !isAnimalFigure(dialog, shot.name),
+                          )?.patch,
+                        }
+                      : undefined
                 }
                 mouthOpen={mouthOpen}
-                mouthClosedUrl={
-                  shownPicture.frame.kind === 'mimik' && shownPicture.frame.mood === 'spricht'
-                    ? mimicFace?.mouthUrl
-                    : undefined
-                }
-                mouthUrl={
-                  shownPicture.frame.kind === 'halbnah' && spokenLine
-                    ? (picture && board
-                        ? watchBase(dialog, board, picture.id)?.holder.stageBenchMouths ?? []
-                        : []
-                      ).find(
-                        (shot) =>
-                          Boolean(shot.url) &&
-                          sameFigureName(shot.name, spokenLine.speaker) &&
-                          !isAnimalFigure(dialog, shot.name),
-                      )?.url
-                    : undefined
-                }
-                gestureLineId={
-                  spokenLine &&
-                  (spokenLine.nativeText || spokenLine.text || '').trim().split(/\s+/).filter(Boolean).length >= 6
-                    ? spokenLine.id
-                    : undefined
-                }
                 bubble={thoughtBubble}
               />
             ) : pictures.length && picture ? (
@@ -2116,7 +2101,14 @@ export function SlideshowPage() {
             <input
               type="checkbox"
               checked={living}
-              onChange={(e) => setLiving(e.target.checked)}
+              onChange={(e) => {
+                const on = e.target.checked
+                setLiving(on)
+                // Eigene Folge: Zebla merkt sich den Schalter für diese Folge, überall.
+                if (!isPublic && dialog?.id) {
+                  void api.dialogs.update(dialog.id, { livingOff: !on }).catch(() => undefined)
+                }
+              }}
             />
             {t('slideshow.living')}
           </label>

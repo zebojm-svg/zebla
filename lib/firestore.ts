@@ -85,6 +85,7 @@ interface DialogDoc {
   stageShotPlan?: Dialog['stageShotPlan']
   regieReport?: Dialog['regieReport']
   regieVisionOn?: boolean
+  livingOff?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -158,6 +159,7 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     stageShotPlan: data.stageShotPlan ?? null,
     regieReport: data.regieReport ?? null,
     regieVisionOn: data.regieVisionOn,
+    livingOff: data.livingOff,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   }
@@ -497,6 +499,7 @@ export async function updateDialog(
     stageShotPlan: Dialog['stageShotPlan']
     regieReport: Dialog['regieReport']
     regieVisionOn: boolean
+    livingOff: boolean
   }>,
   profile?: UserProfile | null,
 ): Promise<Dialog | null> {
@@ -594,6 +597,7 @@ export async function updateDialog(
     stageShotPlan: pick(data.stageShotPlan, existing.stageShotPlan ?? undefined),
     regieReport: pick(data.regieReport, existing.regieReport ?? undefined),
     regieVisionOn: data.regieVisionOn !== undefined ? data.regieVisionOn : existing.regieVisionOn,
+    livingOff: data.livingOff !== undefined ? data.livingOff : existing.livingOff,
     createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),
   }
@@ -779,6 +783,7 @@ export async function cloneDialog(
       : undefined,
     regieReport: source.regieReport ? JSON.parse(JSON.stringify(source.regieReport)) : undefined,
     regieVisionOn: source.regieVisionOn,
+    livingOff: source.livingOff,
     filmInventory: source.filmInventory
       ? JSON.parse(JSON.stringify(source.filmInventory))
       : undefined,
@@ -852,6 +857,7 @@ async function forkOpenEdit(
     stageShotPlan: snap.stageShotPlan ? JSON.parse(JSON.stringify(snap.stageShotPlan)) : undefined,
     regieReport: snap.regieReport ? JSON.parse(JSON.stringify(snap.regieReport)) : undefined,
     regieVisionOn: snap.regieVisionOn,
+    livingOff: snap.livingOff,
     createdAt: now,
     updatedAt: now,
   })

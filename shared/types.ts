@@ -393,6 +393,8 @@ export interface Dialog {
   regieReport?: RegieReport | null
   /** Nach dem Malen jedes Grundbild mit Flash anschauen. */
   regieVisionOn?: boolean
+  /** Lebendig (Blinzeln, Mund) für diese Folge ausgeschaltet. Die gemalten Fassungen bleiben gespeichert. */
+  livingOff?: boolean
   /** Bild 0: Cast-Referenz (intern, nicht in Diashow) – Standard für alle weiteren Bilder. */
   referenceImageUrl?: string
   referenceImagePrompt?: string
