@@ -76,6 +76,7 @@ export const TEAM_TEXT_DE = {
   'ui.helloHome': 'Hallo! Frag mich, wie du einen Film anfängst oder wie etwas in Zebla geht.',
   'ui.quickNext': 'Was kommt als Nächstes?',
   'ui.quickTeam': 'Team vorstellen',
+  'ui.clear': 'Neuer Chat',
   'ui.placeholder': 'Frag Daron …',
   'ui.send': 'Senden',
   'ui.cost': 'etwa {n} Rappen pro Frage',

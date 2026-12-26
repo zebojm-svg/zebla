@@ -5,7 +5,9 @@
 import { chatJson } from './ai.js'
 import { getDialog, type UserProfile } from './firestore.js'
 import { seriesContextFor } from './series-bible.js'
-import { storyWorkflow } from '../shared/film-workflow.js'
+import { boardOf, storyWorkflow } from '../shared/film-workflow.js'
+import { closeUpsOf, figureLinesOf } from '../shared/film-close-ups.js'
+import { stageSceneGroups } from '../shared/film-stage-scene.js'
 import { DARON_TABS, TEAM, type DaronAnswer, type DaronMessage, type FilmTab } from '../shared/film-team.js'
 import { languageName } from '../shared/types.js'
 import type { Dialog } from '../shared/types.js'
@@ -29,6 +31,10 @@ Dein Team: ${TEAM.filter((m) => m.id !== 'daron')
 Die Tabs eines Films, in dieser Reihenfolge: ${DARON_TABS.map((t) => `${t} = ${TAB_NAMES[t]}`).join('; ')}.
 In Dialog, Übersetzung, Bilder, Mimik und Audio sieht die Lehrperson links den Film Bild für Bild und rechts die «Regie» mit dem Feld «Was stimmt nicht?». Dort schreibt sie für das gezeigte Bild in eigenen Worten, was anders sein soll (Text, Übersetzung, Bild, Gesicht oder wie eine Figur spricht, z. B. «Mira soll hier überrascht klingen»). Die Regie sagt dann genau, was sie ändern würde, und macht es erst nach einem Ja. Das ist für fast alle Korrekturen der richtige Weg.
 Eine neue Serie: im Daron-Chat «Team vorstellen» und am Schluss «Neue Serie beginnen»; das legt einen Ordner an und öffnet die Serienbibel, wo Sara aus einer Idee eine erste Bibel schreibt. Danach «Erste Folge anlegen».
+Was Zebla kann (Handbuch, gilt für jeden Film gleich):
+- Nahaufnahmen (Tab Mimik, Kira): Spricht eine Figur, zeigt der Film sie nah und leicht seitlich, mit einem deutlichen, etwas übertriebenen Gesichtsausdruck vor einem verschwommenen Hintergrund in den Farben des Raums (wie im Videoanruf). Beim Erzähler bleibt das ganze Szenenbild. Die Regie plant pro Szene, welche Zeile welchen Ausdruck bekommt, und malt gleiche Ausdrücke nur einmal. So geht man vor: Tab Mimik öffnen und oben auf «Nahaufnahmen für alle Szenen» klicken; Zebla zeigt vorher die Kosten (etwa 3.4 Rappen pro Bild, eine Folge etwa 1 bis 2 Franken) und sichert vorher automatisch eine Version. Pro Szene gibt es «Nahaufnahmen malen» und «Neu planen», bei jedem Bild «Verwerfen». Voraussetzung: Figuren und Grundbilder der Folge sind da. Das geht in älteren Folgen genauso.
+- Lebendig: Blinzeln und Mund als kleine Stücke auf den Bildern. Im Zahnrad beim Abspielen ein- und ausschaltbar. Teurer und oft unruhig; mit Nahaufnahmen meist nicht nötig.
+- Es gibt nur einen Daron für alle Filme. Was in einer Folge gemacht wurde, muss man ihm nicht erklären oder von Folge zu Folge übertragen; er kennt alle Funktionen.
 Weitere Orte: Startseite mit allen Filmen und Ordnern; im Menü «…» eines Films gibt es «Neue Folge» (übernimmt Figuren und Räume); eine Serie ist ein Ordner mit Serienbibel (Sara); «🕘 Versionen» neben dem Titel sichert den Stand und holt ihn zurück; ▶ spielt den Film ab.
 Regeln:
 - Duze die Lehrperson. Antworte kurz und freundlich, höchstens 4 Sätze, in der Sprache der Frage, Schweizer Hochdeutsch (ss statt ß). Keine Fachwörter wie Prompt, API oder Modell.
@@ -47,6 +53,23 @@ function filmState(dialog: Dialog): string {
     }`,
     `Szenen: ${dialog.sections?.length ?? 0}, Zeilen: ${lines}`,
   ]
+  const board = boardOf(dialog)
+  if (board) {
+    try {
+      const groups = stageSceneGroups(dialog, board)
+      const all = closeUpsOf(board)
+      const painted = all.filter((c) => c.url && !c.failed).length
+      const speaking = groups.reduce((n, g) => n + figureLinesOf(dialog, board, g.panelIds).length, 0)
+      parts.push(
+        painted
+          ? `Nahaufnahmen: ${painted} gemalt, ${all.length - painted} offen oder verworfen; ${speaking} Zeilen, in denen Figuren sprechen.`
+          : `Nahaufnahmen: noch keine. ${speaking} Zeilen, in denen Figuren sprechen, in ${groups.length} Szenen.`,
+      )
+    } catch {
+      // ohne Zählung
+    }
+  }
+  parts.push(`Lebendig: ${dialog.livingOff ? 'aus' : 'an'}`)
   try {
     const guide = storyWorkflow(dialog)
     for (const step of guide.steps) parts.push(`Schritt ${step.id}: ${step.state} – ${step.reason}`)

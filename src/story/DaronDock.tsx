@@ -16,8 +16,20 @@ import {
   type FilmTab,
 } from '../../shared/film-team'
 import { openTeamIntro, teamLangFor } from './teamIntroState'
+import { logProtokoll } from '../lib/protokoll'
 
 type Shown = DaronMessage & { open?: FilmTab }
+
+const CHAT_KEY = 'zebla.daron.chat'
+
+function readChat(): Shown[] {
+  try {
+    const list = JSON.parse(window.sessionStorage.getItem(CHAT_KEY) ?? '[]') as Shown[]
+    return Array.isArray(list) ? list.filter((m) => m && (m.from === 'me' || m.from === 'daron') && typeof m.text === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 /** Nicht über dem Abspielen, nicht auf geteilten oder öffentlichen Seiten. */
 function hiddenOn(path: string): boolean {
@@ -32,7 +44,8 @@ export function DaronDock() {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const [messages, setMessages] = useState<Shown[]>([])
+  // Der Chat übersteht ein Neuladen der Seite (bis der Tab zu ist).
+  const [messages, setMessages] = useState<Shown[]>(readChat)
   const listRef = useRef<HTMLDivElement | null>(null)
   const { lang: uiLang } = useI18n()
   const lang = teamLangFor(uiLang)
@@ -45,6 +58,14 @@ export function DaronDock() {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
   }, [messages, open])
 
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(CHAT_KEY, JSON.stringify(messages.slice(-40)))
+    } catch {
+      // egal
+    }
+  }, [messages])
+
   if (!user || user.role === 'student' || window.self !== window.top || hiddenOn(location.pathname)) return null
 
   const ask = async (question: string) => {
@@ -54,6 +75,7 @@ export function DaronDock() {
     setMessages(next)
     setText('')
     setBusy(true)
+    logProtokoll('daron', `Frage${dialogId ? ` (Film ${dialogId}, Tab ${tab ?? '–'})` : ''}: ${q}`)
     try {
       const answer = await api.ai.daron({
         dialogId,
@@ -62,6 +84,7 @@ export function DaronDock() {
         messages: next.map(({ from, text: t }) => ({ from, text: t })),
       })
       setMessages([...next, { from: 'daron', text: answer.antwort, open: answer.oeffnen }])
+      logProtokoll('daron', `Antwort: ${answer.antwort}${answer.oeffnen ? ` [öffnen: ${answer.oeffnen}]` : ''}`)
       if (voice) speakAsMember(answer.antwort, lang, 'daron')
     } catch (err) {
       setMessages([
@@ -143,6 +166,11 @@ export function DaronDock() {
             >
               {tx('ui.quickTeam')}
             </button>
+            {messages.length ? (
+              <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setMessages([])}>
+                {tx('ui.clear')}
+              </button>
+            ) : null}
           </div>
           <form
             className="daron-form"
