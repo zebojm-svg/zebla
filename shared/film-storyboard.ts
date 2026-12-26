@@ -162,6 +162,8 @@ export interface FilmStoryboardPanel {
   stageMimicShots?: StageMimicShot[]
   /** Bewegungs-Regie: kleine Bewegungen von Personen an passenden Zeilen. Liegt auf dem ersten Bild der Szene. */
   stageMoves?: import('./film-moves.js').StageMove[]
+  /** Lebendig auf den ganzen Bildern: Blinzeln und Mund pro Person, siehe film-wide-living. */
+  stageWideLiving?: import('./film-wide-living.js').WideLiving[]
   /** Neue Blickwinkel derselben Szene, gemalt. Liegt auf dem ersten Bild der Szene. */
   stageViewShots?: import('./film-blickwinkel.js').StageViewShot[]
   /** Drehbuch: ein Auftrag pro Bild dieser Szene (Grundbild und Blickwinkel). */
@@ -1014,6 +1016,7 @@ export function buildBoardFromDrafts(
       stageBriefs: prev?.stageBriefs,
       stageBenchMouths: prev?.stageBenchMouths,
       stageMoves: prev?.stageMoves,
+      stageWideLiving: prev?.stageWideLiving,
       stageThings: prev?.stageThings,
       stageSplitY: prev?.stageSplitY,
       stillStyleId: prev?.stillStyleId,

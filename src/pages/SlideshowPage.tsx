@@ -40,6 +40,7 @@ import { musicMoodLabel, placeBedFromText } from '../../shared/sound-library'
 import { sameFigureName } from '../../shared/film-figure-sheet'
 import { mouthRoundAt, patchFor, type LivingPatch } from '../../shared/film-mimic'
 import { movePiecesAt, piecesOverlap } from '../../shared/film-moves'
+import { widePiecesAt } from '../../shared/film-wide-living'
 import { playUrlFrom } from '../../shared/image-play'
 import { decodePlayImage, warmPlayImages } from '../story/decodePlayImage'
 import { inferDialogLineKind } from '../../shared/types'
@@ -283,6 +284,7 @@ export function SceneZoom({
   mouthRound,
   talking,
   moves,
+  blinks: blinkPieces,
   motion,
   durationMs,
   bubble,
@@ -308,6 +310,8 @@ export function SceneZoom({
   talking?: boolean
   /** Bewegungs-Regie: Stücke auf diesem Bild, «show» für die laufende Zeile. Blenden weich ein und aus. */
   moves?: Array<{ patch: LivingPatch; show: boolean }>
+  /** Ganzes Bild: ein Blinzel-Stück pro Person. Jede Person blinzelt für sich. */
+  blinks?: LivingPatch[]
   motion?: WatchMotion
   durationMs?: number
   bubble?: { x: number; y: number; w: number; h: number; stems: { x: number; y: number; r: number }[]; text: string } | null
@@ -377,6 +381,9 @@ export function SceneZoom({
   const openPatch = alive ? patchFor(patches?.mouthOpen, url) : undefined
   const roundPatch = alive ? patchFor(patches?.mouthRound, url) : undefined
   const handPatch = alive ? patchFor(patches?.hand, url) : undefined
+  const blinkList = alive ? (blinkPieces ?? []).filter((patch) => Boolean(patchFor(patch, url))) : []
+  const blinkListKey = blinkList.map((patch) => patch.url).join('|')
+  const [blinkingUrl, setBlinkingUrl] = useState('')
   const [handUp, setHandUp] = useState(false)
   const handActive = Boolean(handPatch && talking && playing)
   useEffect(() => {
@@ -408,6 +415,7 @@ export function SceneZoom({
     { patch: openPatch, show: Boolean(openPatch) && Boolean(mouthOpen) && !round },
     { patch: roundPatch, show: round },
   ]
+    .concat(blinkList.map((patch) => ({ patch, show: blinkingUrl === patch.url })))
     .filter((piece): piece is { patch: LivingPatch; show: boolean } => Boolean(piece.patch))
     // Dreht jemand den Kopf, passen Blinzeln und Mund vom geraden Gesicht nicht mehr: dort ruhen sie.
     .map((piece) => ({
@@ -450,6 +458,32 @@ export function SceneZoom({
       setPose(hold.current)
     }
   }, [blinkPatch, decoded])
+  useEffect(() => {
+    const urls = blinkListKey ? blinkListKey.split('|') : []
+    if (!urls.length || !decoded) return
+    let waitTimer = 0
+    let holdTimer = 0
+    let stopped = false
+    // Alle paar Sekunden blinzelt eine Person, nie alle zugleich.
+    const arm = () => {
+      if (stopped) return
+      const wait = (2500 + Math.random() * 3000) / Math.max(1, Math.min(3, urls.length))
+      waitTimer = window.setTimeout(() => {
+        setBlinkingUrl(urls[Math.floor(Math.random() * urls.length)]!)
+        holdTimer = window.setTimeout(() => {
+          setBlinkingUrl('')
+          arm()
+        }, 150)
+      }, wait)
+    }
+    arm()
+    return () => {
+      stopped = true
+      window.clearTimeout(waitTimer)
+      window.clearTimeout(holdTimer)
+      setBlinkingUrl('')
+    }
+  }, [blinkListKey, decoded])
   useEffect(() => {
     if (!gazePatch || !decoded) return
     let waitTimer = 0
@@ -1912,7 +1946,12 @@ export function SlideshowPage() {
                   living &&
                   ((shownPicture.frame.kind === 'mimik' &&
                     !isAnimalFigure(dialog, shownPicture.frame.name || '')) ||
-                    shownPicture.frame.kind === 'halbnah')
+                    shownPicture.frame.kind !== 'mimik')
+                }
+                blinks={
+                  living && shownPicture.frame.kind !== 'mimik'
+                    ? widePiecesAt(board, shownPicture.url, undefined).blinks
+                    : undefined
                 }
                 patches={
                   shownPicture.frame.kind === 'mimik'
@@ -1925,8 +1964,11 @@ export function SlideshowPage() {
                           shownPicture.frame.mood === 'spricht' ? mimicFace?.patches?.mouthRound : undefined,
                         hand: shownPicture.frame.mood === 'spricht' ? mimicFace?.patches?.hand : undefined,
                       }
-                    : shownPicture.frame.kind === 'halbnah' && spokenLine
+                    : spokenLine
                       ? (() => {
+                          // Ganzes Bild: zuerst das Mund-Stück dieser Person auf genau diesem Bild.
+                          const wideMouth = widePiecesAt(board, shownPicture.url, spokenLine.speaker).mouth
+                          if (wideMouth || shownPicture.frame.kind !== 'halbnah') return { mouthOpen: wideMouth }
                           const bench = (picture && board
                             ? watchBase(dialog, board, picture.id)?.holder.stageBenchMouths ?? []
                             : []

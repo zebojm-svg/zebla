@@ -143,6 +143,118 @@ export async function cutLivingPatch(
   return { buffer, x: left / W, y: top / H, w: width / W, h: height / H }
 }
 
+/**
+ * Das Stück einer Person in einem ganzen Bild: nur im Kasten um ihren Kopf suchen. Beide Bilder werden
+ * gleich weich gemacht und grob verglichen. So zählen die feinen Linien-Unterschiede vom Hochrechnen
+ * nicht, die geschlossenen Augen oder der offene Mund aber schon. Lage und Grösse gelten im ganzen Bild.
+ */
+export async function cutLivingPatchIn(
+  base: Buffer,
+  variant: Buffer,
+  head: { x: number; y: number; w: number; h: number },
+  part: 'blink' | 'mouth' = 'blink',
+): Promise<CutPatch | null> {
+  const [bm, vm] = await Promise.all([sharp(base).metadata(), sharp(variant).metadata()])
+  const W = bm.width ?? 0
+  const H = bm.height ?? 0
+  if (!W || !H || !vm.width || !vm.height) return null
+  if (Math.abs(W / H - vm.width / vm.height) > 0.02) return null
+  const sameSize =
+    vm.width === W && vm.height === H ? variant : await sharp(variant).resize(W, H, { fit: 'fill' }).png().toBuffer()
+  const rx = Math.max(0, Math.floor((head.x - head.w * 0.25) * W))
+  const ry = Math.max(0, Math.floor((head.y - head.h * 0.2) * H))
+  const rw = Math.min(W, Math.ceil((head.x + head.w * 1.25) * W)) - rx
+  const rh = Math.min(H, Math.ceil((head.y + head.h * 1.2) * H)) - ry
+  if (rw < 24 || rh < 24) return null
+  const area = { left: rx, top: ry, width: rw, height: rh }
+  const gw = 40
+  const gh = Math.max(8, Math.round((gw * rh) / rw))
+  const soft = (image: Buffer) =>
+    sharp(image).removeAlpha().extract(area).blur(Math.max(1, rw / 300)).resize(gw, gh, { fit: 'fill' }).raw().toBuffer()
+  const [a, b] = await Promise.all([soft(base), soft(sameSize)])
+  const diff = new Float32Array(gw * gh)
+  for (let i = 0; i < gw * gh; i += 1) {
+    const o = i * 3
+    diff[i] = Math.max(Math.abs(a[o]! - b[o]!), Math.abs(a[o + 1]! - b[o + 1]!), Math.abs(a[o + 2]! - b[o + 2]!))
+  }
+  const sorted = Array.from(diff).sort((x, y) => x - y)
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 0
+  const threshold = Math.max(12, median * 2 + 8)
+  const label = new Int32Array(gw * gh).fill(-1)
+  const blobs: Array<{ x0: number; y0: number; x1: number; y1: number; sum: number }> = []
+  for (let start = 0; start < gw * gh; start += 1) {
+    if (diff[start]! <= threshold || label[start]! >= 0) continue
+    const blob = { x0: gw, y0: gh, x1: 0, y1: 0, sum: 0 }
+    const stack = [start]
+    label[start] = blobs.length
+    while (stack.length) {
+      const i = stack.pop()!
+      const x = i % gw
+      const y = (i - x) / gw
+      blob.x0 = Math.min(blob.x0, x)
+      blob.y0 = Math.min(blob.y0, y)
+      blob.x1 = Math.max(blob.x1, x)
+      blob.y1 = Math.max(blob.y1, y)
+      blob.sum += diff[i]!
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = x + dx
+          const ny = y + dy
+          if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue
+          const j = ny * gw + nx
+          if (diff[j]! > threshold && label[j]! < 0) {
+            label[j] = blobs.length
+            stack.push(j)
+          }
+        }
+      }
+    }
+    blobs.push(blob)
+  }
+  if (!blobs.length) return null
+  const strongest = Math.max(...blobs.map((blob) => blob.sum))
+  const keep = blobs.filter((blob) => blob.sum >= strongest * 0.15)
+  const pad = 3
+  let x0 = Math.max(0, Math.min(...keep.map((blob) => blob.x0)) - pad)
+  const y0 = Math.max(0, Math.min(...keep.map((blob) => blob.y0)) - pad)
+  let x1 = Math.min(gw, Math.max(...keep.map((blob) => blob.x1)) + 1 + pad)
+  const y1 = Math.min(gh, Math.max(...keep.map((blob) => blob.y1)) + 1 + pad)
+  if (part === 'blink') {
+    // Beide Augen: über die ganze Kopfbreite, auch wenn sich ein Auge kaum sichtbar verändert hat.
+    x0 = Math.min(x0, Math.floor(gw * 0.12))
+    x1 = Math.max(x1, Math.ceil(gw * 0.88))
+  }
+  // Fast der ganze Kopf hat sich verändert: Die KI hat das Gesicht neu gezeichnet.
+  if (((x1 - x0) * (y1 - y0)) / (gw * gh) > 0.55) return null
+  const left = rx + Math.floor((x0 / gw) * rw)
+  const top = ry + Math.floor((y0 / gh) * rh)
+  const width = Math.min(W - left, Math.ceil(((x1 - x0) / gw) * rw))
+  const height = Math.min(H - top, Math.ceil(((y1 - y0) / gh) * rh))
+  if (width < 8 || height < 8) return null
+  const region = { left, top, width, height }
+  const [piece, under] = await Promise.all([
+    sharp(sameSize).removeAlpha().extract(region).png().toBuffer(),
+    sharp(base).removeAlpha().extract(region).png().toBuffer(),
+  ])
+  const tinted = await matchTintTo(piece, under, 1)
+  // Breiter weicher Rand: Er liegt in Haut und Haar, die gleich geblieben sind.
+  const edge = Math.max(2, Math.round(Math.min(width, height) * 0.3))
+  const mask = await sharp({ create: { width, height, channels: 3, background: { r: 0, g: 0, b: 0 } } })
+    .composite([
+      {
+        input: Buffer.from(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect x="${edge}" y="${edge}" width="${Math.max(1, width - edge * 2)}" height="${Math.max(1, height - edge * 2)}" rx="${edge}" ry="${edge}" fill="#fff"/></svg>`,
+        ),
+      },
+    ])
+    .blur(Math.max(0.5, edge / 2))
+    .extractChannel(0)
+    .raw()
+    .toBuffer()
+  const buffer = await sharp(tinted).removeAlpha().joinChannel(mask, { raw: { width, height, channels: 1 } }).png().toBuffer()
+  return { buffer, x: left / W, y: top / H, w: width / W, h: height / H }
+}
+
 /** Gespeichertes Stück aus einem ausgeschnittenen Stück und der hochgeladenen Adresse. */
 export function storedPatch(cut: CutPatch, url: string, baseUrl: string, fromUrl: string): LivingPatch {
   const round = (value: number) => Math.round(value * 10000) / 10000
