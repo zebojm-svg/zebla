@@ -3,13 +3,14 @@
  * Nur eingeschaltet, nur im Browser (localStorage), bis man es herunterlädt.
  * Es schreibt keine Eingaben aus Textfeldern und keine Zugangsdaten mit, nur Knopfnamen,
  * Seiten, Server-Routen mit Dauer und Ergebnis, und Fehlermeldungen.
+ * Ausnahme: das Gespräch mit Daron (Frage und Antwort), damit man später sieht, was gefragt wurde.
  */
 
 const ON_KEY = 'zebla.protokoll.on'
 const LOG_KEY = 'zebla.protokoll.log'
 const MAX_ENTRIES = 3000
 
-type Kind = 'start' | 'seite' | 'klick' | 'wahl' | 'aufruf' | 'antwort' | 'fehler'
+type Kind = 'start' | 'seite' | 'klick' | 'wahl' | 'aufruf' | 'antwort' | 'fehler' | 'daron'
 
 type Entry = { t: number; k: Kind; m: string }
 
@@ -80,7 +81,7 @@ function changed() {
 export function logProtokoll(k: Kind, m: string) {
   if (!protokollOn()) return
   const list = read()
-  list.push({ t: Date.now(), k, m: m.replace(/\s+/g, ' ').trim().slice(0, 400) })
+  list.push({ t: Date.now(), k, m: m.replace(/\s+/g, ' ').trim().slice(0, k === 'daron' ? 2000 : 400) })
   if (list.length > MAX_ENTRIES) list.splice(0, list.length - MAX_ENTRIES)
   save()
   changed()
@@ -126,6 +127,7 @@ export function protokollText(): string {
     aufruf: 'SERVER→',
     antwort: 'SERVER←',
     fehler: 'FEHLER ',
+    daron: 'DARON  ',
   }
   return read()
     .map((entry) => `${stamp(entry.t)}  ${label[entry.k] ?? entry.k}  ${entry.m}`)
