@@ -2328,6 +2328,7 @@ export function thoughtBubbleForWatch(
   still?: WatchStill | null,
 ): ThoughtBubbleLayout | null {
   if (!lineIsThought(line) || inferDialogLineKind(line) !== 'speech') return null
+  if (line.thoughtBubbleOff) return null
   const text = lineSpeechText(line) || line.text
   if (still?.frame.kind === 'mimik') return thoughtBubbleOnFace(text)
   if (!isFilmStoryboard(dialog.filmStoryboard)) return thoughtBubbleOnFace(text)

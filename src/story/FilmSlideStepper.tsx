@@ -43,7 +43,23 @@ function planRappen(plan: SlideHintPlan): number {
 }
 
 function planIsEmpty(plan: SlideHintPlan): boolean {
-  return !plan.zeilen.length && !plan.sprechweise.length && !plan.bild && !plan.bilder?.length
+  return !plan.zeilen.length && !plan.sprechweise.length && !plan.blase?.length && !plan.bild && !plan.bilder?.length
+}
+
+/** Text-Blase pro Gedanke an oder aus. zeigen: true = Text-Blase über dem Bild. */
+async function saveBubbles(dialog: Dialog, show: Map<string, boolean>): Promise<Dialog> {
+  const sections = dialog.sections.map((section) => ({
+    ...section,
+    lines: section.lines.map((line) => {
+      const zeigen = show.get(line.id)
+      if (zeigen === undefined) return line
+      const { thoughtBubbleOff: _off, ...rest } = line
+      void _off
+      return zeigen ? rest : { ...rest, thoughtBubbleOff: true }
+    }),
+  }))
+  const { dialog: saved } = await api.dialogs.update(dialog.id, { sections })
+  return saved
 }
 
 /** Das Ja: Zeilen speichern, Sprechweise setzen, neu sprechen, Bilder malen. Gibt die Erfolgsmeldung zurück. */
@@ -82,6 +98,11 @@ async function applyPlan(
     onDialog(current)
     saved.respeakIds.forEach((id) => respeak.add(id))
     plan.sprechweise.forEach((entry) => respeak.add(entry.lineId))
+  }
+  if (plan.blase?.length) {
+    setBusy('Speichere die Gedankenblasen …')
+    current = await saveBubbles(current, new Map(plan.blase.map((entry) => [entry.lineId, entry.zeigen])))
+    onDialog(current)
   }
   if (respeak.size) {
     setBusy('Spreche neu und höre nach …')
@@ -123,6 +144,12 @@ function PlanView({ plan }: { plan: SlideHintPlan }) {
         <p key={`z-${entry.lineId}`} className="abnahme-before">
           {entry.speaker}: {entry.beforeTarget || entry.beforeStory} → <strong>{entry.target || entry.story}</strong>
           {entry.story !== entry.beforeStory ? <span className="muted"> ({entry.story})</span> : null}
+        </p>
+      ))}
+      {plan.blase?.map((entry) => (
+        <p key={`b-${entry.lineId}`} className="abnahme-before">
+          Bild {entry.n}: Text-Blase <strong>{entry.zeigen ? 'wieder zeigen' : 'ausblenden'}</strong>
+          {entry.zeigen ? null : <span className="muted"> (der Gedanke ist ins Bild gemalt)</span>}
         </p>
       ))}
       {plan.sprechweise.map((entry) => (
@@ -611,6 +638,18 @@ function GroupCard({ dialog, board, onDialog, slides, pictures, item, stage, con
     }
   }
 
+  const toggleBubble = async (line: DialogLine) => {
+    setError('')
+    setBusy('Speichere …')
+    try {
+      onDialog(await saveBubbles(dialog, new Map([[line.id, Boolean(line.thoughtBubbleOff)]])))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setBusy('')
+    }
+  }
+
   const lineRow = (entry: FilmLineSlide) => {
     const line: DialogLine = entry.line
     const story = lineStoryText(line)
@@ -623,6 +662,17 @@ function GroupCard({ dialog, board, onDialog, slides, pictures, item, stage, con
           </button>{' '}
           <strong>{line.speaker || t('chrome.narrator')}</strong>
           {lineIsThought(line) ? <span className="muted"> · denkt</span> : null}
+          {lineIsThought(line) ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={Boolean(busy)}
+              title={line.thoughtBubbleOff ? 'Die Text-Blase wieder über dem Bild zeigen' : 'Keine Text-Blase, z. B. wenn die Blase ins Bild gemalt ist'}
+              onClick={() => void toggleBubble(line)}
+            >
+              {line.thoughtBubbleOff ? 'Text-Blase: aus' : 'Text-Blase: an'}
+            </button>
+          ) : null}
           {line.onScreen ? <span className="muted"> · auf dem Handy</span> : null}
           {line.speechDelivery?.how ? <span className="muted"> · {line.speechDelivery.how}</span> : null}
         </div>

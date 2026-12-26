@@ -117,6 +117,8 @@ export interface DialogLine {
   wordTimes?: number[]
   /** Nur gedacht, nicht laut gesagt. Dieselbe Stimme, weicher, mit Gedankenblase. */
   thought?: boolean
+  /** Gedanke ist ins Bild gemalt (z. B. Blase mit Zeichnung): keine Text-Blase darüber. */
+  thoughtBubbleOff?: boolean
   /** Sprechweise aus der Sprech-Regie («murmelt beiläufig»), wird zu Stimmeinstellungen. */
   speechDelivery?: SpeechDelivery
   /**
