@@ -8504,6 +8504,42 @@ html[dir='rtl'] .slideshow-topbar {
 .daron-prod-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .daron-prod-small { font-size: 0.78rem; }
 
+/* Spiel beim Üben: Leiste, Laden, Erfolge, Zebi */
+.game-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; margin-bottom: 0.75rem; border-radius: 14px; background: #f8fafc; border: 1px solid #e5e7eb; }
+.game-stat { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.game-flame { filter: grayscale(1); opacity: 0.5; }
+.game-flame.is-on { filter: none; opacity: 1; display: inline-block; animation: game-flicker 1.6s ease-in-out infinite; }
+@keyframes game-flicker { 50% { transform: scale(1.15) rotate(-4deg); } }
+.game-bar-spacer { flex: 1 1 auto; }
+.game-panel { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: min(420px, 92vw); padding: 1rem; border-radius: 16px; background: #fff; border: 1px solid #e5e7eb; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18); display: flex; flex-direction: column; gap: 0.6rem; }
+.game-panel-head { display: flex; gap: 0.75rem; align-items: center; }
+.game-panel-head p { margin: 0.2rem 0 0; }
+.game-shop, .game-prizes, .game-fresh { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.game-shop li { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.5rem; border-radius: 10px; background: #f8fafc; }
+.game-shop-icon, .game-prize-icon { font-size: 1.5rem; width: 2rem; text-align: center; flex: none; }
+.game-shop-title { flex: 1 1 auto; }
+.game-prizes li, .game-fresh li { display: flex; gap: 0.6rem; align-items: center; padding: 0.4rem 0.5rem; border-radius: 10px; background: #f8fafc; opacity: 0.6; }
+.game-prizes li.is-done { opacity: 1; background: #fffbeb; }
+.game-fresh li { opacity: 1; background: linear-gradient(90deg, #fef3c7, #fff); border: 1px solid #fcd34d; animation: game-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.game-reward { display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap; }
+.game-reward-stats { display: flex; flex-direction: column; gap: 0.4rem; }
+.game-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: #f1f5f9; font-weight: 800; font-size: 1.15rem; animation: game-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.game-chip:nth-child(2) { animation-delay: 0.15s; }
+.game-chip:nth-child(3) { animation-delay: 0.3s; }
+.game-chip.is-hot { background: #ffedd5; color: #c2410c; }
+.game-gain { font-weight: 800; color: #b45309; animation: game-rise 0.7s ease-out both; }
+@keyframes game-pop { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes game-rise { from { transform: translateY(8px) scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
+.practice-feedback { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.practice-feedback .btn { margin-left: auto; }
+.zebi { display: block; overflow: visible; flex: none; }
+.zebi--cheer { animation: zebi-jump 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.zebi--happy { animation: zebi-nod 0.5s ease-out both; }
+.zebi--sad { animation: zebi-shake 0.45s ease-in-out both; }
+@keyframes zebi-jump { 0% { transform: translateY(0); } 40% { transform: translateY(-14px) rotate(-4deg); } 100% { transform: none; } }
+@keyframes zebi-nod { 50% { transform: rotate(4deg); } }
+@keyframes zebi-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .zebi, .game-chip, .game-gain, .game-fresh li, .game-flame.is-on { animation: none !important; } }
 /* Startseite: Weltkugel mit Ländern und Sprachen */
 .explore-hero { display: grid; gap: 1rem; margin-bottom: 1.5rem; padding: 1.25rem; border-radius: 20px; background: radial-gradient(ellipse at 30% 20%, #17345a 0%, #0b1426 70%); color: #eef4ff; }
 .explore-hero h1 { margin: 0 0 0.35rem; color: #fff; }
