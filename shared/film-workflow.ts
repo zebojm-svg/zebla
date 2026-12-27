@@ -213,11 +213,13 @@ export function viewsOpen(board: FilmStoryboard | null): number {
  * Die erste Marke einer Szene ist das Grundbild, jede weitere ein Blickwinkel.
  */
 export function scriptViewsUnplanned(dialog: Dialog, board: FilmStoryboard | null): number {
-  if (!board || board.panels.some((panel) => viewShotsOf(panel).length > 0)) return 0
+  if (!board) return 0
+  // Bild-Marken (ausser der ersten pro Szene, dem Grundbild), zu denen es noch keinen Blickwinkel gibt.
+  const planned = new Set(board.panels.flatMap((panel) => viewShotsOf(panel).map((view) => view.lineId)))
   let n = 0
   for (const section of dialog.sections ?? []) {
-    const marks = (section.lines ?? []).filter((line) => line.newPicture).length
-    n += Math.max(0, marks - 1)
+    const marks = (section.lines ?? []).filter((line) => line.newPicture)
+    n += marks.slice(1).filter((line) => !planned.has(line.id)).length
   }
   return n
 }
