@@ -36,6 +36,7 @@ import type { FilmStoryboard } from './film-storyboard.js'
 import { inferDialogLineKind, type Dialog, type DialogLine } from './types.js'
 import { lineSpeechText } from './line-speech.js'
 import { storyTextHash } from './film-story-stamp.js'
+import { closeUpsOf } from './film-close-ups.js'
 import { addRappen, formatRappenDe, PRICE_RAPPEN, timesPrice } from './price-table.js'
 import { sameFigureName } from './film-figure-sheet.js'
 import { staleVoiceLineIds } from './voice-stamp.js'
@@ -125,6 +126,31 @@ function stampForLine(
   return master?.storyStamp?.[lineId]
 }
 
+/**
+ * Die Bilder dieser Zeilen passen zum jetzigen Text (Text geändert, Bild absichtlich behalten):
+ * Der Stempel am Bild bekommt den neuen Text. Zeilen ohne Stempel bleiben, wie sie sind.
+ */
+export function restampedBoard(
+  dialog: Pick<Dialog, 'sections' | 'stagePlaces' | 'stageRooms' | 'stageScenePlan'>,
+  board: FilmStoryboard,
+  lineIds: string[],
+): FilmStoryboard {
+  const byId = new Map((dialog.sections ?? []).flatMap((section) => section.lines ?? []).map((line) => [line.id, line]))
+  const panels = board.panels.map((panel) => ({ ...panel, ...(panel.storyStamp ? { storyStamp: { ...panel.storyStamp } } : {}) }))
+  const next: FilmStoryboard = { ...board, panels }
+  for (const lineId of lineIds) {
+    const line = byId.get(lineId)
+    if (!line) continue
+    const panel = panelForDialogLine(next, lineId, dialog as Dialog)
+    if (!panel) continue
+    const group = stageSceneGroups(dialog as Dialog, next).find((item) => item.panelIds.includes(panel.id))
+    const master = group ? panels.find((item) => item.id === group.panelIds[0]) : undefined
+    const holder = panel.storyStamp?.[lineId] ? panel : master?.storyStamp?.[lineId] ? master : undefined
+    if (holder?.storyStamp) holder.storyStamp[lineId] = storyTextHash(lineStoryText(line))
+  }
+  return next
+}
+
 export function stalePictureBits(
   dialog: Pick<Dialog, 'sections' | 'filmStoryboard'>,
   board: FilmStoryboard | null,
@@ -188,9 +214,13 @@ export function mimicJobsOpen(dialog: Dialog, board: FilmStoryboard | null): num
   if (!board) return 0
   let n = 0
   const { lines } = shotWorldsOf(dialog, board)
+  const closeUpLines = new Set(closeUpsOf(board).filter((item) => item.url && !item.failed).flatMap((item) => item.lineIds))
   for (const group of stageSceneGroups(dialog, board)) {
     const master = board.panels.find((item) => item.id === group.panelIds[0])
     if (!master || !sceneBaseUrl(dialog, board, master.id)) continue
+    // Szene mit Nahaufnahmen: Die Gesichter zeigt der Film dort, die alte Mimik braucht es nicht.
+    const groupLines = board.panels.filter((item) => group.panelIds.includes(item.id)).flatMap((item) => item.lineIds ?? [])
+    if (groupLines.some((id) => closeUpLines.has(id))) continue
     const cast = sceneCastMode(dialog, board, master.id)
     const lineId = master.lineIds?.[0]
     const sceneKey = lines.find((item) => item.id === lineId)?.sceneKey ?? '1'
@@ -322,7 +352,7 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
     },
     {
       id: 'mimic',
-      state: picturesStale ? 'stale' : mimicN < 1 && living.length < 1 ? (hasPics ? 'done' : 'open') : 'open',
+      state: mimicN < 1 && living.length < 1 ? (hasPics ? 'done' : 'open') : 'open',
       reason:
         (mimicN < 1 && living.length < 1
           ? hasPics
@@ -330,14 +360,11 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
             : 'Zuerst die Bilder.'
           : `${mimicN} Gesichter und ${living.length} lebendige Teile offen.`) +
         (viewsTodo > 0 ? ` ${viewsTodo} Blickwinkel aus dem Drehbuch noch nicht gemalt.` : ''),
-      stale: picturesStale ? pictureStale : undefined,
     },
     {
       id: 'translate',
       state:
-        picturesStale && targetLeft === 0
-          ? 'stale'
-          : targetLeft > 0 || dialogNeedsTargetTranslation(dialog) || nativeLeft > 0
+        targetLeft > 0 || dialogNeedsTargetTranslation(dialog) || nativeLeft > 0
             ? 'open'
             : lines > 0
               ? 'done'
@@ -350,10 +377,6 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
             : lines > 0
               ? 'Zielsprache steht.'
               : 'Noch kein Text zum Übersetzen.',
-      stale:
-        picturesStale && targetLeft === 0
-          ? { lines: pictureStale.lines, pictures: [], voices: [] }
-          : undefined,
     },
     {
       id: 'audio',

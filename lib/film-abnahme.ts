@@ -20,6 +20,7 @@ import { watchBase, watchPicture, watchPictureOnLine } from '../shared/film-stag
 import { panelHasStagePicture } from '../shared/film-still-arrange.js'
 import { dialogLinesOnPanel, isFilmStoryboard, type FilmStoryboard } from '../shared/film-storyboard.js'
 import { lineIsThought } from '../shared/thought.js'
+import { restampedBoard } from '../shared/film-workflow.js'
 import { filmLineNumbers } from '../shared/film-slides.js'
 import {
   ABNAHME_FAST_CPS,
@@ -476,8 +477,21 @@ export async function applyAbnahmeScript(
   } catch {
     /* Wort für Wort lässt sich später im Tab «Übersetzung» nachholen. */
   }
-  const updated = await updateDialog(dialogId, userId, { sections })
-  return { dialog: updated ?? { ...dialog, sections }, respeakIds: changed.map((line) => line.id) }
+  // Nur der Text ändert sich, das Bild bleibt absichtlich: Es passt damit zum neuen Text.
+  const ids = changed.map((line) => line.id)
+  const board = isFilmStoryboard(dialog.filmStoryboard) ? restampedBoard({ ...dialog, sections }, dialog.filmStoryboard, ids) : undefined
+  const updated = await updateDialog(dialogId, userId, { sections, ...(board ? { filmStoryboard: board } : {}) })
+  return { dialog: updated ?? { ...dialog, sections }, respeakIds: ids }
+}
+
+/** «Bild passt noch»: Die Person sagt, die Bilder dieser Zeilen stimmen trotz geändertem Text. */
+export async function markPicturesFit(dialogId: string, userId: string, lineIds: string[]): Promise<{ dialog: Dialog }> {
+  const dialog = await getDialog(dialogId, userId)
+  if (!dialog) throw new Error('Die Geschichte wurde nicht gefunden.')
+  if (!isFilmStoryboard(dialog.filmStoryboard)) throw new Error('Diese Folge hat noch keine Bilder.')
+  const board = restampedBoard(dialog, dialog.filmStoryboard, lineIds.slice(0, 200))
+  const updated = await updateDialog(dialogId, userId, { filmStoryboard: board })
+  return { dialog: updated ?? { ...dialog, filmStoryboard: board } }
 }
 
 /** Sprachfehler erledigen: Satz ersetzen, Wort für Wort neu, Ton weg (wird danach neu gesprochen). */

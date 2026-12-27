@@ -8,6 +8,9 @@ import type { MessageKey } from '../i18n/messages'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
 import { nextButtonLabel } from './workflowLabel'
+import { api } from '../api/client'
+import { filmLineNumbers } from '../../shared/film-slides'
+import { emitFilmUpdate } from './daronProdRun'
 
 type Props = {
   dialog: Dialog
@@ -38,7 +41,24 @@ function helpFor(action: string): HelpTopic | null {
 export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
+  const [fitBusy, setFitBusy] = useState(false)
+  const [fitError, setFitError] = useState('')
   const guide = storyWorkflow(dialog, board ?? null)
+  const staleLines = guide.steps.find((step) => step.id === 'pictures' && step.state === 'stale')?.stale?.lines ?? []
+  const numbers = staleLines.length ? filmLineNumbers(dialog) : null
+  const staleNs = staleLines.map((id) => numbers?.find((row) => row.line.id === id)?.n).filter((n): n is number => typeof n === 'number')
+  const markFit = async () => {
+    setFitBusy(true)
+    setFitError('')
+    try {
+      const { dialog: next } = await api.ai.filmPicturesFit(dialog.id, staleLines)
+      emitFilmUpdate(next)
+    } catch (err) {
+      setFitError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setFitBusy(false)
+    }
+  }
   const next = guide.next
   const help = next
     ? next.action === 'mimic' && next.items.some((item) => item.label.includes('Mund') || item.label.includes('Lebendig'))
@@ -98,6 +118,15 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
           </Link>
         ) : null}
       </div>
+      {staleLines.length ? (
+        <p className="film-guide-stale">
+          {t('guide.staleFit', { lines: staleNs.join(', ') })}{' '}
+          <button type="button" className="btn btn-secondary btn-sm" disabled={fitBusy} onClick={() => void markFit()}>
+            {fitBusy ? '…' : t('guide.staleFitBtn')}
+          </button>
+          {fitError ? <span className="alert alert-warn">{fitError}</span> : null}
+        </p>
+      ) : null}
       {guide.regieQuestions > 0 ? (
         <p className="film-guide-regie">{t('guide.regieQ', { n: guide.regieQuestions })}</p>
       ) : null}
