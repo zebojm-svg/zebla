@@ -78,6 +78,19 @@ export function FilmAbnahmePage() {
         ),
       )
       .catch(() => setSeries(null))
+    // Leos Bericht liegt beim Film: gleich in jedem Browser. Ein älterer nur im Browser wird hochgeladen.
+    api.ai
+      .filmAbnahmeSaved(id)
+      .then(({ saved }) => {
+        const local = readStored(id)
+        if (saved && (!local || saved.at >= local.at)) {
+          writeStored(id, saved)
+          setStored(saved)
+        } else if (local) {
+          void api.ai.filmAbnahmeSave(id, { report: local.report, done: local.done, at: local.at }).catch(() => undefined)
+        }
+      })
+      .catch(() => undefined)
   }, [id, t])
 
   const board: FilmStoryboard | null = useMemo(
@@ -86,8 +99,15 @@ export function FilmAbnahmePage() {
   )
 
   const save = (next: Stored | null) => {
+    const fresh = Boolean(next && stored?.report !== next.report)
     setStored(next)
-    if (id) writeStored(id, next)
+    if (!id) return
+    writeStored(id, next)
+    if (next) {
+      void api.ai
+        .filmAbnahmeSave(id, fresh ? { report: next.report, done: next.done, at: next.at } : { done: next.done })
+        .catch(() => undefined)
+    }
   }
 
   if (loading) {

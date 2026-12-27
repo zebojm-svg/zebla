@@ -185,6 +185,7 @@ import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { markRegieFindingDone, planRegieFix, runRegieStep, settleRegiePicture } from '../lib/film-regie-fix.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import { applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
+import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abnahme-store.js'
 import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
@@ -3282,7 +3283,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       try {
-        res.json(await runAbnahme(dialogId.trim(), user.uid))
+        const result = await runAbnahme(dialogId.trim(), user.uid)
+        await saveAbnahmeReport(dialogId.trim(), result.report)
+        res.json(result)
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-abnahme-saved' && (req.method === 'GET' || req.method === 'POST')) {
+      const user = await requireAuth(req)
+      const body = (req.method === 'POST' ? req.body : {}) as { dialogId?: string; done?: unknown; report?: unknown; at?: unknown }
+      const dialogId = (req.method === 'GET' ? String(req.query.dialogId ?? '') : String(body.dialogId ?? '')).trim()
+      if (!dialogId) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      try {
+        const saved = req.method === 'GET' ? await getAbnahmeFor(dialogId, user.uid) : await putAbnahmeFor(dialogId, user.uid, body)
+        res.json({ saved })
       } catch (err) {
         sendError(res, err)
       }

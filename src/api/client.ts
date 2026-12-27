@@ -1645,6 +1645,13 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmAbnahmeSaved: (dialogId: string) =>
+      request<{ saved: import('../story/abnahmeStore').AbnahmeStored | null }>(`/film-abnahme-saved?dialogId=${encodeURIComponent(dialogId)}`),
+    filmAbnahmeSave: (dialogId: string, value: { done?: string[]; report?: import('../../shared/film-abnahme').AbnahmeReport; at?: number }) =>
+      request<{ saved: import('../story/abnahmeStore').AbnahmeStored | null }>('/film-abnahme-saved', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, ...value }),
+      }),
     seriesBible: (input: { dialogId?: string; folderId?: string }) =>
       request<{ series: import('../../shared/series-bible').SeriesBible | null }>(
         `/series-bible?${input.folderId ? `folderId=${encodeURIComponent(input.folderId)}` : `dialogId=${encodeURIComponent(input.dialogId ?? '')}`}`,
