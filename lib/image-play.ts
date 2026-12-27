@@ -1,5 +1,6 @@
 import sharp from 'sharp'
-import { adminStorage } from './firebase-admin.js'
+import { createHash } from 'crypto'
+import { adminDb, adminStorage } from './firebase-admin.js'
 import { playStoragePath } from '../shared/image-play.js'
 import { collectImageUrls } from '../shared/image-thumb.js'
 
@@ -72,21 +73,35 @@ export async function ensureDialogPlayImages(
   start = 0,
 ): Promise<{ made: number; already: number; missing: number; index: number; done: boolean }> {
   const urls = collectImageUrls(data)
+  const id = typeof (data as { id?: unknown })?.id === 'string' ? (data as { id: string }).id : ''
+  // Schon alle geprüft und seither kein neues Bild: sofort fertig, ohne jedes Bild einzeln anzufragen.
+  const key = createHash('sha1').update(urls.join('\n')).digest('hex')
+  const marker = id ? adminDb().collection('playImagesChecked').doc(id) : null
+  if (marker && start <= 0) {
+    const snap = await marker.get().catch(() => null)
+    if (snap?.exists && snap.data()?.key === key) return { made: 0, already: urls.length, missing: 0, index: urls.length, done: true }
+  }
   let index = start > 0 ? start : 0
   let made = 0
   let already = 0
   let missing = 0
   let plays = 0
   let checks = 0
-  while (index < urls.length && plays < 4 && checks < 80) {
-    checks += 1
-    const result = await ensurePlayForUrl(urls[index])
-    index += 1
-    if (result === 'made') {
-      made += 1
-      plays += 1
-    } else if (result === 'already') already += 1
-    else missing += 1
+  // Zehn Bilder gleichzeitig prüfen statt eins nach dem anderen.
+  while (index < urls.length && plays < 4 && checks < 120) {
+    const batch = urls.slice(index, index + 10)
+    const results = await Promise.all(batch.map((url) => ensurePlayForUrl(url).catch(() => 'missing' as const)))
+    checks += batch.length
+    index += batch.length
+    for (const result of results) {
+      if (result === 'made') {
+        made += 1
+        plays += 1
+      } else if (result === 'already') already += 1
+      else missing += 1
+    }
   }
-  return { made, already, missing, index, done: index >= urls.length }
+  const done = index >= urls.length
+  if (done && marker) await marker.set({ key, at: Date.now() }).catch(() => undefined)
+  return { made, already, missing, index, done }
 }
