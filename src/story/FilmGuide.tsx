@@ -85,7 +85,7 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
           </button>
         </nav>
         {next ? (
-          <span className="film-guide-next-wrap">
+          <span className="film-guide-next-wrap" data-daron="naechster-schritt">
             {here && nextSlot ? (
               nextSlot
             ) : here ? (
@@ -121,7 +121,7 @@ export function FilmGuide({ dialog, board, current, nextSlot, extra }: Props) {
       {staleLines.length ? (
         <p className="film-guide-stale">
           {t('guide.staleFit', { lines: staleNs.join(', ') })}{' '}
-          <button type="button" className="btn btn-secondary btn-sm" disabled={fitBusy} onClick={() => void markFit()}>
+          <button type="button" className="btn btn-secondary btn-sm" data-daron="bilder-passen" disabled={fitBusy} onClick={() => void markFit()}>
             {fitBusy ? '…' : t('guide.staleFitBtn')}
           </button>
           {fitError ? <span className="alert alert-warn">{fitError}</span> : null}

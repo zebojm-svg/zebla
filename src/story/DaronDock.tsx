@@ -19,11 +19,19 @@ import {
 import { putDaronOrder } from './daronOrders'
 import { DaronProduction } from './DaronProduction'
 import { prodRunning } from './daronProdRun'
-import { openTeamIntro, teamLangFor } from './teamIntroState'
+import { openTeamIntro, teamIntroSeen, teamLangFor } from './teamIntroState'
 import { logProtokoll } from '../lib/protokoll'
 import { emitFilmUpdate } from './daronProdRun'
 import { runAudioEnsurePass } from './runAudioEnsurePass'
 import { filmLineNumbers, SLIDE_HINT_RAPPEN, type SlideHintPlan } from '../../shared/film-slides'
+import { isDaronSpot, type DaronSpot } from '../../shared/daron-spots'
+import { boardOf } from '../../shared/film-workflow'
+import type { FilmStoryboard } from '../../shared/film-storyboard'
+import type { Dialog } from '../types'
+import { daronTipFor, type DaronTip } from './daronTips'
+import { onDaronSignal } from './daronSignals'
+import { pointAt } from './daronSpot'
+import { useFilmUpdates } from './useFilmUpdates'
 
 /** Linas Vorschlag zu einem Text-Auftrag: bleibt im Chat, auch wenn man den Tab wechselt. */
 type LinaWork = {
@@ -33,7 +41,34 @@ type LinaWork = {
   error?: string
 }
 
-type Shown = DaronMessage & { open?: FilmTab; auftrag?: DaronAuftrag; erledigt?: boolean; lina?: LinaWork }
+type Shown = DaronMessage & { open?: FilmTab; auftrag?: DaronAuftrag; erledigt?: boolean; lina?: LinaWork; zeige?: DaronSpot }
+
+const KNOWN_KEY = 'zebla.daron.known'
+const DISMISSED_KEY = 'zebla.daron.tipsOff'
+
+function knownUser(): boolean {
+  try {
+    return window.localStorage.getItem(KNOWN_KEY) === '1' || teamIntroSeen()
+  } catch {
+    return true
+  }
+}
+
+function markKnown(): void {
+  try {
+    window.localStorage.setItem(KNOWN_KEY, '1')
+  } catch {
+    /* egal */
+  }
+}
+
+function readDismissed(): Set<string> {
+  try {
+    return new Set(JSON.parse(window.sessionStorage.getItem(DISMISSED_KEY) ?? '[]') as string[])
+  } catch {
+    return new Set()
+  }
+}
 
 /** In welchem Tab ein Auftrag ausgeführt wird. Hinweise und Prüfen gehen an den Bild-Editor. */
 function orderTab(auftrag: DaronAuftrag, current: FilmTab | undefined): FilmTab {
@@ -188,6 +223,87 @@ export function DaronDock() {
     }
   }, [messages])
 
+  // --- Daron als Berater: schaut auf den Film und meldet sich von selbst (ohne KI, kostet nichts). ---
+  const [film, setFilm] = useState<{ dialog: Dialog; board: FilmStoryboard | null } | null>(null)
+  const [retries, setRetries] = useState(0)
+  const [dismissed, setDismissed] = useState<Set<string>>(readDismissed)
+  const [newcomer, setNewcomer] = useState(() => !knownUser())
+  const [idleSec, setIdleSec] = useState(0)
+  const lastAction = useRef(0)
+  useEffect(() => {
+    if (!dialogId) return
+    let cancelled = false
+    api.dialogs
+      .get(dialogId)
+      .then(({ dialog }) => {
+        if (!cancelled) setFilm({ dialog, board: boardOf(dialog) ?? null })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [dialogId])
+  useFilmUpdates(dialogId, (dialog, board) => setFilm({ dialog, board: board ?? boardOf(dialog) ?? null }))
+  useEffect(
+    () =>
+      onDaronSignal((signal) => {
+        if (signal.kind === 'verworfen' && signal.dialogId === dialogId) setRetries(signal.count)
+      }),
+    [dialogId],
+  )
+  useEffect(() => {
+    lastAction.current = Date.now()
+    const onClick = () => {
+      lastAction.current = Date.now()
+      setIdleSec(0)
+    }
+    document.addEventListener('click', onClick, true)
+    const timer = window.setInterval(() => setIdleSec(Math.round((Date.now() - lastAction.current) / 1000)), 15_000)
+    return () => {
+      document.removeEventListener('click', onClick, true)
+      window.clearInterval(timer)
+    }
+  }, [location.pathname])
+  const shownFilm = film && film.dialog.id === dialogId ? film : null
+  const tip: DaronTip | null = daronTipFor({
+    dialog: shownFilm?.dialog ?? null,
+    board: shownFilm?.board ?? null,
+    tab,
+    idleSec,
+    newcomer,
+    retries,
+    dismissed,
+    nextLabel: (label) => label,
+  })
+  const dropTip = (id: string) => {
+    const next = new Set(dismissed)
+    next.add(id)
+    setDismissed(next)
+    try {
+      window.sessionStorage.setItem(DISMISSED_KEY, JSON.stringify([...next].slice(-60)))
+    } catch {
+      /* egal */
+    }
+    if (id === 'new') {
+      markKnown()
+      setNewcomer(false)
+    }
+  }
+  const showSpot = async (spot: DaronSpot | undefined, onTab?: FilmTab) => {
+    if (!spot) return
+    if (onTab && dialogId && onTab !== tab) navigate(filmTabPath(dialogId, onTab))
+    await pointAt(spot)
+  }
+  const followTip = (current: DaronTip) => {
+    dropTip(current.id)
+    logProtokoll('daron', `Tipp angenommen: ${current.id}`)
+    if (current.action === 'intro') {
+      openTeamIntro()
+      return
+    }
+    void showSpot(current.spot, current.tab)
+  }
+
   if (!user || user.role === 'student' || window.self !== window.top || hiddenOn(location.pathname)) return null
 
   const ask = async (question: string) => {
@@ -205,7 +321,9 @@ export function DaronDock() {
         lang,
         messages: next.map(({ from, text: t }) => ({ from, text: t })),
       })
-      setMessages([...next, { from: 'daron', text: answer.antwort, open: answer.oeffnen, auftrag: answer.auftrag }])
+      const zeige = isDaronSpot(answer.zeige) ? answer.zeige : undefined
+      setMessages([...next, { from: 'daron', text: answer.antwort, open: answer.oeffnen, auftrag: answer.auftrag, zeige }])
+      if (zeige) void showSpot(zeige, answer.oeffnen)
       logProtokoll('daron', `Antwort: ${answer.antwort}${answer.oeffnen ? ` [öffnen: ${answer.oeffnen}]` : ''}${answer.auftrag ? ` [Auftrag: ${JSON.stringify(answer.auftrag)}]` : ''}`)
       if (voice) speakAsMember(answer.antwort, lang, 'daron')
     } catch (err) {
@@ -304,6 +422,11 @@ export function DaronDock() {
                     {m.lina.state === 'error' ? <p className="redo-fix-error">{m.lina.error}</p> : null}
                   </div>
                 ) : null}
+                {m.zeige ? (
+                  <button type="button" className="btn btn-ghost btn-sm daron-open" onClick={() => void showSpot(m.zeige, m.open)}>
+                    👉 {tx('tip.show')}
+                  </button>
+                ) : null}
                 {m.open && dialogId ? (
                   <button type="button" className="btn btn-secondary btn-sm daron-open" onClick={() => navigate(filmTabPath(dialogId, m.open!))}>
                     {tx('ui.open', { tab: tx(`tab.${m.open}`) })}
@@ -356,10 +479,29 @@ export function DaronDock() {
           <div className="daron-cost">{tx('ui.cost', { n: String(DARON_COST_RAPPEN) })}</div>
         </div>
       ) : null}
+      {tip && !open ? (
+        <div className="daron-tip" role="status">
+          <strong>{tx('tip.title')}</strong>
+          <p>{tx(tip.key, tip.vars)}</p>
+          <div className="daron-tip-actions">
+            {tip.action === 'intro' || tip.spot ? (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => followTip(tip)}>
+                {tip.action === 'intro' ? tx('tip.newBtn') : tx('tip.show')}
+              </button>
+            ) : null}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => dropTip(tip.id)}>
+              {tx('tip.later')}
+            </button>
+          </div>
+        </div>
+      ) : null}
       <button
         type="button"
-        className="daron-button"
-        onClick={() => setOpen(!open)}
+        className={`daron-button${tip && !open ? ' has-tip' : ''}`}
+        onClick={() => {
+          markKnown()
+          setOpen(!open)
+        }}
         title={tx('ui.daronAsk')}
         aria-label={open ? tx('ui.daronClose') : tx('ui.daronAsk')}
       >

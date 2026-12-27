@@ -58,6 +58,7 @@ export function FilmVersions({ dialogId }: { dialogId: string }) {
       <button
         type="button"
         className="btn btn-ghost btn-sm"
+        data-daron="versionen"
         onClick={() => setOpen((value) => !value)}
         title="Versionen: Stand sichern und zurückholen"
         aria-expanded={open}
