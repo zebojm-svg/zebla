@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { onDaronOrder, takeDaronOrder } from './daronOrders'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
 import { mimicCostRappen } from '../../shared/film-kamera-regie'
@@ -28,6 +29,15 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   const [progress, setProgress] = useState('')
   const [notes, setNotes] = useState<string[]>([])
+  // Auftrag von Daron an Kira: die offenen Nahaufnahmen malen (mit der üblichen Kostenfrage).
+  const [ordered, setOrdered] = useState(() => Boolean(takeDaronOrder(dialog.id, ['nahaufnahmen'])))
+  useEffect(
+    () =>
+      onDaronOrder(() => {
+        if (takeDaronOrder(dialog.id, ['nahaufnahmen'])) setOrdered(true)
+      }),
+    [dialog.id],
+  )
   const scenes = scenesNeedingMimic(dialog, board)
   const n = scenes.reduce((sum, scene) => sum + scene.jobs.length, 0)
   // Lebendig nur, wenn es für diese Folge eingeschaltet ist.
@@ -169,6 +179,17 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
       onBusy?.(false)
     }
   }
+
+  useEffect(() => {
+    if (!ordered) return
+    const timer = window.setTimeout(() => {
+      setOrdered(false)
+      if (speakerN) void speakAll()
+      else setProgress(t('board.mimicAllDone'))
+    }, 0)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordered])
 
   const running = progress && progress !== t('board.mimicAllDone')
   return (

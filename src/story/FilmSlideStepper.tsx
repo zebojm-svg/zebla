@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react'
+import { onDaronOrder, takeDaronOrder, type DaronOrder } from './daronOrders'
 import { api } from '../api/client'
 import type { Dialog, DialogLine } from '../types'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
@@ -212,7 +213,12 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
     for (const item of slides) if (item.url && !seen.has(item.url)) seen.set(item.url, item.n)
     return [...seen].map(([url, n]) => ({ url, n }))
   }, [slides])
-  const [index, setIndex] = useState(0)
+  // Ein Auftrag von Daron (Hinweis zu einem Bild oder Bereich prüfen) wird hier abgeholt.
+  const [order, setOrder] = useState<DaronOrder | null>(() => takeDaronOrder(dialog.id, ['hinweis', 'pruefen']))
+  const [index, setIndex] = useState(() => {
+    if (order?.art !== 'hinweis') return 0
+    return Math.max(0, slides.findIndex((item) => item.n === order.bild))
+  })
   const [playing, setPlaying] = useState(false)
   const count = slides.length
   const at = Math.min(index, Math.max(0, count - 1))
@@ -273,6 +279,20 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
   }, [stamp])
 
   const goTo = (n: number) => setIndex(Math.max(0, Math.min(count - 1, n)))
+
+  useEffect(
+    () =>
+      onDaronOrder(() => {
+        const next = takeDaronOrder(dialog.id, ['hinweis', 'pruefen'])
+        if (!next) return
+        if (next.art === 'hinweis') {
+          const found = slidesRef.current.findIndex((item) => item.n === next.bild)
+          if (found >= 0) setIndex(found)
+        }
+        setOrder(next)
+      }),
+    [dialog.id],
+  )
 
   // Tasten ausserhalb des Abspielens: Pfeile blättern, Leertaste spielt oder hält an. Nicht beim Schreiben.
   useEffect(() => {
@@ -375,13 +395,22 @@ export function FilmSlideStepper({ dialog, board, onDialog }: Props) {
         item={cur}
         stage={null}
         controls={null}
+        order={order?.art === 'hinweis' && order.bild === cur.n ? order : null}
+        onOrderDone={() => setOrder(null)}
         onJump={(n) => {
           const found = slides.findIndex((entry) => entry.n === n)
           if (found >= 0) goTo(found)
         }}
       />
       <InSlot>
-        <RangeCheck dialog={dialog} onDialog={onDialog} from={cur.n} last={slides[count - 1]?.n ?? count} />
+        <RangeCheck
+          dialog={dialog}
+          onDialog={onDialog}
+          from={cur.n}
+          last={slides[count - 1]?.n ?? count}
+          order={order?.art === 'pruefen' ? order : null}
+          onOrderDone={() => setOrder(null)}
+        />
       </InSlot>
     </>
   )
@@ -394,7 +423,21 @@ function InSlot({ children }: { children: ReactNode }) {
 }
 
 /** Einen Bereich selbständig prüfen lassen, z. B. Bild 10 bis 25. Die Regie schlägt vor, erst das Ja ändert. */
-function RangeCheck({ dialog, onDialog, from, last }: { dialog: Dialog; onDialog: (dialog: Dialog) => void; from: number; last: number }) {
+function RangeCheck({
+  dialog,
+  onDialog,
+  from,
+  last,
+  order,
+  onOrderDone,
+}: {
+  dialog: Dialog
+  onDialog: (dialog: Dialog) => void
+  from: number
+  last: number
+  order?: DaronOrder | null
+  onOrderDone?: () => void
+}) {
   const { t } = useI18n()
   const [lo, setLo] = useState('')
   const [hi, setHi] = useState('')
@@ -404,10 +447,13 @@ function RangeCheck({ dialog, onDialog, from, last }: { dialog: Dialog; onDialog
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
-  const start = Math.max(1, Math.min(last, Number(lo) || from))
-  const end = Math.max(start, Math.min(last, Number(hi) || Math.min(last, start + 14)))
+  const startNow = Math.max(1, Math.min(last, Number(lo) || from))
+  const endNow = Math.max(startNow, Math.min(last, Number(hi) || Math.min(last, startNow + 14)))
 
-  const check = async () => {
+  const check = async (range?: { start: number; end: number; note?: string }) => {
+    const start = range?.start ?? startNow
+    const end = range?.end ?? endNow
+    const what = range ? range.note ?? '' : note
     const ok = await confirmCost({
       title: `Bild ${start} bis ${end} prüfen`,
       description:
@@ -426,7 +472,7 @@ function RangeCheck({ dialog, onDialog, from, last }: { dialog: Dialog; onDialog
     setDone('')
     setPlan(null)
     try {
-      const result = await api.ai.filmRangeCheck(dialog.id, start, end, note)
+      const result = await api.ai.filmRangeCheck(dialog.id, start, end, what)
       setPlan(result.plan)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
@@ -434,6 +480,17 @@ function RangeCheck({ dialog, onDialog, from, last }: { dialog: Dialog; onDialog
       setBusy('')
     }
   }
+
+  // Auftrag von Daron: Bereich übernehmen und gleich fragen (die Kostenfrage kommt wie sonst).
+  useEffect(() => {
+    if (!order || order.art !== 'pruefen') return
+    const timer = window.setTimeout(() => {
+      onOrderDone?.()
+      void check({ start: order.von, end: order.bis, note: order.text })
+    }, 0)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order])
 
   const apply = async () => {
     if (!plan) return
@@ -459,7 +516,7 @@ function RangeCheck({ dialog, onDialog, from, last }: { dialog: Dialog; onDialog
             type="number"
             min={1}
             max={last}
-            placeholder={String(start)}
+            placeholder={String(startNow)}
             value={lo}
             onChange={(e) => setLo(e.target.value)}
           />
@@ -471,7 +528,7 @@ function RangeCheck({ dialog, onDialog, from, last }: { dialog: Dialog; onDialog
             type="number"
             min={1}
             max={last}
-            placeholder={String(end)}
+            placeholder={String(endNow)}
             value={hi}
             onChange={(e) => setHi(e.target.value)}
           />
@@ -524,13 +581,15 @@ type CardProps = Props & {
   slides: FilmLineSlide[]
   pictures: Array<{ url: string; n: number }>
   item: FilmLineSlide
+  order?: DaronOrder | null
+  onOrderDone?: () => void
   stage: ReactNode
   controls: ReactNode
   onJump: (n: number) => void
 }
 
 /** Das Bild mit seinen Zeilen und dem Gespräch mit der Regie. Neues Bild: neues Gespräch. */
-function GroupCard({ dialog, board, onDialog, slides, pictures, item, stage, controls, onJump }: CardProps) {
+function GroupCard({ dialog, board, onDialog, slides, pictures, item, order, onOrderDone, stage, controls, onJump }: CardProps) {
   const { t } = useI18n()
   const [note, setNote] = useState('')
   const [reply, setReply] = useState('')
@@ -621,6 +680,17 @@ function GroupCard({ dialog, board, onDialog, slides, pictures, item, stage, con
       setBusy('')
     }
   }
+
+  // Auftrag von Daron für dieses Bild: wie ein eigener Hinweis an die Regie (die Kostenfrage kommt wie sonst).
+  useEffect(() => {
+    if (!order || order.art !== 'hinweis') return
+    const timer = window.setTimeout(() => {
+      onOrderDone?.()
+      void ask(order.text)
+    }, 0)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order])
 
   const apply = async () => {
     if (!plan) return
