@@ -248,9 +248,12 @@ async function editPicture(
   if (!source) throw new Error('Das alte Bild lässt sich nicht lesen.')
   const width = (await sharp(source.buffer).metadata().catch(() => ({ width: 0 }))).width ?? 0
   const sourceSmall = await sharp(source.buffer).resize({ width: 2048, withoutEnlargement: true }).png().toBuffer()
+  const fresh = step.ohneVorlage === true
   const images: Array<{ preface: string; mimeType: string; data: string }> = [
     {
-      preface: 'PICTURE TO EDIT. Keep its layout, camera, place, light, style and where everyone stands. Change only what the instruction says.',
+      preface: fresh
+        ? 'STYLE AND CAST REFERENCE: the earlier picture of this moment. Take only the drawing style and how the people look from it. Do NOT copy its layout, camera, light, colours or background.'
+        : 'PICTURE TO EDIT. Keep its layout, camera, place, light, style and where everyone stands. Change only what the instruction says.',
       mimeType: 'image/png',
       data: sourceSmall.toString('base64'),
     },
@@ -279,9 +282,13 @@ async function editPicture(
       data: small.toString('base64'),
     })
   }
-  const prompt = `Edit the first picture. ${step.auftrag} Change nothing else. Keep the exact colours, white balance and brightness of the first picture.`
+  const prompt = fresh
+    ? `Paint a new picture in the same drawing style, same aspect ratio. ${step.auftrag} The new picture follows this instruction, even if it looks very different from the reference (other light, darkness, framing).`
+    : `Edit the first picture. ${step.auftrag} Change nothing else. Keep the exact colours, white balance and brightness of the first picture.`
   try {
     const painted = await paintGeminiParts(shoulderParts({ prompt, images }), width > 1600 ? '4K' : '2K')
+    // Ein neues Bild darf anders aussehen (z. B. ganz dunkel): keine Farben vom alten Bild übernehmen.
+    if (fresh) return painted
     // Die Bild-KI kippt beim Ändern ins Violett-Rosa; über mehrere Änderungen summiert sich das.
     return await matchColorsTo(painted, source.buffer)
   } catch (err) {
