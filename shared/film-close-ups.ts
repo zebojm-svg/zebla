@@ -26,9 +26,16 @@ export function closeUpsOf(board: FilmStoryboard | null | undefined): CloseUp[] 
   return (board?.panels ?? []).flatMap((panel) => panel.stageCloseUps ?? [])
 }
 
-/** Beim Abspielen: die Nahaufnahme dieser Zeile, falls gemalt. */
+/**
+ * Beim Abspielen: die Nahaufnahme dieser Zeile, falls gemalt.
+ * Hat die Regie für genau diese Zeile ein eigenes Bild gemalt (z. B. mit Gedankenblase), zeigt der Film dieses.
+ */
 export function closeUpForLine(board: FilmStoryboard | null | undefined, lineId: string | undefined): CloseUp | undefined {
   if (!lineId) return undefined
+  const ownCopy = (board?.panels ?? []).some((panel) =>
+    (panel.stageViewShots ?? []).some((view) => view.copy && view.url && !view.failed && view.lineId === lineId),
+  )
+  if (ownCopy) return undefined
   return closeUpsOf(board).find((item) => item.url && !item.failed && item.lineIds.includes(lineId))
 }
 
