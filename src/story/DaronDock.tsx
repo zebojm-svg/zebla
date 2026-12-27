@@ -230,8 +230,10 @@ export function DaronDock() {
   const [newcomer, setNewcomer] = useState(() => !knownUser())
   const [idleSec, setIdleSec] = useState(0)
   const lastAction = useRef(0)
+  // Erst nach der Anmeldung laden, sonst kommt «nicht angemeldet» zurück und Daron sieht den Film nie.
+  const uid = user?.id ?? ''
   useEffect(() => {
-    if (!dialogId) return
+    if (!dialogId || !uid) return
     let cancelled = false
     api.dialogs
       .get(dialogId)
@@ -242,7 +244,7 @@ export function DaronDock() {
     return () => {
       cancelled = true
     }
-  }, [dialogId])
+  }, [dialogId, uid])
   useFilmUpdates(dialogId, (dialog, board) => setFilm({ dialog, board: board ?? boardOf(dialog) ?? null }))
   useEffect(
     () =>
