@@ -85,7 +85,7 @@ function filmState(dialog: Dialog): string {
       const sceneNo = new Map<string, number>()
       for (const item of slides) if (!sceneNo.has(item.scene)) sceneNo.set(item.scene, sceneNo.size + 1)
       for (const item of slides.slice(0, 160)) {
-        const who = item.line.kind === 'narration' || !item.line.speaker ? 'Erzähler' : item.line.speaker
+        const who = item.line.kind === 'narrator' || !item.line.speaker ? 'Erzähler' : item.line.speaker
         parts.push(`${item.n}. [Szene ${sceneNo.get(item.scene)}: ${item.scene || '–'}] ${who}: ${lineStoryText(item.line).replace(/\s+/g, ' ').slice(0, 90)}`)
       }
     }

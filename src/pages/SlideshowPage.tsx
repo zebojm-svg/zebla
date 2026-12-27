@@ -75,6 +75,8 @@ import {
   BOOKEND_EN,
   BOOKEND_END_SEC,
   BOOKEND_INTRO_SEC,
+  CAST_CARD_SEC,
+  castRollOf,
   filmShowsBookends,
 } from '../../shared/film-bookend'
 import { displayFilmTitle } from '../../shared/film-draft'
@@ -726,7 +728,7 @@ export function SlideshowPage() {
   useEffect(() => {
     setLiving(!livingOff)
   }, [livingOff, dialog?.id])
-  const [bookend, setBookend] = useState<'intro' | 'credits' | null>(null)
+  const [bookend, setBookend] = useState<'intro' | 'cast' | 'credits' | null>(null)
   const [loading, setLoading] = useState(true)
   const [ttsHint, setTtsHint] = useState('')
   const [audioBusy, setAudioBusy] = useState(false)
@@ -942,6 +944,8 @@ export function SlideshowPage() {
     () => (dialog && isFilmStoryboard(dialog.filmStoryboard) ? normalizeFilmStoryboard(dialog.filmStoryboard) : null),
     [dialog],
   )
+  // Vorspann: die Figuren mit Namen, nacheinander.
+  const castRoll = useMemo(() => (dialog ? castRollOf(dialog, board) : []), [dialog, board])
   const shots = useMemo(() => {
     const map = new Map<string, ReturnType<typeof pictureShot>>()
     if (dialog && board) for (const panel of board.panels) map.set(panel.id, pictureShot(panel, board, dialog))
@@ -1097,6 +1101,12 @@ export function SlideshowPage() {
         }
         const skipped = await waitMs(BOOKEND_INTRO_SEC * 1000, () => playRun.current !== run)
         if (skipped || playRun.current !== run) return
+        if (castRoll.length) {
+          setBookend('cast')
+          const castMs = (castRoll.length * CAST_CARD_SEC + 1.2) * 1000
+          const skippedCast = await waitMs(castMs, () => playRun.current !== run)
+          if (skippedCast || playRun.current !== run) return
+        }
         setBookend(null)
       }
       const allLines = dialog.sections.flatMap((section) => section.lines)
@@ -1945,7 +1955,21 @@ export function SlideshowPage() {
       <div className="slideshow-stage">
         {bookend && dialog ? (
           <div className="slideshow-bookend">
-            {bookend === 'intro' ? (
+            {bookend === 'cast' ? (
+              <div className="slideshow-cast" aria-label={displayFilmTitle(dialog.title)}>
+                <p className="slideshow-cast-title">{displayFilmTitle(dialog.title)}</p>
+                {castRoll.map((card, i) => (
+                  <figure
+                    key={card.name}
+                    className={`slideshow-cast-card${i % 2 ? ' is-low' : ''}`}
+                    style={{ animationDelay: `${i * CAST_CARD_SEC}s`, animationDuration: `${CAST_CARD_SEC * 2}s` }}
+                  >
+                    <img src={card.url} alt="" />
+                    <figcaption>{card.name}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            ) : bookend === 'intro' ? (
               <>
                 <img src="/icon-512.png" alt="zebotools" />
                 <p className="muted">{languageName(dialog.targetLanguage)}</p>
