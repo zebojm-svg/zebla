@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { SmallImg } from '../story/SmallImg'
 import { LanguagePairFlags } from '../components/LanguagePairFlags'
 import { LanguageFlag } from '../components/LanguageFlag'
 import { useAuth } from '../context/AuthContext'
+import { useI18n } from '../i18n/I18nContext'
+
+const WorldGlobe = lazy(() => import('../components/WorldGlobe'))
 import { LANGUAGES, languageName } from '../types'
 import type { PublicCatalogFolder, PublicCatalogItem } from '../../shared/public-catalog'
 
@@ -30,6 +33,8 @@ export function ExplorePage() {
   const isMaster = user?.role === 'master'
   const [searchParams, setSearchParams] = useSearchParams()
   const folderId = searchParams.get('folder')
+  const langFilter = searchParams.get('lang')
+  const { lang: uiLang } = useI18n()
 
   const [folders, setFolders] = useState<PublicCatalogFolder[]>([])
   const [items, setItems] = useState<PublicCatalogItem[]>([])
@@ -75,6 +80,20 @@ export function ExplorePage() {
       .catch((err) => setError(err instanceof Error ? err.message : 'Fehler beim Laden'))
       .finally(() => setLoading(false))
   }, [reload, folderId])
+
+  // Sprachen, für die es öffentliche Filme gibt: Die Weltkugel zeigt dafür einen Knopf.
+  const filmLanguages = useMemo(() => {
+    const set = new Set<string>()
+    for (const f of folders) if (f.targetLanguage) set.add(f.targetLanguage)
+    for (const item of legacy) if (item.targetLanguage) set.add(item.targetLanguage)
+    return set
+  }, [folders, legacy])
+  const shownFolders = !folderId && langFilter ? folders.filter((f) => f.targetLanguage === langFilter) : folders
+  const shownLegacy = langFilter ? legacy.filter((item) => item.targetLanguage === langFilter) : legacy
+  const pickLanguage = (code: string) => {
+    setSearchParams({ lang: code })
+    window.setTimeout(() => document.getElementById('explore-films')?.scrollIntoView({ behavior: 'smooth' }), 50)
+  }
 
   const currentFolder = breadcrumbs[breadcrumbs.length - 1]
   const isRoot = !folderId
@@ -215,11 +234,34 @@ export function ExplorePage() {
     <div className="layout">
       {shellHeader}
       <main className="main explore-page">
-        <h1>Öffentliche Dialoge</h1>
+        {isRoot ? (
+          <section className="explore-hero">
+            <div className="explore-hero-text">
+              <h1>Sprachen der Welt</h1>
+              <p>
+                Dreh die Erde, fahr über ein Land und entdecke, welche Sprachen dort gesprochen werden. Wähl
+                eine Sprache und schau Filme, mit denen du sie lernst.
+              </p>
+            </div>
+            <Suspense fallback={<div className="world-globe world-globe--loading" />}>
+              <WorldGlobe lang={uiLang} filmLanguages={filmLanguages} onPickLanguage={pickLanguage} />
+            </Suspense>
+          </section>
+        ) : null}
+        <h2 id="explore-films" className={isRoot ? 'explore-films-title' : undefined}>
+          {isRoot ? 'Filme' : 'Öffentliche Dialoge'}
+        </h2>
         <p className="muted">
           Diashows und Videos nach Sprache und Thema — ansehen, optional Dialog als PDF, in die eigene
           Bibliothek kopieren.
         </p>
+        {langFilter ? (
+          <p>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSearchParams({})}>
+              <LanguageFlag code={langFilter} size="sm" /> {languageName(langFilter)} ✕
+            </button>
+          </p>
+        ) : null}
 
         {breadcrumbs.length > 0 && (
           <nav className="explore-breadcrumbs" aria-label="Ordner">
@@ -397,9 +439,9 @@ export function ExplorePage() {
           <p className="muted">Laden …</p>
         ) : (
           <>
-            {folders.length > 0 && (
+            {shownFolders.length > 0 && (
               <div className="explore-folder-grid">
-                {folders.map((folder) => (
+                {shownFolders.map((folder) => (
                   <button
                     key={folder.id}
                     type="button"
@@ -504,11 +546,11 @@ export function ExplorePage() {
               </div>
             )}
 
-            {!folderId && legacy.length > 0 && (
+            {!folderId && shownLegacy.length > 0 && (
               <>
                 <p className="muted">Veröffentlichte Filme.</p>
                 <ul className="dialog-list">
-                  {legacy.map((item) => (
+                  {shownLegacy.map((item) => (
                     <li key={item.id} className="dialog-card dialog-card--public">
                       {item.targetLanguage ? (
                         <LanguageFlag code={item.targetLanguage} size="lg" />
@@ -535,6 +577,10 @@ export function ExplorePage() {
                 </ul>
               </>
             )}
+
+            {langFilter && !folderId && shownFolders.length === 0 && shownLegacy.length === 0 && !(catalogEmpty && legacy.length === 0) ? (
+              <p className="muted">Auf {languageName(langFilter)} gibt es noch keine öffentlichen Filme.</p>
+            ) : null}
 
             {catalogEmpty && legacy.length === 0 && (
               <p className="muted">
