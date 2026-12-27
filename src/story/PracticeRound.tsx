@@ -9,6 +9,10 @@ import {
   type PracticeTask,
 } from '../../shared/practice'
 import type { DialogLine } from '../types'
+import { GameBar } from '../game/GameBar'
+import { Mascot } from '../game/Mascot'
+import { addAnswer, checkAchievements, finishRound, readGame, writeGame, type Achievement } from '../game/gameState'
+import { playAchievement, playCombo, playFanfare, playRight, playWrong } from '../game/sounds'
 
 type PracticeDialog = {
   targetLanguage?: string
@@ -206,6 +210,12 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
   const [answer, setAnswer] = useState<Answer>(null)
   const [results, setResults] = useState<boolean[]>([])
   const [showHelp, setShowHelp] = useState(false)
+  // Spiel: Serie richtiger Antworten, Punkte dieser Runde, Belohnung am Schluss.
+  const [combo, setCombo] = useState(0)
+  const [gain, setGain] = useState<{ xp: number; bonus: number; goal: boolean } | null>(null)
+  const [roundXp, setRoundXp] = useState(0)
+  const [reward, setReward] = useState<{ coins: number; streak: number; streakUp: boolean; usedFreeze: boolean; fresh: Achievement[] } | null>(null)
+  const [wearing, setWearing] = useState(() => readGame().wearing)
 
   const lines = practiceLines(dialog)
   const mastered = lines.filter((line) => isMastered(progress[line.id])).length
@@ -222,6 +232,23 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
     setAnswer(null)
     setResults([])
     setShowHelp(false)
+    setCombo(0)
+    setGain(null)
+    setRoundXp(0)
+    setReward(null)
+  }
+
+  const endRound = (allResults: boolean[]) => {
+    const right = allResults.filter(Boolean).length
+    const done = finishRound(readGame(), right, tasks.length)
+    const checked = checkAchievements(done.state)
+    writeGame(checked.state)
+    setWearing(checked.state.wearing)
+    setReward({ coins: done.coins, streak: checked.state.streak, streakUp: done.streakUp, usedFreeze: done.usedFreeze, fresh: checked.fresh })
+    if (!checked.state.muted) {
+      playFanfare()
+      if (checked.fresh.length) window.setTimeout(playAchievement, 700)
+    }
   }
 
   if (at >= tasks.length) {
@@ -229,6 +256,34 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
     const missed = tasks.filter((_, index) => results[index] === false)
     return (
       <div className="practice-done">
+        <GameBar lang={dialog.targetLanguage} />
+        <div className="game-reward">
+          <Mascot lang={dialog.targetLanguage} mood={right >= tasks.length * 0.7 ? 'cheer' : 'happy'} wearing={wearing} size={130} />
+          <div className="game-reward-stats">
+            <span className="game-chip">⭐ +{roundXp}</span>
+            {reward ? <span className="game-chip">🪙 +{reward.coins}</span> : null}
+            {reward ? (
+              <span className={`game-chip${reward.streakUp ? ' is-hot' : ''}`}>
+                🔥 {reward.streak} {reward.streak === 1 ? 'Tag' : 'Tage'}
+                {reward.usedFreeze ? ' 🧊' : ''}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        {reward?.fresh.length ? (
+          <ul className="game-fresh">
+            {reward.fresh.map((a) => (
+              <li key={a.id}>
+                <span className="game-prize-icon">{a.icon}</span>
+                <span>
+                  <strong>Neuer Erfolg: {a.title}</strong> · 🪙 +10
+                  <br />
+                  <span className="muted">{a.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <h2>
           {right} von {tasks.length} richtig {right === tasks.length ? '🎉' : right >= tasks.length * 0.7 ? '👍' : ''}
         </h2>
@@ -261,6 +316,19 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
   const onAnswer = (right: boolean) => {
     setAnswer({ right })
     setResults([...results, right])
+    const nextCombo = right ? combo + 1 : 0
+    setCombo(nextCombo)
+    const scored = addAnswer(readGame(), right, nextCombo)
+    const checked = checkAchievements(scored.state)
+    writeGame(checked.state)
+    setRoundXp(roundXp + scored.xp)
+    setGain(right ? { xp: scored.xp, bonus: scored.bonus, goal: scored.goalReached } : null)
+    if (!checked.state.muted) {
+      if (!right) playWrong()
+      else if (nextCombo >= 3) playCombo()
+      else playRight()
+      if (checked.fresh.length || scored.goalReached) window.setTimeout(playAchievement, 400)
+    }
     const next = markAnswer(progress, task.lineId, right)
     setProgress(next)
     saveProgress(storeKey, next)
@@ -268,6 +336,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
 
   return (
     <div className="practice-round">
+      <GameBar lang={dialog.targetLanguage} />
       <div className="practice-progress" aria-label={`Aufgabe ${at + 1} von ${tasks.length}`}>
         {tasks.map((item, index) => (
           <span
@@ -290,13 +359,22 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
       ) : null}
       {answer ? (
         <div className={`practice-feedback${answer.right ? ' is-right' : ' is-wrong'}`}>
+          <Mascot lang={dialog.targetLanguage} mood={answer.right ? (combo >= 3 ? 'cheer' : 'happy') : 'sad'} wearing={wearing} size={64} />
           <strong>{answer.right ? 'Richtig!' : 'Noch nicht.'}</strong>
+          {gain ? (
+            <span className="game-gain" key={`${at}-gain`}>
+              +{gain.xp} ⭐{gain.bonus ? ` · Serie ×${combo}!` : ''}
+              {gain.goal ? ' · 🎯 Tagesziel geschafft! 🪙 +15' : ''}
+            </span>
+          ) : null}
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => {
+              if (at + 1 >= tasks.length) endRound(results)
               setAt(at + 1)
               setAnswer(null)
+              setGain(null)
               setShowHelp(false)
             }}
           >
