@@ -5,6 +5,7 @@
 import { chatJson } from './ai.js'
 import { getDialog, type UserProfile } from './firestore.js'
 import { seriesContextFor } from './series-bible.js'
+import { readAbnahmeSaved } from './film-abnahme-store.js'
 import { boardOf, storyWorkflow } from '../shared/film-workflow.js'
 import { closeUpsOf, figureLinesOf } from '../shared/film-close-ups.js'
 import { stageSceneGroups } from '../shared/film-stage-scene.js'
@@ -121,6 +122,22 @@ export async function askDaron(
       if (series) {
         context += `\nDer Film ist eine Folge der Serie «${series.name}» (${series.otherEpisodes} weitere Folgen).`
         if (series.bible) context += `\nAnfang der Serienbibel:\n${series.bible.slice(0, 1500)}`
+      }
+      const abnahme = await readAbnahmeSaved(dialog.id).catch(() => null)
+      if (abnahme) {
+        const open = abnahme.report.findings.filter((f) => !abnahme.done.includes(f.id))
+        const when = new Date(abnahme.at).toLocaleString('de-CH', { timeZone: 'Europe/Zurich', dateStyle: 'short', timeStyle: 'short' })
+        context += `\nLetzte Abnahme von Leo (${when}): ${abnahme.report.findings.length} Punkte, davon ${open.length} offen. Fazit: ${abnahme.report.summary.slice(0, 400)}`
+        if (open.length) {
+          context += `\nOffene Punkte (wenn die Lehrperson danach fragt, zähle sie ihr hier im Chat auf):`
+          open.slice(0, 20).forEach((f, i) => {
+            const where = [f.scene, f.lineNos.length ? `Zeile ${f.lineNos.join(', ')}` : ''].filter(Boolean).join(' · ')
+            const fix = f.plan || f.fix || ''
+            context += `\n${i + 1}. [${f.kind}${f.important ? ', wichtig' : ''}${where ? `, ${where}` : ''}] ${f.problem.replace(/\s+/g, ' ').slice(0, 260)}${fix ? ` Vorschlag: ${String(fix).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`
+          })
+        }
+      } else {
+        context += '\nLeo hat diese Folge noch nicht abgenommen (oder nur in einem anderen Browser, vor dem Speichern beim Film).'
       }
     }
   }
