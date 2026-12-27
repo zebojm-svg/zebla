@@ -15,6 +15,7 @@ import { needsRomanization, inferDialogLineKind } from '../../shared/types'
 import { lineSpeechText } from '../../shared/line-speech'
 import { stageSceneGroups } from '../../shared/film-stage-scene'
 import { abnahmeRappen } from '../../shared/film-abnahme'
+import { writeAbnahme } from './abnahmeStore'
 import { filmLineSlides } from '../../shared/film-slides'
 import { PRICE_RAPPEN, addRappen, timesPrice } from '../../shared/price-table'
 import { DEFAULT_STORY_ART_STYLE, isStoryArtStyleId } from '../../shared/story-art-styles'
@@ -267,6 +268,8 @@ export async function runProd(dialog: Dialog, budgetRappen: number, t: T): Promi
       } else if (step.id === 'review') {
         onStep('Leo schaut den ganzen Film an …')
         const { report } = await api.ai.filmAbnahme(d.id)
+        // Befunde dort ablegen, wo der Tab Abnahme sie liest.
+        writeAbnahme(d.id, { report, done: [], at: Date.now() })
         const real = report.costRappen || work.rappen
         save({ findings: report.findings.length, spentRappen: Math.round((state.spentRappen - work.rappen + real) * 10) / 10, done: [...state.done, step.id] })
         continue

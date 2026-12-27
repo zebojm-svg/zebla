@@ -1,3 +1,4 @@
+import { readAbnahme, writeAbnahme, type AbnahmeStored } from './abnahmeStore'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
@@ -20,7 +21,6 @@ import {
   type AbnahmeKind,
   type AbnahmeLineFix,
   type AbnahmeReply,
-  type AbnahmeReport,
 } from '../../shared/film-abnahme'
 import { normalizeFilmStoryboard, type FilmStoryboard } from '../../shared/film-storyboard'
 import { appendBibleNote, SERIES_BIBLE_UPDATE_RAPPEN } from '../../shared/series-bible'
@@ -37,29 +37,9 @@ function nowMs() {
   return Date.now()
 }
 
-function storeKey(id: string) {
-  return `zebla.abnahme.${id}`
-}
-
-type Stored = { report: AbnahmeReport; done: string[]; at: number }
-
-function readStored(id: string): Stored | null {
-  try {
-    const raw = window.localStorage.getItem(storeKey(id))
-    return raw ? (JSON.parse(raw) as Stored) : null
-  } catch {
-    return null
-  }
-}
-
-function writeStored(id: string, value: Stored | null) {
-  try {
-    if (value) window.localStorage.setItem(storeKey(id), JSON.stringify(value))
-    else window.localStorage.removeItem(storeKey(id))
-  } catch {
-    /* Speicher voll oder gesperrt */
-  }
-}
+type Stored = AbnahmeStored
+const readStored = readAbnahme
+const writeStored = writeAbnahme
 
 /**
  * Tab «Abnahme»: Die Regie schaut den ganzen Film an und listet, was hakt.
