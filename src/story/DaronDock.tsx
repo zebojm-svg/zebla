@@ -121,7 +121,7 @@ export function DaronDock() {
   const [prodOpen, setProdOpen] = useState(false)
   const tx = (key: Parameters<typeof teamText>[1], vars?: Record<string, string>) => teamText(lang, key, vars)
   const daron = teamMember('daron')
-  const { dialogId, tab } = filmTabFromPath(location.pathname)
+  const { dialogId, tab } = filmTabFromPath(location.pathname, location.search)
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight })

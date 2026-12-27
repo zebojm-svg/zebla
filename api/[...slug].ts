@@ -183,6 +183,7 @@ import { applyFilmScenePlan, readFilmScenePlan, saveFilmScenePlan } from '../lib
 import { fixFilmBrief, noteIntoGroundBrief, writeFilmDrehbuch } from '../lib/film-drehbuch.js'
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { markRegieFindingDone, planRegieFix, runRegieStep, settleRegiePicture } from '../lib/film-regie-fix.js'
+import { writeEpisodeScript } from '../lib/film-lina-script.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import { markPicturesFit, applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
 import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abnahme-store.js'
@@ -2030,6 +2031,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const result = await resetFilmStoryboardFromDialog(dialogId.trim(), user.uid, profile)
       res.json(result)
+      return
+    }
+
+    if (route === 'film-lina-script' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await gateAi(user.uid)
+      const { dialogId, idea } = req.body as { dialogId?: string; idea?: string }
+      if (!dialogId?.trim()) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      try {
+        res.json(await writeEpisodeScript(dialogId.trim(), user.uid, typeof idea === 'string' ? idea : ''))
+      } catch (err) {
+        sendError(res, err)
+      }
       return
     }
 
