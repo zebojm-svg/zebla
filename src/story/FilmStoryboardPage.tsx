@@ -34,7 +34,6 @@ import { stageCatalog } from '../../shared/film-stage-places'
 import { scenePlanRows, type ScenePlanRow } from '../../shared/film-stage-plan'
 import { FilmScenePlan } from './FilmScenePlan'
 import { FilmMimicAll } from './FilmMimicAll'
-import { scenesNeedingMimic } from './filmMimicRun'
 import { moodForScene } from '../../shared/film-scene-foley'
 import { musicMoodLabel } from '../../shared/sound-library'
 import { FilmDetails } from './FilmDetails'
@@ -49,9 +48,7 @@ import { FilmEvening } from './FilmEvening'
 import { FilmRegieReport } from './FilmRegieReport'
 import { FilmGuide } from './FilmGuide'
 import { FilmViewsAll } from './FilmViewsAll'
-import { livingJobsOpen, storyWorkflow } from '../../shared/film-workflow'
-import { wideLivingJobs } from '../../shared/film-wide-living'
-import { speakerWorkByScene } from '../../shared/film-speaker-shots'
+import { storyWorkflow } from '../../shared/film-workflow'
 import { StoryMetaSheet } from './StoryMetaSheet'
 import { scenePictureStatus } from '../../shared/film-workflow'
 import { normalizeStoryMeta } from '../../shared/story-project'
@@ -636,7 +633,7 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
               onBusy={setBusy}
               onUpdated={apply}
             />
-          ) : view === 'mimic' && board && (scenesNeedingMimic(dialog, board).length || livingJobsOpen(dialog, board).length || wideLivingJobs(dialog, board).length || speakerWorkByScene(dialog, board).length) ? (
+          ) : view === 'mimic' && board ? (
             <FilmMimicAll dialog={dialog} board={board} disabled={locked} onBusy={setBusy} onUpdated={apply} />
           ) : null
         }
