@@ -8473,6 +8473,23 @@ html[dir='rtl'] .slideshow-topbar {
 .daron-button { width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 3px solid var(--surface); padding: 0; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); background: var(--surface); overflow: hidden; }
 .daron-button img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .daron-dock.is-open .daron-button { border-color: var(--accent); }
+/* Daron hat einen Tipp: er leuchtet, daneben eine Sprechblase. */
+.daron-button.has-tip { border-color: var(--accent); animation: daron-glow 1.8s ease-in-out infinite; }
+@keyframes daron-glow {
+  0%, 100% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22), 0 0 0 0 rgba(255, 196, 0, 0.7); }
+  50% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22), 0 0 0 10px rgba(255, 196, 0, 0); }
+}
+.daron-tip { width: min(19rem, calc(100vw - 6rem)); background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; padding: 0.6rem 0.75rem; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2); font-size: 0.9rem; line-height: 1.4; }
+.daron-tip strong { color: var(--text-h); display: block; margin-bottom: 0.2rem; }
+.daron-tip p { margin: 0 0 0.45rem; color: var(--text-h); }
+.daron-tip-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+/* Daron zeigt auf eine Stelle der Seite. */
+.daron-spot { outline: 3px solid #ffc400 !important; outline-offset: 3px; border-radius: 8px; animation: daron-spot 1.1s ease-in-out 5; }
+@keyframes daron-spot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 196, 0, 0.8); }
+  50% { box-shadow: 0 0 0 12px rgba(255, 196, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .daron-button.has-tip, .daron-spot { animation: none; } }
 .daron-panel { width: min(23rem, calc(100vw - 1.8rem)); height: min(30rem, calc(100vh - 6rem)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; overflow: hidden; }
 .daron-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border); }
 .daron-head img { width: 2.3rem; height: 2.3rem; border-radius: 50%; object-fit: cover; }

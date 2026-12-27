@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { sendDaronSignal } from './daronSignals'
 import { useI18n } from '../i18n/I18nContext'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -73,6 +74,8 @@ export function RegiePendingChoice({ dialog, board, target, onUpdated, onKept, o
       const result = await api.ai.filmRegieSettle(dialog.id, target, keep)
       onUpdated(result.dialog, result.board)
       if (keep) onKept?.()
+      // Verworfen: Daron zählt mit, ob dasselbe Bild immer wieder nicht klappt.
+      else sendDaronSignal({ kind: 'verworfen', dialogId: dialog.id, key: JSON.stringify(target) })
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
     } finally {

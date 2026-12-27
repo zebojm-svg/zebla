@@ -918,7 +918,7 @@ function GroupCard({ dialog, board, onDialog, slides, pictures, item, order, onO
           </button>
         </div>
       ) : (
-        <div className="slide-stepper-ask">
+        <div className="slide-stepper-ask" data-daron="regie-feld">
           <label className="slide-stepper-hint">
             <span className="muted">
               Was stimmt nicht? Text, Übersetzung, Ton oder Bild. Du kannst andere Bilder mit Nummer nennen («wie Bild 38») oder ein Bild

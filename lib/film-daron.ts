@@ -11,6 +11,7 @@ import { closeUpsOf, figureLinesOf } from '../shared/film-close-ups.js'
 import { stageSceneGroups } from '../shared/film-stage-scene.js'
 import { filmLineNumbers, filmLineSlides } from '../shared/film-slides.js'
 import { lineStoryText } from '../shared/film-dialog-native.js'
+import { DARON_SPOTS, isDaronSpot } from '../shared/daron-spots.js'
 import { cleanAuftrag, DARON_TABS, TEAM, type DaronAnswer, type DaronMessage, type FilmTab } from '../shared/film-team.js'
 import { languageName } from '../shared/types.js'
 import type { Dialog } from '../shared/types.js'
@@ -53,7 +54,9 @@ Regeln:
   - {"art":"produktion"}: Du machst den Film selbst fertig: Übersetzung (Maya), Orte, Figuren und Grundbilder (Kira), Nahaufnahmen (Kira), Stimmen (Noah), Abnahme (Leo), nacheinander, mit einem Kontingent, das die Lehrperson dir gibt. Nimm das, wenn sie will, dass das Team den Film (oder alles, was noch fehlt) selbständig fertig macht. Voraussetzung: Der Film hat schon Zeilen.
   Nur ein Auftrag pro Antwort. Betrifft der Wunsch mehrere Bilder, nimm das erste Bild und schreib im Text, für welche Bilder er gilt. Ist unklar, welches Bild gemeint ist, frag nach statt zu raten. Ohne offenen Film gibt es keinen Auftrag.
 - Passt ein Tab zur Antwort, gib ihn in "oeffnen" an (einer von: ${DARON_TABS.join(', ')}), sonst lass das Feld weg. Bei einem Auftrag braucht es kein "oeffnen".
-Antworte nur als JSON: {"antwort": "…", "oeffnen": "tab", "auftrag": {…}}.`
+- Du bist der gute Freund der Lehrperson: Merkst du, dass ein Weg in eine Sackgasse führt (dasselbe Bild immer wieder ändern lassen, teure Wege wie «Lebendig» statt Nahaufnahmen, ein Schritt vor dem anderen, der noch fehlt), sag es freundlich und nenne den kürzeren Weg.
+- Hilft es, auf eine Stelle der Seite zu zeigen, gib sie in "zeige" an. Daron scrollt dorthin und lässt sie leuchten. Mögliche Stellen: ${Object.entries(DARON_SPOTS).map(([key, what]) => `${key} = ${what}`).join('; ')}. Ist die Stelle in einem anderen Tab, gib auch "oeffnen" an.
+Antworte nur als JSON: {"antwort": "…", "oeffnen": "tab", "zeige": "stelle", "auftrag": {…}}.`
 
 function filmState(dialog: Dialog): string {
   const lines = (dialog.sections ?? []).reduce((n, s) => n + (s.lines?.length ?? 0), 0)
@@ -165,7 +168,7 @@ export async function askDaron(
   const code = (input.lang || 'de').slice(0, 2)
   if (code !== 'de') context += `\nSprache der Oberfläche: ${languageName(code)}. Antworte in dieser Sprache, ausser die Frage ist deutlich in einer anderen Sprache gestellt.`
   const chat = messages.map((m) => `${m.from === 'me' ? 'Lehrperson' : 'Daron'}: ${m.text.trim().slice(0, 1500)}`).join('\n')
-  const raw = await chatJson<{ antwort?: string; oeffnen?: string; auftrag?: unknown }>(SYSTEM, `${context}\n\nGespräch:\n${chat}`, {
+  const raw = await chatJson<{ antwort?: string; oeffnen?: string; zeige?: string; auftrag?: unknown }>(SYSTEM, `${context}\n\nGespräch:\n${chat}`, {
     temperature: 0.4,
     timeoutMs: 40_000,
   })
@@ -176,5 +179,10 @@ export async function askDaron(
   const answer: DaronAnswer = { antwort }
   if (oeffnen && !auftrag) answer.oeffnen = oeffnen
   if (auftrag) answer.auftrag = auftrag
+  if (isDaronSpot(raw.zeige)) {
+    answer.zeige = raw.zeige
+    // Für das Zeigen auf einem anderen Tab braucht es den Tab auch neben einem Auftrag nicht: Auftrag geht vor.
+    if (!auftrag && oeffnen) answer.oeffnen = oeffnen
+  }
   return answer
 }

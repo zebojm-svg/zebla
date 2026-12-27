@@ -217,6 +217,7 @@ export function FilmMimicAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
         <button
           type="button"
           className="btn btn-primary film-next-btn"
+          data-daron="nahaufnahmen-alle"
           disabled={disabled || Boolean(running)}
           onClick={() => void speakAll()}
         >

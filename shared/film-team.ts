@@ -120,6 +120,8 @@ export type DaronAnswer = {
   /** Ein Tab, den Daron zum Öffnen vorschlägt. */
   oeffnen?: FilmTab
   auftrag?: DaronAuftrag
+  /** Eine Stelle auf der Seite, auf die Daron zeigt (siehe shared/daron-spots). */
+  zeige?: string
 }
 
 /** Liest einen Auftrag aus der Antwort der KI; Unbrauchbares fällt weg. */

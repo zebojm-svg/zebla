@@ -266,6 +266,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
         key={step.id}
         to={href(step.id)}
         className={`film-rail-step${isActive ? ' is-active' : ''}`}
+        data-daron={`tab-${step.id}`}
         title={step.title}
         aria-current={isActive ? 'page' : undefined}
       >
@@ -329,7 +330,7 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
         <span className="film-rail-gap" />
         {dialogId ? (
           canPlay ? (
-            <Link to={`/dialog/${dialogId}/slideshow`} className="film-rail-step film-nav-play" title={playTitle} aria-label={playTitle}>
+            <Link to={`/dialog/${dialogId}/slideshow`} data-daron="abspielen" className="film-rail-step film-nav-play" title={playTitle} aria-label={playTitle}>
               <StoryPictogram name="play" />
               <span className="film-rail-caption">{t('chrome.play')}</span>
             </Link>
