@@ -3,6 +3,7 @@ import { FilmSlideStepper } from './FilmSlideStepper'
 import { FilmWorkspace } from './FilmWorkspace'
 import { filmSlides } from '../../shared/film-slides'
 import { Link, useParams } from 'react-router-dom'
+import { useFilmUpdates } from './useFilmUpdates'
 import { api } from '../api/client'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
@@ -433,6 +434,11 @@ export function FilmStoryboardPage({ view = 'pictures' }: { view?: 'pictures' | 
     }, 100)
     return () => window.clearTimeout(timer)
   }, [view, boardLoaded])
+
+  useFilmUpdates(id, (d, b) => {
+    if (b) apply(d, b)
+    else setDialog(d)
+  })
 
   const apply = (d: Dialog, b: FilmStoryboard) => {
     setDialog(d)

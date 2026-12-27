@@ -17,6 +17,8 @@ import {
   type FilmTab,
 } from '../../shared/film-team'
 import { putDaronOrder } from './daronOrders'
+import { DaronProduction } from './DaronProduction'
+import { prodRunning } from './daronProdRun'
 import { openTeamIntro, teamLangFor } from './teamIntroState'
 import { logProtokoll } from '../lib/protokoll'
 
@@ -65,6 +67,8 @@ export function DaronDock() {
   const { lang: uiLang } = useI18n()
   const lang = teamLangFor(uiLang)
   const [voice, setVoice] = useState(teamSoundOn)
+  // Die Produktions-Karte: über den Knopf, einen Auftrag von Daron, oder solange Daron arbeitet.
+  const [prodOpen, setProdOpen] = useState(false)
   const tx = (key: Parameters<typeof teamText>[1], vars?: Record<string, string>) => teamText(lang, key, vars)
   const daron = teamMember('daron')
   const { dialogId, tab } = filmTabFromPath(location.pathname)
@@ -77,6 +81,7 @@ export function DaronDock() {
     if (auftrag.art === 'hinweis') return tx('ui.orderHint', { name: teamMember(auftrag.an).name, n: String(auftrag.bild) })
     if (auftrag.art === 'pruefen') return tx('ui.orderCheck', { from: String(auftrag.von), to: String(auftrag.bis) })
     if (auftrag.art === 'nahaufnahmen') return tx('ui.orderClose')
+    if (auftrag.art === 'produktion') return tx('ui.orderProd')
     return tx(auftrag.an ? 'ui.orderLivingOn' : 'ui.orderLivingOff')
   }
 
@@ -85,6 +90,11 @@ export function DaronDock() {
     if (!dialogId) return
     logProtokoll('daron', `Auftrag ausgelöst: ${JSON.stringify(auftrag)}`)
     const markDone = () => setMessages((old) => old.map((m, j) => (j === index ? { ...m, erledigt: true } : m)))
+    if (auftrag.art === 'produktion') {
+      markDone()
+      setProdOpen(true)
+      return
+    }
     if (auftrag.art === 'lebendig') {
       try {
         await api.dialogs.update(dialogId, { livingOff: !auftrag.an })
@@ -203,11 +213,17 @@ export function DaronDock() {
               </div>
             ))}
             {busy ? <div className="daron-msg is-daron is-busy">…</div> : null}
+            {dialogId && (prodOpen || prodRunning() === dialogId) ? <DaronProduction dialogId={dialogId} tx={tx} /> : null}
           </div>
           <div className="daron-quick">
             {dialogId ? (
               <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void ask(tx('ui.quickNext'))}>
                 {tx('ui.quickNext')}
+              </button>
+            ) : null}
+            {dialogId ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProdOpen((v) => !v)}>
+                {tx('ui.quickProd')}
               </button>
             ) : null}
             <button

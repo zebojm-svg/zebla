@@ -109,6 +109,7 @@ export type DaronAuftrag =
   | { art: 'pruefen'; von: number; bis: number; text?: string }
   | { art: 'nahaufnahmen' }
   | { art: 'lebendig'; an: boolean }
+  | { art: 'produktion' }
 
 export type DaronAnswer = {
   antwort: string
@@ -137,6 +138,7 @@ export function cleanAuftrag(raw: unknown, slideCount: number): DaronAuftrag | u
   }
   if (a.art === 'nahaufnahmen') return { art: 'nahaufnahmen' }
   if (a.art === 'lebendig' && typeof a.an === 'boolean') return { art: 'lebendig', an: a.an }
+  if (a.art === 'produktion') return { art: 'produktion' }
   return undefined
 }
 
