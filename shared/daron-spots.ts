@@ -3,6 +3,7 @@
  * Die Beschreibung bekommt auch Daron im Chat, damit er nur Stellen nennt, die es gibt.
  */
 export const DARON_SPOTS = {
+  'lina-drehbuch': 'Tab Geschichte einer neuen Folge: Knopf «Lina schreibt das Drehbuch» (aus der Serienbibel)',
   'regie-feld': 'Feld «Was stimmt nicht?» der Regie beim gezeigten Bild (Dialog, Übersetzung, Bilder, Mimik, Audio)',
   'naechster-schritt': 'oben der Hinweis «Als Nächstes …» mit dem nächsten Schritt',
   'bilder-passen': 'Knopf «Bilder passen noch», wenn Zebla Bilder nach einer Textänderung für veraltet hält',

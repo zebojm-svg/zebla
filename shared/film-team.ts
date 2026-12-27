@@ -161,7 +161,12 @@ export function cleanAuftrag(raw: unknown, slideCount: number): DaronAuftrag | u
 export const DARON_COST_RAPPEN = 2
 
 /** Film und Tab aus dem Pfad, z. B. /dialog/abc/mimik → { dialogId: 'abc', tab: 'mimic' }. */
-export function filmTabFromPath(path: string): { dialogId?: string; tab?: FilmTab } {
+export function filmTabFromPath(path: string, search = ''): { dialogId?: string; tab?: FilmTab } {
+  // Neue Folge oder neuer Film: /create?id=… ist schon ein Film (Tab Geschichte).
+  if (/^\/create\b/.test(path)) {
+    const id = new URLSearchParams(search).get('id')
+    return id ? { dialogId: id, tab: 'story' } : {}
+  }
   const m = /^\/dialog\/([^/]+)(?:\/([^/]+))?/.exec(path)
   if (!m) return {}
   const sub = m[2] ?? ''

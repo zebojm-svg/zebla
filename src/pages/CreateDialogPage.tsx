@@ -12,6 +12,10 @@ import { parseScript, scriptToDialogParts } from '../../shared/film-script-impor
 import { placesFromSections } from '../../shared/film-stage-places'
 import { EPISODE_TITLE_END } from '../../shared/story-project'
 import { roomsForPlaces } from '../../shared/film-stage-rooms'
+import { CostConfirmDialog } from '../components/CostConfirmDialog'
+import { useCostConfirm } from '../hooks/useCostConfirm'
+import { LINA_SCRIPT_RAPPEN } from '../../shared/film-lina-script'
+import { formatCostAbout } from '../lib/costEstimates'
 
 /** Titel einer frisch angelegten Folge: das Drehbuch darf ihn ersetzen. */
 
@@ -39,6 +43,34 @@ export function CreateDialogPage() {
   const [booting, setBooting] = useState(!!urlId)
   const [error, setError] = useState('')
   const [saveStatus, setSaveStatus] = useState<FilmSaveStatus>('idle')
+  const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
+  const [linaBusy, setLinaBusy] = useState(false)
+  const [linaNote, setLinaNote] = useState('')
+  // Lina schreibt das Drehbuch aus der Serienbibel (und dem Text im Feld als Wunsch). Danach liest die Person und übernimmt.
+  const writeWithLina = async () => {
+    const id = dialogIdRef.current
+    if (!id || linaBusy) return
+    const ok = await confirmCost({
+      title: 'Lina schreibt das Drehbuch',
+      description: 'Lina liest die Serienbibel und die fertigen Folgen und schreibt daraus das Drehbuch dieser Folge. Was im Feld steht, nimmt sie als Wunsch dazu.',
+      items: [{ label: 'Drehbuch aus der Serienbibel', amount: formatCostAbout(LINA_SCRIPT_RAPPEN, t) }],
+      totalHint: formatCostAbout(LINA_SCRIPT_RAPPEN, t),
+    })
+    if (!ok) return
+    setLinaBusy(true)
+    setLinaNote('')
+    setError('')
+    try {
+      const { script, noteDe } = await api.ai.filmLinaScript(id, promptRef.current)
+      setDraftMode('script')
+      setFilmPrompt(script)
+      setLinaNote(noteDe || 'Lina hat das Drehbuch geschrieben. Lies es durch, ändere, was du willst, und klick dann «Drehbuch übernehmen».')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLinaBusy(false)
+    }
+  }
 
   const dialogIdRef = useRef<string | null>(urlId)
   const skipSaveRef = useRef(true)
@@ -438,7 +470,13 @@ export function CreateDialogPage() {
           </div>
         )}
 
+        {linaNote ? <p className="alert alert-info">{linaNote}</p> : null}
         <div className="button-row">
+          {dialogId ? (
+            <button type="button" className="btn btn-secondary" data-daron="lina-drehbuch" onClick={() => void writeWithLina()} disabled={linaBusy || loading || booting}>
+              {linaBusy ? 'Lina schreibt … (etwa eine Minute)' : `✍ Lina schreibt das Drehbuch · ca. ${Math.round(LINA_SCRIPT_RAPPEN)} Rp.`}
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn btn-primary"
@@ -457,6 +495,9 @@ export function CreateDialogPage() {
           </button>
           <FilmSaveStatusText status={saveStatus} />
         </div>
+        {costPending ? (
+          <CostConfirmDialog estimate={costPending.estimate} onConfirm={() => closeCost(true)} onCancel={() => closeCost(false)} />
+        ) : null}
       </section>
     </div>
   )
