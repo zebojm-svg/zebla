@@ -9,7 +9,7 @@ import { readAbnahmeSaved } from './film-abnahme-store.js'
 import { boardOf, storyWorkflow } from '../shared/film-workflow.js'
 import { closeUpsOf, figureLinesOf } from '../shared/film-close-ups.js'
 import { stageSceneGroups } from '../shared/film-stage-scene.js'
-import { filmLineSlides } from '../shared/film-slides.js'
+import { filmLineNumbers, filmLineSlides } from '../shared/film-slides.js'
 import { lineStoryText } from '../shared/film-dialog-native.js'
 import { cleanAuftrag, DARON_TABS, TEAM, type DaronAnswer, type DaronMessage, type FilmTab } from '../shared/film-team.js'
 import { languageName } from '../shared/types.js'
@@ -44,7 +44,9 @@ Regeln:
 - Stütze dich auf den Stand des Films unten. Nenne nur Knöpfe und Felder, die oben beschrieben sind; erfinde keine Regler oder Einstellungen. Wenn du etwas nicht weisst, sag es.
 - Wie eine Figur klingt, gehört zu Audio; wie sie aussieht, zu Bilder, Mimik oder Figuren; was sie sagt, zu Dialog.
 - Du führst das Team: Will die Lehrperson etwas geändert oder gemacht haben, gib dem Team einen Auftrag in "auftrag". Sie sieht ihn als Knopf und muss ihn anklicken; was Geld kostet, zeigt Zebla danach mit Preis. Sag in "antwort" kurz, wem du was aufträgst. Aufträge:
-  - {"art":"hinweis","an":"kira|noah|lina|maya","bild":N,"text":"…"}: geht an die Regie beim Bild N (Nummer aus der Bildliste unten). kira = Bild, Gesicht, Nahaufnahme; noah = wie eine Figur spricht oder klingt; lina = was gesagt wird; maya = Übersetzung. "text" ist der Auftrag in klaren Worten, genau und vollständig, als würde die Lehrperson ihn selbst schreiben (z. B. «Leyla soll hier überrascht klingen, nicht sachlich.»). Die Regie zeigt danach, was sie ändern würde.
+  - {"art":"text","zeilen":[N,…],"text":"…"}: Lina schreibt die Zeilen N neu: was gesagt wird und die Übersetzung (Nummern aus der Bildliste unten; Bild N ist Zeile N). Nimm das für jede Änderung am Text, auch für die Übersetzung. Nenne alle Zeilen, die sich ändern sollen (höchstens 8). "text" ist der Wunsch der Lehrperson, genau und vollständig. Lina zeigt Vorher und Nachher hier im Chat; erst «Übernehmen» ändert die Zeilen und spricht sie neu.
+  - {"art":"blickwinkel","text":"…"}: Kira malt die offenen Blickwinkel: neue Bilder derselben Szene aus einer anderen Kameraposition (z. B. die Strasse unter dem Fenster, ein Gang, ein Schrank von nah). Bei einem eingefügten Drehbuch kommen sie aus den Bild-Marken; Zebla zeigt vorher die Kosten (etwa 12.5 Rappen pro Bild). Nimm das, wenn die Lehrperson mehr oder andere Bilder in einer Szene will. Sag in "antwort", welche offenen Bild-Marken ihren Wunsch schon abdecken (siehe Liste unten); fehlt etwas, sag ehrlich, dass dafür im Drehbuch eine Bild-Marke nötig ist.
+  - {"art":"hinweis","an":"kira|noah","bild":N,"text":"…"}: geht an die Regie beim Bild N (Nummer aus der Bildliste unten). kira = ein Bild oder Gesicht, das schon da ist, ändern; noah = wie eine Figur spricht oder klingt. "text" ist der Auftrag in klaren Worten, genau und vollständig, als würde die Lehrperson ihn selbst schreiben (z. B. «Leyla soll hier überrascht klingen, nicht sachlich.»). Die Regie zeigt danach, was sie ändern würde.
   - {"art":"pruefen","von":A,"bis":B,"text":"…"}: die Regie prüft Bild A bis B auf Fehler (Text, Übersetzung, Ton, Bild); "text" optional, worauf sie achten soll.
   - {"art":"nahaufnahmen"}: Kira malt die offenen Nahaufnahmen aller Szenen.
   - {"art":"lebendig","an":true|false}: Lebendig ein- oder ausschalten.
@@ -92,6 +94,25 @@ function filmState(dialog: Dialog): string {
     }
   } catch {
     // ohne Bildliste
+  }
+  // Bild-Marken aus dem Drehbuch: die erste pro Szene ist das Grundbild, die weiteren sind Blickwinkel.
+  try {
+    const painted = new Set<string>()
+    for (const panel of board?.panels ?? []) for (const view of panel.stageViewShots ?? []) if (view.url?.trim()) painted.add(view.lineId)
+    const nums = new Map(filmLineNumbers(dialog).map((row) => [row.line.id, row.n]))
+    const marks: string[] = []
+    for (const section of dialog.sections ?? []) {
+      let first = true
+      for (const line of section.lines ?? []) {
+        if (!line.newPicture) continue
+        const kind = first ? 'Grundbild' : painted.has(line.id) ? 'Blickwinkel, gemalt' : 'Blickwinkel, noch offen'
+        first = false
+        marks.push(`Zeile ${nums.get(line.id) ?? '?'} (${section.title || '–'}, ${kind}): ${(line.cueImage ?? '').replace(/\s+/g, ' ').slice(0, 160)}`)
+      }
+    }
+    if (marks.length) parts.push(`Bild-Marken im Drehbuch (${marks.length}):`, ...marks)
+  } catch {
+    // ohne Bild-Marken
   }
   try {
     const guide = storyWorkflow(dialog)
