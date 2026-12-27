@@ -137,8 +137,11 @@ function defaultLabel(art: ViewArt, people: string[]): string {
   return `Von oben: ${who}`
 }
 
-/** Höchstens so viele Bild-Marken pro Szene werden zu Blickwinkeln (die erste ist das Grundbild). */
-export const SCRIPT_VIEWS_PER_SCENE = 5
+/**
+ * Höchstens so viele Bild-Marken pro Szene werden zu Blickwinkeln (die erste ist das Grundbild).
+ * Die Marken sind der Plan der Autorin: lieber alle malen als still welche weglassen.
+ */
+export const SCRIPT_VIEWS_PER_SCENE = 12
 
 type MarkerLine = { id: string; newPicture?: boolean; cueImage?: string }
 
