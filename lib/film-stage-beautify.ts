@@ -37,7 +37,7 @@ import {
 } from '../shared/film-stage-beautify.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
-import { appearanceForPaint, figureSourceKind, figureTemplateUrl } from '../shared/film-figure-card.js'
+import { appearanceForPaint, figureCardOf, figureSourceKind, figureTemplateUrl } from '../shared/film-figure-card.js'
 import { wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
@@ -227,9 +227,9 @@ async function renderStageMockup(
 export function peopleOnThisStage(
   panel: FilmStoryboardPanel,
   dialog?: Dialog,
-): { names: string[]; people: Array<{ url: string; name: string; colorName?: string }> } {
+): { names: string[]; people: Array<{ url: string; name: string; colorName?: string; clothing?: string }> } {
   const names: string[] = []
-  const people: Array<{ url: string; name: string; colorName?: string }> = []
+  const people: Array<{ url: string; name: string; colorName?: string; clothing?: string }> = []
   const seen = new Set<string>()
   for (const pl of panel.placements) {
     const name = pl.name.trim()
@@ -241,7 +241,9 @@ export function peopleOnThisStage(
     const colorName = wearColorName(dialog ? wearColorsFor(dialog, [name])[0]?.color : undefined)
     const animal = dialog ? isAnimalFigure(dialog, name) : false
     const fromCard = dialog ? figureSourceKind(dialog, name) === 'card' : false
+    const clothing = dialog ? figureCardOf(dialog.stageFigureCards, name)?.clothing?.trim() ?? '' : ''
     people.push({
+      ...(clothing ? { clothing } : {}),
       url,
       name,
       ...(colorName ? { colorName } : {}),

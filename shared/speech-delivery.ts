@@ -60,8 +60,19 @@ export function sameDelivery(a: SpeechDelivery | null | undefined, b: SpeechDeli
   )
 }
 
+/**
+ * Lernende brauchen Zeit: Für Anfänger (A1–A2, Kinder oder ohne Niveau) spricht jede Stimme etwas langsamer.
+ * ElevenLabs erlaubt 0.7 bis 1.2; darunter klingt es nicht mehr natürlich.
+ */
+export function learnerPace(level?: string | null): number {
+  const lv = (level ?? '').trim().toUpperCase()
+  if (!lv || lv.startsWith('A') || lv === 'KINDER') return 0.88
+  if (lv.startsWith('B1')) return 0.94
+  return 1
+}
+
 /** Einstellungen für ElevenLabs. */
-export function deliveryVoiceSettings(line: { speechDelivery?: SpeechDelivery | null; thought?: boolean }): {
+export function deliveryVoiceSettings(line: { speechDelivery?: SpeechDelivery | null; thought?: boolean; pace?: number }): {
   stability: number
   similarity_boost: number
   style: number
@@ -74,7 +85,7 @@ export function deliveryVoiceSettings(line: { speechDelivery?: SpeechDelivery | 
     stability: base.stability,
     similarity_boost: 0.75,
     style: base.style,
-    speed: base.speed,
+    speed: Math.round(Math.max(0.7, Math.min(1.2, base.speed * (line.pace ?? 1))) * 100) / 100,
     use_speaker_boost: true,
   }
 }

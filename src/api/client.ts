@@ -1669,6 +1669,8 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmEpisodeClothing: (dialogId: string) =>
+      request<{ dialog: import('../types').Dialog; changes: Array<{ name: string; before: string; clothing: string }> }>('/film-episode-clothing', { method: 'POST', body: JSON.stringify({ dialogId }) }),
     filmLinaScript: (dialogId: string, idea: string) =>
       request<{ script: string; noteDe?: string }>('/film-lina-script', { method: 'POST', body: JSON.stringify({ dialogId, idea }) }, IMAGE_CLIENT_TIMEOUT_MS),
     filmPicturesFit: (dialogId: string, lineIds: string[]) =>

@@ -14,7 +14,7 @@ import { sceneRows } from './film-moves.js'
 import type { UserProfile } from './firestore.js'
 import { watchBase } from '../shared/film-stage-scene.js'
 import { drawnRoomRef } from '../shared/film-stage-rooms.js'
-import { appearanceForPaint, figureTemplateUrl } from '../shared/film-figure-card.js'
+import { appearanceForPaint, figureCardOf, figureTemplateUrl } from '../shared/film-figure-card.js'
 import { sameFigureName } from '../shared/film-figure-sheet.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import type { CloseUp } from '../shared/film-close-ups.js'
@@ -117,7 +117,7 @@ async function checkCloseUp(image: Buffer, figur: string): Promise<{ ok: boolean
     const small = (await sharp(image).resize(800).jpeg({ quality: 80 }).toBuffer()).toString('base64')
     const raw = await chatJsonWithImages<{ ok?: boolean; warum?: string }>(
       'Du prüfst Bilder für einen Zeichentrickfilm. Nur JSON.',
-      `Prüfe: 1. Ist genau eine Person zu sehen (${figur}), ohne Teile anderer Personen (Arme, Beine)? 2. Ist der Hintergrund ganz verschwommen, ohne scharfe Möbel, Tafel oder Personen? 3. Kein Text im Bild? ok nur wenn alles ja. Antworte nur mit JSON: {"ok":true,"warum":""}`,
+      `Prüfe: 1. Ist genau eine Person zu sehen (${figur}), ohne Teile anderer Personen? 2. Ist es eine Nahaufnahme von Kopf und Schultern, ohne Beine, Füsse oder Schuhe irgendwo im Bild (auch nicht verschwommen oder schwebend)? 3. Ist der Hintergrund ganz verschwommen, ohne scharfe Möbel, Tafel oder Personen? 4. Kein Text im Bild? ok nur wenn alles ja. Antworte nur mit JSON: {"ok":true,"warum":""}`,
       [{ mimeType: 'image/jpeg', data: small }],
       { temperature: 0, timeoutMs: 60_000 },
     )
@@ -138,7 +138,12 @@ export async function paintCloseUpImage(
   const card = cardUrl ? await fetchImageBuffer(cardUrl, 20_000) : null
   if (!card) return { image: null, warum: `Für ${closeUp.figur} gibt es keine Figurenkarte.` }
   const look = appearanceForPaint(dialog, closeUp.figur)
-  const prompt = `The first picture is the finished background: keep it exactly as it is, fully blurred. Paint ${closeUp.figur} (character sheet: second picture) in front of it as a close-up, head and shoulders, slightly turned. ${face ? 'Use the drawing style, line work and colouring of the third picture (only a style sample, do not copy anything from it). ' : ''}Keep face, age, hair and clothes as on the sheet. ${look ? `Look: ${look}.` : ''} Facial expression, strongly exaggerated like in an animated cartoon, but friendly and likeable: ${closeUp.prompt} Only this one person in the whole picture, no parts of other people. No sharp room, no furniture. No text.`
+  const clothing = figureCardOf(dialog.stageFigureCards, closeUp.figur)?.clothing?.trim() ?? ''
+  // Die Kleidung dieser Folge gilt vor den Kleidern auf der Figurenkarte (Jonas: jede Folge ein anderes Shirt).
+  const wear = clothing
+    ? `Keep face, age and hair as on the sheet, but NOT its clothes: in this episode ${closeUp.figur} wears ${clothing}. `
+    : 'Keep face, age, hair and clothes as on the sheet. '
+  const prompt = `The first picture is the finished background: keep it exactly as it is, fully blurred. Paint ${closeUp.figur} (character sheet: second picture) in front of it as a close-up, head and shoulders only, slightly turned. ${face ? 'Use the drawing style, line work and colouring of the third picture (only a style sample, do not copy anything from it). ' : ''}${wear}${look ? `Look: ${look}.` : ''} Facial expression, strongly exaggerated like in an animated cartoon, but friendly and likeable: ${closeUp.prompt} Only this one person in the whole picture, no parts of other people. The blurred background must not show any people, legs, feet, shoes or hands: paint over them with the blurred colours of the room. No sharp room, no furniture. No text.`
   const parts = [
     { text: prompt },
     { inlineData: { mimeType: 'image/png', data: background.toString('base64') } },

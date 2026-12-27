@@ -135,8 +135,12 @@ export function appearanceForPaint(dialog: CardDialog, name: string): string {
   return look
 }
 
-export function characterCardPreface(name: string, colorName?: string): string {
+export function characterCardPreface(name: string, colorName?: string, clothing?: string): string {
   const who = colorName?.trim() ? `the ${colorName.trim()} figure` : 'the figure'
+  const wear = clothing?.trim()
+  if (wear) {
+    return `Character card for ${name.trim()} (${who}): use ONLY face, hair, skin and body of this person. NOT the clothes on the card: in this episode ${name.trim()} wears ${wear}. Ignore the background and any extra views. Pose in the scene as described, not as on the card.`
+  }
   return `Character card for ${name.trim()} (${who}): use ONLY the look of this person (face, hair, skin, clothes). Ignore the background and any extra views. Pose in the scene as described, not as on the card.`
 }
 

@@ -71,14 +71,14 @@ function cleanUrl(url: string | undefined): string {
   return url?.trim() ?? ''
 }
 
-export type BeautifyPersonRef = { url: string; name: string; colorName?: string; animal?: boolean; fromCard?: boolean }
+export type BeautifyPersonRef = { url: string; name: string; colorName?: string; animal?: boolean; fromCard?: boolean; clothing?: string }
 
 const ANIMAL_SMALL_LINE =
   'This animal is small, at the people\'s feet. Use only its look. Ignore the sheet layout.'
 
 function personPreface(person: BeautifyPersonRef): string {
   return person.fromCard
-    ? characterCardPreface(person.name, person.colorName)
+    ? characterCardPreface(person.name, person.colorName, person.clothing)
     : characterSheetPreface(person.name, person.colorName)
 }
 
