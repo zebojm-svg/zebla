@@ -970,14 +970,27 @@ export function SlideshowPage() {
         ? spokenLineId
         : shownLines[0]?.id
   // Nahaufnahme: Spricht eine Figur, zeigt der Film sie nah; sonst das Bild der Zeile.
-  const closeUp = closeUpForLine(board, playingPictures ? spokenLineId || shotLineId : shotLineId)
+  const closeLineId = playingPictures ? spokenLineId || shotLineId : shotLineId
+  const linePicture =
+    dialog && board && picture && shotLineId
+      ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), shotLineId)
+      : null
+  // Ein eigenes Regie-Bild (z. B. ganz dunkel, nur Augen) gilt über alle seine Zeilen: keine Nahaufnahme darüber.
+  const closeLinePicture =
+    dialog && board && picture && closeLineId && closeLineId !== shotLineId && shownLines.some((line) => line.id === closeLineId)
+      ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), closeLineId)
+      : linePicture
+  const onOwnCopy =
+    !!closeLinePicture?.url &&
+    (board?.panels ?? []).some((panel) =>
+      (panel.stageViewShots ?? []).some((view) => view.copy && !view.failed && view.url?.trim() === closeLinePicture.url),
+    )
+  const closeUp = onOwnCopy ? undefined : closeUpForLine(board, closeLineId)
   const shownPicture: WatchStill | null =
     dialog && board && picture
       ? closeUp
         ? closeUpStill(closeUp)
-        : shotLineId
-          ? watchPictureOnLine(dialog, board, picture, shownLines.map((line) => line.id), shotLineId)
-          : (shots.get(picture.id) ?? pictureShot(picture, board, dialog))
+        : linePicture ?? (shots.get(picture.id) ?? pictureShot(picture, board, dialog))
       : null
   const mimicFace =
     shownPicture?.frame.kind === 'mimik'
