@@ -101,7 +101,37 @@ export type WatchStill = {
   motion?: WatchMotion
 }
 
+/** Was Gruppen und Posen bestimmt. Ändert sich eins davon, wird neu gerechnet. */
+function sceneInputs(dialog: SceneDialog, board: FilmStoryboard): unknown[] {
+  const d = dialog as unknown as Record<string, unknown>
+  return [d.id, d.sections, d.filmInventory, d.stageFigures, d.stagePlaces, d.stageScenePlan, board.panels, board.panels.length, board.scenes]
+}
+
+function sameInputs(a: unknown[], b: unknown[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index])
+}
+
+const groupMemory = new WeakMap<object, WeakMap<object, { inputs: unknown[]; groups: StageSceneGroup[] }>>()
+
+/**
+ * Szenen nach Ort. Bilder-Seite und Abspielen fragen das pro Zeile viele Male ab;
+ * ohne Zwischenspeicher dauerte das bei Folge 3 (75 Zeilen) etwa 3 Sekunden pro Durchgang.
+ */
 export function stageSceneGroups(dialog: SceneDialog, board: FilmStoryboard): StageSceneGroup[] {
+  const inputs = sceneInputs(dialog, board)
+  let byBoard = groupMemory.get(dialog)
+  const kept = byBoard?.get(board)
+  if (kept && sameInputs(kept.inputs, inputs)) return kept.groups.map((group) => ({ ...group, panelIds: [...group.panelIds] }))
+  const groups = stageSceneGroupsFresh(dialog, board)
+  if (!byBoard) {
+    byBoard = new WeakMap()
+    groupMemory.set(dialog, byBoard)
+  }
+  byBoard.set(board, { inputs, groups })
+  return groups.map((group) => ({ ...group, panelIds: [...group.panelIds] }))
+}
+
+function stageSceneGroupsFresh(dialog: SceneDialog, board: FilmStoryboard): StageSceneGroup[] {
   const places = stageCatalog(dialog)
   const rows = scenePlanRows(dialog, board).rows
   const groups: StageSceneGroup[] = []
@@ -1346,7 +1376,33 @@ function planPeopleOf(dialog: SceneDialog, board: FilmStoryboard, panelId: strin
     .filter(Boolean)
 }
 
-function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel) {
+const suggestMemory = new WeakMap<object, WeakMap<object, { inputs: unknown[]; byGroup: Map<string, Map<string, FrameHint>> }>>()
+
+/** Der Kamera-Vorschlag gilt für die ganze Szene: einmal pro Szene rechnen, nicht pro Zeile. */
+function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): FrameHint {
+  const { group } = poseOf(dialog, board, panel)
+  const ids = group?.panelIds ?? [panel.id]
+  const inputs = sceneInputs(dialog, board)
+  let byBoard = suggestMemory.get(dialog)
+  let kept = byBoard?.get(board)
+  if (!kept || !sameInputs(kept.inputs, inputs)) {
+    kept = { inputs, byGroup: new Map() }
+    if (!byBoard) {
+      byBoard = new WeakMap()
+      suggestMemory.set(dialog, byBoard)
+    }
+    byBoard.set(board, kept)
+  }
+  const key = ids.join('|')
+  let frames = kept.byGroup.get(key)
+  if (!frames) {
+    frames = suggestionForScene(dialog, board, panel)
+    kept.byGroup.set(key, frames)
+  }
+  return frames.get(panel.id) ?? { kind: 'totale' }
+}
+
+function suggestionForScene(dialog: SceneDialog, board: FilmStoryboard, panel: FilmStoryboardPanel): Map<string, FrameHint> {
   const { group, master } = poseOf(dialog, board, panel)
   const ids = group?.panelIds ?? [panel.id]
   const plan = scenePlanRows(dialog, board)
@@ -1398,16 +1454,12 @@ function suggestionFor(dialog: SceneDialog, board: FilmStoryboard, panel: FilmSt
     ? (master?.stageShoulderShots ?? []).filter((shot) => shot.url?.trim()).map((shot) => shot.faceName)
     : []
   const mimicReady = (master?.stageMimicShots ?? []).some((shot) => shot.url?.trim())
-  return (
-    suggestFramesForScene({
-      panels: described.map(({ hand: _hand, ...item }) => item),
-      shoulderFaces: faces,
-      foundThings,
-      ...(cast.mimic && mimicReady ? { mimicPeople: cast.speakers } : {}),
-    }).get(panel.id) ?? {
-      kind: 'totale' as const,
-    }
-  )
+  return suggestFramesForScene({
+    panels: described.map(({ hand: _hand, ...item }) => item),
+    shoulderFaces: faces,
+    foundThings,
+    ...(cast.mimic && mimicReady ? { mimicPeople: cast.speakers } : {}),
+  })
 }
 
 /**
