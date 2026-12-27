@@ -8589,3 +8589,11 @@ html[dir='rtl'] .slideshow-topbar {
 }
 @keyframes cast-title { from { opacity: 0; transform: translateY(-12px); } to { opacity: 0.85; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .slideshow-cast-card { animation-name: cast-fade; } @keyframes cast-fade { 0%, 100% { opacity: 0; transform: translate(-50%, -50%); } 25%, 75% { opacity: 1; transform: translate(-50%, -50%); } } }
+
+/* Daron: Linas Vorschlag im Chat */
+.daron-lina { margin-top: 0.5rem; display: grid; gap: 0.4rem; font-size: 0.9em; }
+.daron-lina p { margin: 0; }
+.daron-lina-line { background: rgba(255, 255, 255, 0.7); border-radius: 8px; padding: 0.35rem 0.5rem; }
+.daron-lina-before { color: #8a5a5a; text-decoration: line-through; opacity: 0.8; }
+.daron-lina-after { color: #1f6b3a; font-weight: 600; }
+.daron-lina-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }

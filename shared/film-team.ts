@@ -103,6 +103,8 @@ export type DaronMessage = { from: 'me' | 'daron'; text: string }
  * - pruefen: die Regie prüft Bild von bis.
  * - nahaufnahmen: Kira malt die offenen Nahaufnahmen aller Szenen.
  * - lebendig: Lebendig ein- oder ausschalten.
+ * - text: Lina schreibt Zeilen neu (was gesagt wird, auch die Übersetzung); Vorher/Nachher im Chat, erst nach «Übernehmen».
+ * - blickwinkel: Kira malt die Blickwinkel (neue Ansichten einer Szene) aus den Bild-Marken.
  */
 export type DaronAuftrag =
   | { art: 'hinweis'; an: 'kira' | 'noah' | 'lina' | 'maya'; bild: number; text: string }
@@ -110,6 +112,8 @@ export type DaronAuftrag =
   | { art: 'nahaufnahmen' }
   | { art: 'lebendig'; an: boolean }
   | { art: 'produktion' }
+  | { art: 'text'; zeilen: number[]; text: string }
+  | { art: 'blickwinkel'; text?: string }
 
 export type DaronAnswer = {
   antwort: string
@@ -128,6 +132,8 @@ export function cleanAuftrag(raw: unknown, slideCount: number): DaronAuftrag | u
     const bild = num(a.bild)
     const an = ['kira', 'noah', 'lina', 'maya'].includes(String(a.an)) ? (a.an as 'kira' | 'noah' | 'lina' | 'maya') : 'kira'
     if (!text || !(bild >= 1 && bild <= slideCount)) return undefined
+    // Was gesagt wird oder die Übersetzung: direkt an Lina, mit Vorher/Nachher im Chat.
+    if (an === 'lina' || an === 'maya') return { art: 'text', zeilen: [bild], text }
     return { art: 'hinweis', an, bild, text }
   }
   if (a.art === 'pruefen') {
@@ -139,6 +145,13 @@ export function cleanAuftrag(raw: unknown, slideCount: number): DaronAuftrag | u
   if (a.art === 'nahaufnahmen') return { art: 'nahaufnahmen' }
   if (a.art === 'lebendig' && typeof a.an === 'boolean') return { art: 'lebendig', an: a.an }
   if (a.art === 'produktion') return { art: 'produktion' }
+  if (a.art === 'text') {
+    const list = (Array.isArray(a.zeilen) ? a.zeilen : [a.zeilen]).map(num).filter((n) => n >= 1 && n <= slideCount)
+    const zeilen = [...new Set(list)].sort((x, y) => x - y).slice(0, 8)
+    if (!text || !zeilen.length) return undefined
+    return { art: 'text', zeilen, text }
+  }
+  if (a.art === 'blickwinkel') return text ? { art: 'blickwinkel', text } : { art: 'blickwinkel' }
   return undefined
 }
 

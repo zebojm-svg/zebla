@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { onDaronOrder, takeDaronOrder } from './daronOrders'
 import { api } from '../api/client'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
@@ -79,6 +80,23 @@ export function FilmViewsAll({ dialog, board, disabled, onBusy, onUpdated }: Pro
       onBusy?.(false)
     }
   }
+
+  // Auftrag von Daron: Kira malt die offenen Blickwinkel (mit der üblichen Kostenfrage).
+  const paintRef = useRef(paintAll)
+  useEffect(() => {
+    paintRef.current = paintAll
+  })
+  useEffect(() => {
+    const pick = () => {
+      if (takeDaronOrder(dialog.id, ['blickwinkel'])) void paintRef.current()
+    }
+    const timer = window.setTimeout(pick, 300)
+    const off = onDaronOrder(pick)
+    return () => {
+      window.clearTimeout(timer)
+      off()
+    }
+  }, [dialog.id])
 
   return (
     <span className="film-mimic-all">
