@@ -79,7 +79,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "I'll watch the whole film and tell you what's not quite right yet. You decide on every point.",
     "hint.practice": "I'll turn the film into exercises for your class: words, sentences, and listening.",
     "hint.bibleDone": "Here is what applies to all episodes. After each finished episode, I'll suggest below what's new to add.",
-    "hint.bibleOpen": "Tell me your idea for the series. I'll turn it into an initial bible that you can adjust afterwards."
+    "hint.bibleOpen": "Tell me your idea for the series. I'll turn it into an initial bible that you can adjust afterwards.",
+    "ui.clear": "New chat"
   },
   "fr": {
     "role.daron": "Production",
@@ -160,7 +161,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "Je regarde tout le film et je te dis ce qui coince encore. C'est toi qui décides pour chaque point.",
     "hint.practice": "Je transforme le film en exercices pour ta classe : mots, phrases et compréhension orale.",
     "hint.bibleDone": "Voici ce qui s'applique à tous les épisodes. Après chaque épisode terminé, je propose en bas ce qui s'ajoute.",
-    "hint.bibleOpen": "Raconte-moi ton idée pour la série. J'en tire une première bible que tu pourras adapter ensuite."
+    "hint.bibleOpen": "Raconte-moi ton idée pour la série. J'en tire une première bible que tu pourras adapter ensuite.",
+    "ui.clear": "Nouvelle discussion"
   },
   "it": {
     "role.daron": "Produzione",
@@ -241,7 +243,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "Guardo l'intero film e ti dico cosa non va ancora. Decidi tu per ogni punto.",
     "hint.practice": "Dal film ricavo esercizi per la tua classe: parole, frasi e ascolto.",
     "hint.bibleDone": "Qui è scritto ciò che vale per tutti gli episodi. Dopo ogni episodio completato, suggerisco in basso cosa aggiungere di nuovo.",
-    "hint.bibleOpen": "Raccontami la tua idea per la serie. Ne ricaverò una prima bibbia che potrai poi modificare."
+    "hint.bibleOpen": "Raccontami la tua idea per la serie. Ne ricaverò una prima bibbia che potrai poi modificare.",
+    "ui.clear": "Nuova chat"
   },
   "es": {
     "role.daron": "Producción",
@@ -322,7 +325,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "Veo toda la película y te digo qué falla todavía. Tú decides en cada punto.",
     "hint.practice": "Convierto la película en ejercicios para tu clase: palabras, frases y comprensión auditiva.",
     "hint.bibleDone": "Aquí se indica lo que se aplica a todos los episodios. Tras cada episodio terminado, sugiero abajo qué novedades añadir.",
-    "hint.bibleOpen": "Cuéntame tu idea para la serie. Escribiré una primera biblia a partir de ella que luego podrás adaptar."
+    "hint.bibleOpen": "Cuéntame tu idea para la serie. Escribiré una primera biblia a partir de ella que luego podrás adaptar.",
+    "ui.clear": "Nueva charla"
   },
   "tr": {
     "role.daron": "Prodüksiyon",
@@ -403,7 +407,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "Bütün filmi izler ve sana neyin henüz uymadığını söylerim. Her konuda sen karar verirsin.",
     "hint.practice": "Filmden sınıfın için alıştırmalar hazırlarım: kelimeler, cümleler ve dinleme.",
     "hint.bibleDone": "Tüm bölümler için geçerli olanlar burada yazılı. Tamamlanan her bölümden sonra, aşağıda nelerin eklenebileceğini öneririm.",
-    "hint.bibleOpen": "Dizi için fikrini bana anlat. Ondan sonra düzenleyebileceğin ilk inciyi yazarım."
+    "hint.bibleOpen": "Dizi için fikrini bana anlat. Ondan sonra düzenleyebileceğin ilk inciyi yazarım.",
+    "ui.clear": "Yeni Sohbet"
   },
   "uk": {
     "role.daron": "Виробництво",
@@ -484,7 +489,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "Я передивляюся весь фільм і кажу тобі, що ще не так. Ти вирішуєш щодо кожного пункту.",
     "hint.practice": "З фільму я роблю вправи для твого класу: слова, речення та аудіювання.",
     "hint.bibleDone": "Тут написано те, що стосується всіх серій. Після кожної готової серії я пропоную внизу, що додати нового.",
-    "hint.bibleOpen": "Розкажи мені свою ідею для серіалу. Я зроблю з неї першу біблію, яку ти зможеш налаштувати згодом."
+    "hint.bibleOpen": "Розкажи мені свою ідею для серіалу. Я зроблю з неї першу біблію, яку ти зможеш налаштувати згодом.",
+    "ui.clear": "Новий чат"
   },
   "ru": {
     "role.daron": "Производство",
@@ -565,7 +571,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "Я смотрю весь фильм целиком и говорю тебе, что еще не так. Ты принимаешь решение по каждому пункту.",
     "hint.practice": "Из фильма я делаю упражнения для твоего класса: слова, предложения и аудирование.",
     "hint.bibleDone": "Здесь записано то, что относится ко всем сериям. После каждой готовой серии я предлагаю внизу, что добавить нового.",
-    "hint.bibleOpen": "Расскажи мне свою идею для сериала. Я составлю из нее первую библию, которую ты сможешь отредактировать."
+    "hint.bibleOpen": "Расскажи мне свою идею для сериала. Я составлю из нее первую библию, которую ты сможешь отредактировать.",
+    "ui.clear": "Новый чат"
   },
   "ar": {
     "role.daron": "الإنتاج",
@@ -646,7 +653,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "سأشاهد الفيلم كاملاً وأخبرك بما لم يتم بعد. القرار لك في كل نقطة.",
     "hint.practice": "سأحول الفيلم إلى تمارين لطلابك: كلمات، جمل، ومهارات استماع.",
     "hint.bibleDone": "هنا تجد ما ينطبق على جميع الحلقات. بعد كل حلقة جاهزة، أقترح أدناه ما ينبغي إضافته.",
-    "hint.bibleOpen": "أخبرني بفكرتك للمسلسل. سأصيغ منها دليلاً أولياً يمكنك تعديله بعد ذلك."
+    "hint.bibleOpen": "أخبرني بفكرتك للمسلسل. سأصيغ منها دليلاً أولياً يمكنك تعديله بعد ذلك.",
+    "ui.clear": "دردشة جديدة"
   },
   "fa": {
     "role.daron": "تولید",
@@ -727,7 +735,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "کل فیلم را تماشا می‌کنم و به تو می‌گویم کجای کار هنوز ایراد دارد. در مورد هر مورد خودت تصمیم می‌گیری.",
     "hint.practice": "از فیلم برای کلاستان تمرین می‌سازم: کلمات، جملات و مهارت شنیداری.",
     "hint.bibleDone": "اینجا چیزهایی نوشته شده که برای همه قسمت‌ها صدق می‌کند. بعد از هر قسمت آماده، پایین صفحه پیشنهاد می‌کنم چه چیز جدیدی اضافه شود.",
-    "hint.bibleOpen": "ایده‌ات را برای این مجموعه تعریف کن. از آن یک کتاب راهنمای اولیه می‌سازم که بعداً می‌توانی آن را شخصی‌سازی کنی."
+    "hint.bibleOpen": "ایده‌ات را برای این مجموعه تعریف کن. از آن یک کتاب راهنمای اولیه می‌سازم که بعداً می‌توانی آن را شخصی‌سازی کنی.",
+    "ui.clear": "گفتگوی جدید"
   },
   "so": {
     "role.daron": "Soosaarka",
@@ -808,7 +817,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "Waxaan daawadaa filimka oo dhan waxaanan kuu sheegayaa waxa aan weli sax ahayn. Adiga ayaa go'aaminaya qodob kasta.",
     "hint.practice": "Filimka ayaan ka sameeyaa tababaro fasalkaaga: erayo, jumladood, iyo dhegeysi.",
     "hint.bibleDone": "Halkan waxaa yaal waxa khuseeya dhammaan qaybaha. Qeyb kasta oo dhammaata kadib, waxaan soo jeedinayaa waxa cusub ee lagu darayo hoose.",
-    "hint.bibleOpen": "Iigu sheekee fikraddaada taxanaha ah. Waxaan ka dhex qorayaa buug-gacmeedkii ugu horreeyay oo aad dib ka beddeli karto."
+    "hint.bibleOpen": "Iigu sheekee fikraddaada taxanaha ah. Waxaan ka dhex qorayaa buug-gacmeedkii ugu horreeyay oo aad dib ka beddeli karto.",
+    "ui.clear": "Wadahadal cusub"
   },
   "ti": {
     "role.daron": "ም-ም-ራ-ሕ (Production)",
@@ -889,7 +899,8 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "ነቲ ምሉእ ፊልም ጠሚተ ትኽክለኛ ዘይኰነ ነገር ይነግረካ። ኣብ ነፍስወከፍ ነጥቢ ንስኻ ኢኻ ትውስን።",
     "hint.practice": "ካብቲ ፊልም ንተማሃሮኻ ዝኸውን ልምምድ ይገብር፦ ቃላት፣ ዓሰርተታት፣ ምስማዕ።",
     "hint.bibleDone": "ኣብዚ ንኩሎም ክፍሊታት ዝምልከት ተጻሒፉ አሎ። ድሕሪ ነፍስወከፍ ዝተወደአ ክፍሊ ሓድሽ እንታይ ክውስኽ ከም ዝኽእል ኣብ ታሕቲ ሓሳብ እህብ።",
-    "hint.bibleOpen": "ንሴሪ ዘለካ ሓሳብ ንገረኒ። ካብኡ ፈለማ መደብ ሴራ እጽሕፍ፣ ድሕሪኡ ከተዕርዮ ትኽእል ኢኻ።"
+    "hint.bibleOpen": "ንሴሪ ዘለካ ሓሳብ ንገረኒ። ካብኡ ፈለማ መደብ ሴራ እጽሕፍ፣ ድሕሪኡ ከተዕርዮ ትኽእል ኢኻ።",
+    "ui.clear": "ሓዲሽ ዝርርብ"
   },
   "ko": {
     "role.daron": "프로덕션",
@@ -970,6 +981,7 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.review": "영화 전체를 감상하고 아직 어색한 부분을 짚어드려요. 각 항목은 선생님이 직접 결정하실 수 있어요.",
     "hint.practice": "영화를 바탕으로 단어, 문장, 듣기 등 학급에서 쓸 수 있는 연습 문제를 만들어 드려요.",
     "hint.bibleDone": "모든 에피소드에 공통으로 적용되는 내용이에요. 에피소드가 끝날 때마다 새로 추가할 만한 아이디어를 아래에 제안해 드릴게요.",
-    "hint.bibleOpen": "시리즈 아이디어를 들려주세요. 첫 번째 바이블을 작성해 드릴 테니 나중에 수정하실 수 있어요."
+    "hint.bibleOpen": "시리즈 아이디어를 들려주세요. 첫 번째 바이블을 작성해 드릴 테니 나중에 수정하실 수 있어요.",
+    "ui.clear": "새 채팅"
   }
 }
