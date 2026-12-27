@@ -746,6 +746,8 @@ const de = {
   'guide.expand': 'Wegweiser aufklappen',
   'guide.collapse': 'Wegweiser zuklappen',
   'guide.staleLines': 'Betroffene Zeilen: {n}',
+  'guide.staleFit': 'Text geändert bei Zeile {lines}: Die Bilder dort sind vielleicht nicht mehr passend.',
+  'guide.staleFitBtn': 'Bilder passen noch',
   'guide.stalePictures': 'Betroffene Bilder: {n}',
   'guide.staleVoices': 'Betroffene Stimmen: {n}',
   'guide.regieQ': 'Regie: {n} Fragen',

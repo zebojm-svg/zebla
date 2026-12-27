@@ -9,6 +9,7 @@ import { useI18n } from '../i18n/I18nContext'
 import { StoryPictogram, type StoryPictogramName } from './StoryPictogram'
 import { filmPlayState, type FilmPlayState } from './filmPlayState'
 import { storyWorkflow, type WorkflowState, type WorkflowStepId } from '../../shared/film-workflow'
+import { useFilmUpdates } from './useFilmUpdates'
 
 /** Der Stand eines Schritts als kleines Zeichen im Seitenmenü. */
 function stateMark(state: WorkflowState | undefined): string {
@@ -83,6 +84,14 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
   const [edition, setEdition] = useState<{ source: string; target: string } | null>(null)
   const [playState, setPlayState] = useState<FilmPlayState | null>(null)
   const [states, setStates] = useState<Partial<Record<WorkflowStepId, WorkflowState>>>({})
+  // Ändert eine Seite den Film (z. B. «Bild passt noch»), zeigt das Menü gleich den neuen Stand.
+  useFilmUpdates(dialogId, (dialog) => {
+    try {
+      setStates(Object.fromEntries(storyWorkflow(dialog).steps.map((step) => [step.id, step.state])))
+    } catch {
+      /* alter Stand bleibt */
+    }
+  })
   const [series, setSeries] = useState<{ folderId: string; name: string } | null>(null)
   const loadedTitleRef = useRef(title ?? '')
 

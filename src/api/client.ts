@@ -1669,6 +1669,8 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmPicturesFit: (dialogId: string, lineIds: string[]) =>
+      request<{ dialog: import('../types').Dialog }>('/film-pictures-fit', { method: 'POST', body: JSON.stringify({ dialogId, lineIds }) }),
     filmAbnahmeScript: (dialogId: string, fixes: Array<{ lineId: string; story: string; target: string }>) =>
       request<{ dialog: import('../types').Dialog; respeakIds: string[] }>(
         '/film-abnahme-script',

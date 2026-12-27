@@ -184,7 +184,7 @@ import { fixFilmBrief, noteIntoGroundBrief, writeFilmDrehbuch } from '../lib/fil
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { markRegieFindingDone, planRegieFix, runRegieStep, settleRegiePicture } from '../lib/film-regie-fix.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
-import { applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
+import { markPicturesFit, applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
 import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abnahme-store.js'
 import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
@@ -3366,6 +3366,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       try {
         res.json(await proposeSeriesBibleUpdate(user.uid, dialogId.trim()))
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-pictures-fit' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const { dialogId, lineIds } = req.body as { dialogId?: string; lineIds?: unknown }
+      if (!dialogId?.trim() || !Array.isArray(lineIds)) {
+        res.status(400).json({ error: 'dialogId und Zeilen fehlen.' })
+        return
+      }
+      try {
+        res.json(await markPicturesFit(dialogId.trim(), user.uid, lineIds.map(String)))
       } catch (err) {
         sendError(res, err)
       }
