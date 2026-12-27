@@ -8,7 +8,9 @@ import { seriesContextFor } from './series-bible.js'
 import { boardOf, storyWorkflow } from '../shared/film-workflow.js'
 import { closeUpsOf, figureLinesOf } from '../shared/film-close-ups.js'
 import { stageSceneGroups } from '../shared/film-stage-scene.js'
-import { DARON_TABS, TEAM, type DaronAnswer, type DaronMessage, type FilmTab } from '../shared/film-team.js'
+import { filmLineSlides } from '../shared/film-slides.js'
+import { lineStoryText } from '../shared/film-dialog-native.js'
+import { cleanAuftrag, DARON_TABS, TEAM, type DaronAnswer, type DaronMessage, type FilmTab } from '../shared/film-team.js'
 import { languageName } from '../shared/types.js'
 import type { Dialog } from '../shared/types.js'
 
@@ -40,9 +42,14 @@ Regeln:
 - Duze die Lehrperson. Antworte kurz und freundlich, höchstens 4 Sätze, in der Sprache der Frage, Schweizer Hochdeutsch (ss statt ß). Keine Fachwörter wie Prompt, API oder Modell.
 - Stütze dich auf den Stand des Films unten. Nenne nur Knöpfe und Felder, die oben beschrieben sind; erfinde keine Regler oder Einstellungen. Wenn du etwas nicht weisst, sag es.
 - Wie eine Figur klingt, gehört zu Audio; wie sie aussieht, zu Bilder, Mimik oder Figuren; was sie sagt, zu Dialog.
-- Du selbst malst, sprichst und übersetzt nichts. Sag, wo die Lehrperson klicken muss. Alles, was Geld kostet, zeigt Zebla vorher mit Preis.
-- Passt ein Tab zur Antwort, gib ihn in "oeffnen" an (einer von: ${DARON_TABS.join(', ')}), sonst lass das Feld weg.
-Antworte nur als JSON: {"antwort": "…", "oeffnen": "tab"}.`
+- Du führst das Team: Will die Lehrperson etwas geändert oder gemacht haben, gib dem Team einen Auftrag in "auftrag". Sie sieht ihn als Knopf und muss ihn anklicken; was Geld kostet, zeigt Zebla danach mit Preis. Sag in "antwort" kurz, wem du was aufträgst. Aufträge:
+  - {"art":"hinweis","an":"kira|noah|lina|maya","bild":N,"text":"…"}: geht an die Regie beim Bild N (Nummer aus der Bildliste unten). kira = Bild, Gesicht, Nahaufnahme; noah = wie eine Figur spricht oder klingt; lina = was gesagt wird; maya = Übersetzung. "text" ist der Auftrag in klaren Worten, genau und vollständig, als würde die Lehrperson ihn selbst schreiben (z. B. «Leyla soll hier überrascht klingen, nicht sachlich.»). Die Regie zeigt danach, was sie ändern würde.
+  - {"art":"pruefen","von":A,"bis":B,"text":"…"}: die Regie prüft Bild A bis B auf Fehler (Text, Übersetzung, Ton, Bild); "text" optional, worauf sie achten soll.
+  - {"art":"nahaufnahmen"}: Kira malt die offenen Nahaufnahmen aller Szenen.
+  - {"art":"lebendig","an":true|false}: Lebendig ein- oder ausschalten.
+  Nur ein Auftrag pro Antwort. Betrifft der Wunsch mehrere Bilder, nimm das erste Bild und schreib im Text, für welche Bilder er gilt. Ist unklar, welches Bild gemeint ist, frag nach statt zu raten. Ohne offenen Film gibt es keinen Auftrag.
+- Passt ein Tab zur Antwort, gib ihn in "oeffnen" an (einer von: ${DARON_TABS.join(', ')}), sonst lass das Feld weg. Bei einem Auftrag braucht es kein "oeffnen".
+Antworte nur als JSON: {"antwort": "…", "oeffnen": "tab", "auftrag": {…}}.`
 
 function filmState(dialog: Dialog): string {
   const lines = (dialog.sections ?? []).reduce((n, s) => n + (s.lines?.length ?? 0), 0)
@@ -71,6 +78,20 @@ function filmState(dialog: Dialog): string {
   }
   parts.push(`Lebendig: ${dialog.livingOff ? 'aus' : 'an'}`)
   try {
+    const slides = filmLineSlides(dialog, board ?? null)
+    if (slides.length) {
+      parts.push(`Bildliste (${slides.length} Bilder, eine Zeile pro Bild):`)
+      const sceneNo = new Map<string, number>()
+      for (const item of slides) if (!sceneNo.has(item.scene)) sceneNo.set(item.scene, sceneNo.size + 1)
+      for (const item of slides.slice(0, 160)) {
+        const who = item.line.kind === 'narration' || !item.line.speaker ? 'Erzähler' : item.line.speaker
+        parts.push(`${item.n}. [Szene ${sceneNo.get(item.scene)}: ${item.scene || '–'}] ${who}: ${lineStoryText(item.line).replace(/\s+/g, ' ').slice(0, 90)}`)
+      }
+    }
+  } catch {
+    // ohne Bildliste
+  }
+  try {
     const guide = storyWorkflow(dialog)
     for (const step of guide.steps) parts.push(`Schritt ${step.id}: ${step.state} – ${step.reason}`)
     if (guide.next) parts.push(`Nächster Schritt laut Zebla: ${guide.next.labelDe}`)
@@ -88,8 +109,10 @@ export async function askDaron(
   const messages = input.messages.filter((m) => m.text.trim()).slice(-8)
   if (!messages.length || messages[messages.length - 1].from !== 'me') throw new Error('Keine Frage.')
   let context = 'Die Lehrperson ist gerade auf der Startseite und hat keinen Film offen.'
+  let opened: Dialog | null = null
   if (input.dialogId) {
     const dialog = await getDialog(input.dialogId, userId, profile)
+    opened = dialog ?? null
     if (dialog) {
       context = `Offener Film:\n${filmState(dialog)}`
       if (input.tab && (DARON_TABS as string[]).includes(input.tab)) context += `\nOffener Tab: ${input.tab}`
@@ -103,11 +126,16 @@ export async function askDaron(
   const code = (input.lang || 'de').slice(0, 2)
   if (code !== 'de') context += `\nSprache der Oberfläche: ${languageName(code)}. Antworte in dieser Sprache, ausser die Frage ist deutlich in einer anderen Sprache gestellt.`
   const chat = messages.map((m) => `${m.from === 'me' ? 'Lehrperson' : 'Daron'}: ${m.text.trim().slice(0, 1500)}`).join('\n')
-  const raw = await chatJson<{ antwort?: string; oeffnen?: string }>(SYSTEM, `${context}\n\nGespräch:\n${chat}`, {
+  const raw = await chatJson<{ antwort?: string; oeffnen?: string; auftrag?: unknown }>(SYSTEM, `${context}\n\nGespräch:\n${chat}`, {
     temperature: 0.4,
     timeoutMs: 40_000,
   })
   const antwort = (raw.antwort ?? '').trim() || 'Das weiss ich leider nicht. Kannst du die Frage anders stellen?'
   const oeffnen = raw.oeffnen && (DARON_TABS as string[]).includes(raw.oeffnen) && input.dialogId ? (raw.oeffnen as FilmTab) : undefined
-  return oeffnen ? { antwort, oeffnen } : { antwort }
+  const slideCount = opened ? filmLineSlides(opened, boardOf(opened) ?? null).length : 0
+  const auftrag = slideCount ? cleanAuftrag(raw.auftrag, slideCount) : undefined
+  const answer: DaronAnswer = { antwort }
+  if (oeffnen && !auftrag) answer.oeffnen = oeffnen
+  if (auftrag) answer.auftrag = auftrag
+  return answer
 }

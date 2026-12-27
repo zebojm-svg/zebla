@@ -96,10 +96,48 @@ export function filmTabPath(dialogId: string, tab: FilmTab): string {
 
 export type DaronMessage = { from: 'me' | 'daron'; text: string }
 
+/**
+ * Ein Auftrag, den Daron dem Team gibt. Ausgeführt wird er erst nach dem Klick der Lehrperson,
+ * und was Geld kostet, fragt Zebla vorher wie sonst auch.
+ * - hinweis: geht an die Regie beim Bild n (wie «Was stimmt nicht?»); sie sagt, was sie ändern würde.
+ * - pruefen: die Regie prüft Bild von bis.
+ * - nahaufnahmen: Kira malt die offenen Nahaufnahmen aller Szenen.
+ * - lebendig: Lebendig ein- oder ausschalten.
+ */
+export type DaronAuftrag =
+  | { art: 'hinweis'; an: 'kira' | 'noah' | 'lina' | 'maya'; bild: number; text: string }
+  | { art: 'pruefen'; von: number; bis: number; text?: string }
+  | { art: 'nahaufnahmen' }
+  | { art: 'lebendig'; an: boolean }
+
 export type DaronAnswer = {
   antwort: string
   /** Ein Tab, den Daron zum Öffnen vorschlägt. */
   oeffnen?: FilmTab
+  auftrag?: DaronAuftrag
+}
+
+/** Liest einen Auftrag aus der Antwort der KI; Unbrauchbares fällt weg. */
+export function cleanAuftrag(raw: unknown, slideCount: number): DaronAuftrag | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const a = raw as Record<string, unknown>
+  const num = (v: unknown) => (typeof v === 'number' ? Math.round(v) : Number.parseInt(String(v ?? ''), 10))
+  const text = typeof a.text === 'string' ? a.text.trim().slice(0, 600) : ''
+  if (a.art === 'hinweis') {
+    const bild = num(a.bild)
+    const an = ['kira', 'noah', 'lina', 'maya'].includes(String(a.an)) ? (a.an as 'kira' | 'noah' | 'lina' | 'maya') : 'kira'
+    if (!text || !(bild >= 1 && bild <= slideCount)) return undefined
+    return { art: 'hinweis', an, bild, text }
+  }
+  if (a.art === 'pruefen') {
+    const von = num(a.von)
+    const bis = num(a.bis)
+    if (!(von >= 1 && bis >= von && bis <= slideCount)) return undefined
+    return text ? { art: 'pruefen', von, bis, text } : { art: 'pruefen', von, bis }
+  }
+  if (a.art === 'nahaufnahmen') return { art: 'nahaufnahmen' }
+  if (a.art === 'lebendig' && typeof a.an === 'boolean') return { art: 'lebendig', an: a.an }
+  return undefined
 }
 
 /** Etwa so viel kostet eine Frage an Daron (ein Text-Aufruf). */

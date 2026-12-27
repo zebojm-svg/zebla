@@ -80,7 +80,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "I'll turn the film into exercises for your class: words, sentences, and listening.",
     "hint.bibleDone": "Here is what applies to all episodes. After each finished episode, I'll suggest below what's new to add.",
     "hint.bibleOpen": "Tell me your idea for the series. I'll turn it into an initial bible that you can adjust afterwards.",
-    "ui.clear": "New chat"
+    "ui.clear": "New chat",
+    "ui.orderHint": "Task for {name}: Image {n}",
+    "ui.orderCheck": "Director: check image {from} to {to}",
+    "ui.orderClose": "Kira: paint close-ups",
+    "ui.orderLivingOn": "Turn living on",
+    "ui.orderLivingOff": "Turn living off",
+    "ui.orderDone": "Done.",
+    "ui.orderError": "That didn't work."
   },
   "fr": {
     "role.daron": "Production",
@@ -162,7 +169,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "Je transforme le film en exercices pour ta classe : mots, phrases et compréhension orale.",
     "hint.bibleDone": "Voici ce qui s'applique à tous les épisodes. Après chaque épisode terminé, je propose en bas ce qui s'ajoute.",
     "hint.bibleOpen": "Raconte-moi ton idée pour la série. J'en tire une première bible que tu pourras adapter ensuite.",
-    "ui.clear": "Nouvelle discussion"
+    "ui.clear": "Nouvelle discussion",
+    "ui.orderHint": "Consigne pour {name} : image {n}",
+    "ui.orderCheck": "Direction artistique : vérifier de l'image {from} à {to}",
+    "ui.orderClose": "Kira : peindre des gros plans",
+    "ui.orderLivingOn": "Activer l'effet vivant",
+    "ui.orderLivingOff": "Désactiver l'effet vivant",
+    "ui.orderDone": "C'est fait !",
+    "ui.orderError": "Oups, ça n'a pas fonctionné."
   },
   "it": {
     "role.daron": "Produzione",
@@ -244,7 +258,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "Dal film ricavo esercizi per la tua classe: parole, frasi e ascolto.",
     "hint.bibleDone": "Qui è scritto ciò che vale per tutti gli episodi. Dopo ogni episodio completato, suggerisco in basso cosa aggiungere di nuovo.",
     "hint.bibleOpen": "Raccontami la tua idea per la serie. Ne ricaverò una prima bibbia che potrai poi modificare.",
-    "ui.clear": "Nuova chat"
+    "ui.clear": "Nuova chat",
+    "ui.orderHint": "Incarico per {name}: Immagine {n}",
+    "ui.orderCheck": "Regia: controlla da immagine {from} a {to}",
+    "ui.orderClose": "Kira: dipingi i primi piani",
+    "ui.orderLivingOn": "Attiva animazione",
+    "ui.orderLivingOff": "Disattiva animazione",
+    "ui.orderDone": "Fatto.",
+    "ui.orderError": "Non ha funzionato."
   },
   "es": {
     "role.daron": "Producción",
@@ -326,7 +347,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "Convierto la película en ejercicios para tu clase: palabras, frases y comprensión auditiva.",
     "hint.bibleDone": "Aquí se indica lo que se aplica a todos los episodios. Tras cada episodio terminado, sugiero abajo qué novedades añadir.",
     "hint.bibleOpen": "Cuéntame tu idea para la serie. Escribiré una primera biblia a partir de ella que luego podrás adaptar.",
-    "ui.clear": "Nueva charla"
+    "ui.clear": "Nueva charla",
+    "ui.orderHint": "Encargo para {name}: Imagen {n}",
+    "ui.orderCheck": "Dirección: Revisar imagen {from} a {to}",
+    "ui.orderClose": "Kira: Pintar primeros planos",
+    "ui.orderLivingOn": "Activar animación",
+    "ui.orderLivingOff": "Desactivar animación",
+    "ui.orderDone": "Listo.",
+    "ui.orderError": "Algo salió mal."
   },
   "tr": {
     "role.daron": "Prodüksiyon",
@@ -408,7 +436,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "Filmden sınıfın için alıştırmalar hazırlarım: kelimeler, cümleler ve dinleme.",
     "hint.bibleDone": "Tüm bölümler için geçerli olanlar burada yazılı. Tamamlanan her bölümden sonra, aşağıda nelerin eklenebileceğini öneririm.",
     "hint.bibleOpen": "Dizi için fikrini bana anlat. Ondan sonra düzenleyebileceğin ilk inciyi yazarım.",
-    "ui.clear": "Yeni Sohbet"
+    "ui.clear": "Yeni Sohbet",
+    "ui.orderHint": "{name} için görev: Resim {n}",
+    "ui.orderCheck": "Yönetmen: Resim {from} - {to} arası kontrol",
+    "ui.orderClose": "Kira: Yakın planlar çiziyor",
+    "ui.orderLivingOn": "Canlıyı aç",
+    "ui.orderLivingOff": "Canlıyı kapat",
+    "ui.orderDone": "Tamamlandı.",
+    "ui.orderError": "Bu olmadı."
   },
   "uk": {
     "role.daron": "Виробництво",
@@ -490,7 +525,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "З фільму я роблю вправи для твого класу: слова, речення та аудіювання.",
     "hint.bibleDone": "Тут написано те, що стосується всіх серій. Після кожної готової серії я пропоную внизу, що додати нового.",
     "hint.bibleOpen": "Розкажи мені свою ідею для серіалу. Я зроблю з неї першу біблію, яку ти зможеш налаштувати згодом.",
-    "ui.clear": "Новий чат"
+    "ui.clear": "Новий чат",
+    "ui.orderHint": "Замовлення для {name}: Зображення {n}",
+    "ui.orderCheck": "Режисура: перевірити зображення з {from} по {to}",
+    "ui.orderClose": "Кіра: намалювати крупні плани",
+    "ui.orderLivingOn": "Увімкнути оживлення",
+    "ui.orderLivingOff": "Вимкнути оживлення",
+    "ui.orderDone": "Готово.",
+    "ui.orderError": "Щось пішло не так."
   },
   "ru": {
     "role.daron": "Производство",
@@ -572,7 +614,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "Из фильма я делаю упражнения для твоего класса: слова, предложения и аудирование.",
     "hint.bibleDone": "Здесь записано то, что относится ко всем сериям. После каждой готовой серии я предлагаю внизу, что добавить нового.",
     "hint.bibleOpen": "Расскажи мне свою идею для сериала. Я составлю из нее первую библию, которую ты сможешь отредактировать.",
-    "ui.clear": "Новый чат"
+    "ui.clear": "Новый чат",
+    "ui.orderHint": "Заказ для {name}: Кадр {n}",
+    "ui.orderCheck": "Режиссура: проверить кадры с {from} по {to}",
+    "ui.orderClose": "Кира: нарисовать крупные планы",
+    "ui.orderLivingOn": "Включить живость",
+    "ui.orderLivingOff": "Выключить живость",
+    "ui.orderDone": "Готово.",
+    "ui.orderError": "Что-то пошло не так."
   },
   "ar": {
     "role.daron": "الإنتاج",
@@ -654,7 +703,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "سأحول الفيلم إلى تمارين لطلابك: كلمات، جمل، ومهارات استماع.",
     "hint.bibleDone": "هنا تجد ما ينطبق على جميع الحلقات. بعد كل حلقة جاهزة، أقترح أدناه ما ينبغي إضافته.",
     "hint.bibleOpen": "أخبرني بفكرتك للمسلسل. سأصيغ منها دليلاً أولياً يمكنك تعديله بعد ذلك.",
-    "ui.clear": "دردشة جديدة"
+    "ui.clear": "دردشة جديدة",
+    "ui.orderHint": "مهمة إلى {name}: الصورة {n}",
+    "ui.orderCheck": "إخراج: مراجعة الصورة {from} إلى {to}",
+    "ui.orderClose": "كيرا: رسم لقطات مقربة",
+    "ui.orderLivingOn": "تشغيل الحيوية",
+    "ui.orderLivingOff": "إيقاف الحيوية",
+    "ui.orderDone": "تم.",
+    "ui.orderError": "لم ينجح ذلك."
   },
   "fa": {
     "role.daron": "تولید",
@@ -736,7 +792,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "از فیلم برای کلاستان تمرین می‌سازم: کلمات، جملات و مهارت شنیداری.",
     "hint.bibleDone": "اینجا چیزهایی نوشته شده که برای همه قسمت‌ها صدق می‌کند. بعد از هر قسمت آماده، پایین صفحه پیشنهاد می‌کنم چه چیز جدیدی اضافه شود.",
     "hint.bibleOpen": "ایده‌ات را برای این مجموعه تعریف کن. از آن یک کتاب راهنمای اولیه می‌سازم که بعداً می‌توانی آن را شخصی‌سازی کنی.",
-    "ui.clear": "گفتگوی جدید"
+    "ui.clear": "گفتگوی جدید",
+    "ui.orderHint": "دستور به {name}: تصویر {n}",
+    "ui.orderCheck": "کارگردانی: بررسی تصویر {from} تا {to}",
+    "ui.orderClose": "کیرا: کشیدن نماهای نزدیک",
+    "ui.orderLivingOn": "روشن کردن حالت زنده",
+    "ui.orderLivingOff": "خاموش کردن حالت زنده",
+    "ui.orderDone": "انجام شد.",
+    "ui.orderError": "این یکی کار نکرد."
   },
   "so": {
     "role.daron": "Soosaarka",
@@ -818,7 +881,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "Filimka ayaan ka sameeyaa tababaro fasalkaaga: erayo, jumladood, iyo dhegeysi.",
     "hint.bibleDone": "Halkan waxaa yaal waxa khuseeya dhammaan qaybaha. Qeyb kasta oo dhammaata kadib, waxaan soo jeedinayaa waxa cusub ee lagu darayo hoose.",
     "hint.bibleOpen": "Iigu sheekee fikraddaada taxanaha ah. Waxaan ka dhex qorayaa buug-gacmeedkii ugu horreeyay oo aad dib ka beddeli karto.",
-    "ui.clear": "Wadahadal cusub"
+    "ui.clear": "Wadahadal cusub",
+    "ui.orderHint": "Dalabka {name}: Sawirka {n}",
+    "ui.orderCheck": "Hagaha: Hubi sawirka {from} ilaa {to}",
+    "ui.orderClose": "Kira: Sawir sawirro dhow",
+    "ui.orderLivingOn": "Daar noolow",
+    "ui.orderLivingOff": "Demi noolow",
+    "ui.orderDone": "Waa la qabtay.",
+    "ui.orderError": "Taasi ma shaqaynayn."
   },
   "ti": {
     "role.daron": "ም-ም-ራ-ሕ (Production)",
@@ -900,7 +970,14 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "ካብቲ ፊልም ንተማሃሮኻ ዝኸውን ልምምድ ይገብር፦ ቃላት፣ ዓሰርተታት፣ ምስማዕ።",
     "hint.bibleDone": "ኣብዚ ንኩሎም ክፍሊታት ዝምልከት ተጻሒፉ አሎ። ድሕሪ ነፍስወከፍ ዝተወደአ ክፍሊ ሓድሽ እንታይ ክውስኽ ከም ዝኽእል ኣብ ታሕቲ ሓሳብ እህብ።",
     "hint.bibleOpen": "ንሴሪ ዘለካ ሓሳብ ንገረኒ። ካብኡ ፈለማ መደብ ሴራ እጽሕፍ፣ ድሕሪኡ ከተዕርዮ ትኽእል ኢኻ።",
-    "ui.clear": "ሓዲሽ ዝርርብ"
+    "ui.clear": "ሓዲሽ ዝርርብ",
+    "ui.orderHint": "ስራሕ ን{name}: ምስሊ {n}",
+    "ui.orderCheck": "ዳይረክተር: ምስሊ {from} ክሳብ {to} መርምር",
+    "ui.orderClose": "ኪራ: ቀረባ ስእልታት ስኣል",
+    "ui.orderLivingOn": "ህያው ንቁሕ ግበር",
+    "ui.orderLivingOff": "ህያው ጠፍእ",
+    "ui.orderDone": "ተፈጺሙ።",
+    "ui.orderError": "እዚ ኣይሰርሐን።"
   },
   "ko": {
     "role.daron": "프로덕션",
@@ -982,6 +1059,13 @@ export const TEAM_I18N: Record<string, Record<string, string>> = {
     "hint.practice": "영화를 바탕으로 단어, 문장, 듣기 등 학급에서 쓸 수 있는 연습 문제를 만들어 드려요.",
     "hint.bibleDone": "모든 에피소드에 공통으로 적용되는 내용이에요. 에피소드가 끝날 때마다 새로 추가할 만한 아이디어를 아래에 제안해 드릴게요.",
     "hint.bibleOpen": "시리즈 아이디어를 들려주세요. 첫 번째 바이블을 작성해 드릴 테니 나중에 수정하실 수 있어요.",
-    "ui.clear": "새 채팅"
+    "ui.clear": "새 채팅",
+    "ui.orderHint": "{name}에게 주는 지시: 그림 {n}",
+    "ui.orderCheck": "연출: 그림 {from}부터 {to}까지 확인",
+    "ui.orderClose": "키라: 클로즈업 그림 그리기",
+    "ui.orderLivingOn": "생동감 켜기",
+    "ui.orderLivingOff": "생동감 끄기",
+    "ui.orderDone": "완료!",
+    "ui.orderError": "문제가 발생했어요."
   }
 }
