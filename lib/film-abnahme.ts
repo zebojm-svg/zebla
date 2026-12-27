@@ -186,7 +186,8 @@ export function pictureStep(
   const onlyHere =
     (target.kind === 'grundbild' || target.kind === 'blickwinkel') && row.geltung === 'nur_hier' && onlyLines.length > 0
   // Mit Vorlage wird geändert, nicht neu gemalt: nur «ändern» nimmt Vorlagen mit.
-  if (row.art === 'neu' && !vorlagen.length && !(onlyHere && target.kind === 'grundbild')) return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
+  const fresh = row.art === 'neu'
+  if (fresh && !vorlagen.length && !onlyHere) return { step: { tool: 'bild_neu', ...where, auftrag, warum: plan }, plan }
   const figuren = (Array.isArray(row.figuren) ? row.figuren : [])
     .map((name) => cast.find((known) => known.toLowerCase() === text(name, 60).toLowerCase()) ?? '')
     .filter(Boolean)
@@ -200,6 +201,8 @@ export function pictureStep(
       warum: plan,
       ...(vorlagen.length ? { vorlagen } : {}),
       ...(onlyHere ? { nurZeilen: onlyLines.slice(0, 60) } : {}),
+      // «Neu» bleibt neu, auch als eigene Kopie: sonst kommt das alte Bild kaum verändert zurück.
+      ...(fresh ? { ohneVorlage: true } : {}),
     },
     plan: onlyHere ? `${plan} (nur hier, eigene Kopie)`.trim() : plan,
   }

@@ -29,6 +29,8 @@ export type RegieFixStep =
       vorlagen?: string[]
       /** Nur diese Zeilen bekommen das geänderte Bild (eigene Kopie); das Grundbild bleibt für die anderen. */
       nurZeilen?: string[]
+      /** Neu malen statt ändern: das alte Bild zeigt nur Stil und Personen, nicht Licht oder Anordnung. */
+      ohneVorlage?: boolean
     }
   | { tool: 'bild_neu'; panelId: string; viewId?: string; auftrag: string; warum: string }
 
