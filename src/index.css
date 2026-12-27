@@ -8540,3 +8540,52 @@ html[dir='rtl'] .slideshow-topbar {
 @keyframes zebi-nod { 50% { transform: rotate(4deg); } }
 @keyframes zebi-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .zebi, .game-chip, .game-gain, .game-fresh li, .game-flame.is-on { animation: none !important; } }
+/* Startseite: Weltkugel mit Ländern und Sprachen */
+.explore-hero { display: grid; gap: 1rem; margin-bottom: 1.5rem; padding: 1.25rem; border-radius: 20px; background: radial-gradient(ellipse at 30% 20%, #17345a 0%, #0b1426 70%); color: #eef4ff; }
+.explore-hero h1 { margin: 0 0 0.35rem; color: #fff; }
+.explore-hero p { margin: 0; color: #c9d6ee; max-width: 44rem; }
+.explore-films-title { margin-top: 0.5rem; }
+.world-globe { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; align-items: start; min-height: 320px; }
+.world-globe--loading { min-height: 420px; }
+@media (max-width: 760px) { .world-globe { grid-template-columns: 1fr; } }
+.world-globe-stage { position: relative; }
+.world-globe-svg { width: 100%; max-width: 520px; display: block; margin: 0 auto; touch-action: none; cursor: grab; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.5)); }
+.world-globe-svg:active { cursor: grabbing; }
+.world-globe-country { transition: fill 0.25s; cursor: pointer; }
+.world-globe-tip { position: absolute; top: 0.5rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.75rem; border-radius: 999px; background: rgba(8, 16, 32, 0.85); color: #fff; font-size: 0.9rem; pointer-events: none; white-space: nowrap; max-width: 95%; overflow: hidden; text-overflow: ellipsis; }
+.world-globe-tip img { width: 24px; height: 16px; object-fit: cover; border-radius: 2px; }
+.world-globe-tip span { color: #b8c7e3; }
+.world-globe-panel { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; min-height: 200px; }
+.world-globe-panel h3 { margin: 0; color: #fff; font-size: 1.35rem; }
+.world-globe-panel .muted { color: #9fb0cf; }
+.world-globe-panel .btn-ghost { color: #c9d6ee; align-self: flex-start; }
+.world-globe-head { display: flex; align-items: center; gap: 0.6rem; }
+.world-globe-head img { width: 44px; height: 30px; object-fit: cover; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+.world-globe-big { font-size: 1.1rem; font-weight: 600; color: #ffd36b !important; }
+.world-globe-sub { margin: 0; font-size: 0.85rem; }
+.world-globe-note { margin-top: auto !important; font-size: 0.75rem; }
+.world-globe-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; max-height: 320px; overflow: auto; }
+.world-globe-row { width: 100%; display: flex; align-items: center; gap: 0.55rem; padding: 0.45rem 0.6rem; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.06); color: #eef4ff; font: inherit; text-align: left; cursor: pointer; }
+.world-globe-row:hover, .world-globe-row:focus-visible { background: rgba(255, 211, 107, 0.18); }
+.world-globe-row img { width: 26px; height: 18px; object-fit: cover; border-radius: 2px; flex: none; }
+.world-globe-row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.world-globe-row-num { flex: none; color: #b8c7e3; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.world-globe-bar { flex: 0 0 34%; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.world-globe-bar span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ffb020, #ffd36b); }
+.world-globe-film { flex: none; }
+/* Vorspann: die Figuren huschen nacheinander mit Namen über das Bild. */
+.slideshow-bookend:has(.slideshow-cast) { padding: 0; background: radial-gradient(ellipse at center, #1f2a44 0%, #0b1020 75%); color: #fff; overflow: hidden; }
+.slideshow-cast { position: absolute; inset: 0; overflow: hidden; }
+.slideshow-cast-title { position: absolute; top: 6%; left: 0; right: 0; margin: 0; text-align: center; font-size: clamp(1rem, 2.6vw, 1.6rem); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; animation: cast-title 1.2s ease-out both; }
+.slideshow-cast-card { position: absolute; top: 50%; left: 50%; margin: 0; width: min(34vw, 300px); display: flex; flex-direction: column; align-items: center; gap: 0.5rem; opacity: 0; transform: translate(120%, -50%) rotate(4deg); animation-name: cast-fly; animation-timing-function: cubic-bezier(0.22, 0.8, 0.3, 1); animation-fill-mode: both; }
+.slideshow-cast-card.is-low { top: 56%; }
+.slideshow-cast-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 18px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); border: 3px solid rgba(255, 255, 255, 0.85); }
+.slideshow-cast-card figcaption { font-size: clamp(1.1rem, 3vw, 2rem); font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+@keyframes cast-fly {
+  0% { opacity: 0; transform: translate(120%, -50%) rotate(5deg) scale(0.9); }
+  22% { opacity: 1; transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+  70% { opacity: 1; transform: translate(-58%, -50%) rotate(-1deg) scale(1.02); }
+  100% { opacity: 0; transform: translate(-230%, -50%) rotate(-5deg) scale(0.9); }
+}
+@keyframes cast-title { from { opacity: 0; transform: translateY(-12px); } to { opacity: 0.85; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .slideshow-cast-card { animation-name: cast-fade; } @keyframes cast-fade { 0%, 100% { opacity: 0; transform: translate(-50%, -50%); } 25%, 75% { opacity: 1; transform: translate(-50%, -50%); } } }
