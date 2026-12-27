@@ -8494,3 +8494,12 @@ html[dir='rtl'] .slideshow-topbar {
 .team-intro-settings select { padding: 0.25rem 0.4rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; font-size: 0.85rem; background: var(--surface); }
 .team-intro-avatar-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 18px; flex-shrink: 0; }
 .team-intro-avatar-btn:focus-visible { outline: 3px solid var(--accent); }
+
+.daron-prod { align-self: stretch; border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.88rem; background: var(--bg); }
+.daron-prod-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.daron-prod-steps li { display: flex; align-items: center; gap: 0.4rem; }
+.daron-prod-steps li img { border-radius: 50%; }
+.daron-prod-steps li.is-done { opacity: 0.6; }
+.daron-prod-steps li.is-now { font-weight: 600; }
+.daron-prod-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.daron-prod-small { font-size: 0.78rem; }

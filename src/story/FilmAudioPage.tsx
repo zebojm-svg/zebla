@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useFilmUpdates } from './useFilmUpdates'
 import { api } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
 import { shownError } from '../i18n/shownError'
@@ -23,6 +24,7 @@ export function FilmAudioPage() {
   const { t } = useI18n()
   const { id } = useParams<{ id: string }>()
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  useFilmUpdates(id, (d) => setDialog(d))
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   useQuietStoryOpen(dialog, setDialog, Boolean(dialog))

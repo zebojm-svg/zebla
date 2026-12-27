@@ -6,27 +6,20 @@ import { api } from '../api/client'
 import {
   eveningAnchor,
   eveningFigureNames,
-  placesToDraw,
-  planAlreadyRead,
   prepareOpen,
   readyToPaint,
-  sheetsToDraw,
-  looksToSuggest,
   grundbildMasters,
   mastersMissingPeople,
   reviewOpen,
-  sheetsWithoutLook,
-  styleSentenceToSave,
 } from '../../shared/film-evening'
-import { scenePlanRows } from '../../shared/film-stage-plan'
 import { sceneBaseUrl, stageSceneGroups } from '../../shared/film-stage-scene'
 import { stageCatalog } from '../../shared/film-stage-places'
 import { roomPlateFor } from '../../shared/film-stage-rooms'
 import { figureTemplateUrl } from '../../shared/film-figure-card'
-import { getStoryStylePrompt } from '../../shared/story-art-styles'
 import type { Dialog } from '../types'
 import type { FilmStoryboard } from '../../shared/film-storyboard'
 import { RedoFix } from './RedoFix'
+import { applyStagePlan, runPaint, runPrepare } from './filmEveningRun'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { HelpInfo } from '../components/HelpInfo'
 import { useCostConfirm } from '../hooks/useCostConfirm'
@@ -82,18 +75,7 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     setError(!label || msg.includes(label) ? msg : `${label}: ${msg}`)
   }
 
-  const applyPlan = async (nextDialog: Dialog, nextBoard: FilmStoryboard) => {
-    const rows = scenePlanRows(nextDialog, nextBoard).rows.map((row) => ({
-      panelId: row.panelId,
-      placeKey: row.placeKey,
-      people: row.people.map((person) => ({
-        name: person.name,
-        pose: person.pose,
-        action: person.action,
-      })),
-    }))
-    return api.ai.filmStagePlanApply(dialog.id, rows, true)
-  }
+  const applyPlan = (nextDialog: Dialog, nextBoard: FilmStoryboard) => applyStagePlan(dialog.id, nextDialog, nextBoard)
 
   const prepare = async () => {
     if (locked || !showPrepare) return
@@ -101,94 +83,11 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     setError('')
     setStep('Bilder planen …')
     onBusy(true)
-    let currentDialog = dialog
-    let currentBoard = board
-    let label = 'Bilder planen'
-    const ensureLooks = async () => {
-      if (!sheetsWithoutLook(currentDialog, currentBoard).length) return
-      label = 'Aussehen'
-      if (looksToSuggest(currentDialog, currentBoard).length) {
-        setStep('Aussehen …')
-        const looks = await api.ai.filmStageLooks(dialog.id)
-        currentDialog = looks.dialog
-        onUpdated(currentDialog, currentBoard!)
-      }
-      const still = sheetsWithoutLook(currentDialog, currentBoard)
-      if (still.length) {
-        throw new Error(`Aussehen von ${still.join(' und ')} fehlt. Die Karte wurde nicht gemalt.`)
-      }
-    }
     try {
-      if (!currentBoard) {
-        setStep('Bilder planen …')
-        const planned = await api.ai.filmStoryboard(dialog.id, false)
-        currentDialog = planned.dialog
-        currentBoard = planned.board
-        onUpdated(currentDialog, currentBoard)
-      }
-      await ensureLooks()
-      const styleSentence = styleSentenceToSave(currentDialog) ? getStoryStylePrompt(styleId) : ''
-      const keepStyle = async (next: Dialog): Promise<Dialog> => {
-        if (!styleSentence || next.stageStyleSentence?.trim()) return next
-        const again = await api.ai.filmStageStyle(dialog.id, { sentence: styleSentence })
-        return again.dialog.stageStyleSentence?.trim()
-          ? again.dialog
-          : { ...again.dialog, stageStyleSentence: styleSentence }
-      }
-      if (styleSentence) {
-        label = 'Stil'
-        setStep('Stil …')
-        const styled = await api.ai.filmStageStyle(dialog.id, { sentence: styleSentence })
-        currentDialog = await keepStyle(styled.dialog)
-        onUpdated(currentDialog, currentBoard)
-      }
-      if (!planAlreadyRead(currentDialog)) {
-        label = 'Geschichte lesen'
-        setStep('Geschichte lesen …')
-        const read = await api.ai.filmStagePlanRead(dialog.id)
-        currentDialog = read.dialog
-        currentBoard = read.board
-        onUpdated(currentDialog, currentBoard)
-      }
-      label = 'Kamera'
-      setStep('Kamera …')
-      const shots = await api.ai.filmStageShot(dialog.id)
-      currentDialog = shots.dialog
-      currentBoard = shots.board
-      onUpdated(currentDialog, currentBoard)
-      label = 'Regie'
-      setStep('Regie …')
-      const directed = await api.ai.filmRegie(dialog.id)
-      currentDialog = directed.dialog
-      currentBoard = directed.board ?? currentBoard
-      onUpdated(currentDialog, currentBoard)
-      const places = placesToDraw(currentDialog)
-      for (let i = 0; i < places.length; i++) {
-        label = `Ort ${places[i]!.label}`
-        setStep(`Ort ${i + 1} von ${places.length} …`)
-        const drawn = await api.ai.filmStageRoom(dialog.id, places[i]!.key)
-        currentDialog = await keepStyle(drawn.dialog)
-        currentBoard = drawn.board
-        onUpdated(currentDialog, currentBoard)
-      }
-      label = 'Figurenkarte'
-      await ensureLooks()
-      const names = sheetsToDraw(currentDialog, currentBoard)
-      for (let i = 0; i < names.length; i++) {
-        label = `Figurenkarte ${names[i]}`
-        setStep(`Figurenkarte ${i + 1} von ${names.length} …`)
-        const drawn = await api.ai.filmStageFigure(dialog.id, names[i]!)
-        currentDialog = await keepStyle(drawn.dialog)
-        currentBoard = drawn.board
-        onUpdated(currentDialog, currentBoard)
-      }
-      label = 'Auf die Bühnen'
-      setStep('Auf die Bühnen …')
-      const applied = await applyPlan(currentDialog, currentBoard)
-      onUpdated(applied.dialog, applied.board)
+      await runPrepare({ dialog, board, styleId, onUpdated, onStep: setStep })
       setStep('')
     } catch (err) {
-      fail(err, 'Das Vorbereiten ist stehen geblieben.', label)
+      fail(err, 'Das Vorbereiten ist stehen geblieben.')
       setStep('')
     } finally {
       onBusy(false)
@@ -211,53 +110,11 @@ export function FilmEvening({ dialog, board, styleId, disabled, quiet, onBusy, o
     }
     setError('')
     onBusy(true)
-    const ids = grundbildMasters(dialog, board)
-    let picture = dialog
-    let shown = board
-    let label = 'Grundbild'
-    const markPeople = async (panelId: string, index: number, total: number) => {
-      label = `Personen und Dinge, Grundbild ${index}`
-      setStep(`Personen und Dinge, Grundbild ${index} von ${total} …`)
-      try {
-        const found = await api.ai.filmStageScenePeople(dialog.id, panelId)
-        picture = found.dialog
-        shown = found.board
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : ''
-        if (!msg.includes('niemand')) throw err
-      }
-    }
     try {
-      for (let i = 0; i < ids.length; i++) {
-        const panelId = ids[i]!
-        label = `Grundbild ${i + 1}`
-        setStep(`Grundbild ${i + 1} von ${ids.length} …`)
-        const painted = await api.ai.filmStageSceneBeautify(dialog.id, panelId)
-        picture = painted.dialog
-        shown = painted.board
-        const accepted = await api.ai.filmStageSceneBeautifyAccept(dialog.id, panelId)
-        picture = accepted.dialog
-        shown = accepted.board
-        await markPeople(panelId, i + 1, ids.length)
-        onUpdated(picture, shown)
-      }
-      const again = mastersMissingPeople(picture, shown).filter((id) => ids.includes(id))
-      for (const panelId of again) {
-        const index = ids.indexOf(panelId) + 1
-        await markPeople(panelId, index, ids.length)
-        onUpdated(picture, shown)
-      }
-      if (picture.regieVisionOn) {
-        label = 'Regie'
-        setStep('Regie schaut die Bilder an …')
-        const seen = await api.ai.filmRegieVision(dialog.id)
-        picture = seen.dialog
-        shown = seen.board ?? shown
-        onUpdated(picture, shown)
-      }
+      await runPaint({ dialog, board, onUpdated, onStep: setStep })
       setStep('')
     } catch (err) {
-      fail(err, 'Das Grundbild ist stehen geblieben.', label)
+      fail(err, 'Das Grundbild ist stehen geblieben.')
       setStep('')
     } finally {
       onBusy(false)

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useFilmUpdates } from '../story/useFilmUpdates'
 import { api } from '../api/client'
 import { SmallImg } from '../story/SmallImg'
 import { LineLanguageLayers } from '../components/LineLanguageLayers'
@@ -64,6 +65,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
   const [readingId, setReadingId] = useState('')
   const { id } = useParams<{ id: string }>()
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  useFilmUpdates(id, (d) => setDialog(d))
   useQuietStoryOpen(dialog, setDialog, Boolean(dialog))
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
