@@ -2,7 +2,7 @@
  * Lina schreibt das Drehbuch einer Folge, im Format von «Drehbuch einfügen».
  * Sie kennt die Serienbibel und die fertigen Folgen; die Lehrperson liest danach und übernimmt.
  */
-import { regieContentWithModel } from './ai.js'
+import { chatJson, REGIE_MODEL } from './ai.js'
 import { getDialog } from './firestore.js'
 import { seriesContextFor } from './series-bible.js'
 import { languageName } from '../shared/types.js'
@@ -18,7 +18,7 @@ Name (Gedanke): Satz, den die Figur nur denkt.
 Name (flüstert): Satz. (auch: ruft, leise, lacht …)
 Display: Text, der auf dem Handy steht.
 Name und Name: Satz, den beide zusammen sagen.
-*Stille Handlung, kurz.*
+*Leyla hält den Atem an.* (eine stille Handlung, nur wenn wirklich etwas still geschieht)
 Ein neues [Bild N] kommt, wenn sich zeigt, was man sieht (anderer Ort, jemand kommt, ein wichtiger Gegenstand), etwa alle 3 bis 6 Zeilen. Die Bild-Nummern laufen durch die ganze Folge.`
 
 const SYSTEM = `Du bist Lina, die Drehbuchautorin einer Lern-Serie für Schulklassen (Bildergeschichten-Film mit Erzähler und Figurenstimmen).
@@ -30,7 +30,7 @@ Länge: so lang wie die Bibel sagt (meist 3–4 Szenen, 60–80 Zeilen).
 Der Erzähler sagt, was man zum Verstehen braucht; die Figuren sprechen direkt.
 Schreib Schweizer Hochdeutsch (ss statt ß), wenn die Ausgangssprache Deutsch ist.
 ${FORMAT}
-Antworte NUR mit dem Drehbuch, ohne Erklärung davor oder danach, ohne Codeblock.`
+Antworte nur mit JSON: {"drehbuch": "das ganze Drehbuch als ein Text, Zeilen mit \\n getrennt"}. Kannst du die Folge nicht schreiben, gib {"drehbuch": "", "warum": "kurz auf Deutsch"}.`
 
 export async function writeEpisodeScript(
   dialogId: string,
@@ -63,11 +63,17 @@ export async function writeEpisodeScript(
         ]
       : []),
   ].filter(Boolean)
-  const { text, noteDe } = await regieContentWithModel(SYSTEM, parts.join('\n\n'), [], { temperature: 0.7, timeoutMs: 160_000 })
+  const raw = await chatJson<{ drehbuch?: string; warum?: string }>(SYSTEM, parts.join('\n\n'), {
+    model: REGIE_MODEL,
+    temperature: 0.7,
+    timeoutMs: 160_000,
+  })
+  const text = String(raw?.drehbuch ?? '')
+  if (!text.trim()) throw new Error(`Lina hat kein Drehbuch geschrieben${raw?.warum ? `: ${String(raw.warum).slice(0, 300)}` : '.'}`)
   const script = text
     .replace(/^```[a-z]*\s*/i, '')
     .replace(/```\s*$/, '')
     .trim()
   if (!/^##\s*Szene/im.test(script)) throw new Error('Lina hat kein Drehbuch im richtigen Format geschrieben. Bitte noch einmal.')
-  return { script, ...(noteDe ? { noteDe } : {}) }
+  return { script }
 }
