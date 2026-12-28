@@ -369,6 +369,8 @@ export interface SpeechReaderOptions {
   living?: boolean
   /** Mann oder Frau pro Person, aus Aussehen und gespeicherter Stimme. */
   speakerGenders?: Record<string, 'male' | 'female'>
+  /** Weitere Sprachfassung: Gedanken und Chor holen ihren Ton aus dieser Sprache, nicht aus der Hauptsprache. */
+  audioLang?: string
 }
 
 export function useSpeechReader(
@@ -380,6 +382,10 @@ export function useSpeechReader(
   const useCloudTts = options?.useCloudTts !== false
   const sourceLanguage = options?.sourceLanguage
   const speakerGenders = options?.speakerGenders
+  const audioLangRef = useRef(options?.audioLang)
+  useEffect(() => {
+    audioLangRef.current = options?.audioLang
+  }, [options?.audioLang])
   const speakerGendersRef = useRef(speakerGenders)
   useEffect(() => {
     speakerGendersRef.current = speakerGenders
@@ -755,14 +761,14 @@ export function useSpeechReader(
       if (chorus.length >= 2 && dialogId) {
         for (const take of chorus) {
           const blob = await cachedBlob(lineBlobKey(dialogId, line.id, take.audioUrl, take.speaker), () =>
-            api.tts.lineAudio(dialogId, line.id, take.speaker),
+            api.tts.lineAudio(dialogId, line.id, take.speaker, audioLangRef.current),
           )
           voices.push(await ctx.decodeAudioData(await blob.arrayBuffer()))
         }
       } else {
         const blob = dialogId
           ? await cachedBlob(lineBlobKey(dialogId, line.id, line.audioUrl || ''), () =>
-              api.tts.lineAudio(dialogId, line.id),
+              api.tts.lineAudio(dialogId, line.id, undefined, audioLangRef.current),
             )
           : await fetch(line.audioUrl || '').then((res) => res.blob())
         voices.push(await ctx.decodeAudioData(await blob.arrayBuffer()))
@@ -1045,12 +1051,12 @@ export function useSpeechReader(
           if (dialogId && chorus.length >= 2) {
             for (const take of chorus) {
               void cachedBlob(lineBlobKey(dialogId, next.id, take.audioUrl, take.speaker), () =>
-                api.tts.lineAudio(dialogId, next.id, take.speaker),
+                api.tts.lineAudio(dialogId, next.id, take.speaker, audioLangRef.current),
               ).catch(() => undefined)
             }
           } else if (dialogId && next.thought && next.audioUrl) {
             void cachedBlob(lineBlobKey(dialogId, next.id, next.audioUrl), () =>
-              api.tts.lineAudio(dialogId, next.id),
+              api.tts.lineAudio(dialogId, next.id, undefined, audioLangRef.current),
             ).catch(() => undefined)
           } else if (next.audioUrl) {
             warmMedia(next.audioUrl)

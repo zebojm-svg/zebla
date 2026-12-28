@@ -189,7 +189,7 @@ import { planEpisodeClothing } from '../lib/film-episode-clothing.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import { markPicturesFit, applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
 import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abnahme-store.js'
-import { getFilmInSprache, viewSharedIn } from '../lib/film-fassungen.js'
+import { getFilmInSprache, readFassung, viewSharedIn } from '../lib/film-fassungen.js'
 import { filmTargets } from '../shared/film-fassungen.js'
 import { spracheTextStep, spracheTonStep } from '../lib/film-sprache-dazu.js'
 import { readSprachPruefung, spracheCheck, spracheFix } from '../lib/film-sprache-pruefung.js'
@@ -1746,21 +1746,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           res.status(404).json({ error: 'Dialog nicht gefunden.' })
           return
         }
-        const found = findLineInDialog(dialog, lineId)
         const speaker = typeof req.query.speaker === 'string' ? req.query.speaker.trim() : ''
+        // Weitere Sprachfassung: Ton liegt im Ordner der Sprache (dialog-audio/<film>/<sprache>/).
+        const lang = typeof req.query.lang === 'string' ? req.query.lang.trim().toLowerCase() : ''
+        const inFassung = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(lang) && lang !== dialog.targetLanguage.toLowerCase()
+        const fassungLine = inFassung ? (await readFassung(dialog.id, lang))?.lines[lineId] : undefined
+        if (inFassung && !fassungLine) {
+          res.status(404).json({ error: 'Keine Audiodatei für diese Zeile.' })
+          return
+        }
+        const source = inFassung ? fassungLine : findLineInDialog(dialog, lineId)?.line
         const chorusTake = speaker
-          ? (found?.line.chorusAudio ?? []).find(
+          ? (source?.chorusAudio ?? []).find(
               (item) => item.speaker.trim().toLowerCase() === speaker.toLowerCase() && item.audioUrl,
             )
           : undefined
-        const audioUrl = chorusTake?.audioUrl || found?.line.audioUrl
+        const audioUrl = chorusTake?.audioUrl || source?.audioUrl
         if (!audioUrl) {
           res.status(404).json({ error: 'Keine Audiodatei für diese Zeile.' })
           return
         }
         let buffer: Buffer
         try {
-          buffer = await downloadLineAudio(dialogId, lineId, chorusTake && speaker ? speaker : undefined)
+          buffer = await downloadLineAudio(inFassung ? `${dialogId}/${lang}` : dialogId, lineId, chorusTake && speaker ? speaker : undefined)
         } catch {
           const remote = await fetch(audioUrl)
           if (!remote.ok) throw new Error('Audiodatei nicht lesbar.')
