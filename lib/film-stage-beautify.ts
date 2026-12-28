@@ -29,12 +29,14 @@ import {
   shoulderParts,
   shoulderPrompt,
   stageBeautifyParts,
+  STAGE_BEAUTIFY_STAGE_LINE,
   leadWithFix,
   stageBeautifyPrompt,
   stageLayoutKey,
   uniqueNames,
   type PlannedBeautifyRef,
 } from '../shared/film-stage-beautify.js'
+import { reviewPaintOrder, storyLinesFor } from './film-paint-review.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
 import { appearanceForPaint, figureCardOf, figureSourceKind, figureTemplateUrl } from '../shared/film-figure-card.js'
@@ -489,8 +491,20 @@ export async function beautifyFilmStage(
   )
   const briefLine = briefPaintLine(brief)
   const basePrompt = promptForPanel(dialog, board, withGuests, place.label)
+  const order = leadWithFix(note, briefLine ? `${basePrompt} ${briefLine}` : basePrompt)
+  // Leo schaut den Auftrag und die Vorlagen an, bevor gemalt wird.
+  const shownIds = new Set(sceneBase ? guestIds : [panel.id])
+  const review = await reviewPaintOrder({
+    what: sceneBase ? 'Grundbild der Szene' : 'Bild',
+    story: storyLinesFor(dialog, board.panels.filter((item) => shownIds.has(item.id)).flatMap((item) => item.lineIds ?? [])),
+    prompt: order,
+    refs: [
+      ...refs.map((ref) => ({ label: ref.preface.slice(0, 200), mimeType: ref.mimeType, data: ref.data })),
+      { label: STAGE_BEAUTIFY_STAGE_LINE, mimeType: 'image/png', data: stage.toString('base64') },
+    ],
+  })
   const parts = stageBeautifyParts({
-    prompt: leadWithFix(note, briefLine ? `${basePrompt} ${briefLine}` : basePrompt),
+    prompt: review.hint ? `Director's note: ${review.hint}\n${order}` : order,
     refs,
     stage: { mimeType: 'image/png', data: stage.toString('base64') },
   })

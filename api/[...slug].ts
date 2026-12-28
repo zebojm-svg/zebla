@@ -184,11 +184,12 @@ import { fixFilmBrief, noteIntoGroundBrief, writeFilmDrehbuch } from '../lib/fil
 import { readFilmShotPlan, saveFilmShotLine } from '../lib/film-kamera-regie.js'
 import { markRegieFindingDone, planRegieFix, runRegieStep, settleRegiePicture } from '../lib/film-regie-fix.js'
 import { writeEpisodeScript } from '../lib/film-lina-script.js'
+import { saraReviewScript, type SaraPoint } from '../lib/film-sara-review.js'
 import { planEpisodeClothing } from '../lib/film-episode-clothing.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import { markPicturesFit, applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
 import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abnahme-store.js'
-import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible } from '../lib/series-bible.js'
+import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible, seriesContextFor } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
 import {
@@ -2054,13 +2055,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'film-lina-script' && req.method === 'POST') {
       const user = await requireAuth(req)
       await gateAi(user.uid)
-      const { dialogId, idea } = req.body as { dialogId?: string; idea?: string }
+      const { dialogId, idea, draft, punkte } = req.body as { dialogId?: string; idea?: string; draft?: string; punkte?: SaraPoint[] }
       if (!dialogId?.trim()) {
         res.status(400).json({ error: 'dialogId fehlt.' })
         return
       }
       try {
-        res.json(await writeEpisodeScript(dialogId.trim(), user.uid, typeof idea === 'string' ? idea : ''))
+        const revise = typeof draft === 'string' && draft.trim() && Array.isArray(punkte) ? { draft, punkte } : undefined
+        res.json(await writeEpisodeScript(dialogId.trim(), user.uid, typeof idea === 'string' ? idea : '', revise))
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-sara-script' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      await gateAi(user.uid)
+      const { dialogId, script } = req.body as { dialogId?: string; script?: string }
+      if (!dialogId?.trim() || typeof script !== 'string' || !script.trim()) {
+        res.status(400).json({ error: 'dialogId oder Drehbuch fehlt.' })
+        return
+      }
+      try {
+        const dialog = await getDialog(dialogId.trim(), user.uid)
+        if (!dialog || dialog.userId !== user.uid) throw new Error('Die Folge wurde nicht gefunden.')
+        res.json(await saraReviewScript(await seriesContextFor(dialog), script))
       } catch (err) {
         sendError(res, err)
       }

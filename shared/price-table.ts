@@ -28,6 +28,8 @@ export const PRICE_RAPPEN = {
   music: 0,
   /** Kurzer Blick der Regie auf ein fertiges Bild. */
   regieVision: 0.5,
+  /** Leo prüft einen Malauftrag mit seinen Vorlagen, bevor gemalt wird. */
+  paintReview: 1,
   /** Nur Stimmen anschauen, ohne volle Regie. */
   voiceLook: 5,
   /** Personen und Dinge im Grundbild finden. */

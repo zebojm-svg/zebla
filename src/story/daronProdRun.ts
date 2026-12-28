@@ -241,12 +241,12 @@ export async function runProd(dialog: Dialog, budgetRappen: number, t: T): Promi
         }
       } else if (step.id === 'prepare') {
         // Zuerst die Kleidung dieser Folge (Serienbibel, Aussehen, Drehbuch), dann Orte und Figuren.
-        onStep('Kleidung dieser Folge …')
+        onStep('Kira plant die Kleidung, Sara prüft …')
         try {
           const clothes = await api.ai.filmEpisodeClothing(d.id)
           d = clothes.dialog
           emitFilmUpdate(d)
-          for (const change of clothes.changes) logProtokoll('daron', `Kleidung ${change.name}: ${change.clothing}`)
+          for (const change of clothes.changes) logProtokoll('daron', `Kleidung ${change.name}: ${change.clothing}${change.sara ? ` (Sara: ${change.sara})` : ''}`)
         } catch (err) {
           logProtokoll('daron', `Kleidung nicht geplant: ${err instanceof Error ? err.message : String(err)}`)
         }

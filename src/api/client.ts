@@ -1,4 +1,5 @@
 import { describeBody, logProtokoll, protokollOn } from '../lib/protokoll'
+import type { SaraPoint } from '../../shared/film-lina-script'
 import {
   clientTimeoutMessage,
   DEFAULT_API_TIMEOUT_MS,
@@ -1670,9 +1671,11 @@ export const api = {
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
     filmEpisodeClothing: (dialogId: string) =>
-      request<{ dialog: import('../types').Dialog; changes: Array<{ name: string; before: string; clothing: string }> }>('/film-episode-clothing', { method: 'POST', body: JSON.stringify({ dialogId }) }),
-    filmLinaScript: (dialogId: string, idea: string) =>
-      request<{ script: string; noteDe?: string }>('/film-lina-script', { method: 'POST', body: JSON.stringify({ dialogId, idea }) }, IMAGE_CLIENT_TIMEOUT_MS),
+      request<{ dialog: import('../types').Dialog; changes: Array<{ name: string; before: string; clothing: string; sara?: string }> }>('/film-episode-clothing', { method: 'POST', body: JSON.stringify({ dialogId }) }, IMAGE_CLIENT_TIMEOUT_MS),
+    filmLinaScript: (dialogId: string, idea: string, revise?: { draft: string; punkte: SaraPoint[] }) =>
+      request<{ script: string; noteDe?: string }>('/film-lina-script', { method: 'POST', body: JSON.stringify({ dialogId, idea, ...(revise ? { draft: revise.draft, punkte: revise.punkte } : {}) }) }, IMAGE_CLIENT_TIMEOUT_MS),
+    filmSaraScript: (dialogId: string, script: string) =>
+      request<{ punkte: SaraPoint[] }>('/film-sara-script', { method: 'POST', body: JSON.stringify({ dialogId, script }) }, IMAGE_CLIENT_TIMEOUT_MS),
     filmPicturesFit: (dialogId: string, lineIds: string[]) =>
       request<{ dialog: import('../types').Dialog }>('/film-pictures-fit', { method: 'POST', body: JSON.stringify({ dialogId, lineIds }) }),
     filmAbnahmeScript: (dialogId: string, fixes: Array<{ lineId: string; story: string; target: string }>) =>

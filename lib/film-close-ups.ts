@@ -11,6 +11,7 @@ import { fetchImageBuffer } from './film-image-parts.js'
 import { paintGeminiParts } from './film-stills.js'
 import { loadOwnedBoard, placeOf, savePanelPatch, sceneMasterOf, uploadPng } from './film-stage-beautify.js'
 import { sceneRows } from './film-moves.js'
+import { reviewPaintOrder, storyLinesFor } from './film-paint-review.js'
 import type { UserProfile } from './firestore.js'
 import { watchBase } from '../shared/film-stage-scene.js'
 import { drawnRoomRef } from '../shared/film-stage-rooms.js'
@@ -112,12 +113,12 @@ async function styleFace(dialog: Dialog, board: FilmStoryboard, master: FilmStor
   return sharp(got.buffer).removeAlpha().extract({ left, top, width, height }).resize(512).jpeg({ quality: 85 }).toBuffer()
 }
 
-async function checkCloseUp(image: Buffer, figur: string): Promise<{ ok: boolean; warum: string }> {
+async function checkCloseUp(image: Buffer, figur: string, hint = ''): Promise<{ ok: boolean; warum: string }> {
   try {
     const small = (await sharp(image).resize(800).jpeg({ quality: 80 }).toBuffer()).toString('base64')
     const raw = await chatJsonWithImages<{ ok?: boolean; warum?: string }>(
       'Du prüfst Bilder für einen Zeichentrickfilm. Nur JSON.',
-      `Prüfe: 1. Ist genau eine Person zu sehen (${figur}), ohne Teile anderer Personen? 2. Ist es eine Nahaufnahme von Kopf und Schultern, ohne Beine, Füsse oder Schuhe irgendwo im Bild (auch nicht verschwommen oder schwebend)? 3. Ist der Hintergrund ganz verschwommen, ohne scharfe Möbel, Tafel oder Personen? 4. Kein Text im Bild? ok nur wenn alles ja. Antworte nur mit JSON: {"ok":true,"warum":""}`,
+      `Prüfe: 1. Ist genau eine Person zu sehen (${figur}), ohne Teile anderer Personen (Arme, Beine)? 2. Ist der Hintergrund ganz verschwommen, ohne scharfe Möbel, Tafel oder Personen? 3. Kein Text im Bild?${hint ? ` 4. Wurde dieser Hinweis der Regie befolgt: «${hint}»?` : ''} ok nur wenn alles ja. Antworte nur mit JSON: {"ok":true,"warum":""}`,
       [{ mimeType: 'image/jpeg', data: small }],
       { temperature: 0, timeoutMs: 60_000 },
     )
@@ -143,13 +144,25 @@ export async function paintCloseUpImage(
   const wear = clothing
     ? `Keep face, age and hair as on the sheet, but NOT its clothes: in this episode ${closeUp.figur} wears ${clothing}. `
     : 'Keep face, age, hair and clothes as on the sheet. '
-  const prompt = `The first picture is the finished background: keep it exactly as it is, fully blurred. Paint ${closeUp.figur} (character sheet: second picture) in front of it as a close-up, head and shoulders only, slightly turned. ${face ? 'Use the drawing style, line work and colouring of the third picture (only a style sample, do not copy anything from it). ' : ''}${wear}${look ? `Look: ${look}.` : ''} Facial expression, strongly exaggerated like in an animated cartoon, but friendly and likeable: ${closeUp.prompt} Only this one person in the whole picture, no parts of other people. The blurred background must not show any people, legs, feet, shoes or hands: paint over them with the blurred colours of the room. No sharp room, no furniture. No text.`
+  const prompt = `The first picture is the finished background: keep it exactly as it is, fully blurred. Paint ${closeUp.figur} (character sheet: second picture) in front of it as a close-up, head and shoulders, slightly turned. ${face ? 'Use the drawing style, line work and colouring of the third picture (only a style sample, do not copy anything from it). ' : ''}${wear}${look ? `Look: ${look}.` : ''} Facial expression, strongly exaggerated like in an animated cartoon, but friendly and likeable: ${closeUp.prompt} Only this one person in the whole picture, no parts of other people. No sharp room, no furniture. No text.`
   const parts = [
     { text: prompt },
     { inlineData: { mimeType: 'image/png', data: background.toString('base64') } },
     { inlineData: { mimeType: card.mimeType || 'image/png', data: card.buffer.toString('base64') } },
     ...(face ? [{ inlineData: { mimeType: 'image/jpeg', data: face.toString('base64') } }] : []),
   ]
+  // Leo schaut den Auftrag und die Vorlagen an, bevor gemalt wird.
+  const review = await reviewPaintOrder({
+    what: `Nahaufnahme von ${closeUp.figur} (${closeUp.ausdruck})`,
+    story: storyLinesFor(dialog, closeUp.lineIds),
+    prompt,
+    refs: [
+      { label: 'finished blurred background', mimeType: 'image/png', data: background.toString('base64') },
+      { label: `character sheet of ${closeUp.figur}`, mimeType: card.mimeType || 'image/png', data: card.buffer.toString('base64') },
+      ...(face ? [{ label: 'style sample only', mimeType: 'image/jpeg', data: face.toString('base64') }] : []),
+    ],
+  })
+  if (review.hint) parts[0] = { text: `Director's note: ${review.hint}\n${prompt}` }
   let warum = ''
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let image: Buffer
@@ -158,7 +171,7 @@ export async function paintCloseUpImage(
     } catch (err) {
       throw new Error(stillEditImageErrorDe(err), { cause: err })
     }
-    const verdict = await checkCloseUp(image, closeUp.figur)
+    const verdict = await checkCloseUp(image, closeUp.figur, review.hint)
     if (verdict.ok) return { image, warum: '' }
     warum = verdict.warum
   }

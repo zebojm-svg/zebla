@@ -43,7 +43,7 @@ export function closeUpStill(closeUp: CloseUp): WatchStill {
   return { url: closeUp.url!, frame: { kind: 'schulter', name: closeUp.figur, x: 0, y: 0, w: 1, h: 1 } }
 }
 
-export const closeUpCostRappen = (): number => PRICE_RAPPEN.imageLite1k + PRICE_RAPPEN.regieVision
+export const closeUpCostRappen = (): number => PRICE_RAPPEN.imageLite1k + PRICE_RAPPEN.regieVision + PRICE_RAPPEN.paintReview
 
 /** Geschätzte Kosten einer Szene: Plan, falls nötig, und die Bilder (ein Versuch, selten ein zweiter). */
 export function closeUpSceneCostRappen(planned: boolean, pictures: number): number {
