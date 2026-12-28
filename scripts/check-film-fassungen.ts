@@ -15,6 +15,7 @@ import {
   type DialogFassung,
 } from '../shared/film-fassungen.js'
 import type { Dialog, DialogLine } from '../shared/types.js'
+import { lineAudioPath } from '../lib/audio-storage.js'
 
 const lines: DialogLine[] = [
   {
@@ -161,5 +162,10 @@ assert.equal(viewFilmIn(film, { target: 'FR', source: 'De' }), film)
   assert.equal(fassungFromView(changed, v, ru, 'ru', 'de', new Set()).lines.l1.stamp, ru.lines.l1.stamp)
   assert.equal(fassungFromView(changed, v, ru, 'ru', 'de', new Set(['l1'])).lines.l1.stamp, fassungLineStamp(changed.sections[0].lines[0]))
 }
+
+// Ton je Sprache in einem eigenen Ordner: Russisch überschreibt die französische Datei nicht
+assert.equal(lineAudioPath('film1', 'l1'), 'dialog-audio/film1/l1.mp3')
+assert.equal(lineAudioPath('film1/ru', 'l1'), 'dialog-audio/film1/ru/l1.mp3')
+assert.notEqual(lineAudioPath('film1/ru', 'l1', 'Jonas'), lineAudioPath('film1', 'l1', 'Jonas'))
 
 console.log('check-film-fassungen: ok')

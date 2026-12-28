@@ -1646,6 +1646,16 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId }) },
         IMAGE_CLIENT_TIMEOUT_MS,
       ),
+    filmSprache: (dialogId: string, target?: string, source?: string) =>
+      request<{ dialog: import('../types').Dialog; targets: string[]; sources: string[]; stand: import('../../shared/film-fassungen').FassungStand }>(
+        `/film-sprache?dialogId=${encodeURIComponent(dialogId)}${target ? `&target=${encodeURIComponent(target)}` : ''}${source ? `&source=${encodeURIComponent(source)}` : ''}`,
+      ),
+    filmSpracheStep: (dialogId: string, target: string, step: 'text' | 'ton') =>
+      request<{ stand: import('../../shared/film-fassungen').FassungStand; targets: string[]; message: string; fertig: boolean }>(
+        '/film-sprache-dazu',
+        { method: 'POST', body: JSON.stringify({ dialogId, target, step }) },
+        180_000,
+      ),
     filmAbnahmeSaved: (dialogId: string) =>
       request<{ saved: import('../story/abnahmeStore').AbnahmeStored | null }>(`/film-abnahme-saved?dialogId=${encodeURIComponent(dialogId)}`),
     filmAbnahmeSave: (dialogId: string, value: { done?: string[]; report?: import('../../shared/film-abnahme').AbnahmeReport; at?: number }) =>

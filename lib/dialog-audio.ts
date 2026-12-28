@@ -292,6 +292,8 @@ async function applySpokenLine(
   speechText: string,
   passId: string | undefined,
   force: boolean,
+  /** Ordner für die Aufnahmen. Sprachfassungen haben einen eigenen, damit nichts überschrieben wird. */
+  audioDir: string = dialog.id,
 ): Promise<DialogLine> {
   const members = chorusSpeakers(dialog, line)
   if (members.length < 2) {
@@ -314,7 +316,7 @@ async function applySpokenLine(
         /* Der erste Versuch bleibt, die Abnahme meldet ihn. */
       }
     }
-    const audioUrl = await uploadLineAudio(take.audioBase64, dialog.id, line.id)
+    const audioUrl = await uploadLineAudio(take.audioBase64, audioDir, line.id)
     const next = lineWithVoice(line, audioUrl, take.voice, take, take.wordTimes, passId, take.spoken)
     const rest: DialogLine = { ...next }
     delete rest.chorusAudio
@@ -349,7 +351,7 @@ async function applySpokenLine(
       continue
     }
     const take = await speakForPerson(dialog, line, speechText, name)
-    const audioUrl = await uploadLineAudio(take.audioBase64, dialog.id, line.id, i === 0 ? undefined : name)
+    const audioUrl = await uploadLineAudio(take.audioBase64, audioDir, line.id, i === 0 ? undefined : name)
     takes.push({
       speaker: name,
       audioUrl,
@@ -363,6 +365,20 @@ async function applySpokenLine(
   const { audioCheck: _old, ...chorus } = next
   void _old
   return { ...chorus, chorusAudio: takes }
+}
+
+/**
+ * Eine Zeile einer Sprachfassung sprechen. view = der Film in dieser Sprache (viewFilmIn).
+ * Speichert nichts im Film: Die Aufnahme liegt in dialog-audio/<film>/<sprache>/, die Zeile kommt zurück.
+ */
+export async function speakFassungLine(view: Dialog, lineId: string): Promise<DialogLine> {
+  const found = findLineInDialog(view, lineId)
+  if (!found) throw new Error('Zeile nicht gefunden.')
+  if (inferDialogLineKind(found.line) === 'action') throw new Error('Handlung bleibt still — kein Sprachton.')
+  const speechText = linePlaybackSpeech(found.line, view.targetLanguage, view.sourceLanguage).trim()
+  if (!speechText) throw new Error('Diese Zeile hat noch keinen Text in dieser Sprache.')
+  const dir = `${view.id}/${view.targetLanguage.trim().toLowerCase()}`
+  return applySpokenLine(view, found.line, speechText, undefined, true, dir)
 }
 
 async function ensureSpeakerVoicesOnDialog(

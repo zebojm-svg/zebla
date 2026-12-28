@@ -22,6 +22,7 @@ import {
 import { translateTargetUntilDone, translateTimeoutHintDe } from '../lib/translateTarget'
 import { FilmProjectNav, FilmSaveStatusText, type FilmSaveStatus } from '../story/FilmProjectNav'
 import { FilmGuide } from '../story/FilmGuide'
+import { FilmSprachfassungen } from '../story/FilmSprachfassungen'
 import { FilmDialogTools } from '../story/FilmDialogTools'
 import { dialogRegieOf } from '../story/dialogRegie'
 import { shotLabel } from '../story/shotLabel'
@@ -925,6 +926,10 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
         </section>
       ))}
       </LineListWrap>
+
+      {mode === 'translate' ? (
+        <FilmSprachfassungen dialog={dialog} confirmCost={confirmCost} disabled={!!busy} />
+      ) : null}
 
       {costPending && (
         <CostConfirmDialog
