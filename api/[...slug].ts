@@ -189,6 +189,7 @@ import { planEpisodeClothing } from '../lib/film-episode-clothing.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import { markPicturesFit, applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
 import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abnahme-store.js'
+import { getFilmInSprache } from '../lib/film-fassungen.js'
 import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible, seriesContextFor } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
@@ -3340,6 +3341,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await runAbnahme(dialogId.trim(), user.uid)
         await saveAbnahmeReport(dialogId.trim(), result.report)
         res.json(result)
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-sprache' && req.method === 'GET') {
+      const user = await requireAuth(req)
+      const dialogId = String(req.query.dialogId ?? '').trim()
+      if (!dialogId) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      try {
+        res.json(await getFilmInSprache(dialogId, user.uid, req.query.target, req.query.source))
       } catch (err) {
         sendError(res, err)
       }

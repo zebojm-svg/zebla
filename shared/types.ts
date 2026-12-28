@@ -426,6 +426,10 @@ export interface Dialog {
   storyMeta?: StoryMeta | null
   /** Figuren, Orte, Requisiten aus dem Drehbuch — gleiche Kanne behält dieselbe id. */
   filmInventory?: FilmInventory | null
+  /** Weitere Zielsprachen (Sprachfassungen). Die Hauptfassung ist targetLanguage. Inhalt in filmFassungen. */
+  fassungen?: string[] | null
+  /** Weitere eigene Sprachen für Untertitel und Birkenbihl. Die Hauptsprache ist sourceLanguage. */
+  eigeneSprachen?: string[] | null
   createdAt: string
   updatedAt: string
 }

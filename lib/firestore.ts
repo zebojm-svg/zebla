@@ -86,6 +86,8 @@ interface DialogDoc {
   regieReport?: Dialog['regieReport']
   regieVisionOn?: boolean
   livingOff?: boolean
+  fassungen?: string[] | null
+  eigeneSprachen?: string[] | null
   createdAt: string
   updatedAt: string
 }
@@ -160,6 +162,8 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     regieReport: data.regieReport ?? null,
     regieVisionOn: data.regieVisionOn,
     livingOff: data.livingOff,
+    fassungen: data.fassungen ?? null,
+    eigeneSprachen: data.eigeneSprachen ?? null,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   }
@@ -624,6 +628,13 @@ export async function deleteDialog(
   if (!isOwner && !isClassTeacher) return false
 
   await adminDb().collection('dialogs').doc(id).delete()
+  // Sprachfassungen liegen neben dem Film (lib/film-fassungen.ts) und gehen mit.
+  const fassungen = await adminDb().collection('filmFassungen').where('dialogId', '==', id).get()
+  if (!fassungen.empty) {
+    const batch = adminDb().batch()
+    for (const d of fassungen.docs) batch.delete(d.ref)
+    await batch.commit()
+  }
   return true
 }
 
