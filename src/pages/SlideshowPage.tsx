@@ -138,6 +138,7 @@ function PlayBeat({
   showTarget,
   showGerman,
   karaoke,
+  showRomanization,
 }: {
   line: DialogLine
   speaker?: string
@@ -147,6 +148,7 @@ function PlayBeat({
   showTarget?: boolean
   showGerman?: boolean
   karaoke?: boolean
+  showRomanization?: boolean
 }) {
   const { t } = useI18n()
   const who = shownSpeaker(speaker, t('chrome.narrator'))
@@ -165,6 +167,7 @@ function PlayBeat({
       showTarget={showTarget}
       showGerman={showGerman}
       karaoke={karaoke}
+      showRomanization={showRomanization}
     />
   )
 }
@@ -2198,6 +2201,7 @@ export function SlideshowPage() {
                     karaoke={highlightWords && useCloudTts && cloudTtsReady}
                     showTarget={showTargetText}
                     showGerman={showTranslation}
+                    showRomanization={showRomanization}
                   />
                 </div>
               ))
@@ -2221,6 +2225,7 @@ export function SlideshowPage() {
                   sourceLanguage={dialog.sourceLanguage}
                   showTarget={showTargetText}
                   showGerman={showTranslation}
+                  showRomanization={showRomanization}
                 />
               </div>
             ))

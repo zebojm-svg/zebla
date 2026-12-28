@@ -14,9 +14,15 @@ type Props = {
   speaker?: string
   /** Gelber Balken, der im Takt der Aufnahme über die Wörter streicht (statt Wort für Wort aufleuchten). */
   karaoke?: boolean
+  /** Lautschrift unter der fremden Schrift zeigen (nur Sprachen in anderer Schrift). */
+  showRomanization?: boolean
 }
 
-/** Lautschrift oben, deutsches Birkenbihl direkt darunter. Pro Wort aus der Wortliste. */
+/**
+ * Pro Wort eine Spalte: oben das Wort, darunter Deutsch (Birkenbihl).
+ * Fremde Schrift (Russisch, Persisch, Koreanisch …): Wort gross, Lautschrift klein dazwischen;
+ * Rechts-nach-links-Sprachen laufen von rechts nach links.
+ */
 export function PlayWords({
   line,
   targetLanguage,
@@ -26,6 +32,7 @@ export function PlayWords({
   showGerman,
   speaker,
   karaoke,
+  showRomanization = true,
 }: Props) {
   const words = playWords(line.birkenbihl)
   const phonetics = columnPhonetics(line.birkenbihl)
@@ -75,12 +82,18 @@ export function PlayWords({
   const targetRtl = targetLanguage ? isRtlLanguage(targetLanguage) : false
   const german = (line.nativeText || '').trim()
   const target = (line.text || '').trim()
+  /** Fremde Schrift steht schon Wort für Wort oben: der ganze Satz wäre doppelt. */
+  const scriptInWords = !latinScript && words.length > 0
+  const showScript = showTarget !== false
 
   return (
     <div className="play-line">
       {speaker ? <p className="play-speaker">{speaker}</p> : null}
       {words.length ? (
-        <div className={`play-words${karaoke ? ' play-words--karaoke' : ''}`} dir="ltr">
+        <div
+          className={`play-words${karaoke ? ' play-words--karaoke' : ''}${scriptInWords ? ' play-words--script' : ''}`}
+          dir={scriptInWords && targetRtl ? 'rtl' : 'ltr'}
+        >
           {words.map((word, index) => (
             <span
               key={index}
@@ -89,9 +102,24 @@ export function PlayWords({
               }}
               className={`play-word ${!karaoke && highlightIndex === index ? 'play-word--lit' : ''}`}
             >
-              <span className="play-word-phonetic" lang={latinScript ? targetLanguage : 'de'} dir="ltr">
-                {latinScript ? word.text?.trim() || '' : phonetics[index] || ''}
-              </span>
+              {latinScript ? (
+                <span className="play-word-phonetic" lang={targetLanguage} dir="ltr">
+                  {word.text?.trim() || ''}
+                </span>
+              ) : (
+                <>
+                  {showScript ? (
+                    <span className="play-word-script" lang={targetLanguage} dir={targetRtl ? 'rtl' : 'ltr'}>
+                      {word.text?.trim() || ''}
+                    </span>
+                  ) : null}
+                  {showRomanization || !showScript ? (
+                    <span className="play-word-phonetic play-word-phonetic--small" dir="ltr">
+                      {phonetics[index] || ''}
+                    </span>
+                  ) : null}
+                </>
+              )}
               <span
                 className="play-word-de"
                 lang={sourceLanguage || 'de'}
@@ -105,7 +133,7 @@ export function PlayWords({
       ) : (
         <p className="play-script-small">{target || german}</p>
       )}
-      {showTarget && target ? (
+      {showTarget && target && !scriptInWords ? (
         <p className="play-script-small" dir={targetRtl ? 'rtl' : undefined} lang={targetLanguage}>
           {target}
         </p>
