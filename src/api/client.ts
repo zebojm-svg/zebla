@@ -1651,6 +1651,17 @@ export const api = {
       request<{ dialog: import('../types').Dialog; targets: string[]; sources: string[]; stand: import('../../shared/film-fassungen').FassungStand }>(
         `/film-sprache?dialogId=${encodeURIComponent(dialogId)}${target ? `&target=${encodeURIComponent(target)}` : ''}${source ? `&source=${encodeURIComponent(source)}` : ''}`,
       ),
+    filmSprachePruefung: (dialogId: string, target: string, run = false) =>
+      request<{ pruefung: import('../../shared/film-fassungen').SprachPruefung | null }>(
+        run ? '/film-sprache-pruefung' : `/film-sprache-pruefung?dialogId=${encodeURIComponent(dialogId)}&target=${encodeURIComponent(target)}`,
+        run ? { method: 'POST', body: JSON.stringify({ dialogId, target }) } : {},
+        run ? 180_000 : undefined,
+      ),
+    filmSpracheFix: (dialogId: string, target: string, lineId: string, mode: 'text' | 'ton' | 'weg', text?: string) =>
+      request<{ pruefung: import('../../shared/film-fassungen').SprachPruefung | null; stand: import('../../shared/film-fassungen').FassungStand }>('/film-sprache-fix', {
+        method: 'POST',
+        body: JSON.stringify({ dialogId, target, lineId, mode, text }),
+      }),
     filmSpracheStep: (dialogId: string, target: string, step: 'text' | 'ton') =>
       request<{ stand: import('../../shared/film-fassungen').FassungStand; targets: string[]; message: string; fertig: boolean }>(
         '/film-sprache-dazu',

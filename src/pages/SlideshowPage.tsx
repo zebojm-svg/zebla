@@ -1658,7 +1658,7 @@ export function SlideshowPage() {
         </Link>
         <span className="slideshow-title">{dialog.title}</span>
         <Link
-          to={shareToken ? `/share/${shareToken}/ueben` : `/dialog/${dialog.id}/ueben`}
+          to={`${shareToken ? `/share/${shareToken}/ueben` : `/dialog/${dialog.id}/ueben`}${sprache ? `?sprache=${sprache}` : ''}`}
           className="btn btn-ghost btn-sm slideshow-practice"
         >
           Üben

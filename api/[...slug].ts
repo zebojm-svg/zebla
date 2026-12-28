@@ -192,6 +192,7 @@ import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abn
 import { getFilmInSprache, viewSharedIn } from '../lib/film-fassungen.js'
 import { filmTargets } from '../shared/film-fassungen.js'
 import { spracheTextStep, spracheTonStep } from '../lib/film-sprache-dazu.js'
+import { readSprachPruefung, spracheCheck, spracheFix } from '../lib/film-sprache-pruefung.js'
 import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible, seriesContextFor } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
 import { type CameraShot } from '../shared/film-kamera-regie.js'
@@ -3382,6 +3383,51 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? await spracheTonStep(dialogId, user.uid, profile, body.target)
             : await spracheTextStep(dialogId, user.uid, profile, body.target)
         res.json(result)
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-sprache-pruefung' && (req.method === 'GET' || req.method === 'POST')) {
+      const user = await requireAuth(req)
+      const body = (req.method === 'POST' ? req.body ?? {} : req.query) as { dialogId?: string; target?: string }
+      const dialogId = String(body.dialogId ?? '').trim()
+      if (!dialogId) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      try {
+        if (req.method === 'GET') {
+          const profile = await getUserProfile(user.uid).catch(() => null)
+          const dialog = await getDialog(dialogId, user.uid, profile)
+          if (!dialog) {
+            res.status(404).json({ error: 'Die Geschichte wurde nicht gefunden.' })
+            return
+          }
+          res.json({ pruefung: await readSprachPruefung(dialog.id, String(body.target ?? '').trim().toLowerCase()) })
+          return
+        }
+        const profile = await gateAi(user.uid)
+        res.json({ pruefung: await spracheCheck(dialogId, user.uid, profile, body.target) })
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-sprache-fix' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const body = (req.body ?? {}) as { dialogId?: string; target?: string; lineId?: string; text?: string; mode?: string }
+      const dialogId = String(body.dialogId ?? '').trim()
+      if (!dialogId) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      try {
+        const profile = await getUserProfile(user.uid).catch(() => null)
+        const mode = body.mode === 'ton' || body.mode === 'weg' ? body.mode : 'text'
+        res.json(await spracheFix(dialogId, user.uid, profile, body.target, body.lineId, body.text, mode))
       } catch (err) {
         sendError(res, err)
       }

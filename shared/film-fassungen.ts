@@ -255,3 +255,25 @@ export function fassungStand(dialog: Dialog, view: FilmView): FassungStand {
   }
   return stand
 }
+
+/** Sprachprüfung (Abnahme einer weiteren Zielsprache): ein Befund je Zeile. */
+export type SprachBefund = {
+  lineId: string
+  /** Nummer der Zeile wie im Film (nur gesprochene Zeilen gezählt) */
+  nr: number
+  speaker: string
+  native: string
+  text: string
+  art: 'uebersetzung' | 'ton'
+  problem: string
+  /** Bessere Zeile in der Zielsprache, wenn die KI eine weiss */
+  vorschlag?: string
+}
+
+export type SprachPruefung = {
+  target: string
+  at: number
+  /** So viele Zeilen hat die KI gelesen */
+  geprueft: number
+  befunde: SprachBefund[]
+}

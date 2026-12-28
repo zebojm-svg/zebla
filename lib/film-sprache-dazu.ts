@@ -24,7 +24,7 @@ export type SpracheSchritt = {
 /** Bis so viele Zeilen spricht ein Aufruf (Zeitgrenze des Servers). */
 const TON_PRO_AUFRUF = 3
 
-async function load(dialogId: string, userId: string, profile: UserProfile | null | undefined, targetRaw: unknown) {
+export async function loadSprache(dialogId: string, userId: string, profile: UserProfile | null | undefined, targetRaw: unknown) {
   const target = String(targetRaw ?? '').trim().toLowerCase()
   if (!LANGUAGES.some((l) => l.code === target)) throw new HttpError('Diese Sprache kennt Zebla nicht.', 400)
   const dialog = await getDialog(dialogId, userId, profile)
@@ -38,7 +38,7 @@ async function load(dialogId: string, userId: string, profile: UserProfile | nul
   return { dialog, target, source, fassung, view }
 }
 
-function linesOf(view: Pick<Dialog, 'sections'>): DialogLine[] {
+export function linesOf(view: Pick<Dialog, 'sections'>): DialogLine[] {
   return view.sections.flatMap((s) => s.lines)
 }
 
@@ -60,7 +60,7 @@ export async function spracheTextStep(
   profile: UserProfile | null | undefined,
   targetRaw: unknown,
 ): Promise<SpracheSchritt> {
-  const { dialog, target, source, fassung, view } = await load(dialogId, userId, profile, targetRaw)
+  const { dialog, target, source, fassung, view } = await loadSprache(dialogId, userId, profile, targetRaw)
   const before = linesOf(view)
   let processed = before
   const chunk = pickTargetTranslateChunk(view.sections, target, source)
@@ -117,7 +117,7 @@ export async function spracheTonStep(
   targetRaw: unknown,
   limit = TON_PRO_AUFRUF,
 ): Promise<SpracheSchritt> {
-  const loaded = await load(dialogId, userId, profile, targetRaw)
+  const loaded = await loadSprache(dialogId, userId, profile, targetRaw)
   const { dialog, target, source } = loaded
   let { fassung, view } = loaded
   const pending = linesOf(view).filter((l) => inferDialogLineKind(l) !== 'action' && l.text?.trim() && !l.audioUrl)
