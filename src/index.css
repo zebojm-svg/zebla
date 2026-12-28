@@ -8723,3 +8723,23 @@ html[dir='rtl'] .slideshow-topbar {
   left: auto;
   right: 0;
 }
+
+/* Sprachprüfung einer weiteren Sprache */
+.film-fassungen-check {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border, #cbd5e1);
+  padding-top: 0.5rem;
+}
+.film-fassungen-befunde {
+  display: grid;
+  gap: 0.75rem;
+  padding-left: 1.2rem;
+}
+.film-fassungen-befunde p {
+  margin: 0.15rem 0;
+}
+.film-fassungen-fix {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.3rem 0;
+}
