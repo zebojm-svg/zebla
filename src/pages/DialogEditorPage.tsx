@@ -349,6 +349,9 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
     })
   }
 
+  /** Hat der Film schon Text in der Zielsprache, wechselt man sie nicht mehr: sonst stimmen Angabe und Text nicht überein. */
+  const targetLocked = dialog.sections.some((s) => s.lines.some((l) => !!l.text?.trim()))
+
   return (
     <div className="editor-page">
       <FilmProjectNav
@@ -404,7 +407,8 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
             <span>{t('create.targetLang')}</span>
             <select
               value={dialog.targetLanguage}
-              disabled={!!busy}
+              disabled={!!busy || targetLocked}
+              title={targetLocked ? t('fassung.mainLocked') : undefined}
               aria-label={t('create.targetLang')}
               onChange={(e) => {
                 const next = e.target.value
@@ -420,6 +424,7 @@ export function DialogEditorPage({ mode = 'story' }: { mode?: 'story' | 'dialog'
                 </option>
               ))}
             </select>
+            {targetLocked ? <small className="muted">{t('fassung.mainLocked')}</small> : null}
           </label>
           ) : null}
         </div>
