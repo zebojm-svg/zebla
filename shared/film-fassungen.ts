@@ -12,7 +12,7 @@
  */
 import { lineStoryText } from './film-dialog-native.js'
 import { storyTextHash } from './film-story-stamp.js'
-import type { BirkenbihlWord, Dialog, DialogLine } from './types.js'
+import { inferDialogLineKind, type BirkenbihlWord, type Dialog, type DialogLine } from './types.js'
 
 /** Zeilenfelder, die zum Ton einer Zielsprache gehören. */
 export const FASSUNG_AUDIO_FIELDS = [
@@ -76,7 +76,7 @@ export function fassungLineStamp(line: Pick<DialogLine, 'text' | 'nativeText' | 
 
 /** Stumme Handlung: hat weder Text noch Ton in einer Zielsprache. */
 function isAction(line: DialogLine): boolean {
-  return line.kind === 'action'
+  return inferDialogLineKind(line) === 'action'
 }
 
 /** Alle Zielsprachen des Films, Hauptfassung zuerst. */
