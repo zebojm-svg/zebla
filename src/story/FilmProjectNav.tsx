@@ -311,9 +311,11 @@ export function FilmProjectNav({ dialogId, title, prompt, onTitleChange, saveSta
           {edition ? (
             <div className="film-lang-row">
               <span className="film-lang-chip">{editionLabel(edition.source, edition.target)}</span>
-              <button type="button" className="film-lang-add" disabled>
-                {t('chrome.editionSoon')}
-              </button>
+              {dialogId ? (
+                <Link className="film-lang-add" to={`/dialog/${dialogId}/translate`}>
+                  {t('chrome.editionSoon')}
+                </Link>
+              ) : null}
               {series ? (
                 <Link className="film-lang-chip film-series-link" to={`/serie/${series.folderId}`} title="Gilt für alle Folgen dieser Serie">
                   📖 Serienbibel · {series.name}
