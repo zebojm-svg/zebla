@@ -8649,3 +8649,16 @@ html[dir='rtl'] .slideshow-topbar {
   align-items: center;
   gap: 0.6rem;
 }
+
+/* Sprachwahl im Film und weitere Sprachen auf den Karten */
+.slideshow-lang-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.slideshow-lang-pick select {
+  max-width: 11rem;
+}
+.film-lang-extra {
+  white-space: nowrap;
+}
