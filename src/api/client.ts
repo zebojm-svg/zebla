@@ -414,13 +414,14 @@ export const api = {
       }),
   },
   shared: {
-    get: (token: string) =>
+    get: (token: string, sprache?: string) =>
       request<{
         dialog: Pick<
           import('../types').Dialog,
           'title' | 'sourceLanguage' | 'targetLanguage' | 'length' | 'sections'
         >
-      }>(`/shared?token=${encodeURIComponent(token)}`),
+        targets?: string[]
+      }>(`/shared?token=${encodeURIComponent(token)}${sprache ? `&sprache=${encodeURIComponent(sprache)}` : ''}`),
   },
   tts: {
     status: (languageCode?: string) =>

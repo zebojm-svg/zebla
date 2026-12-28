@@ -189,7 +189,8 @@ import { planEpisodeClothing } from '../lib/film-episode-clothing.js'
 import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import { markPicturesFit, applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
 import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abnahme-store.js'
-import { getFilmInSprache } from '../lib/film-fassungen.js'
+import { getFilmInSprache, viewSharedIn } from '../lib/film-fassungen.js'
+import { filmTargets } from '../shared/film-fassungen.js'
 import { spracheTextStep, spracheTonStep } from '../lib/film-sprache-dazu.js'
 import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible, seriesContextFor } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
@@ -884,12 +885,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         res.status(400).json({ error: 'Freigabe-Link ungültig.' })
         return
       }
-      const dialog = await getDialogByShareToken(token.trim())
-      if (!dialog) {
+      const shared = await getDialogByShareToken(token.trim())
+      if (!shared) {
         res.status(404).json({ error: 'Dialog nicht gefunden oder Freigabe beendet.' })
         return
       }
+      const dialog = await viewSharedIn(shared, req.query.sprache)
       res.json({
+        targets: filmTargets(shared),
         dialog: {
           title: dialog.title,
           sourceLanguage: dialog.sourceLanguage,
@@ -3356,7 +3359,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return
       }
       try {
-        res.json(await getFilmInSprache(dialogId, user.uid, req.query.target, req.query.source))
+        const profile = await getUserProfile(user.uid).catch(() => null)
+        res.json(await getFilmInSprache(dialogId, user.uid, req.query.target, req.query.source, profile))
       } catch (err) {
         sendError(res, err)
       }

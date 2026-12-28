@@ -943,7 +943,15 @@ export function DashboardPage() {
                         <span className="level-chip">{storyDialog.storyMeta.level}</span>
                       ) : null}
                       <LanguageFlag code={storyDialog.targetLanguage} />{' '}
-                      {languageLabel(storyDialog.targetLanguage)} ·{' '}
+                      {languageLabel(storyDialog.targetLanguage)}{' '}
+                      {(storyDialog.fassungen ?? []).length ? (
+                        <span className="film-lang-extra" title={(storyDialog.fassungen ?? []).map((c) => languageLabel(c)).join(', ')}>
+                          + {(storyDialog.fassungen ?? []).map((c) => (
+                            <LanguageFlag key={c} code={c} />
+                          ))}{' '}
+                        </span>
+                      ) : null}
+                      ·{' '}
                       {storyDialog.sections.length === 1
                         ? t('dash.sectionOne', { n: storyDialog.sections.length })
                         : t('dash.sectionMany', { n: storyDialog.sections.length })}
@@ -1054,7 +1062,15 @@ export function DashboardPage() {
                   </h3>
                   <p className="dialog-meta tile-meta">
                     {d.storyMeta?.level ? <span className="level-chip">{d.storyMeta.level}</span> : null}
-                    <LanguageFlag code={d.targetLanguage} /> {languageLabel(d.targetLanguage)} ·{' '}
+                    <LanguageFlag code={d.targetLanguage} /> {languageLabel(d.targetLanguage)}{' '}
+                    {(d.fassungen ?? []).length ? (
+                        <span className="film-lang-extra" title={(d.fassungen ?? []).map((c) => languageLabel(c)).join(', ')}>
+                          + {(d.fassungen ?? []).map((c) => (
+                            <LanguageFlag key={c} code={c} />
+                          ))}{' '}
+                        </span>
+                      ) : null}
+                    ·{' '}
                     {d.sections.length === 1
                       ? t('dash.sectionOne', { n: d.sections.length })
                       : t('dash.sectionMany', { n: d.sections.length })}

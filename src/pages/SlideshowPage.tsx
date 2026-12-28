@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PlayWords } from '../components/PlayWords'
 import { SlideshowKenBurnsImage } from '../components/SlideshowKenBurnsImage'
 import { SlideshowVoicePanel } from '../components/SlideshowVoicePanel'
@@ -702,6 +702,10 @@ const embedded =
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
   const isPublic = Boolean(shareToken)
+  const [searchParams, setSearchParams] = useSearchParams()
+  /** Gewählte Zielsprache (Sprachfassung), leer = Hauptsprache des Films. */
+  const sprache = (searchParams.get('sprache') ?? '').trim().toLowerCase()
+  const [filmLangs, setFilmLangs] = useState<string[]>([])
   const { t } = useI18n()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [slideIndex, setSlideIndex] = useState(0)
@@ -745,7 +749,23 @@ export function SlideshowPage() {
   const [showTranslation, setShowTranslationState] = useState(true)
   const [musicOn, setMusicOn] = useState(true)
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
-  useQuietStoryOpen(dialog, setDialog, !isPublic)
+  /** Sprache des angezeigten Films; Neuladen behält sie bei. */
+  const viewingFassung = !!sprache && !!filmLangs[0] && filmLangs[0].toLowerCase() !== sprache
+  const takeDialog = useCallback(
+    (next: Dialog) => {
+      setFilmLangs([next.targetLanguage, ...(next.fassungen ?? []).filter((x) => x.toLowerCase() !== next.targetLanguage.toLowerCase())])
+      if (!sprache || next.targetLanguage.toLowerCase() === sprache) {
+        setDialog(next)
+        return
+      }
+      void api.ai
+        .filmSprache(next.id, sprache)
+        .then((r) => setDialog(r.dialog))
+        .catch(() => setDialog(next))
+    },
+    [sprache],
+  )
+  useQuietStoryOpen(dialog, takeDialog, !isPublic && !viewingFassung)
 
   useEffect(() => {
     if (!dialog) return
@@ -814,8 +834,9 @@ export function SlideshowPage() {
     if (shareToken) {
       setLoading(true)
       api.shared
-        .get(shareToken)
-        .then(({ dialog: d }) =>
+        .get(shareToken, sprache)
+        .then(({ dialog: d, targets }) => {
+          setFilmLangs(targets ?? [d.targetLanguage])
           setDialog({
             ...d,
             id: `share-${shareToken}`,
@@ -824,17 +845,17 @@ export function SlideshowPage() {
             createdAt: '',
             updatedAt: '',
             shareToken,
-          }),
-        )
+          })
+        })
         .finally(() => setLoading(false))
       return
     }
     if (!id) return
     api.dialogs
       .get(id)
-      .then(({ dialog: d }) => setDialog(d))
+      .then(({ dialog: d }) => takeDialog(d))
       .finally(() => setLoading(false))
-  }, [id, shareToken])
+  }, [id, shareToken, sprache, takeDialog])
 
   const mimicFixed = useRef('')
   useEffect(() => {
@@ -842,11 +863,11 @@ export function SlideshowPage() {
     mimicFixed.current = id
     void api.ai
       .filmStageMimicPresent(id)
-      .then(({ dialog: next }) => setDialog(next))
+      .then(({ dialog: next }) => takeDialog(next))
       .catch(() => {
         /* Die Anzeige stellt Abwesende schon um. */
       })
-  }, [isPublic, id, dialog])
+  }, [isPublic, id, dialog, takeDialog])
 
   useEffect(() => {
     return () => stop()
@@ -1536,7 +1557,7 @@ export function SlideshowPage() {
         return
       }
       if (data.type === 'zebla-reload') {
-        if (id) void api.dialogs.get(id).then(({ dialog: next }) => setDialog(next)).catch(() => {})
+        if (id) void api.dialogs.get(id).then(({ dialog: next }) => takeDialog(next)).catch(() => {})
         return
       }
       if (data.type !== 'zebla-goto' || !data.lineId) return
@@ -1712,7 +1733,7 @@ export function SlideshowPage() {
                 name="speech-engine"
                 checked={(dialog.speechEngine ?? 'elevenlabs') === 'google'}
                 onChange={() => {
-                  void api.dialogs.update(dialog.id, { speechEngine: 'google' }).then(({ dialog: next }) => setDialog(next))
+                  void api.dialogs.update(dialog.id, { speechEngine: 'google' }).then(({ dialog: next }) => takeDialog(next))
                 }}
               />
               <span>{t('slideshow.voiceGoogle')}</span>
@@ -1723,7 +1744,7 @@ export function SlideshowPage() {
                 name="speech-engine"
                 checked={(dialog.speechEngine ?? 'elevenlabs') !== 'google'}
                 onChange={() => {
-                  void api.dialogs.update(dialog.id, { speechEngine: 'elevenlabs' }).then(({ dialog: next }) => setDialog(next))
+                  void api.dialogs.update(dialog.id, { speechEngine: 'elevenlabs' }).then(({ dialog: next }) => takeDialog(next))
                 }}
               />
               <span>{t('slideshow.voiceEleven')}</span>
@@ -1743,7 +1764,7 @@ export function SlideshowPage() {
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              disabled={audioBusy || speaking || exportBusy || hearBusy || !displayLine}
+              disabled={audioBusy || speaking || exportBusy || hearBusy || !displayLine || viewingFassung}
               onClick={() => void hearBoth()}
             >
               {hearBusy ? t('slideshow.wait') : t('slideshow.hearBoth')}
@@ -2250,6 +2271,29 @@ export function SlideshowPage() {
           </button>
         </div>
         <div className="slideshow-playback-row">
+          {filmLangs.length > 1 ? (
+            <label className="slideshow-lang-pick">
+              <span aria-hidden="true">🌍</span>
+              <select
+                aria-label={t('slideshow.filmLang')}
+                value={(sprache || filmLangs[0]).toLowerCase()}
+                onChange={(e) => {
+                  stop()
+                  const code = e.target.value
+                  const next = new URLSearchParams(searchParams)
+                  if (code === filmLangs[0].toLowerCase()) next.delete('sprache')
+                  else next.set('sprache', code)
+                  setSearchParams(next, { replace: true })
+                }}
+              >
+                {filmLangs.map((code) => (
+                  <option key={code} value={code.toLowerCase()}>
+                    {languageLabel(code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="checkbox-label slideshow-checkbox">
             <input
               type="checkbox"
@@ -2328,7 +2372,7 @@ export function SlideshowPage() {
                 onChange={(e) => {
                   const filmBookends = e.target.checked
                   setDialog({ ...dialog, filmBookends })
-                  void api.dialogs.update(dialog.id, { filmBookends }).then(({ dialog: next }) => setDialog(next))
+                  void api.dialogs.update(dialog.id, { filmBookends }).then(({ dialog: next }) => takeDialog(next))
                 }}
               />
               {t('slideshow.bookends')}
