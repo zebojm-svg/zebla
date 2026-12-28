@@ -819,11 +819,12 @@ export function SlideshowPage() {
   }, [dialog?.sections, dialog?.speakerProfiles, dialog?.speakerVoices, dialog?.stageLooks])
 
   const { speakFrom, stop, speaking, activeLineId, highlightIndex, mouthOpen, cloudTtsReady, ttsError } =
-    useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : setDialog,     {
+    useSpeechReader(dialog?.targetLanguage ?? 'en', isPublic ? undefined : dialog?.id, isPublic ? undefined : takeDialog, {
       useCloudTts,
       sourceLanguage: dialog?.sourceLanguage,
       living,
       speakerGenders,
+      audioLang: viewingFassung ? sprache : undefined,
     })
 
   useEffect(() => {

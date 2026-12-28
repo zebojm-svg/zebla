@@ -514,11 +514,11 @@ export const api = {
         },
         300_000,
       ),
-    lineAudio: (dialogId: string, lineId: string, speaker?: string) =>
+    lineAudio: (dialogId: string, lineId: string, speaker?: string, lang?: string) =>
       requestBlob(
         `/dialog-audio-line?dialogId=${encodeURIComponent(dialogId)}&lineId=${encodeURIComponent(lineId)}${
           speaker ? `&speaker=${encodeURIComponent(speaker)}` : ''
-        }`,
+        }${lang ? `&lang=${encodeURIComponent(lang)}` : ''}`,
       ),
     /** ElevenLabs-Stimmen dieser Sprache zum Wählen, mit Hörprobe. */
     elevenVoices: (language: string) =>
