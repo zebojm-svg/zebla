@@ -258,7 +258,10 @@ async function editPicture(
       data: sourceSmall.toString('base64'),
     },
   ]
-  for (const name of step.figuren.slice(0, 3)) {
+  // Die Bild-KI nimmt höchstens 4 Bilder: das Bild selbst, dann angehängte Vorlagen, dann Figurenkarten.
+  const ownRefs = (step.vorlagen ?? []).filter(isOwnStorageUrl).slice(0, 3)
+  const cardSlots = Math.max(0, 3 - ownRefs.length)
+  for (const name of step.figuren.slice(0, cardSlots)) {
     const url = cardUrl(dialog, name)
     if (!url) continue
     const got = await fetchImageBuffer(url, 15_000)
@@ -271,7 +274,7 @@ async function editPicture(
     })
   }
   let reference = 0
-  for (const url of (step.vorlagen ?? []).filter(isOwnStorageUrl).slice(0, 3)) {
+  for (const url of ownRefs) {
     const got = await fetchImageBuffer(url, 15_000)
     if (!got) continue
     const small = await sharp(got.buffer).resize({ width: 1024, withoutEnlargement: true }).png().toBuffer()

@@ -22,7 +22,7 @@ import type { CloseUp } from '../shared/film-close-ups.js'
 import type { Dialog } from '../shared/types.js'
 import type { FilmStoryboard, FilmStoryboardPanel } from '../shared/film-storyboard.js'
 
-const PLAN = `Du bist die Regie eines Bilderbuch-Films zum Sprachenlernen. Spricht eine Figur, zeigt der Film sie in Nahaufnahme. Der Ausdruck ist STARK ÜBERTRIEBEN wie im Zeichentrickfilm, aber freundlich und sympathisch (nie unheimlich), damit man die Situation ohne Text versteht.
+const PLAN = `Du bist die Regie eines Bilderbuch-Films zum Sprachenlernen. Spricht eine Figur, zeigt der Film sie in Nahaufnahme. Der Ausdruck ist deutlich und lebhaft wie im Zeichentrickfilm, damit man die Situation ohne Text versteht, aber keine Grimasse: kein riesiges Grinsen, keine Fratze. Jugendliche bleiben so alt, wie sie sind, und wirken sympathisch (nie unheimlich, nie kindlich).
 Regeln:
 - Lies jede gesprochene Zeile einer Figur. Nicht: Erzähler, Handy, Display, Gedanken, Chor («Beide», «Alle»), Geräusche.
 - Ändert sich die Stimmung einer Figur, wechselt ihr Ausdruck. Dieselbe Figur hat in einer Szene meist 2 bis 3 verschiedene Ausdrücke.
@@ -144,7 +144,7 @@ export async function paintCloseUpImage(
   const wear = clothing
     ? `Keep face, age and hair as on the sheet, but NOT its clothes: in this episode ${closeUp.figur} wears ${clothing}. `
     : 'Keep face, age, hair and clothes as on the sheet. '
-  const prompt = `The first picture is the finished background: keep it exactly as it is, fully blurred. Paint ${closeUp.figur} (character sheet: second picture) in front of it as a close-up, head and shoulders, slightly turned. ${face ? 'Use the drawing style, line work and colouring of the third picture (only a style sample, do not copy anything from it). ' : ''}${wear}${look ? `Look: ${look}.` : ''} Facial expression, strongly exaggerated like in an animated cartoon, but friendly and likeable: ${closeUp.prompt} Only this one person in the whole picture, no parts of other people. No sharp room, no furniture. No text.`
+  const prompt = `The first picture is the finished background: keep it exactly as it is, fully blurred. Paint ${closeUp.figur} (character sheet: second picture) in front of it as a close-up, head and shoulders, slightly turned. ${face ? 'Use the drawing style, line work and colouring of the third picture (only a style sample, do not copy anything from it). ' : ''}${wear}${look ? `Look: ${look}.` : ''} Facial expression, clear and lively like in an animated film, but not a grimace (no huge grin, no gurning); the person keeps their age and stays likeable: ${closeUp.prompt} Only this one person in the whole picture, no parts of other people. No sharp room, no furniture. No text.`
   const parts = [
     { text: prompt },
     { inlineData: { mimeType: 'image/png', data: background.toString('base64') } },
