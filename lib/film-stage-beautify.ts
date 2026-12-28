@@ -29,15 +29,17 @@ import {
   shoulderParts,
   shoulderPrompt,
   stageBeautifyParts,
+  STAGE_BEAUTIFY_STAGE_LINE,
   leadWithFix,
   stageBeautifyPrompt,
   stageLayoutKey,
   uniqueNames,
   type PlannedBeautifyRef,
 } from '../shared/film-stage-beautify.js'
+import { reviewPaintOrder, storyLinesFor } from './film-paint-review.js'
 import { stillEditImageErrorDe } from '../shared/film-still-pack.js'
 import { sameFigureName, shownPlacementAction } from '../shared/film-figure-sheet.js'
-import { appearanceForPaint, figureSourceKind, figureTemplateUrl } from '../shared/film-figure-card.js'
+import { appearanceForPaint, figureCardOf, figureSourceKind, figureTemplateUrl } from '../shared/film-figure-card.js'
 import { wearColorName, wearColorsFor, WEAR_TINT_ALPHA, WEAR_TINT_TOP } from '../shared/film-figure-look.js'
 import { puppetLabelSvg, puppetSvg, PUPPET_FALLBACK } from '../shared/film-puppet.js'
 import { personFieldAction, scenePlanRows } from '../shared/film-stage-plan.js'
@@ -227,9 +229,9 @@ async function renderStageMockup(
 export function peopleOnThisStage(
   panel: FilmStoryboardPanel,
   dialog?: Dialog,
-): { names: string[]; people: Array<{ url: string; name: string; colorName?: string }> } {
+): { names: string[]; people: Array<{ url: string; name: string; colorName?: string; clothing?: string }> } {
   const names: string[] = []
-  const people: Array<{ url: string; name: string; colorName?: string }> = []
+  const people: Array<{ url: string; name: string; colorName?: string; clothing?: string }> = []
   const seen = new Set<string>()
   for (const pl of panel.placements) {
     const name = pl.name.trim()
@@ -241,7 +243,9 @@ export function peopleOnThisStage(
     const colorName = wearColorName(dialog ? wearColorsFor(dialog, [name])[0]?.color : undefined)
     const animal = dialog ? isAnimalFigure(dialog, name) : false
     const fromCard = dialog ? figureSourceKind(dialog, name) === 'card' : false
+    const clothing = dialog ? figureCardOf(dialog.stageFigureCards, name)?.clothing?.trim() ?? '' : ''
     people.push({
+      ...(clothing ? { clothing } : {}),
       url,
       name,
       ...(colorName ? { colorName } : {}),
@@ -487,8 +491,20 @@ export async function beautifyFilmStage(
   )
   const briefLine = briefPaintLine(brief)
   const basePrompt = promptForPanel(dialog, board, withGuests, place.label)
+  const order = leadWithFix(note, briefLine ? `${basePrompt} ${briefLine}` : basePrompt)
+  // Leo schaut den Auftrag und die Vorlagen an, bevor gemalt wird.
+  const shownIds = new Set(sceneBase ? guestIds : [panel.id])
+  const review = await reviewPaintOrder({
+    what: sceneBase ? 'Grundbild der Szene' : 'Bild',
+    story: storyLinesFor(dialog, board.panels.filter((item) => shownIds.has(item.id)).flatMap((item) => item.lineIds ?? [])),
+    prompt: order,
+    refs: [
+      ...refs.map((ref) => ({ label: ref.preface.slice(0, 200), mimeType: ref.mimeType, data: ref.data })),
+      { label: STAGE_BEAUTIFY_STAGE_LINE, mimeType: 'image/png', data: stage.toString('base64') },
+    ],
+  })
   const parts = stageBeautifyParts({
-    prompt: leadWithFix(note, briefLine ? `${basePrompt} ${briefLine}` : basePrompt),
+    prompt: review.hint ? `Director's note: ${review.hint}\n${order}` : order,
     refs,
     stage: { mimeType: 'image/png', data: stage.toString('base64') },
   })

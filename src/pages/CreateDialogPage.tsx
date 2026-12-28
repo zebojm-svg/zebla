@@ -14,7 +14,7 @@ import { EPISODE_TITLE_END } from '../../shared/story-project'
 import { roomsForPlaces } from '../../shared/film-stage-rooms'
 import { CostConfirmDialog } from '../components/CostConfirmDialog'
 import { useCostConfirm } from '../hooks/useCostConfirm'
-import { LINA_SCRIPT_RAPPEN } from '../../shared/film-lina-script'
+import { LINA_SCRIPT_RAPPEN, SARA_SCRIPT_RAPPEN, type SaraPoint } from '../../shared/film-lina-script'
 import { formatCostAbout } from '../lib/costEstimates'
 
 /** Titel einer frisch angelegten Folge: das Drehbuch darf ihn ersetzen. */
@@ -45,7 +45,9 @@ export function CreateDialogPage() {
   const [saveStatus, setSaveStatus] = useState<FilmSaveStatus>('idle')
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   const [linaBusy, setLinaBusy] = useState(false)
+  const [linaStep, setLinaStep] = useState('')
   const [linaNote, setLinaNote] = useState('')
+  const [saraPoints, setSaraPoints] = useState<SaraPoint[]>([])
   // Lina schreibt das Drehbuch aus der Serienbibel (und dem Text im Feld als Wunsch). Danach liest die Person und übernimmt.
   const writeWithLina = async () => {
     const id = dialogIdRef.current
@@ -53,22 +55,76 @@ export function CreateDialogPage() {
     const ok = await confirmCost({
       title: 'Lina schreibt das Drehbuch',
       description: 'Lina liest die Serienbibel und die fertigen Folgen und schreibt daraus das Drehbuch dieser Folge. Was im Feld steht, nimmt sie als Wunsch dazu.',
-      items: [{ label: 'Drehbuch aus der Serienbibel', amount: formatCostAbout(LINA_SCRIPT_RAPPEN, t) }],
-      totalHint: formatCostAbout(LINA_SCRIPT_RAPPEN, t),
+      items: [
+        { label: 'Drehbuch aus der Serienbibel', amount: formatCostAbout(LINA_SCRIPT_RAPPEN, t) },
+        { label: 'Sara prüft gegen Bibel und fertige Folgen', amount: formatCostAbout(SARA_SCRIPT_RAPPEN, t) },
+        { label: 'Lina überarbeitet, falls Sara etwas findet', amount: formatCostAbout(LINA_SCRIPT_RAPPEN, t) },
+      ],
+      totalHint: `${formatCostAbout(LINA_SCRIPT_RAPPEN + SARA_SCRIPT_RAPPEN, t)} bis ${formatCostAbout(LINA_SCRIPT_RAPPEN * 2 + SARA_SCRIPT_RAPPEN, t)}`,
     })
     if (!ok) return
     setLinaBusy(true)
     setLinaNote('')
+    setSaraPoints([])
     setError('')
     try {
-      const { script, noteDe } = await api.ai.filmLinaScript(id, promptRef.current)
+      const idea = promptRef.current
+      setLinaStep('Lina schreibt … (etwa eine Minute)')
+      const first = await api.ai.filmLinaScript(id, idea)
       setDraftMode('script')
-      setFilmPrompt(script)
-      setLinaNote(noteDe || 'Lina hat das Drehbuch geschrieben. Lies es durch, ändere, was du willst, und klick dann «Drehbuch übernehmen».')
+      setFilmPrompt(first.script)
+      setLinaStep('Sara prüft gegen die Bibel …')
+      let punkte: SaraPoint[] = []
+      try {
+        punkte = (await api.ai.filmSaraScript(id, first.script)).punkte
+      } catch (err) {
+        setLinaNote(`Sara konnte nicht prüfen (${err instanceof Error ? err.message : String(err)}). Lies das Drehbuch selbst durch.`)
+        return
+      }
+      if (!punkte.length) {
+        setLinaNote('Lina hat das Drehbuch geschrieben, Sara hat es gegen die Bibel geprüft und nichts gefunden. Lies es durch und klick dann «Drehbuch übernehmen».')
+        return
+      }
+      setSaraPoints(punkte)
+      setLinaStep(`Lina überarbeitet ${punkte.length} Punkte von Sara …`)
+      try {
+        const second = await api.ai.filmLinaScript(id, idea, { draft: first.script, punkte })
+        setFilmPrompt(second.script)
+        setLinaNote(`Sara hat ${punkte.length} Punkte gefunden, Lina hat das Drehbuch damit überarbeitet. Lies es durch und klick dann «Drehbuch übernehmen».`)
+      } catch (err) {
+        setLinaNote(`Sara hat ${punkte.length} Punkte gefunden, aber Lina konnte nicht überarbeiten (${err instanceof Error ? err.message : String(err)}). Das Drehbuch ist noch der erste Entwurf.`)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setLinaBusy(false)
+      setLinaStep('')
+    }
+  }
+
+  // Sara prüft das Drehbuch im Feld, z. B. nach eigenen Änderungen.
+  const checkWithSara = async () => {
+    const id = dialogIdRef.current
+    if (!id || linaBusy || !promptRef.current.trim()) return
+    const ok = await confirmCost({
+      title: 'Sara prüft das Drehbuch',
+      description: 'Sara liest das Drehbuch im Feld gegen die Serienbibel und die fertigen Folgen und meldet Widersprüche. Sie ändert nichts.',
+      items: [{ label: 'Prüfung', amount: formatCostAbout(SARA_SCRIPT_RAPPEN, t) }],
+      totalHint: formatCostAbout(SARA_SCRIPT_RAPPEN, t),
+    })
+    if (!ok) return
+    setLinaBusy(true)
+    setLinaStep('Sara prüft gegen die Bibel …')
+    setError('')
+    try {
+      const { punkte } = await api.ai.filmSaraScript(id, promptRef.current)
+      setSaraPoints(punkte)
+      setLinaNote(punkte.length ? `Sara hat ${punkte.length} Punkte gefunden.` : 'Sara hat nichts gefunden. Das Drehbuch passt zur Bibel.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLinaBusy(false)
+      setLinaStep('')
     }
   }
 
@@ -471,10 +527,28 @@ export function CreateDialogPage() {
         )}
 
         {linaNote ? <p className="alert alert-info">{linaNote}</p> : null}
+        {saraPoints.length ? (
+          <details className="alert alert-info" open>
+            <summary>Saras Punkte</summary>
+            <ol>
+              {saraPoints.map((point, index) => (
+                <li key={index}>
+                  <strong>{point.stelle}</strong> {point.problem}
+                  {point.vorschlag ? <> <em>Vorschlag: {point.vorschlag}</em></> : null}
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : null}
         <div className="button-row">
           {dialogId ? (
             <button type="button" className="btn btn-secondary" data-daron="lina-drehbuch" onClick={() => void writeWithLina()} disabled={linaBusy || loading || booting}>
-              {linaBusy ? 'Lina schreibt … (etwa eine Minute)' : `✍ Lina schreibt das Drehbuch · ca. ${Math.round(LINA_SCRIPT_RAPPEN)} Rp.`}
+              {linaBusy ? linaStep || 'Lina schreibt …' : `✍ Lina schreibt das Drehbuch · ca. ${Math.round(LINA_SCRIPT_RAPPEN + SARA_SCRIPT_RAPPEN)}–${Math.round(LINA_SCRIPT_RAPPEN * 2 + SARA_SCRIPT_RAPPEN)} Rp.`}
+            </button>
+          ) : null}
+          {dialogId && draftMode === 'script' && filmPrompt.trim() ? (
+            <button type="button" className="btn btn-secondary" data-daron="sara-pruefen" onClick={() => void checkWithSara()} disabled={linaBusy || loading || booting}>
+              {`🔎 Sara prüft · ca. ${Math.round(SARA_SCRIPT_RAPPEN)} Rp.`}
             </button>
           ) : null}
           <button

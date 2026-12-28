@@ -4,6 +4,7 @@
  */
 export const DARON_SPOTS = {
   'lina-drehbuch': 'Tab Geschichte einer neuen Folge: Knopf «Lina schreibt das Drehbuch» (aus der Serienbibel)',
+  'sara-pruefen': 'Tab Geschichte: Knopf «Sara prüft» (Drehbuch im Feld gegen die Bibel prüfen)',
   'regie-feld': 'Feld «Was stimmt nicht?» der Regie beim gezeigten Bild (Dialog, Übersetzung, Bilder, Mimik, Audio)',
   'naechster-schritt': 'oben der Hinweis «Als Nächstes …» mit dem nächsten Schritt',
   'bilder-passen': 'Knopf «Bilder passen noch», wenn Zebla Bilder nach einer Textänderung für veraltet hält',

@@ -6,6 +6,7 @@ import { regieContentWithModel } from './ai.js'
 import { getDialog } from './firestore.js'
 import { seriesContextFor } from './series-bible.js'
 import { languageName } from '../shared/types.js'
+import type { SaraPoint } from '../shared/film-lina-script.js'
 
 const FORMAT = `Format (genau so, jede Zeile für sich):
 # Titel der Folge
@@ -35,6 +36,8 @@ export async function writeEpisodeScript(
   dialogId: string,
   userId: string,
   idea: string,
+  /** Überarbeiten: Linas Entwurf und Saras Punkte. */
+  revise?: { draft: string; punkte: SaraPoint[] },
 ): Promise<{ script: string; noteDe?: string }> {
   const dialog = await getDialog(dialogId, userId)
   if (!dialog || dialog.userId !== userId) throw new Error('Die Folge wurde nicht gefunden.')
@@ -49,6 +52,16 @@ export async function writeEpisodeScript(
     series?.others ? `Fertige Folgen (Drehbuch, in dieser Reihenfolge):\n${series.others}` : '',
     series ? `Schreib jetzt Folge ${series.otherEpisodes + 1}.` : 'Schreib eine kurze Folge.',
     idea.trim() ? `Wunsch der Lehrperson:\n${idea.trim().slice(0, 4000)}` : '',
+    ...(revise
+      ? [
+          `Dein Entwurf:\n${revise.draft.slice(0, 20_000)}`,
+          `Sara hat den Entwurf gegen die Serienbibel und die fertigen Folgen geprüft:\n${revise.punkte
+            .slice(0, 15)
+            .map((p, i) => `${i + 1}. ${p.stelle}: ${p.problem} Vorschlag: ${p.vorschlag}`)
+            .join('\n')}`,
+          'Schreib das ganze Drehbuch noch einmal, mit diesen Punkten gelöst. Wo du anderer Meinung bist als Sara, entscheide im Sinn der Bibel. Sonst bleibt es, wie es ist.',
+        ]
+      : []),
   ].filter(Boolean)
   const { text, noteDe } = await regieContentWithModel(SYSTEM, parts.join('\n\n'), [], { temperature: 0.7, timeoutMs: 160_000 })
   const script = text

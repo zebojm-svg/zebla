@@ -415,8 +415,11 @@ export function storyWorkflow(dialog: Dialog, board?: FilmStoryboard | null): Wo
     next = nextFromItems(
       'pictures',
       'paint',
-      `Grundbilder malen · ${n} Bilder · ${formatRappenDe(timesPrice(n, 'imageGood4k'))}`,
-      [{ label: 'Grundbilder', count: n, rappen: timesPrice(n, 'imageGood4k') }],
+      `Grundbilder malen · ${n} Bilder · ${formatRappenDe(timesPrice(n, 'imageGood4k') + timesPrice(n, 'paintReview'))}`,
+      [
+        { label: 'Grundbilder', count: n, rappen: timesPrice(n, 'imageGood4k') },
+        { label: 'Leo prüft die Aufträge', count: n, rappen: timesPrice(n, 'paintReview') },
+      ],
       n,
     )
   } else if (hasPics && viewsTodo > 0) {
