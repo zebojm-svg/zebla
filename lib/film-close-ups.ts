@@ -164,7 +164,8 @@ export async function paintCloseUpImage(
   })
   if (review.hint) parts[0] = { text: `Director's note: ${review.hint}\n${prompt}` }
   let warum = ''
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  // Nur einmal malen: lehnt die Prüfung ab, entscheidet die Lehrperson, ob nochmals gemalt wird (Kosten).
+  for (let attempt = 0; attempt < 1; attempt += 1) {
     let image: Buffer
     try {
       image = await paintGeminiParts(parts, '1K', { lite: true })
