@@ -88,6 +88,28 @@ function moveTargets(
   return targets.sort((a, b) => a.label.localeCompare(b.label, 'de'))
 }
 
+/**
+ * Filme in einem Sammelordner (z. B. einer Serie): direkt darin oder in einem Geschichtenordner darin.
+ * main: die häufigste Zielsprache, extra: alle weiteren Sprachen. first: die älteste Folge, für das Titelbild.
+ */
+function seriesOf(
+  folderId: string,
+  folders: DialogFolder[],
+  dialogs: Dialog[],
+): { first: Dialog | null; count: number; main: string; extra: string[] } {
+  const inner = new Set(folders.filter((f) => f.parentId === folderId && f.kind === 'story').map((f) => f.id))
+  const films = dialogs
+    .filter((d) => d.folderId === folderId || (d.folderId != null && inner.has(d.folderId)))
+    .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))
+  const counts = new Map<string, number>()
+  for (const d of films) if (d.targetLanguage) counts.set(d.targetLanguage, (counts.get(d.targetLanguage) ?? 0) + 1)
+  const main = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+  const extra = [...new Set(films.flatMap((d) => [d.targetLanguage, ...(d.fassungen ?? [])]))].filter(
+    (c): c is string => Boolean(c) && c !== main,
+  )
+  return { first: films[0] ?? null, count: films.length, main, extra }
+}
+
 /** Titelbild einer Kachel: das erste Grundbild, sonst irgendein Bild der Geschichte. */
 function coverOf(dialog: Dialog | null | undefined): string {
   if (!dialog) return ''
@@ -868,7 +890,8 @@ export function DashboardPage() {
             const story = isStoryFolder(folder)
             const storyDialog =
               dialogs.find((d) => d.folderId === folder.id) ?? null
-            const cover = story ? coverOf(storyDialog) : ''
+            const series = story ? null : seriesOf(folder.id, folders, dialogs)
+            const cover = story ? coverOf(storyDialog) : folder.coverUrl || coverOf(series?.first)
             const shareable = folder.scope !== 'class' && isTeacherOrMaster
             const menu: CardMenuEntry[] = showFolderActions
               ? [
@@ -955,6 +978,18 @@ export function DashboardPage() {
                       {storyDialog.sections.length === 1
                         ? t('dash.sectionOne', { n: storyDialog.sections.length })
                         : t('dash.sectionMany', { n: storyDialog.sections.length })}
+                    </p>
+                  ) : series && series.count > 0 ? (
+                    <p className="dialog-meta tile-meta">
+                      <LanguageFlag code={series.main} /> {languageLabel(series.main)}{' '}
+                      {series.extra.length ? (
+                        <span className="film-lang-extra" title={series.extra.map((c) => languageLabel(c)).join(', ')}>
+                          + {series.extra.map((c) => (
+                            <LanguageFlag key={c} code={c} />
+                          ))}{' '}
+                        </span>
+                      ) : null}
+                      · {series.count === 1 ? t('dash.episodeOne') : t('dash.episodeMany', { n: series.count })}
                     </p>
                   ) : (
                     <p className="dialog-meta tile-meta">{story ? t('dash.story') : t('dash.folder')}</p>

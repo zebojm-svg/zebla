@@ -589,6 +589,8 @@ const de = {
   'editor.toDialog': 'Dialog ansehen und korrigieren →',
   'dash.more': 'Mehr: umbenennen, verschieben, teilen, löschen',
   'dash.folder': 'Ordner',
+  'dash.episodeOne': '1 Folge',
+  'dash.episodeMany': '{n} Folgen',
   'board.briefsNone': 'Noch keine Bildaufträge. Das ist nicht dein Drehbuch: Hier schreibt der Autor für jedes Bild (Grundbild und Blickwinkel) einen Malauftrag an die Bild-KI, die Regie prüft ihn mit den Vorlagen vor Augen. Danach wird nach diesem Auftrag gemalt.',
   'board.briefsHave': '{n} Bildaufträge, bei {look} hat die Regie einen Hinweis für dich.',
   'board.briefsWrite': 'Bildaufträge schreiben',
