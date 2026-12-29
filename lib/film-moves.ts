@@ -142,7 +142,8 @@ export async function paintStageMove(
   ]
   let piece: Awaited<ReturnType<typeof cutLivingPatch>> = null
   let lastError: unknown = null
-  for (let attempt = 0; attempt < 2 && !piece; attempt += 1) {
+  // Nur einmal malen: misslingt es, entscheidet die Lehrperson, ob nochmals gemalt wird (Kosten).
+  for (let attempt = 0; attempt < 1 && !piece; attempt += 1) {
     try {
       const painted = width > 1600 ? await paintGeminiParts(parts, '2K') : await paintGeminiParts(parts, undefined, { lite: true })
       // Erst die Farben angleichen, sonst wäre das ganze Bild «verändert».

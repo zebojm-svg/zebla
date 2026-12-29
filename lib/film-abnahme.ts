@@ -7,7 +7,17 @@
 import { needsAudioCheck } from '../shared/hoerprobe.js'
 import { randomUUID } from 'crypto'
 import sharp from 'sharp'
-import { applyBirkenbihlDialog, chatJson, regieJsonWithModel } from './ai.js'
+import { applyBirkenbihlDialog, chatJson, chatJsonWithImages } from './ai.js'
+
+/** Die Abnahme liest und schaut mit Flash: Pro kostet ein Vielfaches und war der zweitgrösste Posten der Google-Rechnung. */
+async function checkJson<T>(
+  system: string,
+  user: string,
+  images: Array<{ mimeType: string; data: string }>,
+  opts: { temperature: number; timeoutMs: number; timeoutMessage: string },
+): Promise<{ value: T }> {
+  return { value: await chatJsonWithImages<T>(system, user, images, opts) }
+}
 import { fetchImageBuffer } from './film-image-parts.js'
 import { getDialog, updateDialog } from './firestore.js'
 import { seriesContextFor } from './series-bible.js'
@@ -269,7 +279,7 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
         .filter(Boolean)
         .join('\n\n')
     : ''
-  const textPass = regieJsonWithModel<{ summary?: unknown; findings?: unknown }>(
+  const textPass = checkJson<{ summary?: unknown; findings?: unknown }>(
     TEXT_SYSTEM,
     `${header}\n\n${seriesBlock ? `${seriesBlock}\n\n# Diese Folge, Zeile für Zeile\n` : ''}${script.join('\n').slice(0, 30_000)}`,
     [],
@@ -295,7 +305,7 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
       listed.push(`${pic.key} (Bild Nr. ${images.length} oben, Szene «${pic.scene}»):\n${uses}`)
     }
     if (!images.length) return null
-    return regieJsonWithModel<{ findings?: unknown }>(
+    return checkJson<{ findings?: unknown }>(
       PICTURE_SYSTEM,
       `${header}\n\nDie Bilder kommen in dieser Reihenfolge mit:\n\n${listed.join('\n\n').slice(0, 30_000)}`,
       images,

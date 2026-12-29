@@ -139,6 +139,8 @@ export async function paintGeminiParts(
   options: { lite?: boolean } = {},
 ): Promise<Buffer> {
   if (options.lite) return paintGeminiOnce(parts, undefined, true)
+  // 4K kostet beim Bildmodell deutlich mehr, der Film zeigt es nie so gross. Alle Positionen sind relativ (0 bis 1).
+  if (imageSize === "4K") imageSize = "2K"
   const sizes: Array<'4K' | '2K' | '1K' | ''> = imageSize === '4K' ? ['4K', '2K', ''] : imageSize ? [imageSize, ''] : ['']
   let lastError = 'Standbild fehlgeschlagen.'
   for (const size of sizes) {
