@@ -140,8 +140,11 @@ export function isLanguageNeutralText(text: string): boolean {
   return letterWords(t).every((word) => word.length === 1)
 }
 
+/** Ganzes Wort, nicht Wortteil: in «insère» oder «accrochées» steckt kein deutsches «ins» oder «es». */
+const GERMAN_WORD_EXACT = new RegExp(`^(?:${GERMAN_WORD_RE.source.slice(3, -3)})$`, "i")
+
 function isGermanWord(word: string): boolean {
-  return GERMAN_WORD_RE.test(` ${word} `)
+  return GERMAN_WORD_EXACT.test(word)
 }
 
 /** Lateinischer Satz, der noch Deutsch ist — nicht die Zielsprache. */
@@ -169,7 +172,7 @@ export function looksLikeGerman(text: string, targetLanguage?: string): boolean 
     return germanHits.length > 0
   }
   if (/[äöüÄÖÜß]/.test(t)) return true
-  return GERMAN_WORD_RE.test(t)
+  return letterWords(t).some(isGermanWord)
 }
 
 /**
