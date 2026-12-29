@@ -192,6 +192,7 @@ import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abn
 import { getFilmInSprache, readFassung, viewSharedIn } from '../lib/film-fassungen.js'
 import { filmTargets } from '../shared/film-fassungen.js'
 import { spracheTextStep, spracheTonStep } from '../lib/film-sprache-dazu.js'
+import { eigeneStep } from '../lib/film-eigene-dazu.js'
 import { readSprachPruefung, spracheCheck, spracheFix } from '../lib/film-sprache-pruefung.js'
 import { draftSeriesBible, getSeriesBible, proposeSeriesBibleUpdate, saveSeriesBible, seriesContextFor } from '../lib/series-bible.js'
 import type { RegieFixStep, RegieFixTarget } from '../shared/film-regie-fix.js'
@@ -3391,6 +3392,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? await spracheTonStep(dialogId, user.uid, profile, body.target)
             : await spracheTextStep(dialogId, user.uid, profile, body.target)
         res.json(result)
+      } catch (err) {
+        sendError(res, err)
+      }
+      return
+    }
+
+    if (route === 'film-eigene-dazu' && req.method === 'POST') {
+      const user = await requireAuth(req)
+      const body = (req.body ?? {}) as { dialogId?: string; source?: string }
+      const dialogId = String(body.dialogId ?? '').trim()
+      if (!dialogId) {
+        res.status(400).json({ error: 'dialogId fehlt.' })
+        return
+      }
+      try {
+        const profile = await gateAi(user.uid)
+        res.json(await eigeneStep(dialogId, user.uid, profile, body.source))
       } catch (err) {
         sendError(res, err)
       }

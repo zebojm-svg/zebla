@@ -709,6 +709,9 @@ export function SlideshowPage() {
   /** Gewählte Zielsprache (Sprachfassung), leer = Hauptsprache des Films. */
   const sprache = (searchParams.get('sprache') ?? '').trim().toLowerCase()
   const [filmLangs, setFilmLangs] = useState<string[]>([])
+  /** Gewählte eigene Sprache (Untertitel, Wort für Wort), leer = die eigene Sprache des Films. */
+  const eigene = (searchParams.get('eigene') ?? '').trim().toLowerCase()
+  const [ownLangs, setOwnLangs] = useState<string[]>([])
   const { t } = useI18n()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [slideIndex, setSlideIndex] = useState(0)
@@ -753,20 +756,24 @@ export function SlideshowPage() {
   const [musicOn, setMusicOn] = useState(true)
   const { pending: costPending, confirm: confirmCost, close: closeCost } = useCostConfirm()
   /** Sprache des angezeigten Films; Neuladen behält sie bei. */
-  const viewingFassung = !!sprache && !!filmLangs[0] && filmLangs[0].toLowerCase() !== sprache
+  const viewingOwn = !!eigene && !!ownLangs[0] && ownLangs[0].toLowerCase() !== eigene
+  const viewingFassung = (!!sprache && !!filmLangs[0] && filmLangs[0].toLowerCase() !== sprache) || viewingOwn
   const takeDialog = useCallback(
     (next: Dialog) => {
       setFilmLangs([next.targetLanguage, ...(next.fassungen ?? []).filter((x) => x.toLowerCase() !== next.targetLanguage.toLowerCase())])
-      if (!sprache || next.targetLanguage.toLowerCase() === sprache) {
+      setOwnLangs([next.sourceLanguage, ...(next.eigeneSprachen ?? []).filter((x) => x.toLowerCase() !== next.sourceLanguage.toLowerCase())])
+      const otherTarget = !!sprache && next.targetLanguage.toLowerCase() !== sprache
+      const otherOwn = !!eigene && next.sourceLanguage.toLowerCase() !== eigene
+      if (!otherTarget && !otherOwn) {
         setDialog(next)
         return
       }
       void api.ai
-        .filmSprache(next.id, sprache)
+        .filmSprache(next.id, otherTarget ? sprache : undefined, otherOwn ? eigene : undefined)
         .then((r) => setDialog(r.dialog))
         .catch(() => setDialog(next))
     },
-    [sprache],
+    [sprache, eigene],
   )
   useQuietStoryOpen(dialog, takeDialog, !isPublic && !viewingFassung)
 
@@ -824,7 +831,7 @@ export function SlideshowPage() {
       sourceLanguage: dialog?.sourceLanguage,
       living,
       speakerGenders,
-      audioLang: viewingFassung ? sprache : undefined,
+      audioLang: sprache && filmLangs[0] && filmLangs[0].toLowerCase() !== sprache ? sprache : undefined,
     })
 
   useEffect(() => {
@@ -2293,6 +2300,29 @@ export function SlideshowPage() {
                 }}
               >
                 {filmLangs.map((code) => (
+                  <option key={code} value={code.toLowerCase()}>
+                    {languageLabel(code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {ownLangs.length > 1 ? (
+            <label className="slideshow-lang-pick">
+              <span aria-hidden="true">💬</span>
+              <select
+                aria-label={t('slideshow.eigene')}
+                value={(eigene || ownLangs[0]).toLowerCase()}
+                onChange={(e) => {
+                  stop()
+                  const code = e.target.value
+                  const next = new URLSearchParams(searchParams)
+                  if (code === ownLangs[0].toLowerCase()) next.delete('eigene')
+                  else next.set('eigene', code)
+                  setSearchParams(next, { replace: true })
+                }}
+              >
+                {ownLangs.map((code) => (
                   <option key={code} value={code.toLowerCase()}>
                     {languageLabel(code)}
                   </option>

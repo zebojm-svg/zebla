@@ -1668,6 +1668,14 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ dialogId, target, step }) },
         180_000,
       ),
+    /** Eigene Sprache (Untertitel und Wort für Wort), z. B. Englisch. Ein Schritt pro Aufruf. */
+    filmEigeneStep: (dialogId: string, source: string) =>
+      request<{
+        stand: { source: string; lines: number; untertitel: number; birkenbihl: Record<string, number> }
+        sources: string[]
+        message: string
+        fertig: boolean
+      }>('/film-eigene-dazu', { method: 'POST', body: JSON.stringify({ dialogId, source }) }, 180_000),
     filmAbnahmeSaved: (dialogId: string) =>
       request<{ saved: import('../story/abnahmeStore').AbnahmeStored | null }>(`/film-abnahme-saved?dialogId=${encodeURIComponent(dialogId)}`),
     filmAbnahmeSave: (dialogId: string, value: { done?: string[]; report?: import('../../shared/film-abnahme').AbnahmeReport; at?: number }) =>
