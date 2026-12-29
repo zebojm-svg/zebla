@@ -1,7 +1,7 @@
 import type { DialogLine } from './types.js'
 import type { FilmStoryboard } from './film-storyboard.js'
 import { closeUpsOf } from './film-close-ups.js'
-import { figureTemplateUrl } from './film-figure-card.js'
+import { figureCardOf, figureTemplateUrl } from './film-figure-card.js'
 
 /** Vorspann und Abspann, derselbe Satz im Abspielen und im MP4. */
 
@@ -20,11 +20,13 @@ export function filmShowsBookends(value: boolean | undefined): boolean {
 /** Wie lange jede Figur im Vorspann zu sehen ist (Sekunden). Die Karten überlappen sich. */
 export const CAST_CARD_SEC = 1.7
 
-export type CastCard = { name: string; url: string }
+/** focus: welcher Teil des Bildes im Hochformat zu sehen ist (CSS object-position). */
+export type CastCard = { name: string; url: string; focus?: string }
 
 /**
- * Die Figuren für den Vorspann, in der Reihenfolge ihres ersten Auftritts. Bild: die erste
- * gemalte Nahaufnahme der Figur (Porträt vor weichem Hintergrund), sonst die Figurenkarte.
+ * Die Figuren für den Vorspann, in der Reihenfolge ihres ersten Auftritts. Bild: das grosse
+ * Porträt links auf der Figurenkarte (ganzes Gesicht, gerade). Ohne Karte die erste
+ * Nahaufnahme; dort sitzt das Gesicht nicht immer in der Mitte.
  * Wer kein Bild hat (Erzähler, Display), kommt nicht vor.
  */
 export function castRollOf(
@@ -38,8 +40,13 @@ export function castRollOf(
     const name = (line.speaker ?? '').trim()
     if (!name || seen.has(name) || line.kind === 'narrator') continue
     seen.add(name)
-    const url = closeUps.find((c) => c.figur === name)?.url || figureTemplateUrl(dialog, name)
-    if (url) cards.push({ name, url })
+    const cardUrl = figureCardOf(dialog.stageFigureCards, name)?.cardUrl?.trim()
+    if (cardUrl) {
+      cards.push({ name, url: cardUrl, focus: 'left top' })
+    } else {
+      const url = closeUps.find((c) => c.figur === name)?.url || figureTemplateUrl(dialog, name)
+      if (url) cards.push({ name, url })
+    }
     if (cards.length >= 8) break
   }
   return cards
