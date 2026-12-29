@@ -2002,7 +2002,7 @@ export function SlideshowPage() {
                     className={`slideshow-cast-card${i % 2 ? ' is-low' : ''}`}
                     style={{ animationDelay: `${i * CAST_CARD_SEC}s`, animationDuration: `${CAST_CARD_SEC * 2}s` }}
                   >
-                    <img src={card.url} alt="" />
+                    <img src={card.url} alt="" style={card.focus ? { objectPosition: card.focus } : undefined} />
                     <figcaption>{card.name}</figcaption>
                   </figure>
                 ))}
