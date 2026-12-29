@@ -491,6 +491,8 @@ export interface DialogFolder {
   classId?: string | null
   /** Geschichte = ein Projektordner, kein Sammelordner. */
   kind: FolderKind
+  /** Titelbild eines Sammelordners (z. B. einer Serie). Leer: das erste Bild der ersten Folge. */
+  coverUrl?: string | null
   createdAt: string
   updatedAt: string
 }

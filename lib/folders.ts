@@ -8,6 +8,7 @@ interface FolderDoc {
   scope?: 'personal' | 'class'
   classId?: string | null
   kind?: FolderKind
+  coverUrl?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -25,6 +26,7 @@ function docToFolder(id: string, data: FolderDoc): DialogFolder {
     scope: data.scope === 'class' ? 'class' : 'personal',
     classId: data.classId ?? null,
     kind: folderKind(data.kind),
+    coverUrl: typeof data.coverUrl === 'string' && data.coverUrl.trim() ? data.coverUrl.trim() : null,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   }
