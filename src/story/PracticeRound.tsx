@@ -9,6 +9,7 @@ import {
   type PracticeTask,
 } from '../../shared/practice'
 import type { DialogLine } from '../types'
+import { isRtlLanguage } from '../../shared/types'
 import { GameBar } from '../game/GameBar'
 import { Mascot } from '../game/Mascot'
 import { addAnswer, checkAchievements, finishRound, readGame, writeGame, type Achievement } from '../game/gameState'
@@ -339,7 +340,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
         {missed.length ? (
           <>
             <p className="muted">Noch einmal anhören:</p>
-            <ul className="practice-missed">
+            <ul className="practice-missed" dir={dialog.targetLanguage && isRtlLanguage(dialog.targetLanguage) ? 'rtl' : undefined}>
               {missed.map((task) => (
                 <li key={task.lineId}>
                   <Listen url={task.audioUrl} />
@@ -399,7 +400,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
         {romanToggle}
       </div>
       <p className="practice-tap-hint muted">Tippe ein Wort an, um es zu hören.</p>
-      <div className="practice-task" key={`${task.kind}-${task.lineId}-${at}`}>
+      <div className="practice-task" key={`${task.kind}-${task.lineId}-${at}`} dir={dialog.targetLanguage && isRtlLanguage(dialog.targetLanguage) ? 'rtl' : undefined}>
         {task.kind === 'who' ? <WhoTask task={task} faceFor={faceFor} onAnswer={onAnswer} /> : null}
         {task.kind === 'puzzle' ? <PuzzleTask task={task} onAnswer={onAnswer} /> : null}
         {task.kind === 'gap' ? <GapTask task={task} onAnswer={onAnswer} /> : null}

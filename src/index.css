@@ -8092,6 +8092,10 @@ html[dir='rtl'] .slideshow-topbar {
 }
 .practice-roman-toggle.is-on { border-color: #0d9488; color: #0f766e; }
 .practice-tap-hint { margin: 0; font-size: 0.85rem; text-align: center; }
+/* Deutsche Frage und lateinische Lautschrift in einem persischen Satz: Richtung nach eigenem Inhalt. */
+.practice-question,
+.practice-roman,
+.practice-solution { unicode-bidi: plaintext; }
 .practice-help {
   background: none;
   border: none;

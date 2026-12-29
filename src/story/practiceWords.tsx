@@ -69,7 +69,7 @@ export function SayLine({ text, className }: { text: string; className?: string 
   const { say } = useContext(WordsContext)
   const words = text.split(/\s+/).filter(Boolean)
   return (
-    <span className={`practice-say-line${className ? ` ${className}` : ''}`} dir="auto">
+    <span className={`practice-say-line${className ? ` ${className}` : ''}`}>
       {words.map((word, index) => (
         <button key={`${word}-${index}`} type="button" className="practice-say" onClick={() => say(word)} title="Anhören">
           <WordFace word={word} />
