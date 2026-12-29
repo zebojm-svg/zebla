@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   bareWord,
   buildRound,
@@ -13,6 +13,8 @@ import { GameBar } from '../game/GameBar'
 import { Mascot } from '../game/Mascot'
 import { addAnswer, checkAchievements, finishRound, readGame, writeGame, type Achievement } from '../game/gameState'
 import { playAchievement, playCombo, playFanfare, playRight, playWrong } from '../game/sounds'
+import { PracticeWords, SayLine, WordFace } from './practiceWords'
+import { buildWordIndex, useSay } from './practiceWordsContext'
 
 type PracticeDialog = {
   targetLanguage?: string
@@ -31,6 +33,15 @@ type Props = {
 }
 
 const STORE = 'zebla-practice:'
+const ROMAN_KEY = 'zebla-practice-roman'
+
+function readRoman(): boolean {
+  try {
+    return localStorage.getItem(ROMAN_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
 
 function readProgress(key: string): PracticeProgress {
   try {
@@ -87,7 +98,9 @@ function WhoTask({ task, faceFor, onAnswer }: { task: Extract<PracticeTask, { ki
   return (
     <>
       <p className="practice-question">Wer hat das gesagt?</p>
-      <p className="practice-line">{task.target}</p>
+      <p className="practice-line">
+        <SayLine text={task.target} />
+      </p>
       <div className="practice-choices practice-choices--faces">
         {task.choices.map((name) => {
           const face = faceFor?.(name) ?? ''
@@ -114,6 +127,7 @@ function WhoTask({ task, faceFor, onAnswer }: { task: Extract<PracticeTask, { ki
 }
 
 function PuzzleTask({ task, onAnswer }: { task: Extract<PracticeTask, { kind: 'puzzle' }>; onAnswer: (right: boolean) => void }) {
+  const say = useSay()
   const [placed, setPlaced] = useState<number[]>([])
   const [checked, setChecked] = useState<boolean | null>(null)
   const left = task.words.map((word, index) => ({ word, index })).filter((item) => !placed.includes(item.index))
@@ -136,7 +150,7 @@ function PuzzleTask({ task, onAnswer }: { task: Extract<PracticeTask, { kind: 'p
               disabled={checked !== null}
               onClick={() => setPlaced(placed.filter((item) => item !== index))}
             >
-              {task.words[index]}
+              <WordFace word={task.words[index]!} />
             </button>
           ))
         ) : (
@@ -150,9 +164,12 @@ function PuzzleTask({ task, onAnswer }: { task: Extract<PracticeTask, { kind: 'p
             type="button"
             className="practice-tile"
             disabled={checked !== null}
-            onClick={() => setPlaced([...placed, item.index])}
+            onClick={() => {
+              say(item.word)
+              setPlaced([...placed, item.index])
+            }}
           >
-            {item.word}
+            <WordFace word={item.word} />
           </button>
         ))}
       </div>
@@ -161,22 +178,28 @@ function PuzzleTask({ task, onAnswer }: { task: Extract<PracticeTask, { kind: 'p
           Prüfen
         </button>
       ) : checked === false ? (
-        <p className="practice-solution">Richtig wäre: {task.answer.join(' ')}</p>
+        <p className="practice-solution">
+          Richtig wäre: <SayLine text={task.answer.join(' ')} />
+        </p>
       ) : null}
     </>
   )
 }
 
 function GapTask({ task, onAnswer }: { task: Extract<PracticeTask, { kind: 'gap' }>; onAnswer: (right: boolean) => void }) {
+  const say = useSay()
   const [picked, setPicked] = useState('')
   const glue = /^[,.;:!?…»)]/.test(task.after) ? '' : ' '
   return (
     <>
       <p className="practice-question">Welches Wort fehlt?</p>
       <p className="practice-line">
-        {task.before} <span className={`practice-gap${picked ? (picked === task.answer ? ' is-right' : ' is-wrong') : ''}`}>{picked ? task.answer : '_____'}</span>
+        {task.before ? <SayLine text={task.before} /> : null}{' '}
+        <span className={`practice-gap${picked ? (picked === task.answer ? ' is-right' : ' is-wrong') : ''}`}>
+          {picked ? <WordFace word={task.answer} /> : '_____'}
+        </span>
         {glue}
-        {task.after}
+        {task.after ? <SayLine text={task.after} /> : null}
       </p>
       <div className="practice-choices">
         {task.choices.map((word) => {
@@ -188,11 +211,12 @@ function GapTask({ task, onAnswer }: { task: Extract<PracticeTask, { kind: 'gap'
               className={`practice-choice${state}`}
               disabled={Boolean(picked)}
               onClick={() => {
+                say(word)
                 setPicked(word)
                 onAnswer(word === task.answer)
               }}
             >
-              {word}
+              <WordFace word={word} />
             </button>
           )
         })}
@@ -216,6 +240,27 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
   const [roundXp, setRoundXp] = useState(0)
   const [reward, setReward] = useState<{ coins: number; streak: number; streakUp: boolean; usedFreeze: boolean; fresh: Achievement[] } | null>(null)
   const [wearing, setWearing] = useState(() => readGame().wearing)
+  const [showRoman, setShowRoman] = useState(readRoman)
+  const wordIndex = useMemo(() => buildWordIndex(dialog.sections), [dialog.sections])
+  const hasRoman = useMemo(() => [...wordIndex.values()].some((info) => info.roman), [wordIndex])
+  const romanToggle = hasRoman ? (
+    <button
+      type="button"
+      className={`btn btn-secondary btn-sm practice-roman-toggle${showRoman ? ' is-on' : ''}`}
+      aria-pressed={showRoman}
+      onClick={() => {
+        const next = !showRoman
+        setShowRoman(next)
+        try {
+          localStorage.setItem(ROMAN_KEY, next ? 'on' : 'off')
+        } catch {
+          /* ohne Speicher gilt der Schalter nur jetzt */
+        }
+      }}
+    >
+      {showRoman ? 'Lautschrift aus' : 'Lautschrift ein'}
+    </button>
+  ) : null
 
   const lines = practiceLines(dialog)
   const mastered = lines.filter((line) => isMastered(progress[line.id])).length
@@ -255,6 +300,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
     const right = results.filter(Boolean).length
     const missed = tasks.filter((_, index) => results[index] === false)
     return (
+      <PracticeWords index={wordIndex} lang={dialog.targetLanguage} showRoman={showRoman}>
       <div className="practice-done">
         <GameBar lang={dialog.targetLanguage} />
         <div className="game-reward">
@@ -297,7 +343,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
               {missed.map((task) => (
                 <li key={task.lineId}>
                   <Listen url={task.audioUrl} />
-                  <span>{lines.find((line) => line.id === task.lineId)?.target}</span>
+                  <SayLine text={lines.find((line) => line.id === task.lineId)?.target ?? ''} />
                   <span className="muted">{task.story}</span>
                 </li>
               ))}
@@ -308,6 +354,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
           Nächste Runde
         </button>
       </div>
+      </PracticeWords>
     )
   }
 
@@ -335,6 +382,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
   }
 
   return (
+    <PracticeWords index={wordIndex} lang={dialog.targetLanguage} showRoman={showRoman}>
     <div className="practice-round">
       <GameBar lang={dialog.targetLanguage} />
       <div className="practice-progress" aria-label={`Aufgabe ${at + 1} von ${tasks.length}`}>
@@ -346,7 +394,11 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
         ))}
       </div>
       {picture ? <img className="practice-picture" src={picture} alt="" /> : null}
-      <Listen key={`${task.lineId}-${at}`} url={task.audioUrl} autoPlay />
+      <div className="practice-tools">
+        <Listen key={`${task.lineId}-${at}`} url={task.audioUrl} autoPlay />
+        {romanToggle}
+      </div>
+      <p className="practice-tap-hint muted">Tippe ein Wort an, um es zu hören.</p>
       <div className="practice-task" key={`${task.kind}-${task.lineId}-${at}`}>
         {task.kind === 'who' ? <WhoTask task={task} faceFor={faceFor} onAnswer={onAnswer} /> : null}
         {task.kind === 'puzzle' ? <PuzzleTask task={task} onAnswer={onAnswer} /> : null}
@@ -383,5 +435,6 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
         </div>
       ) : null}
     </div>
+    </PracticeWords>
   )
 }
