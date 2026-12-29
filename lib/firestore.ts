@@ -602,6 +602,9 @@ export async function updateDialog(
     regieReport: pick(data.regieReport, existing.regieReport ?? undefined),
     regieVisionOn: data.regieVisionOn !== undefined ? data.regieVisionOn : existing.regieVisionOn,
     livingOff: data.livingOff !== undefined ? data.livingOff : existing.livingOff,
+    // Sprachfassungen trägt nur lib/film-fassungen.ts ein. Ein normales Speichern darf sie nicht verlieren.
+    fassungen: existing.fassungen ?? undefined,
+    eigeneSprachen: existing.eigeneSprachen ?? undefined,
     createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),
   }
