@@ -430,6 +430,8 @@ export interface Dialog {
   fassungen?: string[] | null
   /** Weitere eigene Sprachen für Untertitel und Birkenbihl. Die Hauptsprache ist sourceLanguage. */
   eigeneSprachen?: string[] | null
+  /** Filmtitel je Zielsprache, für den Vorspann (lib/film-titles.ts). */
+  filmTitles?: Record<string, string> | null
   createdAt: string
   updatedAt: string
 }

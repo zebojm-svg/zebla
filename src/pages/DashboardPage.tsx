@@ -8,10 +8,11 @@ import type { ClassRoom, Dialog, DialogFolder } from '../types'
 import { languageLabel } from '../types'
 import { useI18n } from '../i18n/I18nContext'
 import { isStoryFolder, normalizeStoryMeta, STORY_LEVELS } from '../../shared/story-project'
-import { StoryPictogram } from '../story/StoryPictogram'
 import { SmallImg } from '../story/SmallImg'
 import { CardMenu, type CardMenuEntry } from '../components/CardMenu'
 import { previewUrlFromDialog } from '../../shared/film-publish'
+import { PlayLanguagePicker } from '../story/PlayLanguagePicker'
+import { filmLanguageAxes, playPath } from '../story/playLanguages'
 
 function folderPath(
   folderId: string | null,
@@ -96,7 +97,7 @@ function seriesOf(
   folderId: string,
   folders: DialogFolder[],
   dialogs: Dialog[],
-): { first: Dialog | null; count: number; main: string; extra: string[] } {
+): { first: Dialog | null; count: number; main: string; extra: string[]; sources: string[] } {
   const inner = new Set(folders.filter((f) => f.parentId === folderId && f.kind === 'story').map((f) => f.id))
   const films = dialogs
     .filter((d) => d.folderId === folderId || (d.folderId != null && inner.has(d.folderId)))
@@ -107,7 +108,8 @@ function seriesOf(
   const extra = [...new Set(films.flatMap((d) => [d.targetLanguage, ...(d.fassungen ?? [])]))].filter(
     (c): c is string => Boolean(c) && c !== main,
   )
-  return { first: films[0] ?? null, count: films.length, main, extra }
+  const sources = [...new Set(films.flatMap((d) => filmLanguageAxes(d).sources))]
+  return { first: films[0] ?? null, count: films.length, main, extra, sources }
 }
 
 /** Titelbild einer Kachel: das erste Grundbild, sonst irgendein Bild der Geschichte. */
@@ -120,18 +122,45 @@ function coverOf(dialog: Dialog | null | undefined): string {
   return previewUrlFromDialog(dialog as Parameters<typeof previewUrlFromDialog>[0])
 }
 
-function StoryIcons({ id, t }: { id: string; t: ReturnType<typeof useI18n>['t'] }) {
+/** Sprachen einer Zeile: oben zum Lernen, dahinter die eigenen Sprachen (Untertitel, Wort für Wort). */
+function LangAxes({ targets, sources, t }: { targets: string[]; sources: string[]; t: ReturnType<typeof useI18n>['t'] }) {
+  return (
+    <span className="lang-axes">
+      <span className="lang-axis" title={targets.map((c) => languageLabel(c)).join(', ')}>
+        <span className="lang-axis-label">{t('play.learn')}</span>
+        {targets.map((c) => (
+          <LanguageFlag key={c} code={c} />
+        ))}
+      </span>
+      {sources.length ? (
+        <span className="lang-axis" title={sources.map((c) => languageLabel(c)).join(', ')}>
+          <span className="lang-axis-label">{t('play.with')}</span>
+          {sources.map((c) => (
+            <LanguageFlag key={c} code={c} />
+          ))}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+/** Zwei Knöpfe: Bearbeiten und Abspielen. Hat der Film mehrere Sprachen, fragt Abspielen nach dem Paar. */
+function RowActions({ dialog, onPlay, t }: { dialog: Dialog; onPlay: (d: Dialog) => void; t: ReturnType<typeof useI18n>['t'] }) {
+  const navigate = useNavigate()
+  const { targets, sources } = filmLanguageAxes(dialog)
+  const pairs = targets.length * sources.length
   return (
     <span className="tile-icons">
-      <Link to={`/dialog/${id}`} className="story-icon-link" title={t('chrome.text')} aria-label={t('chrome.text')}>
-        <StoryPictogram name="text" />
+      <Link to={`/dialog/${dialog.id}`} className="btn btn-secondary btn-sm">
+        ✏️ {t('dash.edit')}
       </Link>
-      <Link to={`/dialog/${id}/board`} className="story-icon-link" title={t('chrome.pictures')} aria-label={t('chrome.pictures')}>
-        <StoryPictogram name="pictures" />
-      </Link>
-      <Link to={`/dialog/${id}/slideshow`} className="story-icon-link" title={t('chrome.play')} aria-label={t('chrome.play')}>
-        <StoryPictogram name="play" />
-      </Link>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        onClick={() => (pairs > 1 ? onPlay(dialog) : navigate(playPath(dialog, targets[0] ?? '', sources[0] ?? '')))}
+      >
+        ▶ {t('dash.play')}
+      </button>
     </span>
   )
 }
@@ -162,6 +191,18 @@ export function DashboardPage() {
   const [shareCopiedId, setShareCopiedId] = useState<string | null>(null)
   const [levelFilter, setLevelFilter] = useState('')
   const [levelEditId, setLevelEditId] = useState<string | null>(null)
+  const [playDialog, setPlayDialog] = useState<Dialog | null>(null)
+  const [viewMode, setViewModeState] = useState<'list' | 'tiles'>(() =>
+    typeof localStorage !== 'undefined' && localStorage.getItem('zebla-library-view') === 'tiles' ? 'tiles' : 'list',
+  )
+  const setViewMode = (mode: 'list' | 'tiles') => {
+    setViewModeState(mode)
+    try {
+      localStorage.setItem('zebla-library-view', mode)
+    } catch {
+      /* egal */
+    }
+  }
   const [wrapBusyId, setWrapBusyId] = useState<string | null>(null)
   const [films, setFilms] = useState<
     Array<{
@@ -881,7 +922,15 @@ export function DashboardPage() {
             ))}
           </div>
         ) : null}
-        <div className="library-grid">
+        <div className="library-view-toggle" role="group" aria-label={t('dash.viewMode')}>
+          <button type="button" className={`level-filter-chip${viewMode === 'list' ? ' is-on' : ''}`} onClick={() => setViewMode('list')}>
+            ☰ {t('dash.viewList')}
+          </button>
+          <button type="button" className={`level-filter-chip${viewMode === 'tiles' ? ' is-on' : ''}`} onClick={() => setViewMode('tiles')}>
+            ▦ {t('dash.viewTiles')}
+          </button>
+        </div>
+        <div className={`library-grid${viewMode === 'list' ? ' is-list' : ''}`}>
           {childFolders.map((folder) => {
             const isClassRoot =
               folder.scope === 'class' &&
@@ -965,15 +1014,7 @@ export function DashboardPage() {
                       {storyDialog.storyMeta?.level ? (
                         <span className="level-chip">{storyDialog.storyMeta.level}</span>
                       ) : null}
-                      <LanguageFlag code={storyDialog.targetLanguage} />{' '}
-                      {languageLabel(storyDialog.targetLanguage)}{' '}
-                      {(storyDialog.fassungen ?? []).length ? (
-                        <span className="film-lang-extra" title={(storyDialog.fassungen ?? []).map((c) => languageLabel(c)).join(', ')}>
-                          + {(storyDialog.fassungen ?? []).map((c) => (
-                            <LanguageFlag key={c} code={c} />
-                          ))}{' '}
-                        </span>
-                      ) : null}
+                      <LangAxes {...filmLanguageAxes(storyDialog)} t={t} />
                       ·{' '}
                       {storyDialog.sections.length === 1
                         ? t('dash.sectionOne', { n: storyDialog.sections.length })
@@ -981,14 +1022,7 @@ export function DashboardPage() {
                     </p>
                   ) : series && series.count > 0 ? (
                     <p className="dialog-meta tile-meta">
-                      <LanguageFlag code={series.main} /> {languageLabel(series.main)}{' '}
-                      {series.extra.length ? (
-                        <span className="film-lang-extra" title={series.extra.map((c) => languageLabel(c)).join(', ')}>
-                          + {series.extra.map((c) => (
-                            <LanguageFlag key={c} code={c} />
-                          ))}{' '}
-                        </span>
-                      ) : null}
+                      <LangAxes targets={[series.main, ...series.extra].filter(Boolean)} sources={series.sources} t={t} />
                       · {series.count === 1 ? t('dash.episodeOne') : t('dash.episodeMany', { n: series.count })}
                     </p>
                   ) : (
@@ -1000,13 +1034,15 @@ export function DashboardPage() {
                   ) : null}
                   <div className="tile-actions">
                     {story && storyDialog ? (
-                      <StoryIcons id={storyDialog.id} t={t} />
+                      <RowActions dialog={storyDialog} onPlay={setPlayDialog} t={t} />
                     ) : story ? (
                       <Link to={`/create?folder=${folder.id}`} className="btn btn-primary btn-sm">
                         {t('dash.continue')}
                       </Link>
                     ) : (
-                      <span />
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => openFolder(folder.id)}>
+                        📂 {t('dash.open')}
+                      </button>
                     )}
                     <CardMenu label={t('dash.more')} items={menu} />
                   </div>
@@ -1097,14 +1133,7 @@ export function DashboardPage() {
                   </h3>
                   <p className="dialog-meta tile-meta">
                     {d.storyMeta?.level ? <span className="level-chip">{d.storyMeta.level}</span> : null}
-                    <LanguageFlag code={d.targetLanguage} /> {languageLabel(d.targetLanguage)}{' '}
-                    {(d.fassungen ?? []).length ? (
-                        <span className="film-lang-extra" title={(d.fassungen ?? []).map((c) => languageLabel(c)).join(', ')}>
-                          + {(d.fassungen ?? []).map((c) => (
-                            <LanguageFlag key={c} code={c} />
-                          ))}{' '}
-                        </span>
-                      ) : null}
+                    <LangAxes {...filmLanguageAxes(d)} t={t} />
                     ·{' '}
                     {d.sections.length === 1
                       ? t('dash.sectionOne', { n: d.sections.length })
@@ -1124,7 +1153,7 @@ export function DashboardPage() {
                   ) : null}
                   <div className="tile-actions">
                     {editable ? (
-                      <StoryIcons id={d.id} t={t} />
+                      <RowActions dialog={d} onPlay={setPlayDialog} t={t} />
                     ) : (
                       <span className="tile-icons">
                         <Link to={`/dialog/${d.id}`} className="btn btn-secondary btn-sm">
@@ -1144,6 +1173,8 @@ export function DashboardPage() {
         </div>
         </>
       )}
+
+      {playDialog ? <PlayLanguagePicker dialog={playDialog} onClose={() => setPlayDialog(null)} /> : null}
 
       {moveItem && (
         <div className="modal-backdrop" onClick={() => setMoveItem(null)}>
