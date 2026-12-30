@@ -10,8 +10,14 @@ export const BOOKEND_EN =
 
 export const BOOKEND_CREDITS = 'Mehr auf zebotools.ch'
 
-export const BOOKEND_INTRO_SEC = 5
-export const BOOKEND_END_SEC = 2.5
+/** Schwarzer Titel mit Zebla-Logo, bevor die Figuren kommen. */
+export const BOOKEND_INTRO_SEC = 4
+/** So lange bleibt das letzte Bild stehen, bevor es auf Schwarz blendet. */
+export const BOOKEND_HOLD_SEC = 1
+/** Schwarz mit Zebotools-Logo, die Musik läuft weiter. */
+export const BOOKEND_END_SEC = 10
+/** Danach werden Bild und Musik in dieser Zeit ausgeblendet. */
+export const BOOKEND_FADE_SEC = 2
 
 export function filmShowsBookends(value: boolean | undefined): boolean {
   return value !== false
@@ -20,8 +26,11 @@ export function filmShowsBookends(value: boolean | undefined): boolean {
 /** Wie lange jede Figur im Vorspann zu sehen ist (Sekunden). Die Karten überlappen sich. */
 export const CAST_CARD_SEC = 1.7
 
-/** focus: welcher Teil des Bildes im Hochformat zu sehen ist (CSS object-position). */
-export type CastCard = { name: string; url: string; focus?: string }
+/**
+ * focus: welcher Teil des Bildes im Hochformat zu sehen ist (CSS object-position).
+ * portrait: das Bild ist eine Figurenkarte; zu sehen ist nur das grosse Gesicht links.
+ */
+export type CastCard = { name: string; url: string; focus?: string; portrait?: boolean }
 
 /**
  * Die Figuren für den Vorspann, in der Reihenfolge ihres ersten Auftritts. Bild: das grosse
@@ -42,7 +51,7 @@ export function castRollOf(
     seen.add(name)
     const cardUrl = figureCardOf(dialog.stageFigureCards, name)?.cardUrl?.trim()
     if (cardUrl) {
-      cards.push({ name, url: cardUrl, focus: 'left top' })
+      cards.push({ name, url: cardUrl, portrait: true })
     } else {
       const url = closeUps.find((c) => c.figur === name)?.url || figureTemplateUrl(dialog, name)
       if (url) cards.push({ name, url })

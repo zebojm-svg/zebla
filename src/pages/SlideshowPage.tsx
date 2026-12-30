@@ -72,14 +72,16 @@ import {
 import { lineIsThought } from '../../shared/thought'
 import { shotDurationMs } from '../../shared/film-kamera-regie'
 import {
-  BOOKEND_EN,
   BOOKEND_END_SEC,
+  BOOKEND_FADE_SEC,
+  BOOKEND_HOLD_SEC,
   BOOKEND_INTRO_SEC,
   CAST_CARD_SEC,
   castRollOf,
   filmShowsBookends,
 } from '../../shared/film-bookend'
 import { displayFilmTitle } from '../../shared/film-draft'
+import { CardFace } from '../components/CardFace'
 import type { DialogLine } from '../../shared/types'
 
 /** Bedienung blendet sich nach so langer Ruhe aus. */
@@ -739,6 +741,10 @@ export function SlideshowPage() {
     setLiving(!livingOff)
   }, [livingOff, dialog?.id])
   const [bookend, setBookend] = useState<'intro' | 'cast' | 'credits' | null>(null)
+  // Abspann: zuerst über das letzte Bild auf Schwarz blenden, am Schluss alles ausblenden.
+  const [bookendFade, setBookendFade] = useState(false)
+  /** «Überspringen» im Vor- oder Abspann: der Film läuft weiter bzw. ist fertig. */
+  const skipBookend = useRef(false)
   const [loading, setLoading] = useState(true)
   const [ttsHint, setTtsHint] = useState('')
   const [audioBusy, setAudioBusy] = useState(false)
@@ -1144,14 +1150,16 @@ export function SlideshowPage() {
           bed.setMusic(true)
           bed.playMusic(await loadLibraryClip(bed, 'music', 'froehlich'))
         }
-        const skipped = await waitMs(BOOKEND_INTRO_SEC * 1000, () => playRun.current !== run)
-        if (skipped || playRun.current !== run) return
-        if (castRoll.length) {
+        skipBookend.current = false
+        await waitMs(BOOKEND_INTRO_SEC * 1000, () => playRun.current !== run || skipBookend.current)
+        if (playRun.current !== run) return
+        if (castRoll.length && !skipBookend.current) {
           setBookend('cast')
           const castMs = (castRoll.length * CAST_CARD_SEC + 1.2) * 1000
-          const skippedCast = await waitMs(castMs, () => playRun.current !== run)
-          if (skippedCast || playRun.current !== run) return
+          await waitMs(castMs, () => playRun.current !== run || skipBookend.current)
+          if (playRun.current !== run) return
         }
+        skipBookend.current = false
         setBookend(null)
       }
       const allLines = dialog.sections.flatMap((section) => section.lines)
@@ -1256,12 +1264,25 @@ export function SlideshowPage() {
           if (paused) return
       }
       if (playRun.current === run && filmShowsBookends(dialog.filmBookends)) {
-        getBed().pause()
-        setBookend('credits')
-        await waitMs(BOOKEND_END_SEC * 1000, () => playRun.current !== run)
+        const bed = getBed()
+        // Das letzte Bild bleibt kurz stehen, dann Schwarz mit Logo. Die Musik läuft weiter, der Raum-Ton geht.
+        skipBookend.current = false
+        const done = () => playRun.current !== run || skipBookend.current
+        if (!(await waitMs(BOOKEND_HOLD_SEC * 1000, done))) {
+          bed.playRoom(null)
+          setBookendFade(false)
+          setBookend('credits')
+          if (!(await waitMs(BOOKEND_END_SEC * 1000, done))) {
+            setBookendFade(true)
+            bed.fadeOut(BOOKEND_FADE_SEC)
+            await waitMs(BOOKEND_FADE_SEC * 1000, done)
+          }
+        }
+        skipBookend.current = false
       }
     } finally {
       setBookend(null)
+      setBookendFade(false)
       getBed().pause()
       if (playRun.current === run) {
         setPlayingPictures(false)
@@ -1948,10 +1969,6 @@ export function SlideshowPage() {
                       ? {
                           bookend: {
                             title: displayFilmTitle(dialog.title),
-                            targetLabel: languageName(dialog.targetLanguage),
-                            sourceLabel: languageName(dialog.sourceLanguage),
-                            line: t('slideshow.bookendLine'),
-                            english: BOOKEND_EN,
                             credits: t('slideshow.credits'),
                           },
                         }
@@ -1999,7 +2016,7 @@ export function SlideshowPage() {
       <div className="slideshow-body">
       <div className="slideshow-stage">
         {bookend && dialog ? (
-          <div className="slideshow-bookend">
+          <div className={`slideshow-bookend slideshow-bookend--${bookend}${bookendFade ? ' is-fading' : ''}`}>
             {bookend === 'cast' ? (
               <div className="slideshow-cast" aria-label={displayFilmTitle(dialog.title)}>
                 <p className="slideshow-cast-title">{displayFilmTitle(dialog.title)}</p>
@@ -2009,24 +2026,36 @@ export function SlideshowPage() {
                     className={`slideshow-cast-card${i % 2 ? ' is-low' : ''}`}
                     style={{ animationDelay: `${i * CAST_CARD_SEC}s`, animationDuration: `${CAST_CARD_SEC * 2}s` }}
                   >
-                    <img src={card.url} alt="" style={card.focus ? { objectPosition: card.focus } : undefined} />
+                    {card.portrait ? (
+                      <CardFace url={card.url} shape="tall" className="slideshow-cast-face" />
+                    ) : (
+                      <img src={card.url} alt="" style={card.focus ? { objectPosition: card.focus } : undefined} />
+                    )}
                     <figcaption>{card.name}</figcaption>
                   </figure>
                 ))}
               </div>
             ) : bookend === 'intro' ? (
               <>
-                <img src="/icon-512.png" alt="zebotools" />
-                <p className="muted">{languageName(dialog.targetLanguage)}</p>
-                <h2>{displayFilmTitle(dialog.title)}</h2>
-                <p className="muted">{languageName(dialog.sourceLanguage)}</p>
-                <h2>{displayFilmTitle(dialog.title)}</h2>
-                <p>{t('slideshow.bookendLine')}</p>
-                {t('slideshow.bookendLine') !== BOOKEND_EN ? <p>{BOOKEND_EN}</p> : null}
+                <h1 className="slideshow-bookend-title">{displayFilmTitle(dialog.title)}</h1>
+                <img className="slideshow-bookend-logo" src="/icon-512.png" alt="Zebla" />
               </>
             ) : (
-              <h2>{t('slideshow.credits')}</h2>
+              <>
+                <img className="slideshow-bookend-logo" src="/zebotools-logo.png" alt="zebotools" />
+                <p className="slideshow-bookend-more">{t('slideshow.credits')}</p>
+              </>
             )}
+            <button
+              type="button"
+              className="slideshow-bookend-skip"
+              onClick={(e) => {
+                e.stopPropagation()
+                skipBookend.current = true
+              }}
+            >
+              {t('slideshow.skip')} ⏭
+            </button>
           </div>
         ) : null}
         <div

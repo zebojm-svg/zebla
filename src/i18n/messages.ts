@@ -413,6 +413,7 @@ const de = {
   'slideshow.bookendLine':
     'Du lernst gerne Sprachen, einfach und mit Spass? Schau Filme auf zebotools.ch und finde viel Material, um jede Sprache zu lernen.',
   'slideshow.credits': 'Mehr auf zebotools.ch',
+  'slideshow.skip': 'Überspringen',
   'slideshow.backPublic': '← Zurück',
   'slideshow.speaksSource': 'Noch keine Zielsprache. Abspielen spricht {lang}.',
   'slideshow.music': 'Musik',
@@ -1183,6 +1184,7 @@ const pageBits: Record<Exclude<UiLanguage, 'de'>, Partial<Record<MessageKey, str
     'slideshow.bookendLine':
       'You like to learn languages in an easy and fun way? Watch videos on zebotools.ch and find many more useful materials to learn any language you want.',
     'slideshow.credits': 'Mehr auf zebotools.ch',
+    'slideshow.skip': 'Skip',
     'slideshow.sound': 'Sound',
     'slideshow.soundNone': 'none',
     'slideshow.soundAuto': 'automatic',
@@ -1299,6 +1301,7 @@ const pageBits: Record<Exclude<UiLanguage, 'de'>, Partial<Record<MessageKey, str
     'slideshow.bookendLine':
       'Tu aimes apprendre les langues, simplement et avec plaisir ? Regarde des films sur zebotools.ch et trouve beaucoup de matériel pour apprendre chaque langue.',
     'slideshow.credits': 'Mehr auf zebotools.ch',
+    'slideshow.skip': 'Passer',
     'slideshow.sound': 'Bruit',
     'slideshow.soundNone': 'aucun',
     'slideshow.soundAuto': 'automatique',
@@ -1364,6 +1367,7 @@ const pageBits: Record<Exclude<UiLanguage, 'de'>, Partial<Record<MessageKey, str
     'slideshow.bookendLine':
       'دوست داری زبان‌ها را ساده و با لذت یاد بگیری؟ فیلم‌ها را در zebotools.ch ببین و برای یادگیری هر زبان مواد زیادی پیدا کن.',
     'slideshow.credits': 'Mehr auf zebotools.ch',
+    'slideshow.skip': 'رد شدن',
     'slideshow.sound': 'صدا',
     'slideshow.soundNone': 'هیچ',
     'slideshow.soundAuto': 'خودکار',
@@ -1640,6 +1644,7 @@ const pageBits: Record<Exclude<UiLanguage, 'de'>, Partial<Record<MessageKey, str
     'slideshow.bookendLine':
       '¿Te gusta aprender idiomas de forma fácil y divertida? Mira películas en zebotools.ch y encuentra mucho material para aprender cualquier idioma.',
     'slideshow.credits': 'Mehr auf zebotools.ch',
+    'slideshow.skip': 'Saltar',
     'slideshow.sound': 'Sonido',
     'slideshow.soundNone': 'ninguno',
     'slideshow.soundAuto': 'automático',
