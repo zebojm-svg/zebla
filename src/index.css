@@ -8054,6 +8054,48 @@ html[dir='rtl'] .slideshow-topbar {
   cursor: pointer;
 }
 .practice-solution { color: #15803d; font-weight: 600; margin: 0; }
+/* Wort mit Lautschrift darunter; jedes Wort lässt sich antippen und hören. */
+.practice-word {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+.practice-roman {
+  font-size: 0.62em;
+  color: #64748b;
+  font-weight: 400;
+}
+.practice-say-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.35rem;
+  justify-content: center;
+  vertical-align: top;
+}
+.practice-say {
+  background: none;
+  border: none;
+  padding: 0.05rem 0.15rem;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.practice-say:hover { background: #e2e8f0; }
+.practice-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+}
+.practice-roman-toggle.is-on { border-color: #0d9488; color: #0f766e; }
+.practice-tap-hint { margin: 0; font-size: 0.85rem; text-align: center; }
+/* Deutsche Frage und lateinische Lautschrift in einem persischen Satz: Richtung nach eigenem Inhalt. */
+.practice-question,
+.practice-roman,
+.practice-solution { unicode-bidi: plaintext; }
 .practice-help {
   background: none;
   border: none;
