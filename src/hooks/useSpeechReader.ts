@@ -856,6 +856,8 @@ export function useSpeechReader(
       }
 
       if (!dialogId) return false
+      // Andere Sprache (Fassung): nie die Aufnahme der Hauptsprache holen oder neu machen.
+      if (audioLangRef.current) return false
 
       const { audioUrl, dialog } = await api.tts.getOrCreate({
         dialogId,
@@ -910,7 +912,9 @@ export function useSpeechReader(
 
       ensureSpeakerVoices(allLines, speakerIndexMap, override ? speakLang : undefined)
 
-      if (!override && useCloudTts && cloudTtsReady) {
+      // In einer anderen Sprache ohne eigene Aufnahme: Browser-Stimme in dieser Sprache, nie die Hauptsprache.
+      const missingInView = Boolean(audioLangRef.current) && !line.audioUrl && (line.chorusAudio?.length ?? 0) < 2
+      if (!override && useCloudTts && cloudTtsReady && !missingInView) {
         glowOnRef.current = highlightWords
         glowWordsRef.current = line.glowWords ?? line.birkenbihl
         glowTimesRef.current = line.wordTimes
