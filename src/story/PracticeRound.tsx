@@ -15,6 +15,7 @@ import { Mascot } from '../game/Mascot'
 import { addAnswer, checkAchievements, finishRound, readGame, writeGame, type Achievement } from '../game/gameState'
 import { playAchievement, playCombo, playFanfare, playRight, playWrong } from '../game/sounds'
 import { PracticeWords, SayLine, WordFace } from './practiceWords'
+import { CardFace } from '../components/CardFace'
 import { buildWordIndex, useSay } from './practiceWordsContext'
 
 type PracticeDialog = {
@@ -31,6 +32,8 @@ type Props = {
   pictureFor?: (lineId: string) => string
   /** Bild einer Figur für «Wer hat's gesagt?». */
   faceFor?: (name: string) => string
+  /** Ist das Bild eine Figurenkarte? Dann nur das grosse Gesicht links zeigen. */
+  faceIsCard?: (name: string) => boolean
 }
 
 const STORE = 'zebla-practice:'
@@ -94,7 +97,17 @@ function Listen({ url, autoPlay }: { url: string; autoPlay?: boolean }) {
 
 type Answer = { right: boolean } | null
 
-function WhoTask({ task, faceFor, onAnswer }: { task: Extract<PracticeTask, { kind: 'who' }>; faceFor?: Props['faceFor']; onAnswer: (right: boolean) => void }) {
+function WhoTask({
+  task,
+  faceFor,
+  faceIsCard,
+  onAnswer,
+}: {
+  task: Extract<PracticeTask, { kind: 'who' }>
+  faceFor?: Props['faceFor']
+  faceIsCard?: Props['faceIsCard']
+  onAnswer: (right: boolean) => void
+}) {
   const [picked, setPicked] = useState('')
   return (
     <>
@@ -117,7 +130,7 @@ function WhoTask({ task, faceFor, onAnswer }: { task: Extract<PracticeTask, { ki
                 onAnswer(name === task.answer)
               }}
             >
-              {face ? <img src={face} alt="" loading="lazy" /> : null}
+              {face ? faceIsCard?.(name) ? <CardFace url={face} shape="square" className="practice-face" /> : <img src={face} alt="" loading="lazy" /> : null}
               <span>{name}</span>
             </button>
           )
@@ -227,7 +240,7 @@ function GapTask({ task, onAnswer }: { task: Extract<PracticeTask, { kind: 'gap'
 }
 
 /** Eine Runde mit etwa zehn Aufgaben, danach das Ergebnis und was noch nicht sitzt. */
-export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) {
+export function PracticeRound({ storeKey, dialog, pictureFor, faceFor, faceIsCard }: Props) {
   const [progress, setProgress] = useState<PracticeProgress>(() => readProgress(storeKey))
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9))
   const [tasks, setTasks] = useState<PracticeTask[]>(() => buildRound(dialog, readProgress(storeKey), seed))
@@ -401,7 +414,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor }: Props) 
       </div>
       <p className="practice-tap-hint muted">Tippe ein Wort an, um es zu hören.</p>
       <div className="practice-task" key={`${task.kind}-${task.lineId}-${at}`} dir={dialog.targetLanguage && isRtlLanguage(dialog.targetLanguage) ? 'rtl' : undefined}>
-        {task.kind === 'who' ? <WhoTask task={task} faceFor={faceFor} onAnswer={onAnswer} /> : null}
+        {task.kind === 'who' ? <WhoTask task={task} faceFor={faceFor} faceIsCard={faceIsCard} onAnswer={onAnswer} /> : null}
         {task.kind === 'puzzle' ? <PuzzleTask task={task} onAnswer={onAnswer} /> : null}
         {task.kind === 'gap' ? <GapTask task={task} onAnswer={onAnswer} /> : null}
       </div>

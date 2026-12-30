@@ -17,7 +17,7 @@ import {
   type WatchMotion,
 } from '../../shared/film-stage-scene'
 import { mouthOpenAt } from '../../shared/word-glow'
-import { BOOKEND_END_SEC, BOOKEND_INTRO_SEC } from '../../shared/film-bookend'
+import { BOOKEND_END_SEC, BOOKEND_FADE_SEC, BOOKEND_HOLD_SEC, BOOKEND_INTRO_SEC } from '../../shared/film-bookend'
 import { thoughtBubbleForWatch } from '../../shared/film-stage-scene'
 import { lineIsThought, type ThoughtBubbleLayout } from '../../shared/thought'
 import { renderSpokenLine } from './mixSpokenLine'
@@ -76,10 +76,6 @@ export interface ExportOptions {
   onProgress?: (message: string) => void
   bookend?: {
     title: string
-    targetLabel: string
-    sourceLabel: string
-    line: string
-    english: string
     credits: string
   }
 }
@@ -531,13 +527,22 @@ async function padBookendAudio(speech: AudioBuffer): Promise<AudioBuffer> {
     }
     const rate = speech.sampleRate
     const intro = Math.floor(BOOKEND_INTRO_SEC * rate)
-    const tail = Math.floor(BOOKEND_END_SEC * rate)
+    const hold = Math.floor(BOOKEND_HOLD_SEC * rate)
+    const tail = hold + Math.floor((BOOKEND_END_SEC + BOOKEND_FADE_SEC) * rate)
     const out = ctx.createBuffer(1, intro + speech.length + tail, rate)
     const channel = out.getChannelData(0)
     channel.set(speech.getChannelData(0), intro)
     if (music && music.length > 0) {
       const src = music.getChannelData(0)
       for (let i = 0; i < intro; i++) channel[i] += (src[i % src.length] || 0) * 0.12
+      // Abspann: Musik kommt sanft dazu und wird in den letzten Sekunden still.
+      const start = intro + speech.length
+      const fadeIn = rate
+      const fadeOut = Math.floor(BOOKEND_FADE_SEC * rate)
+      for (let i = 0; i < tail; i++) {
+        const loud = Math.min(1, i / fadeIn, (tail - i) / fadeOut)
+        channel[start + i] += (src[i % src.length] || 0) * 0.12 * Math.max(0, loud)
+      }
     }
     return out
   } finally {
@@ -545,45 +550,50 @@ async function padBookendAudio(speech: AudioBuffer): Promise<AudioBuffer> {
   }
 }
 
-function drawBookendCard(
+/** Schwarz, ein grosser Text in der Mitte (Titel oder «Mehr auf zebotools.ch») und ein Logo. */
+function drawBlackCard(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  lines: string[],
+  text: string,
   logo: ImageBitmap | null,
+  logoFirst: boolean,
+  dark = 0,
 ) {
-  ctx.fillStyle = '#020617'
+  ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, width, height)
   ctx.fillStyle = '#f8fafc'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  let y = height * 0.22
-  if (logo) {
-    const size = Math.round(height * 0.16)
-    ctx.drawImage(logo, (width - size) / 2, y, size, size)
-    y += size + height * 0.06
+  const size = Math.round(height * (logoFirst ? 0.2 : 0.14))
+  ctx.font = `bold ${Math.round(height * (logoFirst ? 0.05 : 0.085))}px sans-serif`
+  const rows: string[] = []
+  let row = ''
+  for (const word of text.split(' ')) {
+    const next = row ? `${row} ${word}` : word
+    if (row && ctx.measureText(next).width > width * 0.84) {
+      rows.push(row)
+      row = word
+    } else row = next
   }
-  for (const line of lines) {
-    ctx.font = `${Math.round(height * (line.length > 70 ? 0.028 : 0.04))}px sans-serif`
-    const max = width * 0.82
-    const words = line.split(' ')
-    const rows: string[] = []
-    let row = ''
-    for (const word of words) {
-      const next = row ? `${row} ${word}` : word
-      if (row && ctx.measureText(next).width > max) {
-        rows.push(row)
-        row = word
-      } else {
-        row = next
-      }
-    }
-    if (row) rows.push(row)
-    for (const item of rows) {
-      ctx.fillText(item, width / 2, y)
-      y += height * 0.05
-    }
-    y += height * 0.02
+  if (row) rows.push(row)
+  const lineH = height * (logoFirst ? 0.07 : 0.1)
+  const block = rows.length * lineH + (logo ? size + height * 0.05 : 0)
+  let y = (height - block) / 2
+  const drawLogo = () => {
+    if (!logo) return
+    ctx.drawImage(logo, (width - size) / 2, y, size, size)
+    y += size + height * 0.05
+  }
+  if (logoFirst) drawLogo()
+  for (const item of rows) {
+    ctx.fillText(item, width / 2, y + lineH / 2)
+    y += lineH
+  }
+  if (!logoFirst) drawLogo()
+  if (dark > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, dark)})`
+    ctx.fillRect(0, 0, width, height)
   }
 }
 
@@ -627,14 +637,19 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
     options.onProgress,
   )
   let logo: ImageBitmap | null = null
+  let toolsLogo: ImageBitmap | null = null
+  const loadLogo = async (url: string) => {
+    try {
+      const response = await fetch(url)
+      return response.ok ? await createImageBitmap(await response.blob()) : null
+    } catch {
+      return null
+    }
+  }
   if (options.bookend) {
     audioBuffer = await padBookendAudio(audioBuffer)
-    try {
-      const response = await fetch('/icon-512.png')
-      if (response.ok) logo = await createImageBitmap(await response.blob())
-    } catch {
-      logo = null
-    }
+    logo = await loadLogo('/icon-512.png')
+    toolsLogo = await loadLogo('/zebotools-logo.png')
   }
 
   const videoPreset = await resolveVideoPreset()
@@ -719,20 +734,8 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
   }
 
   if (options.bookend) {
-    drawBookendCard(
-      ctx,
-      vidW,
-      vidH,
-      [
-        options.bookend.targetLabel,
-        options.bookend.title,
-        options.bookend.sourceLabel,
-        options.bookend.title,
-        options.bookend.line,
-        options.bookend.line === options.bookend.english ? '' : options.bookend.english,
-      ].filter(Boolean),
-      logo,
-    )
+    // Schwarz, Titel gross, darunter das Zebla-Logo.
+    drawBlackCard(ctx, vidW, vidH, options.bookend.title, logo, false)
     pushFrame(BOOKEND_INTRO_SEC, true)
   }
 
@@ -765,9 +768,30 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
     await new Promise((r) => setTimeout(r, 0))
   }
 
-  if (options.bookend) {
-    drawBookendCard(ctx, vidW, vidH, [options.bookend.credits], null)
-    pushFrame(BOOKEND_END_SEC, true)
+  if (options.bookend && slides.length) {
+    // Letztes Bild noch stehen lassen, dann auf Schwarz, Zebotools-Logo, am Schluss ausblenden.
+    const last = slides[slides.length - 1]!
+    const lastBmp = bitmaps[slides.length - 1] ?? null
+    drawSlide(ctx, last, lastBmp, options, vidW, vidH, 1)
+    pushFrame(BOOKEND_HOLD_SEC, false)
+    const steps = 8
+    for (let f = 1; f <= steps; f++) {
+      drawSlide(ctx, last, lastBmp, options, vidW, vidH, 1)
+      ctx.fillStyle = `rgba(0,0,0,${f / steps})`
+      ctx.fillRect(0, 0, vidW, vidH)
+      pushFrame(0.8 / steps, false)
+    }
+    for (let f = 1; f <= steps; f++) {
+      drawBlackCard(ctx, vidW, vidH, options.bookend.credits, toolsLogo, true, 1 - f / steps)
+      pushFrame(0.6 / steps, f === 1)
+    }
+    drawBlackCard(ctx, vidW, vidH, options.bookend.credits, toolsLogo, true)
+    // Ton und Bild gleich lang: Halten + Abspann + Ausblenden (die 0.8 + 0.6 s Übergang zählen zum Abspann).
+    pushFrame(Math.max(0.5, BOOKEND_END_SEC - 1.4), false)
+    for (let f = 1; f <= steps * 2; f++) {
+      drawBlackCard(ctx, vidW, vidH, options.bookend.credits, toolsLogo, true, f / (steps * 2))
+      pushFrame(BOOKEND_FADE_SEC / (steps * 2), false)
+    }
   }
 
   options.onProgress?.('Finalisiere MP4 (fast fertig) …')
@@ -786,4 +810,5 @@ export async function exportDialogMp4(dialog: Dialog, options: ExportOptions): P
   bitmaps.forEach((b) => b?.close())
   mouthBitmaps.forEach((b) => b?.close())
   logo?.close()
+  toolsLogo?.close()
 }

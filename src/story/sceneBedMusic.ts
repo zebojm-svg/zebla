@@ -26,6 +26,8 @@ export type SceneBedMusic = {
   playVoice: (buffer: AudioBuffer, rate?: number) => Promise<void>
   stopVoice: () => void
   pause: () => void
+  /** Musik und Raum langsam leiser bis still, z. B. am Ende des Abspanns. */
+  fadeOut: (seconds: number) => void
   stop: () => void
   dispose: () => void
 }
@@ -237,6 +239,17 @@ export function createSceneBedMusic(): SceneBedMusic {
     })
   }
 
+  function fadeOut(seconds: number) {
+    if (!ctx) return
+    const now = ctx.currentTime
+    for (const loop of [musicLoop, roomLoop]) {
+      if (!loop) continue
+      loop.gain.gain.cancelScheduledValues(now)
+      loop.gain.gain.setValueAtTime(loop.gain.gain.value, now)
+      loop.gain.gain.linearRampToValueAtTime(0, now + Math.max(0.1, seconds))
+    }
+  }
+
   function pause() {
     dropLoop(musicLoop)
     dropLoop(roomLoop)
@@ -271,6 +284,7 @@ export function createSceneBedMusic(): SceneBedMusic {
     playVoice,
     stopVoice,
     pause,
+    fadeOut,
     stop: pause,
     dispose,
   }
