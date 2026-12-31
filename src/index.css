@@ -8786,7 +8786,7 @@ html[dir='rtl'] .slideshow-topbar {
   margin: 0.3rem 0;
 }
 
-/* Gesicht aus der Figurenkarte: links das Porträt (etwa 47 % der Breite), rechts die ganze Figur wird weggeschnitten. */
+/* Gesicht aus der Figurenkarte: links das Porträt, rechts die ganze Figur wird weggeschnitten. Lage und Grösse rechnet CardFace aus. */
 .card-face {
   position: relative;
   display: block;
@@ -8804,10 +8804,9 @@ html[dir='rtl'] .slideshow-topbar {
   object-fit: fill;
   aspect-ratio: auto;
 }
-/* Hochformat 3:4: Höhe füllen, das Porträt mittig. */
-.card-face.card-face--tall > img { top: 0; left: -6%; height: 100%; width: auto; }
-/* Quadrat: Porträt in der Breite füllen, oben das Gesicht. */
-.card-face.card-face--square > img { top: -3%; left: -2%; width: 213%; height: auto; }
+/* Hochformat 3:4 und Quadrat: Breite und Lage setzt CardFace. */
+.card-face.card-face--tall > img,
+.card-face.card-face--square > img { height: auto; }
 .practice-face { width: 5.5rem; height: 5.5rem; border-radius: 10px; }
 .slideshow-cast-face {
   width: 100%;

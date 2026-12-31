@@ -30,7 +30,7 @@ export const CAST_CARD_SEC = 1.7
  * focus: welcher Teil des Bildes im Hochformat zu sehen ist (CSS object-position).
  * portrait: das Bild ist eine Figurenkarte; zu sehen ist nur das grosse Gesicht links.
  */
-export type CastCard = { name: string; url: string; focus?: string; portrait?: boolean }
+export type CastCard = { name: string; url: string; focus?: string; portrait?: boolean; faceShare?: number }
 
 /**
  * Die Figuren für den Vorspann, in der Reihenfolge ihres ersten Auftritts. Bild: das grosse
@@ -51,7 +51,8 @@ export function castRollOf(
     seen.add(name)
     const cardUrl = figureCardOf(dialog.stageFigureCards, name)?.cardUrl?.trim()
     if (cardUrl) {
-      cards.push({ name, url: cardUrl, portrait: true })
+      const faceShare = figureCardOf(dialog.stageFigureCards, name)?.faceShare
+      cards.push({ name, url: cardUrl, portrait: true, ...(faceShare ? { faceShare } : {}) })
     } else {
       const url = closeUps.find((c) => c.figur === name)?.url || figureTemplateUrl(dialog, name)
       if (url) cards.push({ name, url })

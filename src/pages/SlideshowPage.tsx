@@ -2027,7 +2027,7 @@ export function SlideshowPage() {
                     style={{ animationDelay: `${i * CAST_CARD_SEC}s`, animationDuration: `${CAST_CARD_SEC * 2}s` }}
                   >
                     {card.portrait ? (
-                      <CardFace url={card.url} shape="tall" className="slideshow-cast-face" />
+                      <CardFace url={card.url} shape="tall" share={card.faceShare} className="slideshow-cast-face" />
                     ) : (
                       <img src={card.url} alt="" style={card.focus ? { objectPosition: card.focus } : undefined} />
                     )}
