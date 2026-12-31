@@ -34,6 +34,8 @@ type Props = {
   faceFor?: (name: string) => string
   /** Ist das Bild eine Figurenkarte? Dann nur das grosse Gesicht links zeigen. */
   faceIsCard?: (name: string) => boolean
+  /** Anteil der Kartenbreite für das Porträt, wenn die Karte anders aufgebaut ist. */
+  faceShareFor?: (name: string) => number | undefined
 }
 
 const STORE = 'zebla-practice:'
@@ -101,11 +103,13 @@ function WhoTask({
   task,
   faceFor,
   faceIsCard,
+  faceShareFor,
   onAnswer,
 }: {
   task: Extract<PracticeTask, { kind: 'who' }>
   faceFor?: Props['faceFor']
   faceIsCard?: Props['faceIsCard']
+  faceShareFor?: Props['faceShareFor']
   onAnswer: (right: boolean) => void
 }) {
   const [picked, setPicked] = useState('')
@@ -130,7 +134,7 @@ function WhoTask({
                 onAnswer(name === task.answer)
               }}
             >
-              {face ? faceIsCard?.(name) ? <CardFace url={face} shape="square" className="practice-face" /> : <img src={face} alt="" loading="lazy" /> : null}
+              {face ? faceIsCard?.(name) ? <CardFace url={face} shape="square" share={faceShareFor?.(name)} className="practice-face" /> : <img src={face} alt="" loading="lazy" /> : null}
               <span>{name}</span>
             </button>
           )
@@ -240,7 +244,7 @@ function GapTask({ task, onAnswer }: { task: Extract<PracticeTask, { kind: 'gap'
 }
 
 /** Eine Runde mit etwa zehn Aufgaben, danach das Ergebnis und was noch nicht sitzt. */
-export function PracticeRound({ storeKey, dialog, pictureFor, faceFor, faceIsCard }: Props) {
+export function PracticeRound({ storeKey, dialog, pictureFor, faceFor, faceIsCard, faceShareFor }: Props) {
   const [progress, setProgress] = useState<PracticeProgress>(() => readProgress(storeKey))
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9))
   const [tasks, setTasks] = useState<PracticeTask[]>(() => buildRound(dialog, readProgress(storeKey), seed))
@@ -414,7 +418,7 @@ export function PracticeRound({ storeKey, dialog, pictureFor, faceFor, faceIsCar
       </div>
       <p className="practice-tap-hint muted">Tippe ein Wort an, um es zu hören.</p>
       <div className="practice-task" key={`${task.kind}-${task.lineId}-${at}`} dir={dialog.targetLanguage && isRtlLanguage(dialog.targetLanguage) ? 'rtl' : undefined}>
-        {task.kind === 'who' ? <WhoTask task={task} faceFor={faceFor} faceIsCard={faceIsCard} onAnswer={onAnswer} /> : null}
+        {task.kind === 'who' ? <WhoTask task={task} faceFor={faceFor} faceIsCard={faceIsCard} faceShareFor={faceShareFor} onAnswer={onAnswer} /> : null}
         {task.kind === 'puzzle' ? <PuzzleTask task={task} onAnswer={onAnswer} /> : null}
         {task.kind === 'gap' ? <GapTask task={task} onAnswer={onAnswer} /> : null}
       </div>

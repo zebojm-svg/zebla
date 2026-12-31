@@ -6,7 +6,7 @@ import type { Dialog } from '../types'
 import { languageLabel } from '../types'
 import { FilmProjectNav } from './FilmProjectNav'
 import { PracticeRound } from './PracticeRound'
-import { figureSourceKind, figureTemplateUrl } from '../../shared/film-figure-card'
+import { figureCardOf, figureSourceKind, figureTemplateUrl } from '../../shared/film-figure-card'
 import { filmSlides } from '../../shared/film-slides'
 import { isFilmStoryboard } from '../../shared/film-storyboard'
 
@@ -108,6 +108,7 @@ export function FilmPracticePage() {
           pictureFor={(lineId) => pictureOf.get(lineId) ?? ''}
           faceFor={(name) => figureTemplateUrl(dialog, name)}
           faceIsCard={(name) => figureSourceKind(dialog, name) === 'card'}
+          faceShareFor={(name) => figureCardOf(dialog.stageFigureCards, name)?.faceShare}
         />
       </section>
     </div>

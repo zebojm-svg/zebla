@@ -25,6 +25,8 @@ export type StageFigureCard = {
   clothing?: string
   /** Die Bibliotheks-Karte nicht nehmen. Dann darf eine neue gemalt werden. */
   declined?: boolean
+  /** Anteil der Kartenbreite, den das grosse Porträt links einnimmt (0–1). Fehlt: wie die Zebla-Karten. */
+  faceShare?: number
 }
 
 export type SheetLike = { name: string; sheetUrl?: string }
