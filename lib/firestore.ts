@@ -88,6 +88,7 @@ interface DialogDoc {
   livingOff?: boolean
   fassungen?: string[] | null
   eigeneSprachen?: string[] | null
+  filmTitles?: Record<string, string> | null
   createdAt: string
   updatedAt: string
 }
@@ -164,6 +165,7 @@ function docToDialog(id: string, data: DialogDoc): Dialog {
     livingOff: data.livingOff,
     fassungen: data.fassungen ?? null,
     eigeneSprachen: data.eigeneSprachen ?? null,
+    filmTitles: data.filmTitles ?? null,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   }
@@ -605,6 +607,7 @@ export async function updateDialog(
     // Sprachfassungen trägt nur lib/film-fassungen.ts ein. Ein normales Speichern darf sie nicht verlieren.
     fassungen: existing.fassungen ?? undefined,
     eigeneSprachen: existing.eigeneSprachen ?? undefined,
+    filmTitles: existing.filmTitles ?? undefined,
     createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),
   }

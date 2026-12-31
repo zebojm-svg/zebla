@@ -1977,7 +1977,7 @@ export function SlideshowPage() {
                     ...(filmShowsBookends(dialog.filmBookends)
                       ? {
                           bookend: {
-                            title: displayFilmTitle(dialog.title),
+                            title: displayFilmTitle(dialog.filmTitles?.[(dialog.targetLanguage ?? '').toLowerCase()] || dialog.title),
                             credits: t('slideshow.credits'),
                           },
                         }
@@ -2046,7 +2046,9 @@ export function SlideshowPage() {
               </div>
             ) : bookend === 'intro' ? (
               <>
-                <h1 className="slideshow-bookend-title">{displayFilmTitle(dialog.title)}</h1>
+                <h1 className="slideshow-bookend-title" lang={dialog.targetLanguage}>
+                  {displayFilmTitle(dialog.filmTitles?.[(dialog.targetLanguage ?? '').toLowerCase()] || dialog.title)}
+                </h1>
                 <img className="slideshow-bookend-logo" src="/icon-512.png" alt="Zebla" />
               </>
             ) : (

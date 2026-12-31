@@ -8871,3 +8871,105 @@ html[dir='rtl'] .slideshow-topbar {
   .slideshow-bookend .slideshow-bookend-logo,
   .slideshow-bookend-more { animation: none; }
 }
+
+/* Liste in «Meine Geschichten»: eine Zeile pro Geschichte oder Serie */
+.library-view-toggle {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+  margin-bottom: 0.6rem;
+}
+.library-grid.is-list {
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+.library-grid.is-list .library-card.tile-card {
+  flex-direction: row;
+  align-items: stretch;
+}
+.library-grid.is-list .tile-cover {
+  width: 132px;
+  flex: 0 0 132px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.library-grid.is-list .tile-cover-icon {
+  font-size: 1.8rem;
+}
+.library-grid.is-list .tile-body {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.9rem;
+  padding: 0.5rem 0.75rem;
+}
+.library-grid.is-list .tile-title {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.library-grid.is-list .tile-meta {
+  flex: 2 1 16rem;
+}
+.library-grid.is-list .tile-actions {
+  margin: 0 0 0 auto;
+  padding: 0;
+}
+@media (max-width: 640px) {
+  .library-grid.is-list .tile-cover {
+    width: 88px;
+    flex-basis: 88px;
+  }
+}
+.lang-axes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  align-items: center;
+}
+.lang-axis {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.lang-axis-label {
+  font-size: 0.75rem;
+  color: var(--muted, #64748b);
+  margin-right: 0.15rem;
+}
+
+/* Sprachtabelle beim Abspielen */
+.play-lang-modal {
+  max-width: min(46rem, 94vw);
+}
+.play-lang-scroll {
+  overflow-x: auto;
+}
+.play-lang-table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+.play-lang-table th,
+.play-lang-table td {
+  border: 1px solid var(--border, #e2e8f0);
+  padding: 0.4rem 0.55rem;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+.play-lang-table tbody th {
+  text-align: left;
+}
+.play-lang-corner {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted, #64748b);
+  border: none;
+}
+.play-lang-cell {
+  min-width: 2.4rem;
+}
+.play-lang-none {
+  color: var(--muted, #94a3b8);
+}

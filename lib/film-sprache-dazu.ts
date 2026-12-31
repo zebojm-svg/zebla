@@ -6,6 +6,7 @@
 import { applyBirkenbihlDialog, fillWordPhonetics, remapLinesToSections, translateNativeDialogToTarget } from './ai.js'
 import { speakFassungLine } from './dialog-audio.js'
 import { getDialog } from './firestore.js'
+import { ensureFilmTitles } from './film-titles.js'
 import { readFassung, writeFassung } from './film-fassungen.js'
 import { HttpError } from './api-utils.js'
 import { fassungFromView, fassungStand, filmTargets, sameLang, viewFilmIn, type FassungStand } from '../shared/film-fassungen.js'
@@ -63,6 +64,8 @@ export async function spracheTextStep(
   const { dialog, target, source, fassung, view } = await loadSprache(dialogId, userId, profile, targetRaw)
   const before = linesOf(view)
   let processed = before
+  // Titel für den Vorspann in dieser Sprache (und der Hauptsprache), einmal. Fehlt er, bleibt der deutsche.
+  await ensureFilmTitles(dialog, [target, dialog.targetLanguage]).catch((err) => console.error('Filmtitel:', err))
   const chunk = pickTargetTranslateChunk(view.sections, target, source)
   if (chunk.length > 0) {
     processed = await translateNativeDialogToTarget(before, target, source, true, { maxLines: chunk.length, skipBirkenbihl: true })
