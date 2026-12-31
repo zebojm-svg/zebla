@@ -560,8 +560,8 @@ export function resolveKonfigSuggestion(
   continuity?: FilmContinuity,
 ): { asset: StoryLibraryAsset; labelDe: string; slot?: 'person' | 'place' | 'extra'; slotName?: string } | null {
   let pickId = s.assetId?.trim()
-  let slot = s.slot
-  let slotName = s.slotName?.trim()
+  const slot = s.slot
+  const slotName = s.slotName?.trim()
   if (!pickId && slot === 'person' && slotName) {
     pickId =
       activeAssetIdForPerson(active, slotName) ||

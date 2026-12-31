@@ -1145,7 +1145,7 @@ export function cropAroundBodies(
   const t = clamp(top - (opts?.above === false ? 0 : pad), 0, 1)
   const r = clamp(right + pad, 0, 1)
   const b = clamp(bottom + pad, 0, 1)
-  let size = clamp(Math.max(r - l, b - t), 0.22, 1)
+  const size = clamp(Math.max(r - l, b - t), 0.22, 1)
   const cx = (Math.min(l, r) + Math.max(l, r)) / 2
   const cy = (Math.min(t, b) + Math.max(t, b)) / 2
   let x = cx - size / 2
