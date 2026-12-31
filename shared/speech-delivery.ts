@@ -61,14 +61,15 @@ export function sameDelivery(a: SpeechDelivery | null | undefined, b: SpeechDeli
 }
 
 /**
- * Lernende brauchen Zeit: Für Anfänger (A1–A2, Kinder oder ohne Niveau) spricht jede Stimme etwas langsamer.
- * ElevenLabs erlaubt 0.7 bis 1.2; darunter klingt es nicht mehr natürlich.
+ * Lernende brauchen Zeit: Jede Stimme spricht von Anfang an langsam und deutlich.
+ * Anfänger (A1–A2, Kinder oder ohne Niveau) am langsamsten. ElevenLabs erlaubt 0.7 bis 1.2.
+ * Solche Aufnahmen tragen audioVoice.slow: Der Film spielt sie dann nicht noch stärker gebremst ab.
  */
 export function learnerPace(level?: string | null): number {
   const lv = (level ?? '').trim().toUpperCase()
-  if (!lv || lv.startsWith('A') || lv === 'KINDER') return 0.88
-  if (lv.startsWith('B1')) return 0.94
-  return 1
+  if (!lv || lv.startsWith('A') || lv === 'KINDER') return 0.8
+  if (lv.startsWith('B1')) return 0.85
+  return 0.9
 }
 
 /** Einstellungen für ElevenLabs. */

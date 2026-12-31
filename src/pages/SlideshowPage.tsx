@@ -704,6 +704,13 @@ const SCENE_PAUSE_MS = 1300
 const embedded =
   typeof window !== 'undefined' && window.self !== window.top && new URLSearchParams(window.location.search).get('embed') === '1'
 
+function defaultPlayRate(dialog: Dialog | null | undefined): number {
+  const lines = (dialog?.sections ?? []).flatMap((section) => section.lines).filter((line) => line.audioUrl)
+  if (!lines.length) return 0.85
+  const eleven = lines.filter((line) => line.audioVoice?.engine === "elevenlabs" && !line.audioVoice.slow).length
+  return eleven * 2 >= lines.length ? 0.7 : 0.85
+}
+
 export function SlideshowPage() {
   const { id, token: shareToken } = useParams<{ id?: string; token?: string }>()
   const isPublic = Boolean(shareToken)
@@ -732,7 +739,9 @@ export function SlideshowPage() {
     if (!bedRef.current) bedRef.current = createSceneBedMusic()
     return bedRef.current
   }
-  const [rate, setRate] = useState(0.85)
+  // Ältere ElevenLabs-Aufnahmen sprechen in normalem Tempo: im Film 0.70. Langsam gesprochene (Google, neue ElevenLabs): 0.85.
+  const [rateChoice, setRate] = useState<number | null>(null)
+  const rate = rateChoice ?? defaultPlayRate(dialog)
   const [highlightWords, setHighlightWords] = useState(true)
   const [living, setLiving] = useState(true)
   // Lebendig pro Folge: gespeichert in der Folge (livingOff), gilt beim Abspielen, im Editor und für alle.

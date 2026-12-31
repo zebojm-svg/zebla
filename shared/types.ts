@@ -108,6 +108,8 @@ export interface DialogLine {
     model?: string
     /** Name der Stimme, so wie man ihn liest. */
     voiceLabel?: string
+    /** Schon langsam gesprochen: Der Film bremst nur noch wenig (0.85 statt 0.70). */
+    slow?: boolean
   }
   /** Länge der gespeicherten Sprachdatei in Sekunden. */
   audioDurationSec?: number

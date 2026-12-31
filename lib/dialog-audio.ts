@@ -109,6 +109,8 @@ type SpokenMark = {
   engine: 'google' | 'elevenlabs'
   model: string
   voiceLabel: string
+  /** Schon langsam gesprochen (ElevenLabs-Tempo unter 1). */
+  slow?: boolean
 }
 
 function lineWithVoice(
@@ -134,7 +136,7 @@ function lineWithVoice(
       voiceName: voice.voiceName,
       promptHash: voicePromptHash(voice.voicePrompt || ''),
       ...(spoken
-        ? { engine: spoken.engine, model: spoken.model, voiceLabel: spoken.voiceLabel }
+        ? { engine: spoken.engine, model: spoken.model, voiceLabel: spoken.voiceLabel, ...(spoken.slow ? { slow: true } : {}) }
         : {}),
     },
     audioRegenAt: Date.now(),
@@ -218,13 +220,14 @@ async function speakLine(
       chosen ?? (await elevenNativeVoice(dialog.targetLanguage, voiceCast(dialog, who, voice.gender)))
     if (native) {
       try {
+        const settings = deliveryVoiceSettings({ speechDelivery: line?.speechDelivery, thought, pace: learnerPace(dialog.storyMeta?.level) })
         const spoken = await elevenSpeakWithTimes(
           speechText,
           direction,
           native.id,
           dialog.targetLanguage,
           thought,
-          deliveryVoiceSettings({ speechDelivery: line?.speechDelivery, thought, pace: learnerPace(dialog.storyMeta?.level) }),
+          settings,
           shortLineContext(dialog, lineId, speechText, withContext),
           line?.speechDelivery?.cue,
         )
@@ -235,7 +238,7 @@ async function speakLine(
           seconds,
           pace: 'ok',
           wordTimes: spoken.wordTimes,
-          spoken: { engine: 'elevenlabs', model: spoken.model, voiceLabel: `${native.name}${accent}` },
+          spoken: { engine: 'elevenlabs', model: spoken.model, voiceLabel: `${native.name}${accent}`, ...(settings.speed < 0.95 ? { slow: true } : {}) },
         }
       } catch (err) {
         // Nicht still auf Google wechseln: sonst klingt dieselbe Person in jeder Zeile anders.
