@@ -29,7 +29,7 @@ export function CardFace({ url, shape, share, className }: { url: string; shape:
   const box = cardFaceBox(shape, share)
   return (
     <span className={`card-face card-face--${shape}${className ? ` ${className}` : ''}`}>
-      <img src={url} alt="" loading="lazy" style={{ width: `${box.width}%`, left: `${box.left}%`, top: `${box.top}%` }} />
+      <img src={url} alt="" style={{ width: `${box.width}%`, left: `${box.left}%`, top: `${box.top}%` }} />
     </span>
   )
 }
