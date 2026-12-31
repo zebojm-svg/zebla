@@ -186,7 +186,7 @@ export function FilmKonfigStage3d({ disabled, onCapture, busy }: Props) {
       controlsRef.current = null
     }
     // Nur einmal mounten — Raum/Kamera aktualisiert der zweite Effekt.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- WebGL-Kontext nicht bei Preset neu anlegen
+     
   }, [])
 
   useEffect(() => {

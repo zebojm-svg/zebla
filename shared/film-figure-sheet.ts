@@ -366,7 +366,7 @@ export function detectSheetGrid(
   for (let r = 0; r < rows; r++) {
     const inRow = blobs.filter((blob) => (split == null ? r === 0 : r === 0 ? blob.cy < split : blob.cy >= split))
     if (!inRow.length) continue
-    let groups = groupByGap(inRow, minGap)
+    const groups = groupByGap(inRow, minGap)
     while (groups.length > cols) {
       let join = 0
       let smallest = Number.POSITIVE_INFINITY

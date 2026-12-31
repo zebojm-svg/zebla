@@ -932,7 +932,7 @@ export async function konfigChat(
   const chatWarnDe = needsRetry ? KONFIG_CHAT_RETRY_DE : undefined
   if (parseError) console.error('[konfig-chat] endgültiger Parse-Fehler', { parseError })
 
-  let nextAttachments = mergeAttachmentLabels(chatAttachments, value.attachmentNotes)
+  const nextAttachments = mergeAttachmentLabels(chatAttachments, value.attachmentNotes)
   let suggestedNext = normalizeSuggestedAttachments(value.suggestedAttachments)
   const panelRow = kind === 'panel' ? board.panels.find((p) => p.id === target) : undefined
   if (panelRow && continuity) {
@@ -1469,7 +1469,7 @@ export async function konfigSeedStillPanel(
           panel,
         )
       : []
-  let bundle: KonfigPromptBundle = {
+  const bundle: KonfigPromptBundle = {
     ...base,
     attachments: defaultAttachments,
     attachmentsSummaryDe:
@@ -1479,7 +1479,7 @@ export async function konfigSeedStillPanel(
   if (suggestions.length) bundle.suggestedAttachments = suggestions
   else delete bundle.suggestedAttachments
   board = boardWithBundle(board, bundle)
-  let seededChat = false
+  const seededChat = false
   const skipSeedChat =
     Boolean(panel.stillUrl?.startsWith('http')) &&
     Boolean(base.paintEn.trim() || base.approvedAt || base.regieReview?.ok)

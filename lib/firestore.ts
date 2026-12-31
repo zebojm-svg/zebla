@@ -526,7 +526,7 @@ export async function updateDialog(
 
   // Nur Eigentümer oder Klassenlehrer (via canAccess) dürfen speichern;
   // Owner bleibt der ursprüngliche userId.
-  let folderId = data.folderId !== undefined ? data.folderId : (existing.folderId ?? null)
+  const folderId = data.folderId !== undefined ? data.folderId : (existing.folderId ?? null)
   let classId = existing.classId ?? null
   if (data.folderId !== undefined) {
     if (data.folderId) {
