@@ -993,6 +993,13 @@ export function SlideshowPage() {
   )
   // Vorspann: die Figuren mit Namen, nacheinander.
   const castRoll = useMemo(() => (dialog ? castRollOf(dialog, board) : []), [dialog, board])
+  // Karten früh laden: Im Vorspann ist jede nur gut drei Sekunden zu sehen.
+  useEffect(() => {
+    for (const card of castRoll) {
+      const img = new Image()
+      img.src = card.url
+    }
+  }, [castRoll])
   const shots = useMemo(() => {
     const map = new Map<string, ReturnType<typeof pictureShot>>()
     if (dialog && board) for (const panel of board.panels) map.set(panel.id, pictureShot(panel, board, dialog))
