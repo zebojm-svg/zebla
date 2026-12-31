@@ -97,7 +97,7 @@ function seriesOf(
   folderId: string,
   folders: DialogFolder[],
   dialogs: Dialog[],
-): { first: Dialog | null; count: number; main: string; extra: string[]; sources: string[] } {
+): { first: Dialog | null; films: Dialog[]; count: number; main: string; extra: string[]; sources: string[] } {
   const inner = new Set(folders.filter((f) => f.parentId === folderId && f.kind === 'story').map((f) => f.id))
   const films = dialogs
     .filter((d) => d.folderId === folderId || (d.folderId != null && inner.has(d.folderId)))
@@ -109,7 +109,7 @@ function seriesOf(
     (c): c is string => Boolean(c) && c !== main,
   )
   const sources = [...new Set(films.flatMap((d) => filmLanguageAxes(d).sources))]
-  return { first: films[0] ?? null, count: films.length, main, extra, sources }
+  return { first: films[0] ?? null, films, count: films.length, main, extra, sources }
 }
 
 /** Titelbild einer Kachel: das erste Grundbild, sonst irgendein Bild der Geschichte. */
@@ -449,6 +449,24 @@ export function DashboardPage() {
     try {
       const { dialog: updated } = await api.dialogs.publish(dialog.id, level)
       setDialogs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
+      await loadLibrary()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('dash.shareError'))
+    } finally {
+      setShareBusyId(null)
+    }
+  }
+
+  /** Alle eigenen Folgen einer Serie veröffentlichen (nur die, die es noch nicht sind). */
+  const publishSeries = async (films: Dialog[], busyId: string) => {
+    const todo = films.filter(
+      (d) => d.userId === user?.id && !d.classId && d.filmPublish !== 'live' && d.filmPublish !== 'pending',
+    )
+    if (!todo.length) return
+    setError('')
+    setShareBusyId(busyId)
+    try {
+      for (const d of todo) await api.dialogs.publish(d.id, 'film')
       await loadLibrary()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('dash.shareError'))
@@ -969,6 +987,25 @@ export function DashboardPage() {
                         onClick: () => void shareDialog(storyDialog),
                       }
                     : null,
+                  story &&
+                    storyDialog &&
+                    storyDialog.userId === user?.id &&
+                    !storyDialog.classId &&
+                    storyDialog.filmPublish !== 'live' &&
+                    storyDialog.filmPublish !== 'pending' && {
+                      label: t('dash.publishFilm'),
+                      disabled: shareBusyId === storyDialog.id,
+                      onClick: () => void publishProject(storyDialog, 'film'),
+                    },
+                  !story &&
+                    series &&
+                    series.films.some(
+                      (d) => d.userId === user?.id && !d.classId && d.filmPublish !== 'live' && d.filmPublish !== 'pending',
+                    ) && {
+                      label: shareBusyId === folder.id ? '…' : t('dash.publishSeries'),
+                      disabled: shareBusyId === folder.id,
+                      onClick: () => void publishSeries(series.films, folder.id),
+                    },
                   shareable && {
                     label: shareCopiedId === folder.id ? t('dash.linkCopied') : t('dash.public'),
                     title: t('dash.publicAll'),

@@ -190,7 +190,8 @@ import { applySpeechRegie, planSpeechRegie } from '../lib/speech-regie.js'
 import { markPicturesFit, applyAbnahmeScript, applyAbnahmeText, replyAbnahme, runAbnahme } from '../lib/film-abnahme.js'
 import { getAbnahmeFor, putAbnahmeFor, saveAbnahmeReport } from '../lib/film-abnahme-store.js'
 import { getFilmInSprache, readFassung, viewSharedIn } from '../lib/film-fassungen.js'
-import { filmTargets } from '../shared/film-fassungen.js'
+import { publicFilmView } from '../shared/public-film-view.js'
+import { filmSources, filmTargets } from '../shared/film-fassungen.js'
 import { spracheTextStep, spracheTonStep } from '../lib/film-sprache-dazu.js'
 import { eigeneStep } from '../lib/film-eigene-dazu.js'
 import { readSprachPruefung, spracheCheck, spracheFix } from '../lib/film-sprache-pruefung.js'
@@ -892,16 +893,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         res.status(404).json({ error: 'Dialog nicht gefunden oder Freigabe beendet.' })
         return
       }
-      const dialog = await viewSharedIn(shared, req.query.sprache)
+      const dialog = await viewSharedIn(shared, req.query.sprache, req.query.eigene)
       res.json({
         targets: filmTargets(shared),
-        dialog: {
-          title: dialog.title,
-          sourceLanguage: dialog.sourceLanguage,
-          targetLanguage: dialog.targetLanguage,
-          length: dialog.length,
-          sections: dialog.sections,
-        },
+        sources: filmSources(shared),
+        // Der ganze Film fürs Abspielen (Storyboard, Bilder, Figuren), ohne Konto, Ordner und Arbeitsnotizen.
+        dialog: publicFilmView(dialog),
       })
       return
     }

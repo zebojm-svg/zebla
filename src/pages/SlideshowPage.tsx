@@ -860,9 +860,10 @@ export function SlideshowPage() {
     if (shareToken) {
       setLoading(true)
       api.shared
-        .get(shareToken, sprache)
-        .then(({ dialog: d, targets }) => {
+        .get(shareToken, sprache, eigene)
+        .then(({ dialog: d, targets, sources }) => {
           setFilmLangs(targets ?? [d.targetLanguage])
+          setOwnLangs(sources ?? [d.sourceLanguage])
           setDialog({
             ...d,
             id: `share-${shareToken}`,
@@ -881,7 +882,7 @@ export function SlideshowPage() {
       .get(id)
       .then(({ dialog: d }) => takeDialog(d))
       .finally(() => setLoading(false))
-  }, [id, shareToken, sprache, takeDialog])
+  }, [id, shareToken, sprache, eigene, takeDialog])
 
   const mimicFixed = useRef('')
   useEffect(() => {
