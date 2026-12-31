@@ -24,6 +24,8 @@ import {
   TTS_ENSURE_BATCH,
 } from '../shared/tts-batch.js'
 import { getDialog, updateDialog } from './firestore.js'
+import { mp3PitchHz } from './voice-pitch.js'
+import { pitchFitsGender, pitchMiss } from '../shared/voice-pitch.js'
 import { hearLine } from './hoerprobe.js'
 import { runFilmRegie } from './film-regie-aufsicht.js'
 import { uploadLineAudio } from './audio-storage.js'
@@ -302,6 +304,17 @@ async function applySpokenLine(
   if (members.length < 2) {
     const who = voiceSpeaker(line)
     let take = await speakForPerson(dialog, line, speechText, who)
+    // Tonhöhe: Rutscht die Stimme in die falsche Lage (Mann klingt wie Frau), einmal neu sprechen.
+    const pitch = await mp3PitchHz(take.audioBase64)
+    if (!pitchFitsGender(pitch, take.voice.gender)) {
+      try {
+        const again = await speakForPerson(dialog, line, speechText, who)
+        const pitch2 = await mp3PitchHz(again.audioBase64)
+        if (pitchMiss(pitch2, again.voice.gender) < pitchMiss(pitch, take.voice.gender)) take = again
+      } catch {
+        /* Der erste Versuch bleibt. */
+      }
+    }
     // Hörprobe: eine KI hört die Aufnahme an. Klingt sie falsch, einmal mit Zusammenhang neu sprechen.
     const expected = (line.text ?? '').trim()
     let check = expected ? await hearLine(take.audioBase64, expected, dialog.targetLanguage) : null
