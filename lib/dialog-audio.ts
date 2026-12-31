@@ -255,11 +255,12 @@ async function speakLine(
   const gemini = usesGeminiTts(dialog.targetLanguage) || isGeminiTtsVoiceName(voice.voiceName)
   const spoken = await synthesizeSpeech(request)
   const mark = googleMark(spoken.voiceName)
-  if (!gemini) return { audioBase64: spoken.audioBase64, seconds: 0, pace: 'ok', spoken: mark }
-  const chars = speechCharCount(speechText)
-  const median = paceMedian(paceSamples(dialog, lineId))
   const secondsOf = (audioBase64: string) =>
     mp3DurationSeconds(Uint8Array.from(Buffer.from(audioBase64, 'base64')))
+  // Dauer auch bei den klassischen Stimmen: die Abnahme misst damit das Tempo.
+  if (!gemini) return { audioBase64: spoken.audioBase64, seconds: secondsOf(spoken.audioBase64), pace: 'ok', spoken: mark }
+  const chars = speechCharCount(speechText)
+  const median = paceMedian(paceSamples(dialog, lineId))
   let seconds = secondsOf(spoken.audioBase64)
   if (!paceTooSlow(charsPerSecond(chars, seconds), median)) {
     return { audioBase64: spoken.audioBase64, seconds, pace: 'ok', spoken: mark }
