@@ -1,3 +1,4 @@
+import { joinElisions } from '../shared/film-play-rate.js'
 import { assertAiAllowed } from './ai-authorize.js'
 import { getGoogleAccessToken, isGoogleCloudConfigured } from './google-auth-token.js'
 import { resolveClassicVoiceName, resolveGeminiVoiceName } from './speaker-voice.js'
@@ -314,7 +315,7 @@ function toLivelySsml(text: string): string {
 
 export async function synthesizeSpeech(req: TtsRequest): Promise<TtsResult> {
   await assertAiAllowed()
-  const text = req.text.trim()
+  const text = joinElisions(req.text).trim()
   if (!text) throw new Error('Text fehlt.')
 
   const token = await getGoogleAccessToken()

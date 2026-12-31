@@ -1,3 +1,4 @@
+import { defaultFilmPlayRate } from '../../shared/film-play-rate'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PlayWords } from '../components/PlayWords'
@@ -705,10 +706,7 @@ const embedded =
   typeof window !== 'undefined' && window.self !== window.top && new URLSearchParams(window.location.search).get('embed') === '1'
 
 function defaultPlayRate(dialog: Dialog | null | undefined): number {
-  const lines = (dialog?.sections ?? []).flatMap((section) => section.lines).filter((line) => line.audioUrl)
-  if (!lines.length) return 0.85
-  const eleven = lines.filter((line) => line.audioVoice?.engine === "elevenlabs" && !line.audioVoice.slow).length
-  return eleven * 2 >= lines.length ? 0.7 : 0.85
+  return defaultFilmPlayRate((dialog?.sections ?? []).flatMap((section) => section.lines))
 }
 
 export function SlideshowPage() {

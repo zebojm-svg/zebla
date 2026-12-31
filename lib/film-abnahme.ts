@@ -4,6 +4,7 @@
  * 2. Bilder: jedes Bild, das beim Abspielen läuft, mit den Zeilen dazu.
  * Dazu ohne KI: Tempo aus der Tonlänge, fehlender Ton, nicht gemalte Bild-Marken.
  */
+import { defaultFilmPlayRate } from '../shared/film-play-rate.js'
 import { needsAudioCheck } from '../shared/hoerprobe.js'
 import { randomUUID } from 'crypto'
 import sharp from 'sharp'
@@ -414,7 +415,9 @@ export async function runAbnahme(dialogId: string, userId: string): Promise<{ re
     const chars = lineTargetText(row.line, dialog.targetLanguage, dialog.sourceLanguage).length
     if (sec > 0.6 && chars >= 8) speeds.push(chars / Math.max(0.4, sec - 0.35))
   }
-  const cps = Math.round(median(speeds) * 10) / 10
+  // So schnell, wie der Film es abspielt: Google-Aufnahmen laufen dort mit 0,85.
+  const playRate = defaultFilmPlayRate(rows.map((row) => row.line))
+  const cps = Math.round(median(speeds) * playRate * 10) / 10
   if (cps > ABNAHME_FAST_CPS) {
     add(
       'ton',
