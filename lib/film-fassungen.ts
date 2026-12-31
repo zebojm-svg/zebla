@@ -85,19 +85,26 @@ export type FilmInSprache = {
 
 /** Der Film in einer Zielsprache und einer eigenen Sprache, mit dem Stand der Fassung. */
 /** Freigabe-Link: Film in einer anderen Zielsprache, wenn es die Fassung gibt; sonst unverändert. */
-export async function viewSharedIn(dialog: Dialog, sprache: unknown): Promise<Dialog> {
-  const raw = typeof sprache === 'string' ? sprache.trim() : ''
-  if (!raw || sameLang(raw, dialog.targetLanguage)) return dialog
-  let t: string
-  try {
-    t = langCode(raw)
-  } catch {
-    return dialog
+export async function viewSharedIn(dialog: Dialog, sprache: unknown, eigeneRaw?: unknown): Promise<Dialog> {
+  const pick = (value: unknown, known: string[], main: string): string => {
+    const raw = typeof value === 'string' ? value.trim() : ''
+    if (!raw) return main
+    try {
+      const code = langCode(raw)
+      return known.some((x) => sameLang(x, code)) ? code : main
+    } catch {
+      return main
+    }
   }
-  if (!filmTargets(dialog).some((x) => sameLang(x, t))) return dialog
-  const fassung = await readFassung(dialog.id, t)
-  if (!fassung) return dialog
-  return viewFilmIn(dialog, { target: t, source: dialog.sourceLanguage, fassung, eigene: null })
+  const t = pick(sprache, filmTargets(dialog), dialog.targetLanguage)
+  const s = pick(eigeneRaw, filmSources(dialog), dialog.sourceLanguage)
+  const mainTarget = sameLang(t, dialog.targetLanguage)
+  const mainSource = sameLang(s, dialog.sourceLanguage)
+  if (mainTarget && mainSource) return dialog
+  // Auch bei der Hauptzielsprache braucht eine andere eigene Sprache die Fassung (Wort für Wort darin).
+  const [fassung, eigene] = await Promise.all([readFassung(dialog.id, t), mainSource ? Promise.resolve(null) : readEigene(dialog.id, s)])
+  if (!mainTarget && !fassung) return dialog
+  return viewFilmIn(dialog, { target: t, source: s, fassung, eigene })
 }
 
 export async function getFilmInSprache(

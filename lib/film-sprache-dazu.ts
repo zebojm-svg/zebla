@@ -3,6 +3,7 @@
  * Text und Birkenbihl (auf die Hauptsprache des Films, meist Deutsch), dann Stimmen mit Hörprobe.
  * Der Film selbst bleibt unverändert: Alles landet in seiner Sprachfassung (lib/film-fassungen.ts).
  */
+import { birkenbihlFitsLine } from '../shared/birkenbihl-fit.js'
 import { applyBirkenbihlDialog, fillWordPhonetics, remapLinesToSections, translateNativeDialogToTarget } from './ai.js'
 import { speakFassungLine } from './dialog-audio.js'
 import { getDialog } from './firestore.js'
@@ -74,7 +75,8 @@ export async function spracheTextStep(
   if (biLines.length > 0) {
     try {
       const withBi = await applyBirkenbihlDialog(biLines, source, target, true)
-      const byId = new Map(withBi.map((l) => [l.id, l]))
+      // Nur Wort für Wort, das aus der Zeile in der Zielsprache stammt; sonst in der nächsten Runde nochmals.
+      const byId = new Map(withBi.filter((l) => birkenbihlFitsLine(l.birkenbihl, l.text)).map((l) => [l.id, l]))
       processed = processed.map((l) => byId.get(l.id) ?? l)
     } catch {
       // Text ist trotzdem gespeichert. Birkenbihl kommt in der nächsten Runde.

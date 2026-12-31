@@ -20,6 +20,7 @@ import {
   type DialogEigeneSprache,
 } from '../shared/film-fassungen.js'
 import { lineNeedsTargetBirkenbihl } from '../shared/film-dialog-native.js'
+import { birkenbihlFitsLine } from '../shared/birkenbihl-fit.js'
 import { inferDialogLineKind, LANGUAGES, languageName, type Dialog, type DialogLine, type UserProfile } from '../shared/types.js'
 
 /** So viele Untertitel übersetzt ein Aufruf (Zeitgrenze des Servers). */
@@ -128,7 +129,8 @@ export async function eigeneStep(
     if (open.length === 0) continue
     const chunk = open.slice(0, BIRK_PRO_AUFRUF)
     const withBi = await applyBirkenbihlDialog(chunk, source, target, true)
-    const byId = new Map(withBi.filter((l) => (l.birkenbihl?.length ?? 0) > 0).map((l) => [l.id, l]))
+    // Nur Wort für Wort, das wirklich aus der Zeile in der Zielsprache stammt (nicht aus dem Untertitel).
+    const byId = new Map(withBi.filter((l) => birkenbihlFitsLine(l.birkenbihl, l.text)).map((l) => [l.id, l]))
     if (byId.size === 0) throw new HttpError(`Wort für Wort ${languageName(target)} → ${name} ging nicht. Bitte noch einmal.`, 502)
     const processed = linesOf(view).map((l) => byId.get(l.id) ?? l)
     const nextView = { ...view, sections: remapLinesToSections(view.sections, processed) }
