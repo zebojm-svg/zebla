@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 
 export type MascotMood = 'idle' | 'happy' | 'sad' | 'cheer'
 
@@ -20,170 +20,181 @@ const SCARF: Record<string, string[]> = {
   zh: ['#de2910', '#ffde00', '#de2910'],
 }
 
+/** Augen im Bild: Mitte und Farbe des Fells rundherum. */
+const EYES = [
+  [432, '#d2d3ce'],
+  [599, '#f0f1ed'],
+] as const
+
 /**
- * Zebi, das Zebra: das Maskottchen beim Üben. Es zieht sich je nach Zielsprache um
- * (Beret, Velomütze, Strohhut, Blume, Melone oder ein Schal in den Landesfarben) und trägt,
- * was man im Laden gekauft hat.
+ * Zebi, das Zebra: dieselbe Knetfigur wie in ZeboTools, drei Bildteile, bewegt mit CSS.
+ * Es zieht sich je nach Zielsprache um (Beret, Velomütze, Strohhut, Blume, Melone oder ein Schal
+ * in den Landesfarben) und trägt, was man im Laden gekauft hat. Koordinaten gehören zum Bild (1024 × 1024).
  */
 export function Mascot({ lang = '', mood = 'idle', wearing = '', size = 120 }: { lang?: string; mood?: MascotMood; wearing?: string; size?: number }) {
-  const uid = useId().replace(/:/g, '')
-  const head = `zebi-head-${uid}`
-  const body = `zebi-body-${uid}`
+  const uid = useId().replace(/[^\w-]/g, '')
+  const shade = `zebi-licht-${uid}`
+  const muzzle = `zebi-maul-${uid}`
   const code = lang.slice(0, 2)
   const hatFromShop = wearing === 'party' || wearing === 'crown'
-  const scarf = SCARF[lang] ?? SCARF[code]
-  const mouth =
-    mood === 'sad'
-      ? 'M88 146 Q100 138 112 146'
-      : mood === 'cheer'
-        ? 'M86 140 Q100 158 114 140 Z'
-        : 'M88 141 Q100 151 112 141'
+  const hat = hatFromShop ? '' : code
+  const scarf = ['fr', 'de', 'it', 'es', 'en'].includes(code) ? undefined : (SCARF[lang] ?? SCARF[code])
+  // Klein sieht man nur Kopf und Schultern, sonst wäre das Gesicht winzig.
+  const bust = size < 80
+  /** Eine Form wie aus Knete: Farbe, Licht von oben links, Schatten unten. */
+  const clay = (shape: (fill: string) => ReactNode, fill: string) => (
+    <>
+      {shape(fill)}
+      {shape(`url(#${shade})`)}
+    </>
+  )
+  const path = (d: string, fill: string) => clay((f) => <path d={d} fill={f} />, fill)
+
   return (
     <svg
-      className={`zebi zebi--${mood}`}
-      viewBox="0 0 200 210"
+      className={`zebi zebi--${mood}${bust ? ' zebi--bust' : ''}`}
+      viewBox={bust ? '237 58 560 588' : '132 40 768 908'}
       width={size}
       height={(size * 210) / 200}
       role="img"
       aria-label="Zebi"
     >
       <defs>
-        <clipPath id={head}>
-          <ellipse cx="100" cy="98" rx="48" ry="56" />
-        </clipPath>
-        <clipPath id={body}>
-          <ellipse cx="100" cy="212" rx="66" ry="46" />
-        </clipPath>
+        <linearGradient id={shade} x1="0.2" y1="0" x2="0.6" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.38" />
+          <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#0b1020" stopOpacity="0.34" />
+        </linearGradient>
+        <radialGradient id={muzzle}>
+          <stop offset="0.7" stopColor="#4c4d51" />
+          <stop offset="1" stopColor="#4c4d51" stopOpacity="0" />
+        </radialGradient>
       </defs>
-      {/* Körper */}
-      <ellipse cx="100" cy="212" rx="66" ry="46" fill="#fff" stroke="#1f2937" strokeWidth="3" />
-      <g clipPath={`url(#${body})`} stroke="#1f2937" strokeWidth="7" fill="none">
-        <path d="M40 180 Q70 196 60 212" />
-        <path d="M160 180 Q130 196 140 212" />
-        <path d="M70 172 Q100 188 130 172" />
-      </g>
-      {/* Hals */}
-      <rect x="82" y="140" width="36" height="34" fill="#fff" stroke="#1f2937" strokeWidth="3" />
-      {/* Ohren */}
-      <g stroke="#1f2937" strokeWidth="3">
-        <ellipse cx="66" cy="46" rx="11" ry="24" fill="#fff" transform="rotate(-24 66 46)" />
-        <ellipse cx="134" cy="46" rx="11" ry="24" fill="#fff" transform="rotate(24 134 46)" />
-        <ellipse cx="66" cy="48" rx="5" ry="14" fill="#f9a8d4" stroke="none" transform="rotate(-24 66 48)" />
-        <ellipse cx="134" cy="48" rx="5" ry="14" fill="#f9a8d4" stroke="none" transform="rotate(24 134 48)" />
-      </g>
-      {/* Mähne */}
-      <path d="M80 48 L86 30 L92 46 L98 26 L104 46 L110 28 L116 46 L122 34 L124 52 Z" fill="#111827" />
-      {/* Kopf mit Streifen */}
-      <ellipse cx="100" cy="98" rx="48" ry="56" fill="#fff" stroke="#1f2937" strokeWidth="3" />
-      <g clipPath={`url(#${head})`} stroke="#111827" strokeWidth="6" fill="none" strokeLinecap="round">
-        <path d="M74 50 Q100 62 126 50" />
-        <path d="M70 64 Q100 76 130 64" />
-        <path d="M52 86 Q64 92 66 104" />
-        <path d="M148 86 Q136 92 134 104" />
-        <path d="M54 110 Q62 112 64 120" />
-        <path d="M146 110 Q138 112 136 120" />
-      </g>
-      <ellipse cx="100" cy="98" rx="48" ry="56" fill="none" stroke="#1f2937" strokeWidth="3" />
-      {/* Schnauze */}
-      <ellipse cx="100" cy="134" rx="32" ry="22" fill="#6b7280" stroke="#1f2937" strokeWidth="3" />
-      <ellipse cx="89" cy="128" rx="4" ry="5" fill="#1f2937" />
-      <ellipse cx="111" cy="128" rx="4" ry="5" fill="#1f2937" />
-      <path d={mouth} fill={mood === 'cheer' ? '#7f1d1d' : 'none'} stroke="#111827" strokeWidth="3" strokeLinecap="round" />
-      {/* Augen */}
-      {mood === 'cheer' ? (
-        <g stroke="#111827" strokeWidth="4" fill="none" strokeLinecap="round">
-          <path d="M72 94 Q81 84 90 94" />
-          <path d="M110 94 Q119 84 128 94" />
-        </g>
-      ) : (
-        <g>
-          <circle cx="81" cy="94" r="9" fill="#111827" />
-          <circle cx="119" cy="94" r="9" fill="#111827" />
-          <circle cx="84" cy="91" r="3" fill="#fff" />
-          <circle cx="122" cy="91" r="3" fill="#fff" />
-          {mood === 'sad' ? (
-            <g stroke="#111827" strokeWidth="3" strokeLinecap="round">
-              <path d="M72 80 L88 84" />
-              <path d="M128 80 L112 84" />
+      <g className="zebi__ganz">
+        {bust ? null : (
+          <>
+            <image className="zebi__schweif" href="/zebi/schweif.webp" width="1024" height="1024" />
+            <image className="zebi__arm" href="/zebi/arm.webp" width="1024" height="1024" />
+          </>
+        )}
+        <image href="/zebi/koerper.webp" width="1024" height="1024" />
+
+        {/* Gesicht */}
+        {mood === 'cheer' ? (
+          <g>
+            {EYES.map(([x, fur]) => (
+              <g key={x}>
+                <ellipse cx={x} cy="379" rx="27" ry="37" fill={fur} />
+                <path d={`M${x - 24} 390q24 -36 48 0`} fill="none" stroke="#2f3033" strokeWidth="11" strokeLinecap="round" />
+              </g>
+            ))}
+            <path d="M468 502Q517 520 566 502Q560 562 517 562T468 502Z" fill="#5c1420" />
+            <path d="M492 548Q517 528 542 548Q530 561 517 561T492 548Z" fill="#e8788a" />
+          </g>
+        ) : (
+          <g className="zebi__lider">
+            {EYES.map(([x, fur]) => (
+              <g key={x}>
+                <ellipse cx={x} cy="379" rx="25" ry="35" fill={fur} />
+                <path d={`M${x - 20} 382q20 16 40 0`} fill="none" stroke="#2f3033" strokeWidth="8" strokeLinecap="round" />
+              </g>
+            ))}
+          </g>
+        )}
+        {mood === 'sad' ? (
+          <g fill="none" strokeLinecap="round">
+            <ellipse cx="517" cy="515" rx="62" ry="30" fill={`url(#${muzzle})`} />
+            <path d="M482 530Q517 502 552 530" stroke="#141518" strokeWidth="8" />
+            <path d="M398 332L446 314M634 332L586 314" stroke="#3c3d41" strokeWidth="11" />
+          </g>
+        ) : null}
+
+        {/* Kleidung je Sprache */}
+        {scarf ? (
+          <g>
+            {path('M560 628L622 606L648 752L584 764Z', scarf[2])}
+            <path d="M574 690L636 678M579 720L642 708" stroke={scarf[1]} strokeWidth="13" />
+            {path('M374 566Q517 628 660 566Q680 594 664 626Q517 706 370 626Q354 594 374 566Z', scarf[0])}
+            <path d="M366 598Q517 668 668 598" stroke={scarf[1]} strokeWidth="19" fill="none" />
+            {path('M548 610Q590 590 618 606Q634 634 612 658Q578 668 556 654Q538 634 548 610Z', scarf[0])}
+          </g>
+        ) : null}
+        {code === 'es' ? (
+          <g>
+            {[0, 72, 144, 216, 288].map((r) => (
+              <g key={r} transform={`rotate(${r} 660 262)`}>
+                {clay((f) => <ellipse cx="660" cy="222" rx="29" ry="40" fill={f} />, '#dc2626')}
+              </g>
+            ))}
+            {clay((f) => <circle cx="660" cy="262" r="21" fill={f} />, '#facc15')}
+          </g>
+        ) : null}
+        {hat === 'fr' ? (
+          <g transform="rotate(-7 517 200)">
+            {path('M508 104Q506 84 518 80Q530 84 527 106Z', '#172554')}
+            {path('M330 196Q334 104 517 100Q716 102 716 190Q714 236 640 240Q517 262 398 244Q332 238 330 196Z', '#1e3a8a')}
+            {path('M394 232Q517 262 642 230L644 250Q517 282 394 252Z', '#172554')}
+          </g>
+        ) : null}
+        {hat === 'de' ? (
+          <g>
+            {path('M352 262Q356 104 517 102Q678 104 682 262Q517 214 352 262Z', '#f8fafc')}
+            <g fill="none" strokeWidth="17">
+              <path d="M446 116Q410 166 404 240" stroke="#111827" />
+              <path d="M517 103V232" stroke="#dc2626" />
+              <path d="M588 116Q624 166 630 240" stroke="#facc15" />
             </g>
-          ) : null}
-        </g>
-      )}
-      <circle cx="68" cy="114" r="6" fill="#fda4af" opacity="0.7" />
-      <circle cx="132" cy="114" r="6" fill="#fda4af" opacity="0.7" />
+            {path('M352 262Q517 212 682 262Q664 300 517 276T352 262Z', '#1f2937')}
+          </g>
+        ) : null}
+        {hat === 'it' ? (
+          <g>
+            {clay((f) => <ellipse cx="517" cy="238" rx="226" ry="40" fill={f} />, '#f3d27a')}
+            {path('M400 232Q398 104 446 98Q517 84 588 98Q636 104 634 232Q517 262 400 232Z', '#f7dc8c')}
+            {path('M399 190Q517 220 635 190L634 232Q517 262 400 232Z', '#dc2626')}
+          </g>
+        ) : null}
+        {hat === 'en' ? (
+          <g>
+            {clay((f) => <ellipse cx="517" cy="238" rx="196" ry="34" fill={f} />, '#1f2937')}
+            {path('M390 232Q384 92 517 90Q650 92 644 232Q517 260 390 232Z', '#2b3442')}
+            {path('M388 200Q517 228 646 200L644 232Q517 260 390 232Z', '#7f1d1d')}
+          </g>
+        ) : null}
 
-      {/* Kleidung je Sprache */}
-      {scarf && !['fr', 'de', 'it', 'es', 'en'].includes(code) ? (
-        <g stroke="#1f2937" strokeWidth="2">
-          <path d="M78 150 Q100 162 122 150 L124 162 Q100 174 76 162 Z" fill={scarf[0]} />
-          <path d="M79 156 Q100 167 121 156" stroke={scarf[1]} strokeWidth="4" fill="none" />
-          <path d="M108 164 L116 190 L104 188 Z" fill={scarf[2]} />
-        </g>
-      ) : null}
-      {code === 'es' ? (
-        <g>
-          {[0, 72, 144, 216, 288].map((r) => (
-            <ellipse key={r} cx="140" cy="62" rx="7" ry="11" fill="#dc2626" transform={`rotate(${r} 140 74)`} />
-          ))}
-          <circle cx="140" cy="74" r="5" fill="#facc15" />
-        </g>
-      ) : null}
-      {!hatFromShop && code === 'fr' ? (
-        <g>
-          <ellipse cx="96" cy="44" rx="42" ry="14" fill="#1e3a8a" stroke="#0f172a" strokeWidth="2" transform="rotate(-8 96 44)" />
-          <rect x="94" y="26" width="4" height="8" rx="2" fill="#0f172a" />
-        </g>
-      ) : null}
-      {!hatFromShop && code === 'de' ? (
-        <g stroke="#111827" strokeWidth="2">
-          <path d="M60 52 Q100 14 140 52 Z" fill="#f8fafc" />
-          <path d="M66 46 Q100 22 134 46" stroke="#111827" strokeWidth="4" fill="none" />
-          <path d="M63 50 Q100 30 137 50" stroke="#dc2626" strokeWidth="4" fill="none" />
-          <path d="M61 54 Q100 38 139 54" stroke="#facc15" strokeWidth="4" fill="none" />
-          <path d="M98 52 Q122 48 146 58 Q122 60 98 56 Z" fill="#111827" />
-        </g>
-      ) : null}
-      {!hatFromShop && code === 'it' ? (
-        <g stroke="#78350f" strokeWidth="2">
-          <ellipse cx="100" cy="46" rx="50" ry="10" fill="#fde68a" />
-          <rect x="72" y="22" width="56" height="24" rx="4" fill="#fde68a" />
-          <rect x="72" y="36" width="56" height="7" fill="#dc2626" stroke="none" />
-        </g>
-      ) : null}
-      {!hatFromShop && code === 'en' ? (
-        <g>
-          <ellipse cx="100" cy="46" rx="44" ry="9" fill="#111827" />
-          <path d="M70 46 Q70 14 100 14 Q130 14 130 46 Z" fill="#1f2937" />
-          <rect x="70" y="38" width="60" height="5" fill="#7f1d1d" />
-        </g>
-      ) : null}
-
-      {/* Gekauftes */}
-      {wearing === 'glasses' ? (
-        <g>
-          <rect x="66" y="84" width="30" height="18" rx="6" fill="#0f172a" />
-          <rect x="104" y="84" width="30" height="18" rx="6" fill="#0f172a" />
-          <path d="M96 90 L104 90" stroke="#0f172a" strokeWidth="4" />
-          <path d="M71 88 L80 88" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
-        </g>
-      ) : null}
-      {wearing === 'headphones' ? (
-        <g>
-          <path d="M50 96 Q50 34 100 34 Q150 34 150 96" stroke="#334155" strokeWidth="8" fill="none" />
-          <rect x="40" y="86" width="18" height="30" rx="8" fill="#ef4444" stroke="#7f1d1d" strokeWidth="2" />
-          <rect x="142" y="86" width="18" height="30" rx="8" fill="#ef4444" stroke="#7f1d1d" strokeWidth="2" />
-        </g>
-      ) : null}
-      {wearing === 'party' ? (
-        <g>
-          <path d="M80 48 L100 2 L120 48 Z" fill="#a855f7" stroke="#581c87" strokeWidth="2" />
-          <path d="M88 30 L112 30 M84 40 L116 40" stroke="#facc15" strokeWidth="4" />
-          <circle cx="100" cy="4" r="6" fill="#f472b6" />
-        </g>
-      ) : null}
-      {wearing === 'crown' ? (
-        <path d="M68 50 L72 20 L86 36 L100 12 L114 36 L128 20 L132 50 Z" fill="#facc15" stroke="#a16207" strokeWidth="2" />
-      ) : null}
+        {/* Gekauftes */}
+        {wearing === 'glasses' ? (
+          <g>
+            <path d="M340 366L380 372M694 366L654 372M482 368Q517 352 552 368" stroke="#0f172a" strokeWidth="13" fill="none" />
+            {clay((f) => <rect x="372" y="338" width="116" height="82" rx="32" fill={f} />, '#111a2e')}
+            {clay((f) => <rect x="546" y="338" width="116" height="82" rx="32" fill={f} />, '#111a2e')}
+            <path d="M394 362L424 356M568 362L598 356" stroke="#cbd5e1" strokeWidth="9" strokeLinecap="round" opacity="0.8" />
+          </g>
+        ) : null}
+        {wearing === 'headphones' ? (
+          <g>
+            <path d="M334 380Q316 176 517 172Q718 176 700 380" stroke="#334155" strokeWidth="30" fill="none" strokeLinecap="round" />
+            <path d="M346 320Q356 190 517 182" stroke="#94a3b8" strokeWidth="7" fill="none" strokeLinecap="round" opacity="0.7" />
+            {clay((f) => <rect x="296" y="330" width="66" height="122" rx="32" fill={f} />, '#ef4444')}
+            {clay((f) => <rect x="672" y="330" width="66" height="122" rx="32" fill={f} />, '#ef4444')}
+          </g>
+        ) : null}
+        {wearing === 'party' ? (
+          <g>
+            {path('M424 246Q517 282 610 246L530 66Q517 52 504 66Z', '#a855f7')}
+            <path d="M478 126Q517 142 556 126M452 184Q517 208 582 184" stroke="#facc15" strokeWidth="17" fill="none" />
+            {clay((f) => <circle cx="517" cy="66" r="25" fill={f} />, '#f472b6')}
+          </g>
+        ) : null}
+        {wearing === 'crown' ? (
+          <g>
+            {path('M392 250L376 128Q378 116 390 126L450 176L506 84Q517 72 528 84L584 176L644 126Q656 116 658 128L642 250Q517 282 392 250Z', '#facc15')}
+            {[434, 517, 600].map((x) => (
+              <g key={x}>{clay((f) => <circle cx={x} cy={x === 517 ? 232 : 224} r="14" fill={f} />, x === 517 ? '#dc2626' : '#2563eb')}</g>
+            ))}
+          </g>
+        ) : null}
+      </g>
     </svg>
   )
 }

@@ -8592,13 +8592,25 @@ html[dir='rtl'] .slideshow-topbar {
 .practice-feedback { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .practice-feedback .btn { margin-left: auto; }
 .zebi { display: block; overflow: visible; flex: none; }
+.zebi--bust { overflow: hidden; }
+.zebi__ganz { transform-origin: 516px 930px; animation: zebi-atmen 3.6s ease-in-out infinite; }
+.zebi__schweif { transform-origin: 368px 785px; animation: zebi-schweif 2.4s ease-in-out infinite; }
+.zebi__arm { transform-origin: 650px 600px; animation: zebi-gruss 9s ease-in-out 0.8s infinite; }
+.zebi--cheer .zebi__arm { animation: zebi-winken 0.7s ease-in-out infinite; }
+.zebi--sad .zebi__arm { transform: rotate(38deg); animation: none; }
+.zebi__lider { opacity: 0; animation: zebi-blinzeln 4.7s step-end infinite; }
+@keyframes zebi-atmen { 50% { transform: scale(1.006, 0.985); } }
+@keyframes zebi-schweif { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(8deg); } }
+@keyframes zebi-winken { 0%, 100% { transform: rotate(4deg); } 50% { transform: rotate(-9deg); } }
+@keyframes zebi-gruss { 0%, 22%, 100% { transform: rotate(0); } 4%, 12% { transform: rotate(-9deg); } 8%, 17% { transform: rotate(4deg); } }
+@keyframes zebi-blinzeln { 0% { opacity: 0; } 95% { opacity: 1; } 98% { opacity: 0; } }
 .zebi--cheer { animation: zebi-jump 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 .zebi--happy { animation: zebi-nod 0.5s ease-out both; }
 .zebi--sad { animation: zebi-shake 0.45s ease-in-out both; }
 @keyframes zebi-jump { 0% { transform: translateY(0); } 40% { transform: translateY(-14px) rotate(-4deg); } 100% { transform: none; } }
 @keyframes zebi-nod { 50% { transform: rotate(4deg); } }
 @keyframes zebi-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .zebi, .game-chip, .game-gain, .game-fresh li, .game-flame.is-on { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .zebi, .zebi *, .game-chip, .game-gain, .game-fresh li, .game-flame.is-on { animation: none !important; } }
 /* Startseite: Weltkugel mit Ländern und Sprachen */
 .explore-hero { display: grid; gap: 1rem; margin-bottom: 1.5rem; padding: 1.25rem; border-radius: 20px; background: radial-gradient(ellipse at 30% 20%, #17345a 0%, #0b1426 70%); color: #eef4ff; }
 .explore-hero h1 { margin: 0 0 0.35rem; color: #fff; }
